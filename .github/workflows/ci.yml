@@ -41,7 +41,7 @@ jobs:
             preset: linux
             sdk-sha256: b65f068ab36263559da49d7cacd7e7b9df23824ca8b68ccc522a2b06f5725df2
           - name: macOS ARM64
-            runner: macos-26
+            runner: macos-15
             preset: macos
             sdk-sha256: 7acc181b8fd9b4781bf51ed086222ec95d22004b85b3d0a6683a7e48ca5a1679
 
