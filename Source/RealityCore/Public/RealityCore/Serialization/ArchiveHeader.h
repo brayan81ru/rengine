@@ -33,7 +33,10 @@ struct ArchiveHeader
 {
     static constexpr std::uint32_t kMagic = 0x43524152; // "RARC"
     static constexpr std::uint16_t kFormatVersion = 1; // Of this layout, not of the types.
-    static constexpr std::uint32_t kMaxDepth = 128; // Nested structs and arrays of a value.
+    // Nested structs and arrays of a value. It bounds the recursion of the reader, and is not part
+    // of the layout: it may be raised without a new kFormatVersion, but never lowered. Store deep
+    // hierarchies, such as scenes and graphs, as flat arrays with indices.
+    static constexpr std::uint32_t kMaxDepth = 128;
 
     std::uint32_t m_magic = kMagic;
     std::uint16_t m_formatVersion = kFormatVersion;

@@ -22,6 +22,9 @@ namespace reality::core
 // Everything written before Submit is visible to the task, and everything a task wrote is visible
 // to its dependents and to whoever observes its completion.
 //
+// Submitting and completing a task take locks shared by the whole pool: group small items into one
+// task instead of submitting one per item.
+//
 // Tasks must not throw: an escaping exception terminates the process.
 class ThreadPool
 {

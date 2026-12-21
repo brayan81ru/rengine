@@ -33,7 +33,9 @@ public:
     // Same contract as LinearAllocator::Allocate.
     [[nodiscard]] void* Allocate(std::size_t size, std::size_t alignment = alignof(std::max_align_t)) noexcept;
 
-    // Statistics of the current frame's block.
+    // Statistics of the current frame's block only. Each block keeps its own peak and failure count,
+    // so to size capacityPerFrame read them every frame, just before BeginFrame, and keep the
+    // highest peak.
     const MemoryStats& GetStats() const noexcept;
 
 private:

@@ -28,6 +28,8 @@ public:
     // A symbolic link is followed. POSIX permission bits are preserved; on Windows the new file
     // gets the ACL and attributes of a new file. Fails on read-only targets and, on Windows,
     // while another handle without delete sharing (such as a std::ifstream) has the target open.
+    // ReadBinary and ReadText count as such a handle while they run: always check the result.
+    // Flushing makes each call slow, so do not use it for many small files in a row.
     // A crash during the write may leave a ".reality-*.tmp" file behind.
     static bool WriteBinary(const std::filesystem::path& path, std::span<const std::byte> data);
     static bool WriteText(const std::filesystem::path& path, std::string_view text);

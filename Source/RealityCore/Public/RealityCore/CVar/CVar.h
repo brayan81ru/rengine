@@ -30,7 +30,7 @@ template <CVarValueType T>
 class CVar final : public ICVar
 {
 public:
-    // name and help must have static storage duration.
+    // name and help are not copied and must outlive the CVar. Normally they are literals.
     CVar(const char* name, T defaultValue, const char* help, CVarFlags flags = CVarFlags::None,
          CVarRegistry& registry = CVarRegistry::Get());
     ~CVar() override;

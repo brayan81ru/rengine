@@ -20,6 +20,14 @@ namespace reality::core
 // so their elements start value-initialized. An object stored
 // with an older version of its type is then passed to TypeInfo::m_upgrade, the innermost first.
 //
+// Values are never converted between types, not even to a wider integer. To change the type of a
+// property, add one with another name, keep the old one as deprecated and convert it in the upgrade
+// function. To change the underlying type of an enum, register the new enum with another name too,
+// and keep the old one for the deprecated property.
+//
+// Values are not checked beyond their encoding: a loaded enum may have no named value, and a float
+// may be NaN. Whoever uses the object validates its meaning.
+//
 // Ownership: none. The registry must be frozen and outlive the serializer.
 // Threads: stateless; safe from any thread as long as nobody modifies the objects involved.
 class ArchiveSerializer

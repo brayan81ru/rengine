@@ -28,14 +28,14 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
 | 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Confirmado por el autor. |
 | 15 | CVars | Un valor por capa: Default < Project < Scalability < User < CommandLine < Runtime. Lectura inmediata desde cualquier hilo; callbacks solo en el Game Thread. |
-| 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. |
+| 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. Sin conversión automática entre tipos: propiedad obsoleta más función de actualización. |
 
 ## Fases
 
 | Fase | Contenido | Tickets | Depende de fases |
 |---|---|---|---|
 | 0 | Fundaciones de build | 5 | — |
-| 1 | Core mínimo | 9 | 0 |
+| 1 | Core mínimo | 13 | 0 |
 | 2 | Ventana, RHI y dispositivo | 7 | 0, 1 |
 | 3 | RenderCore | 7 | 1, 2 |
 | 4 | Cooker mínimo | 5 | 0, 1 |
@@ -161,11 +161,49 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityCore/Serialization`
 - Aceptación: round-trip y carga de una versión anterior.
 
+### Ticket 1.9 — Correcciones de contrato de CVars y configuración
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.6 | Spec: §1 (R1.19, R1.20, R1.22)
+- Alcance:
+  - `CVarIniFile::Save` solo borra entradas que `Load` habría aplicado: conserva las de CVars no registradas, nombres mal formados, valores inválidos y capas prohibidas por los flags.
+  - `CVarRegistry::Unregister` devuelve a la espera los valores de Project, Scalability, User y CommandLine, como si la CVar aún no se hubiera registrado; los de Runtime se descartan.
+  - `ScalabilityController::SetProfile` escribe en User, después limpia Runtime y devuelve `CVarSetResult` (`Shadowed` si manda CommandLine, que nunca se limpia).
+  - `LogCategoryCVars` pasa de `Log/` a `Config/`, para que `Log` no dependa de `CVar`.
+- Archivos principales: `RealityCore/Config, RealityCore/CVar`
+- Aceptación: tests de que cargar y guardar conserva byte a byte un valor inválido, un nombre mal formado y una CVar prohibida por flags (en Shipping, o probando la regla de flags por separado); borrar con `Clear` un valor válido sí lo quita del archivo; destruir `ScalabilityController` antes de `Save` no pierde el perfil elegido; `SetProfile` tiene efecto tras fijar el perfil en Runtime y devuelve `Shadowed` con CommandLine; ningún archivo de `Log/` incluye `CVar/`.
+
+### Ticket 1.10 — Correcciones de contrato de reflexión, archivos y GLM
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.8 | Spec: §2, §3 (R2.2, R2.4, R2.5, R3.6)
+- Alcance:
+  - `TypeRegistry::Resolve` devuelve `nullptr`, sin modificar el registro, si está congelado y el tipo no existe; y `nullptr` si `Add` rechaza el array.
+  - `EnumBuilder` exige en compilación un tipo subyacente fijo (`requires { E{0}; }`).
+  - `TypeRegistry::Add` rechaza la versión 0, que `Read` considera corrupta.
+  - `ArchiveSerializer::Read` avisa en el log, una vez por propiedad del esquema y lectura, cuando omite una propiedad que existe con otro tipo. Sin conversión automática.
+  - `[[nodiscard]]` en `FileSystem::WriteBinary` y `WriteText`.
+  - Enlazar `glm::glm-header-only` en lugar de `glm::glm`, compilada sin las macros `GLM_FORCE_*`.
+- Archivos principales: `RealityCore/Reflection, RealityCore/Serialization, RealityCore/Platform/FileSystem.h, Source/RealityCore/CMakeLists.txt`
+- Aceptación: tests de `Resolve` tras `Freeze` (nulo, `GetAll` sin cambios, sin assert) y con nombre de array ya ocupado; una comprobación en compilación acepta enums con tipo fijo y rechaza uno sin él; registrar la versión 0 produce un assert y no registra el tipo; el test de cambio de tipo de un enum comprueba un único aviso aunque haya varios elementos; ningún target enlaza la librería compilada de GLM; CI en verde en las tres plataformas.
+
+### Ticket 1.11 — Arranque de la configuración y línea de comandos
+- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.9 | Spec: §1 (R1.19, R1.20, R1.22)
+- Alcance: argumentos del proceso en UTF-8 por plataforma, lectura de `--cvar nombre=valor` a la capa CommandLine y un objeto dueño del orden de arranque y cierre: Project, User, CommandLine, `LogCategoryCVars` y `ScalabilityController`; al cerrar, guardar User antes de destruirlos. Hoy nada escribe la capa CommandLine ni instancia esas clases.
+- Archivos principales: `RealityCore/Config, RealityCore/Platform`
+- Aceptación: tests de precedencia entre las tres fuentes, de una CVar registrada después del arranque, de argumentos mal formados y no ASCII, y de que un nivel de log y un perfil elegidos por el usuario sobreviven a un cierre y un nuevo arranque.
+
+### Ticket 1.12 — Detección de esperas prohibidas en ThreadPool
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.4 | Spec: §2, §3 (R2.3, R3.4)
+- Alcance: cada tarea recuerda qué tarea la envió; `Wait` dentro de una tarea produce un assert si la tarea esperada sigue pendiente y no la envió la actual. La tarea actual se restaura al anidar ejecuciones. El interbloqueo por dependencias indirectas sigue sin detectarse y queda documentado.
+- Archivos principales: `RealityCore/Threading`
+- Aceptación: una tarea que espera a otra ajena y pendiente produce un assert de forma determinista; esperar a una hija, desde un hilo externo o a una tarea completada no lo produce; los tests de estrés y de cero asignaciones siguen en verde.
+
 ## Fase 2 — Ventana, RHI y dispositivo
 
 ### Ticket 2.1 — Ventana GLFW
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
-- Depende de: 1.5 | Spec: §1 (R1.9, R1.2)
+- Depende de: 1.5, 1.9, 1.10 | Spec: §1 (R1.9, R1.2)
 - Alcance: ciclo de vida, eventos, redimensionado y pantalla completa.
 - Archivos principales: `RealityRHI/Platform`
 - Aceptación: abrir, redimensionar y cerrar sin fugas.
@@ -179,7 +217,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 2.3 — Dispositivo NVRHI sobre Vulkan 1.3
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
-- Depende de: 2.1 | Spec: §1, §2 (R1.7, R2.7, R1.4, R1.5)
+- Depende de: 2.1, 1.11 | Spec: §1, §2 (R1.7, R2.7, R1.4, R1.5)
 - Alcance: instancia, selección de GPU, colas, capacidades y validation layers.
 - Archivos principales: `RealityRHI/Device`
 - Aceptación: arranca en la GPU local y registra capacidades sin errores de validación.
@@ -251,14 +289,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 3.6 — Pipelines en background con fallback
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
-- Depende de: 3.5, 1.4 | Spec: §5 (R5.13)
+- Depende de: 3.5, 1.4, 1.12 | Spec: §5 (R5.13)
 - Alcance: creación en workers, shader de respaldo y CVar de modo; recompilación HLSL solo en build de desarrollo.
 - Archivos principales: `RealityRenderCore/Shaders`
 - Aceptación: sin tirones al aparecer un material nuevo; Shipping no enlaza DXC.
 
 ### Ticket 3.7 — Render Thread y proxies
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
-- Depende de: 3.2, 1.4 | Spec: §3 (R3.2)
+- Depende de: 3.2, 1.4, 1.12 | Spec: §3 (R3.2)
 - Alcance: hilo dedicado, colas de comandos y doble/triple buffer de proxies por CVar.
 - Archivos principales: `RealityRenderCore/RenderThread`
 - Aceptación: estrés sin carreras; Game Thread nunca bloquea más de un frame.
@@ -267,7 +305,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 4.1 — Formatos base de malla, textura y material
 - Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
-- Depende de: 1.8 | Spec: §10 (R10.20, R10.22, R10.24)
+- Depende de: 1.8, 1.10 | Spec: §10 (R10.20, R10.22, R10.24)
 - Alcance: headers binarios versionados de .rmesh, .rmat y manifiesto de assets; DDS para texturas.
 - Archivos principales: `RealityCore/Formats`
 - Aceptación: static_assert de tamaños; especificación en docs/formats.
@@ -295,7 +333,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 4.5 — Carga de assets en runtime
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
-- Depende de: 4.3, 1.4 | Spec: §2 (R2.11)
+- Depende de: 4.3, 1.4, 1.12 | Spec: §2 (R2.11)
 - Alcance: proveedor de archivos sueltos y carga asíncrona de .rmesh, DDS y .rmat.
 - Archivos principales: `RealityCore/Assets`
 - Aceptación: carga verificada por test; rechazo de archivos corruptos.
@@ -1261,7 +1299,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 21.2 — Presupuestos de rendimiento y memoria
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Tests
 - Depende de: 21.1, 20.7 | Spec: §5 (R5.1, R5.2)
-- Alcance: benchmarks reproducibles y presupuestos por pase.
+- Alcance: benchmarks reproducibles, presupuestos por pase y contención de los mutex globales de `ThreadPool` (se dividen solo si la medida lo justifica).
 - Archivos principales: `Tests/Performance`
 - Aceptación: informe por perfil; regresión detectada en CI local.
 
@@ -1301,16 +1339,16 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | R1.16 | Uso de código permisivo (MIT, BSD, Apache 2.0) | 0.2, 21.4 |
 | R1.17 | Una clase por archivo y SRP | 21.4 |
 | R1.18 | Cero dependencias circulares entre módulos CMake | 0.1, 0.3 |
-| R1.19 | CVars tipadas (bool, int, float, string) | 1.5 |
-| R1.20 | CVars: persistencia .ini | 1.6 |
+| R1.19 | CVars tipadas (bool, int, float, string) | 1.5, 1.9, 1.11 |
+| R1.20 | CVars: persistencia .ini | 1.6, 1.9, 1.11 |
 | R1.21 | CVars: callbacks en tiempo real | 1.5 |
-| R1.22 | CVars: perfiles Low/Medium/High/Epic/Cinematic | 1.6, 21.1 |
+| R1.22 | CVars: perfiles Low/Medium/High/Epic/Cinematic | 1.6, 1.9, 1.11, 21.1 |
 | R1.23 | Consola interactiva en runtime | 6.9 |
 | R2.1 | RealityCore: allocators propios | 1.2 |
-| R2.2 | RealityCore: math GLM y coordenadas double | 1.3 |
-| R2.3 | RealityCore: thread pool | 1.4 |
-| R2.4 | RealityCore: reflexión C++20 | 1.7 |
-| R2.5 | RealityCore: serialización binaria | 1.8 |
+| R2.2 | RealityCore: math GLM y coordenadas double | 1.3, 1.10 |
+| R2.3 | RealityCore: thread pool | 1.4, 1.12 |
+| R2.4 | RealityCore: reflexión C++20 | 1.7, 1.10 |
+| R2.5 | RealityCore: serialización binaria | 1.8, 1.10 |
 | R2.6 | RealityCore: lector/descifrador .pak | 20.1, 20.3 |
 | R2.7 | RealityRHI: abstracción NVRHI | 2.3, 2.6 |
 | R2.8 | RealityRenderCore: gestión de recursos GPU | 2.6, 3.3 |
@@ -1320,9 +1358,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | R3.1 | Main/Game Thread: lógica, ECS y scripts | 5.1, 17.3 |
 | R3.2 | Render Thread dedicado con proxies y doble/triple buffer | 3.7, 5.4 |
 | R3.3 | Physics Thread a paso fijo con barreras e interpolación | 15.2, 15.3 |
-| R3.4 | Workers con work stealing | 1.4 |
+| R3.4 | Workers con work stealing | 1.4, 1.12 |
 | R3.5 | Escena basada en EnTT | 5.1 |
-| R3.6 | Reflexión y serialización de componentes | 1.7, 1.8 |
+| R3.6 | Reflexión y serialización de componentes | 1.7, 1.8, 1.10 |
 | R3.7 | Prefabs | 6.10 |
 | R3.8 | Escenas serializables, preparadas para Editor | 6.10 |
 | R3.9 | TransformComponent: LWC 64-bit y conversión relativa a cámara | 1.3, 5.2, 5.4 |
@@ -1523,3 +1561,4 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | «Cero ruido y ghosting» es cualitativo | Ticket 13.8 fija métricas antes de implementar GI |
 | Alcance muy grande | Cada fase termina en un estado ejecutable |
 | Cambios de API en SDKs externos | Versiones fijadas y verificación en documentación oficial |
+| Renombrar un tipo reflejado invalida los archivos que lo contienen | No renombrar tipos; decidir si se añaden alias de nombre antes del Ticket 6.10 |

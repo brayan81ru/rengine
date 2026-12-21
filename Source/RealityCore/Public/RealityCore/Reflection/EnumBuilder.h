@@ -19,7 +19,9 @@ namespace reality::core
 //
 //   EnumBuilder<LightKind>(registry, "LightKind").Value("Point", LightKind::Point);
 //
-// The underlying type must be a std::intN_t or std::uintN_t.
+// The underlying type must be a std::intN_t or std::uintN_t, and it must be fixed: a scoped enum, or
+// an unscoped one declared with ": type". Without it, loading a number outside the range of the
+// enumerators would be undefined behavior.
 // Lifetime and threads: as TypeBuilder.
 template <class E>
 class EnumBuilder
