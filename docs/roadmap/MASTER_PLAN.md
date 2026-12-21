@@ -83,7 +83,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: ctest en verde; un include prohibido de prueba hace fallar la comprobación.
 
 ### Ticket 0.4 — CI multiplataforma
-- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 0.3 | Spec: §1 (R1.5, R1.6)
 - Alcance: GitHub Actions para Windows, Linux y macOS ARM64 con caché de vcpkg y tests sin GPU (requiere remoto en GitHub, a crear por el autor).
 - Archivos principales: `.github/workflows/ci.yml`
@@ -99,63 +99,63 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 1 — Core mínimo
 
 ### Ticket 1.1 — Log, asserts y abstracción de plataforma
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 0.3 | Spec: §1, §2 (R1.2, R2.9)
 - Alcance: logger por categorías, asserts, rutas y archivos por plataforma.
 - Archivos principales: `RealityCore/Log, RealityCore/Platform`
 - Aceptación: tests de log y rutas en las tres plataformas.
 
 ### Ticket 1.1b — Correcciones de contrato de log y archivos
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §1, §2 (R1.2, R2.9)
 - Alcance: escritura atómica y creación de directorios en `FileSystem`; ubicación de origen propia en `LogRecord` y `AssertInfo` en lugar de `std::source_location`; búsqueda de categorías de log por nombre.
 - Archivos principales: `RealityCore/Platform/FileSystem, RealityCore/Log, RealityCore/Assert`
 - Aceptación: un fallo al escribir conserva el archivo anterior; se emite un registro con archivo y línea arbitrarios; se cambia el nivel de una categoría por su nombre.
 
 ### Ticket 1.2 — Allocators propios
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §2 (R2.1)
 - Alcance: linear/frame, pool y stack con estadísticas.
 - Archivos principales: `RealityCore/Memory`
 - Aceptación: tests de alineación, agotamiento y reutilización.
 
 ### Ticket 1.3 — Math y coordenadas de mundo
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §2, §3 (R2.2, R3.9)
 - Alcance: GLM en float y double, transform de mundo, conversión relativa a origen, AABB y frustum.
 - Archivos principales: `RealityCore/Math`
 - Aceptación: a 1000 km del origen el error relativo a cámara es menor de 1 mm.
 
 ### Ticket 1.4 — Thread pool con work stealing
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.2 | Spec: §2, §3 (R2.3, R3.4)
 - Alcance: colas por worker, tareas, dependencias y espera cooperativa.
 - Archivos principales: `RealityCore/Threading`
 - Aceptación: test de estrés de 100k tareas sin pérdidas ni bloqueos.
 
 ### Ticket 1.5 — Registro de CVars
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §1 (R1.19, R1.21)
 - Alcance: CVars tipadas con ayuda, flags y callbacks seguros entre hilos.
 - Archivos principales: `RealityCore/CVar`
 - Aceptación: tests por tipo; el callback se dispara una vez por cambio.
 
 ### Ticket 1.6 — Persistencia .ini y perfiles de escalabilidad
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1b, 1.5 | Spec: §1 (R1.20, R1.22)
 - Alcance: carga y guardado .ini, orden de precedencia y cinco perfiles.
 - Archivos principales: `RealityCore/Config, Config/*.ini`
 - Aceptación: round-trip sin pérdidas; cambiar de perfil actualiza las CVars.
 
 ### Ticket 1.7 — Reflexión C++20
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.2, 1.3 | Spec: §2, §3 (R2.4, R3.6)
 - Alcance: registro explícito de tipos, propiedades y metadatos.
 - Archivos principales: `RealityCore/Reflection`
 - Aceptación: enumerar, leer y escribir propiedades de un tipo registrado.
 
 ### Ticket 1.8 — Serialización binaria versionada
-- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.7 | Spec: §2, §3 (R2.5, R3.6)
 - Alcance: archivo binario con versión, sobre reflexión.
 - Archivos principales: `RealityCore/Serialization`
