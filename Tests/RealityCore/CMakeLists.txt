@@ -1,8 +1,13 @@
 reality_add_test(RealityCore
     AabbTest.cpp
     AllocationCounter.cpp
+    ArchiveCorruptionTest.cpp
+    ArchiveImage.cpp
+    ArchiveSerializerTest.cpp
+    ArchiveVersioningTest.cpp
     ArrayAccessTest.cpp
     AssertTest.cpp
+    BinaryStreamTest.cpp
     BuildConfigTest.cpp
     CVarIniFileTest.cpp
     CVarCallbackTest.cpp

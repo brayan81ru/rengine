@@ -155,7 +155,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: enumerar, leer y escribir propiedades de un tipo registrado.
 
 ### Ticket 1.8 — Serialización binaria versionada
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.7 | Spec: §2, §3 (R2.5, R3.6)
 - Alcance: archivo binario con versión, sobre reflexión.
 - Archivos principales: `RealityCore/Serialization`

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace reality::core
@@ -15,7 +16,8 @@ namespace reality::core
 // Converts reflected objects to and from archives. See ArchiveHeader for the format.
 //
 // Versions: properties are matched by name. One missing in the file keeps the value the object had
-// before reading; one missing in the program, or whose type changed, is skipped. An object stored
+// before reading; one missing in the program, or whose type changed, is skipped. Arrays are replaced,
+// so their elements start value-initialized. An object stored
 // with an older version of its type is then passed to TypeInfo::m_upgrade, the innermost first.
 //
 // Ownership: none. The registry must be frozen and outlive the serializer.
@@ -28,12 +30,19 @@ public:
     {
     }
 
-    // The same object always produces the same bytes. Empty result if the type is not registered.
+    // The same object always produces the same bytes. Empty result if the type is not registered,
+    // or if Read would reject the value: a string that is not UTF-8, more than
+    // ArchiveHeader::kMaxDepth nested structs and arrays, or a non-empty array of empty structs.
     template <class T>
     [[nodiscard]] std::optional<std::vector<std::byte>> Write(const T& object) const
     {
         const TypeInfo* const type = m_registry->Find<T>();
-        return type != nullptr ? std::optional(Write(*type, &object)) : std::nullopt;
+        if (type == nullptr)
+        {
+            return std::nullopt;
+        }
+        std::vector<std::byte> archive = Write(*type, &object);
+        return archive.empty() ? std::nullopt : std::optional(std::move(archive));
     }
 
     // The data is untrusted: any input is either read or rejected, without undefined behavior nor
@@ -47,6 +56,7 @@ public:
     }
 
     // Type-erased versions. type must belong to the registry, and object must be of that type.
+    // Write returns no bytes for a value that Read would reject.
     [[nodiscard]] std::vector<std::byte> Write(const TypeInfo& type, const void* object) const;
     [[nodiscard]] ArchiveReadResult Read(std::span<const std::byte> data, const TypeInfo& type, void* object) const;
 

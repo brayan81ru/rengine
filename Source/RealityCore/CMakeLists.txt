@@ -43,6 +43,13 @@ add_library(RealityCore STATIC
     Private/Platform/Utf8.cpp
     Private/Reflection/BuiltInTypes.cpp
     Private/Reflection/TypeRegistry.cpp
+    Private/Serialization/ArchiveDataReader.cpp
+    Private/Serialization/ArchiveDataWriter.cpp
+    Private/Serialization/ArchiveSchema.cpp
+    Private/Serialization/ArchiveSchemaWriter.cpp
+    Private/Serialization/ArchiveSerializer.cpp
+    Private/Serialization/BinaryReader.cpp
+    Private/Serialization/BinaryWriter.cpp
     Private/Threading/TaskGraph.cpp
     Private/Threading/TaskQueue.cpp
     Private/Threading/TaskSignal.cpp

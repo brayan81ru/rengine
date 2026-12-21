@@ -15,6 +15,8 @@ namespace reality::core
 //   object data                              at m_dataOffset, m_dataSize bytes, up to the end
 //
 // Little-endian. Offsets count from the start of the header, and sections start at multiples of 8.
+// Sections are contiguous, type ids are strictly increasing, and the property ranges of the structs
+// follow one another in that order. A reader rejects anything else.
 //
 // The schema holds every type reachable from the root, scalars included, so that a reader can skip
 // data of types and properties that no longer exist.
@@ -25,12 +27,13 @@ namespace reality::core
 //   Enum     as its underlying integer
 //   String   std::uint64_t length in bytes, then UTF-8 without terminator
 //   Vector   its scalars
-//   Array    std::uint64_t count, then the elements
+//   Array    std::uint64_t count, then the elements; each must take at least one byte
 //   Struct   its properties, in the order of the schema
 struct ArchiveHeader
 {
     static constexpr std::uint32_t kMagic = 0x43524152; // "RARC"
     static constexpr std::uint16_t kFormatVersion = 1; // Of this layout, not of the types.
+    static constexpr std::uint32_t kMaxDepth = 128; // Nested structs and arrays of a value.
 
     std::uint32_t m_magic = kMagic;
     std::uint16_t m_formatVersion = kFormatVersion;
