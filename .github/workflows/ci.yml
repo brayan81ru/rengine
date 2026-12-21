@@ -57,6 +57,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build pkg-config curl zip unzip tar xz-utils
+          # Headers that vcpkg needs to build GLFW (X11).
+          sudo apt-get install -y --no-install-recommends xorg-dev libglu1-mesa-dev
 
       - name: Install system packages (macOS)
         if: runner.os == 'macOS'

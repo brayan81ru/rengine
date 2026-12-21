@@ -202,7 +202,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 2 — Ventana, RHI y dispositivo
 
 ### Ticket 2.1 — Ventana GLFW
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 1.5, 1.9, 1.10 | Spec: §1 (R1.9, R1.2)
 - Alcance: ciclo de vida, eventos, redimensionado y pantalla completa.
 - Archivos principales: `RealityRHI/Platform`

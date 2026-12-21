@@ -62,4 +62,5 @@ if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     endfunction()
 
     add_subdirectory(RealityCore)
+    add_subdirectory(RealityRHI)
 endif()

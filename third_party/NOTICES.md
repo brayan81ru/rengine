@@ -19,6 +19,7 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 
 | Port | Versión | Licencia | Usado por |
 |---|---|---|---|
+| glfw3 | 3.4#1 | Zlib | runtime (RealityRHI); sin la feature `wayland` |
 | glm | 1.0.3 | MIT | runtime (RealityCore) |
 | vulkan-headers | 1.4.350.0 | Apache-2.0 OR MIT | runtime (NVRHI) |
 | assimp | 6.0.4#2 | BSD-3-Clause | solo AssetCooker |
