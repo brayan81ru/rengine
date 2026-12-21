@@ -66,7 +66,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: configura y compila en Windows; cada target enlaza solo lo permitido en CLAUDE.md.
 
 ### Ticket 0.2 — Presets, warnings y dependencias
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 0.1 | Spec: §1, §2 (R1.4, R1.16, R2.11)
 - Alcance: CMakePresets (windows, linux, macos; debug, release, shipping), warnings como error, vcpkg.json con baseline fijada, third_party/ con NVRHI y NOTICES.md.
 - Archivos principales: `CMakePresets.json, vcpkg.json, third_party/NOTICES.md`

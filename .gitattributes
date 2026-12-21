@@ -1,0 +1,28 @@
+# Line endings are normalized to LF in the repository and in every working tree.
+* text=auto eol=lf
+
+# Windows-only scripts and project files require CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sln text eol=crlf
+
+# Binary formats: never converted or merged as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.hdr binary
+*.exr binary
+*.dds binary
+*.ktx2 binary
+*.glb binary
+*.fbx binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.otf binary
+*.spv binary
+*.pak binary
+*.rmesh binary
+*.rsound binary
+*.rnavmesh binary

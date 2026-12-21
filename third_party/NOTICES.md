@@ -1,0 +1,83 @@
+# Avisos de software de terceros
+
+Registro del código y las librerías de terceros que usa Reality Engine. Se actualiza con cada dependencia nueva.
+
+## Código incluido en el repositorio
+
+| Componente | Versión fijada | Licencia | Origen | Ubicación |
+|---|---|---|---|---|
+| NVRHI | commit `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | https://github.com/NVIDIA-RTX/NVRHI | `third_party/nvrhi` (submódulo) |
+| Port de vcpkg para kubazip | 0.3.16, `microsoft/vcpkg` en `0cd8f102740ded67d1f23db399054666f3b95c90` | MIT | https://github.com/microsoft/vcpkg/tree/master/ports/kubazip | `third_party/vcpkg-ports/kubazip` |
+
+El overlay de kubazip existe porque, con la baseline fijada, los archivos descargados de kubazip 0.3.7 y 0.3.6 no
+coinciden con el SHA512 de sus ports. Se puede retirar cuando la baseline avance a una versión que incluya 0.3.16 o posterior.
+
+## Dependencias resueltas por vcpkg
+
+Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada licencia queda en
+`build/<preset>/vcpkg_installed/<triplet>/share/<port>/copyright` y debe acompañar a cualquier distribución binaria.
+
+| Port | Versión | Licencia | Usado por |
+|---|---|---|---|
+| vulkan-headers | 1.4.350.0 | Apache-2.0 OR MIT | runtime (NVRHI) |
+| assimp | 6.0.4#2 | BSD-3-Clause | solo AssetCooker |
+| jhasse-poly2tri | 2023-12-27#2 | BSD-3-Clause | solo AssetCooker (vía assimp) |
+| kubazip | 0.3.16 (overlay) | MIT | solo AssetCooker (vía assimp) |
+| minizip | 1.3.1#1 | Zlib | solo AssetCooker (vía assimp) |
+| polyclipping | 6.4.2#13 | BSL-1.0 | solo AssetCooker (vía assimp) |
+| pugixml | 1.15#1 | MIT | solo AssetCooker (vía assimp) |
+| rapidjson | 2025-02-26 | MIT | solo AssetCooker (vía assimp) |
+| stb | 2024-07-29#1 | MIT OR CC-PDDC | solo AssetCooker (vía assimp) |
+| utfcpp | 4.1.1 | BSL-1.0 | solo AssetCooker (vía assimp) |
+| zlib | 1.3.2 | Zlib | solo AssetCooker (vía assimp) |
+
+## Texto de las licencias del código incluido
+
+### NVRHI
+
+```
+Copyright (c) 2014-2021, NVIDIA CORPORATION. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### microsoft/vcpkg (port de kubazip)
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be included in all copies
+or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

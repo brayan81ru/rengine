@@ -66,6 +66,7 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 ## Comandos (disponibles tras la Fase 0)
 
 ```
+git submodule update --init   # tras clonar
 cmake --preset windows-debug
 cmake --build --preset windows-debug
 ctest --preset windows-debug

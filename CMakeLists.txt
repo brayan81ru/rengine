@@ -1,10 +1,22 @@
 cmake_minimum_required(VERSION 3.28)
 
+option(REALITY_BUILD_COOKER "Build the offline AssetCooker tool" ON)
+option(REALITY_SHIPPING "Shipping build: development-only features are disabled" OFF)
+
+# Must precede project(): the vcpkg toolchain installs the manifest features there.
+if(REALITY_BUILD_COOKER)
+    list(APPEND VCPKG_MANIFEST_FEATURES "cooker")
+endif()
+
 project(RealityEngine VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(cmake/RealityTargetDefaults.cmake)
+
+add_subdirectory(third_party)
 
 # Ordered from the lowest layer to the highest. Allowed dependencies: see CLAUDE.md.
 add_subdirectory(Source/RealityCore)
@@ -16,4 +28,7 @@ add_subdirectory(Source/RealityAudio)
 add_subdirectory(Source/RealityAI)
 add_subdirectory(Source/RealityScripting)
 add_subdirectory(Source/RealityEngine)
-add_subdirectory(Tools/AssetCooker)
+
+if(REALITY_BUILD_COOKER)
+    add_subdirectory(Tools/AssetCooker)
+endif()
