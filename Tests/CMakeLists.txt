@@ -39,6 +39,14 @@ add_test(NAME Layers.LinkGraph
         -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckLayers/RunLinkGraph.cmake"
 )
 
+# SPIR-V validation needs no GPU, so it also runs in every preset.
+get_property(shader_outputs GLOBAL PROPERTY REALITY_SHADER_OUTPUTS)
+foreach(output IN LISTS shader_outputs)
+    file(RELATIVE_PATH name "${REALITY_SHADER_OUTPUT_DIR}" "${output}")
+    add_test(NAME Shaders.SpirvVal.${name}
+        COMMAND "${REALITY_SPIRV_VAL}" --target-env ${REALITY_SHADER_TARGET_ENV} "${output}")
+endforeach()
+
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     find_package(doctest CONFIG REQUIRED)

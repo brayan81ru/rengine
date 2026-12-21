@@ -87,7 +87,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: los tres jobs compilan y pasan tests.
 
 ### Ticket 0.5 — Compilación mínima de shaders en el build
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 0.2 | Spec: §5 (R5.12)
 - Alcance: regla CMake que compila HLSL a SPIR-V con DXC del Vulkan SDK, previa al cooker de shaders.
 - Archivos principales: `cmake/CompileShaders.cmake, Shaders/`

@@ -21,6 +21,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(cmake/RealityLayers.cmake)
 include(cmake/RealityLinkGraph.cmake)
 include(cmake/RealityTargetDefaults.cmake)
+include(cmake/CompileShaders.cmake)
 
 add_subdirectory(third_party)
 
@@ -38,6 +39,8 @@ add_subdirectory(Source/RealityEngine)
 if(REALITY_BUILD_COOKER)
     add_subdirectory(Tools/AssetCooker)
 endif()
+
+add_subdirectory(Shaders)
 
 enable_testing()
 add_subdirectory(Tests)
