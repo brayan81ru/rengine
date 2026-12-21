@@ -41,6 +41,7 @@ public:
 private:
     std::unique_ptr<std::byte[]> m_memory;
     std::byte* m_firstBlock = nullptr; // First aligned address inside m_memory.
+    std::unique_ptr<bool[]> m_live; // One flag per block, to reject double frees.
     void* m_freeList = nullptr;
     std::size_t m_blockSize = 0;
     MemoryStats m_stats;

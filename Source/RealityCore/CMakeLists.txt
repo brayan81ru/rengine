@@ -19,6 +19,10 @@ add_library(RealityCore STATIC
     Private/Log/FileLogSink.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
+    Private/Memory/FrameAllocator.cpp
+    Private/Memory/LinearAllocator.cpp
+    Private/Memory/PoolAllocator.cpp
+    Private/Memory/StackAllocator.cpp
     Private/Platform/FileSystem.cpp
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp

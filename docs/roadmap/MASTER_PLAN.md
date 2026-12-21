@@ -113,7 +113,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: un fallo al escribir conserva el archivo anterior; se emite un registro con archivo y línea arbitrarios; se cambia el nivel de una categoría por su nombre.
 
 ### Ticket 1.2 — Allocators propios
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §2 (R2.1)
 - Alcance: linear/frame, pool y stack con estadísticas.
 - Archivos principales: `RealityCore/Memory`
