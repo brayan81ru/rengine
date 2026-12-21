@@ -44,14 +44,18 @@ TypeInfo& TypeRegistry::Add(TypeInfo type)
                              && type.m_kind != TypeKind::Array)
                             || type.m_elementType != nullptr;
 
+    // Archives treat version 0 as corrupt data.
+    const bool hasVersion = type.m_version != 0;
+
     REALITY_ASSERT_MSG(isOpen, "The registry is frozen");
     REALITY_ASSERT_MSG(isNewName, "The name of the type, or its hash, is already registered");
     REALITY_ASSERT_MSG(isNewCppType, "The C++ type is already registered");
     REALITY_ASSERT_MSG(hasElement, "The element or underlying type is not registered");
+    REALITY_ASSERT_MSG(hasVersion, "The version of a type starts at 1");
 
     auto owned = std::make_unique<TypeInfo>(std::move(type));
     TypeInfo& stored = *owned;
-    if (!(isOpen && isNewName && isNewCppType && hasElement))
+    if (!(isOpen && isNewName && isNewCppType && hasElement && hasVersion))
     {
         m_impl->m_rejected.push_back(std::move(owned));
         return stored;

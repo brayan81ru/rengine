@@ -173,7 +173,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de que cargar y guardar conserva byte a byte un valor inválido, un nombre mal formado y una CVar prohibida por flags (en Shipping, o probando la regla de flags por separado); borrar con `Clear` un valor válido sí lo quita del archivo; destruir `ScalabilityController` antes de `Save` no pierde el perfil elegido; `SetProfile` tiene efecto tras fijar el perfil en Runtime y devuelve `Shadowed` con CommandLine; ningún archivo de `Log/` incluye `CVar/`.
 
 ### Ticket 1.10 — Correcciones de contrato de reflexión, archivos y GLM
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.8 | Spec: §2, §3 (R2.2, R2.4, R2.5, R3.6)
 - Alcance:
   - `TypeRegistry::Resolve` devuelve `nullptr`, sin modificar el registro, si está congelado y el tipo no existe; y `nullptr` si `Add` rechaza el array.

@@ -71,7 +71,9 @@ target_compile_definitions(RealityCore PUBLIC
     GLM_FORCE_DEPTH_ZERO_TO_ONE
     GLM_FORCE_EXPLICIT_CTOR
 )
-target_link_libraries(RealityCore PUBLIC Threads::Threads glm::glm)
+# Header only: the compiled GLM library is built without the GLM_FORCE_* macros above, so linking it
+# would mix two configurations of the same symbols.
+target_link_libraries(RealityCore PUBLIC Threads::Threads glm::glm-header-only)
 if(WIN32)
     target_link_libraries(RealityCore PRIVATE shell32 ole32)
 endif()

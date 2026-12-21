@@ -5,6 +5,7 @@
 #include "Serialization/ArchiveSchema.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace reality::core
 {
@@ -31,9 +32,12 @@ private:
     bool ReadRaw(std::uint64_t size, void* object);
     bool ReadArray(const ArchiveSchemaType& type, void* object, std::uint32_t depth);
     bool ReadStruct(const ArchiveSchemaType& type, void* object, std::uint32_t depth);
+    // Logs, the first time only, that a property is skipped because its type changed.
+    void WarnRetyped(const TypeInfo& type, const ArchiveSchemaProperty& property);
 
     const ArchiveSchema* m_schema;
     BinaryReader* m_reader;
+    std::vector<const ArchiveSchemaProperty*> m_warned; // Empty unless some type changed.
 };
 
 } // namespace reality::core

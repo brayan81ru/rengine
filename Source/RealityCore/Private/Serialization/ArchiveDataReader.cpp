@@ -1,10 +1,13 @@
 #include "Serialization/ArchiveDataReader.h"
 
+#include <RealityCore/Log/CoreLogCategories.h>
+#include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/Utf8.h>
 #include <RealityCore/Serialization/ArchiveHeader.h>
 
 #include "Serialization/ArchiveKind.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -123,6 +126,10 @@ bool ArchiveDataReader::ReadStruct(const ArchiveSchemaType& type, void* object, 
     }
     for (const ArchiveSchemaProperty& property : type.m_properties)
     {
+        if (object != nullptr && property.m_retyped != nullptr)
+        {
+            WarnRetyped(*type.m_live, property);
+        }
         void* const member =
             object != nullptr && property.m_live != nullptr ? property.m_live->GetPointer(object) : nullptr;
         if (!ReadValue(property.m_typeIndex, member, depth + 1))
@@ -136,6 +143,17 @@ bool ArchiveDataReader::ReadStruct(const ArchiveSchemaType& type, void* object, 
         type.m_live->m_upgrade(object, type.m_record.m_version);
     }
     return true;
+}
+
+void ArchiveDataReader::WarnRetyped(const TypeInfo& type, const ArchiveSchemaProperty& property)
+{
+    if (std::find(m_warned.begin(), m_warned.end(), &property) != m_warned.end())
+    {
+        return;
+    }
+    m_warned.push_back(&property);
+    REALITY_LOG(LogCore, Warning, "Archive: property '{}.{}' was skipped because its type changed", type.m_name,
+                property.m_retyped->m_name);
 }
 
 } // namespace reality::core

@@ -28,6 +28,30 @@ enum class Letter : char
     A = 'a',
 };
 
+enum Fixed : std::uint8_t
+{
+    FixedA,
+};
+
+enum Loose
+{
+    LooseA,
+};
+
+enum class Scoped
+{
+    A,
+};
+
+template <class E>
+concept Buildable = requires { typename EnumBuilder<E>; };
+
+static_assert(Buildable<Shape> && Buildable<Huge> && Buildable<Letter>);
+static_assert(Buildable<Fixed>);
+static_assert(Buildable<Scoped>); // A scoped enum is fixed to int by default.
+static_assert(!Buildable<Loose>);
+static_assert(!Buildable<int>);
+
 } // namespace
 
 TEST_CASE("EnumBuilder: values in registration order with their underlying type")

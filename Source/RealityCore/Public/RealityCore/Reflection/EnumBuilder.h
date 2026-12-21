@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Reflection/EnumValue.h>
+#include <RealityCore/Reflection/FixedUnderlyingEnum.h>
 #include <RealityCore/Reflection/TypeInfo.h>
 #include <RealityCore/Reflection/TypeKind.h>
 #include <RealityCore/Reflection/TypeRegistry.h>
@@ -19,15 +20,13 @@ namespace reality::core
 //
 //   EnumBuilder<LightKind>(registry, "LightKind").Value("Point", LightKind::Point);
 //
-// The underlying type must be a std::intN_t or std::uintN_t, and it must be fixed: a scoped enum, or
-// an unscoped one declared with ": type". Without it, loading a number outside the range of the
-// enumerators would be undefined behavior.
+// The underlying type must be a std::intN_t or std::uintN_t, and it must be fixed (see
+// FixedUnderlyingEnum): without it, loading a number outside the range of the enumerators would be
+// undefined behavior.
 // Lifetime and threads: as TypeBuilder.
-template <class E>
+template <FixedUnderlyingEnum E>
 class EnumBuilder
 {
-    static_assert(std::is_enum_v<E>);
-
 public:
     EnumBuilder(TypeRegistry& registry, std::string_view name)
         : m_type(&registry.Add(MakeType(registry, name)))

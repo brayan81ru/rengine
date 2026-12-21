@@ -102,7 +102,7 @@ TEST_CASE("FileSystem: concurrent writers never produce a mixed file")
             const std::string content(kSize, static_cast<char>('a' + thread));
             for (int index = 0; index < 10; ++index)
             {
-                FileSystem::WriteText(file, content);
+                static_cast<void>(FileSystem::WriteText(file, content));
             }
         });
     }

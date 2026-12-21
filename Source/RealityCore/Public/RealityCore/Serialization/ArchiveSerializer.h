@@ -16,8 +16,9 @@ namespace reality::core
 // Converts reflected objects to and from archives. See ArchiveHeader for the format.
 //
 // Versions: properties are matched by name. One missing in the file keeps the value the object had
-// before reading; one missing in the program, or whose type changed, is skipped. Arrays are replaced,
-// so their elements start value-initialized. An object stored
+// before reading; one missing in the program, or whose type changed, is skipped. A skip because of a
+// type change is logged as a warning, once per property and read. Arrays are replaced, so their
+// elements start value-initialized. An object stored
 // with an older version of its type is then passed to TypeInfo::m_upgrade, the innermost first.
 //
 // Values are never converted between types, not even to a wider integer. To change the type of a

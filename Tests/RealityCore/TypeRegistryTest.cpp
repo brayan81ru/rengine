@@ -124,6 +124,53 @@ TEST_CASE("TypeRegistry: std::vector types are added on demand, once, also neste
     CHECK(registry.Resolve<std::vector<First>>() == nullptr); // Element not registered.
 }
 
+TEST_CASE("TypeRegistry: Resolve after Freeze does not modify the registry")
+{
+    TypeRegistry registry;
+    const TypeInfo* const added = registry.Resolve<std::vector<std::int32_t>>();
+    registry.Freeze();
+    const std::vector<const TypeInfo*> before = registry.GetAll();
+    const ScopedAssertRecorder asserts;
+
+    CHECK(registry.Resolve<std::vector<float>>() == nullptr);
+    CHECK(registry.Resolve<std::vector<std::vector<float>>>() == nullptr);
+    CHECK(registry.Resolve<First>() == nullptr);
+    CHECK(registry.Resolve<std::vector<std::int32_t>>() == added);
+    CHECK(registry.Resolve<float>() == registry.Find<float>());
+    CHECK(registry.GetAll() == before);
+    CHECK(asserts.GetCount() == 0u);
+}
+
+TEST_CASE("TypeRegistry: Resolve is null if the name of the array is taken")
+{
+    TypeRegistry registry;
+    TypeBuilder<First>(registry, "Array<Float>");
+    const std::size_t count = registry.GetAll().size();
+    const ScopedAssertRecorder asserts;
+
+    CHECK(registry.Resolve<std::vector<float>>() == nullptr);
+    CHECK(asserts.GetCount() == 1u);
+    CHECK(registry.GetAll().size() == count);
+
+    // Neither is an array of the rejected one.
+    CHECK(registry.Resolve<std::vector<std::vector<float>>>() == nullptr);
+    CHECK(registry.GetAll().size() == count);
+}
+
+TEST_CASE("TypeRegistry: version 0 is refused")
+{
+    TypeRegistry registry;
+    const std::size_t count = registry.GetAll().size();
+    const ScopedAssertRecorder asserts;
+
+    TypeBuilder<First>(registry, "First", 0).Property<&First::m_value>("Value");
+
+    CHECK(asserts.GetCount() == 1u);
+    CHECK(registry.Find<First>() == nullptr);
+    CHECK(registry.FindByName("First") == nullptr);
+    CHECK(registry.GetAll().size() == count);
+}
+
 TEST_CASE("TypeRegistry: TypeInfo addresses stay valid while the registry grows")
 {
     TypeRegistry registry;

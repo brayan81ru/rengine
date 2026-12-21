@@ -2,9 +2,13 @@
 #include <RealityCore/Reflection/TypeBuilder.h>
 #include <RealityCore/Serialization/ArchiveSerializer.h>
 
+#include "MemoryLogSink.h"
+#include "ScopedLogSink.h"
+
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -184,8 +188,70 @@ TEST_CASE("ArchiveSerializer: an enum whose underlying type changed is skipped, 
     const auto archive = ArchiveSerializer(oldRegistry).Write(OldPalette{{Narrow::A, Narrow::A}, 8});
     REQUIRE(archive.has_value());
 
+    const auto sink = std::make_shared<MemoryLogSink>();
+    const ScopedLogSink scopedSink(sink);
+    const ArchiveSerializer serializer(newRegistry);
+
     NewPalette palette;
-    CHECK(ArchiveSerializer(newRegistry).Read(*archive, palette) == ArchiveReadResult::Success);
+    CHECK(serializer.Read(*archive, palette) == ArchiveReadResult::Success);
     CHECK(palette.m_colors == std::vector<Wide>{Wide::A});
     CHECK(palette.m_after == 8);
+    REQUIRE(sink->m_entries.size() == 1u);
+    CHECK(sink->m_entries[0].m_level == LogLevel::Warning);
+    CHECK(sink->m_entries[0].m_message.find("Palette.Colors") != std::string::npos);
+
+    // Once per read, not once per process.
+    CHECK(serializer.Read(*archive, palette) == ArchiveReadResult::Success);
+    CHECK(sink->m_entries.size() == 2u);
+}
+
+namespace
+{
+
+struct OldDot
+{
+    std::int32_t m_size = 0;
+    std::int32_t m_gone = 0;
+};
+
+struct OldDots
+{
+    std::vector<OldDot> m_dots;
+};
+
+struct NewDot
+{
+    float m_size = 1.0f;
+};
+
+struct NewDots
+{
+    std::vector<NewDot> m_dots;
+};
+
+} // namespace
+
+TEST_CASE("ArchiveSerializer: a property that changed type is reported once for all the elements")
+{
+    TypeRegistry oldRegistry;
+    TypeBuilder<OldDot>(oldRegistry, "Dot").Property<&OldDot::m_size>("Size").Property<&OldDot::m_gone>("Gone");
+    TypeBuilder<OldDots>(oldRegistry, "Dots").Property<&OldDots::m_dots>("Dots");
+    oldRegistry.Freeze();
+    TypeRegistry newRegistry;
+    TypeBuilder<NewDot>(newRegistry, "Dot").Property<&NewDot::m_size>("Size");
+    TypeBuilder<NewDots>(newRegistry, "Dots").Property<&NewDots::m_dots>("Dots");
+    newRegistry.Freeze();
+
+    const auto archive = ArchiveSerializer(oldRegistry).Write(OldDots{{OldDot{}, OldDot{}, OldDot{}}});
+    REQUIRE(archive.has_value());
+
+    const auto sink = std::make_shared<MemoryLogSink>();
+    const ScopedLogSink scopedSink(sink);
+
+    NewDots dots;
+    CHECK(ArchiveSerializer(newRegistry).Read(*archive, dots) == ArchiveReadResult::Success);
+    CHECK(dots.m_dots.size() == 3u);
+    // Nothing about "Gone", which does not exist anymore.
+    REQUIRE(sink->m_entries.size() == 1u);
+    CHECK(sink->m_entries[0].m_message.find("Dot.Size") != std::string::npos);
 }

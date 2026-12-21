@@ -37,7 +37,8 @@ public:
     TypeRegistry& operator=(const TypeRegistry&) = delete;
 
     // For the builders. Computes m_id from the name and returns the stored copy, writable until
-    // Freeze. Asserts if frozen or if the name, its hash or the C++ type are already registered.
+    // Freeze. Asserts, and does not register the type, if frozen, if the version is 0, if the name,
+    // its hash or the C++ type are already registered or if a required element type is missing.
     TypeInfo& Add(TypeInfo type);
 
     // Ends the registration.
@@ -55,8 +56,10 @@ public:
         return Find(std::type_index(typeid(T)));
     }
 
-    // Like Find, but registers std::vector types on demand, as "Array<ElementName>". Only during
-    // registration. nullptr if T, or the element of the array, is not registered.
+    // Like Find, but registers std::vector types on demand, as "Array<ElementName>". nullptr if T,
+    // or the element of the array, is not registered. Once frozen it never modifies the registry, so
+    // a std::vector type that was not added before is nullptr too. nullptr as well, after the assert
+    // of Add, if the array is rejected.
     template <class T>
     const TypeInfo* Resolve()
     {
@@ -65,6 +68,10 @@ public:
             if (const TypeInfo* const existing = Find<T>())
             {
                 return existing;
+            }
+            if (IsFrozen())
+            {
+                return nullptr;
             }
             const TypeInfo* const element = Resolve<typename T::value_type>();
             if (element == nullptr)
@@ -79,7 +86,8 @@ public:
             array.m_alignment = alignof(T);
             array.m_elementType = element;
             array.m_array = ArrayAccess::Of<T>();
-            return &Add(std::move(array));
+            Add(std::move(array));
+            return Find<T>(); // Null if rejected.
         }
         else
         {

@@ -109,7 +109,7 @@ bool ArchiveSchema::Validate(ArchiveSchemaType& type) const
             return false;
         }
         names.push_back(property.m_nameHash);
-        type.m_properties.push_back(ArchiveSchemaProperty{*propertyType, nullptr});
+        type.m_properties.push_back(ArchiveSchemaProperty{*propertyType, nullptr, nullptr});
     }
     std::sort(names.begin(), names.end());
     return std::adjacent_find(names.begin(), names.end()) == names.end();
@@ -227,9 +227,9 @@ void ArchiveSchema::Bind(const TypeRegistry& registry)
                 const ArchiveSchemaType& stored = m_types[property.m_typeIndex];
                 for (const PropertyInfo& candidate : type.m_live->m_properties)
                 {
-                    if (candidate.m_nameHash == name && stored.m_live == candidate.m_type)
+                    if (candidate.m_nameHash == name)
                     {
-                        property.m_live = &candidate;
+                        (stored.m_live == candidate.m_type ? property.m_live : property.m_retyped) = &candidate;
                         break;
                     }
                 }
@@ -238,7 +238,10 @@ void ArchiveSchema::Bind(const TypeRegistry& registry)
         // Without this, an array of structs with many empty members would cost quadratic time.
         std::erase_if(type.m_properties,
                       [this](const ArchiveSchemaProperty& property)
-                      { return property.m_live == nullptr && m_types[property.m_typeIndex].m_minSize == 0; });
+                      {
+                          return property.m_live == nullptr && property.m_retyped == nullptr
+                                 && m_types[property.m_typeIndex].m_minSize == 0;
+                      });
     }
 }
 
