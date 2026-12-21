@@ -1,0 +1,30 @@
+#pragma once
+
+#include <RealityCore/CVar/CVarLayer.h>
+#include <RealityCore/Config/ConfigLoadResult.h>
+
+#include <filesystem>
+
+namespace reality::core
+{
+
+class CVarRegistry;
+
+// Moves one CVar layer between the registry and the [CVars] section of an .ini file.
+// The caller chooses paths and layers: Project from Config/Engine.ini, User from its data folder.
+//
+// Stateless. Blocking file access: call it from the Game Thread at startup and shutdown, or from a
+// background task. Concurrent calls must not use the same file.
+class CVarIniFile
+{
+public:
+    // Replaces the layer with the contents of the file. Leaves it untouched unless Loaded.
+    static ConfigLoadResult Load(const std::filesystem::path& path, CVarLayer layer, CVarRegistry& registry);
+
+    // Makes the [CVars] section match the layer and preserves the rest of an existing file.
+    // Creates the parent directory. The file is replaced atomically: a crash leaves the old or the
+    // new contents. Returns false, without touching it, if an existing file cannot be read.
+    [[nodiscard]] static bool Save(const std::filesystem::path& path, CVarLayer layer, const CVarRegistry& registry);
+};
+
+} // namespace reality::core

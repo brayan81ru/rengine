@@ -26,13 +26,16 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. Soporte de NVRHI sobre MoltenVK sin confirmar (Ticket 2.5). |
 | 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
 | 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
+| 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Pendiente de confirmar por el autor. |
+| 15 | CVars | Un valor por capa: Default < Project < Scalability < User < CommandLine < Runtime. Lectura inmediata desde cualquier hilo; callbacks solo en el Game Thread. |
+| 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. |
 
 ## Fases
 
 | Fase | Contenido | Tickets | Depende de fases |
 |---|---|---|---|
 | 0 | Fundaciones de build | 5 | — |
-| 1 | Core mínimo | 8 | 0 |
+| 1 | Core mínimo | 9 | 0 |
 | 2 | Ventana, RHI y dispositivo | 7 | 0, 1 |
 | 3 | RenderCore | 7 | 1, 2 |
 | 4 | Cooker mínimo | 5 | 0, 1 |
@@ -102,6 +105,13 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityCore/Log, RealityCore/Platform`
 - Aceptación: tests de log y rutas en las tres plataformas.
 
+### Ticket 1.1b — Correcciones de contrato de log y archivos
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.1 | Spec: §1, §2 (R1.2, R2.9)
+- Alcance: escritura atómica y creación de directorios en `FileSystem`; ubicación de origen propia en `LogRecord` y `AssertInfo` en lugar de `std::source_location`; búsqueda de categorías de log por nombre.
+- Archivos principales: `RealityCore/Platform/FileSystem, RealityCore/Log, RealityCore/Assert`
+- Aceptación: un fallo al escribir conserva el archivo anterior; se emite un registro con archivo y línea arbitrarios; se cambia el nivel de una categoría por su nombre.
+
 ### Ticket 1.2 — Allocators propios
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §2 (R2.1)
@@ -132,14 +142,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 1.6 — Persistencia .ini y perfiles de escalabilidad
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
-- Depende de: 1.5 | Spec: §1 (R1.20, R1.22)
+- Depende de: 1.1b, 1.5 | Spec: §1 (R1.20, R1.22)
 - Alcance: carga y guardado .ini, orden de precedencia y cinco perfiles.
-- Archivos principales: `RealityCore/CVar, Config/*.ini`
+- Archivos principales: `RealityCore/Config, Config/*.ini`
 - Aceptación: round-trip sin pérdidas; cambiar de perfil actualiza las CVars.
 
 ### Ticket 1.7 — Reflexión C++20
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
-- Depende de: 1.2 | Spec: §2, §3 (R2.4, R3.6)
+- Depende de: 1.2, 1.3 | Spec: §2, §3 (R2.4, R3.6)
 - Alcance: registro explícito de tipos, propiedades y metadatos.
 - Archivos principales: `RealityCore/Reflection`
 - Aceptación: enumerar, leer y escribir propiedades de un tipo registrado.

@@ -1,0 +1,57 @@
+#pragma once
+
+#include <RealityCore/Reflection/TypeInfo.h>
+#include <RealityCore/Reflection/TypeRegistry.h>
+#include <RealityCore/Serialization/ArchiveReadResult.h>
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace reality::core
+{
+
+// Converts reflected objects to and from archives. See ArchiveHeader for the format.
+//
+// Versions: properties are matched by name. One missing in the file keeps the value the object had
+// before reading; one missing in the program, or whose type changed, is skipped. An object stored
+// with an older version of its type is then passed to TypeInfo::m_upgrade, the innermost first.
+//
+// Ownership: none. The registry must be frozen and outlive the serializer.
+// Threads: stateless; safe from any thread as long as nobody modifies the objects involved.
+class ArchiveSerializer
+{
+public:
+    explicit ArchiveSerializer(const TypeRegistry& registry) noexcept
+        : m_registry(&registry)
+    {
+    }
+
+    // The same object always produces the same bytes. Empty result if the type is not registered.
+    template <class T>
+    [[nodiscard]] std::optional<std::vector<std::byte>> Write(const T& object) const
+    {
+        const TypeInfo* const type = m_registry->Find<T>();
+        return type != nullptr ? std::optional(Write(*type, &object)) : std::nullopt;
+    }
+
+    // The data is untrusted: any input is either read or rejected, without undefined behavior nor
+    // allocations out of proportion to its size.
+    // After a failure the object is valid, but may have been partially overwritten.
+    template <class T>
+    [[nodiscard]] ArchiveReadResult Read(std::span<const std::byte> data, T& object) const
+    {
+        const TypeInfo* const type = m_registry->Find<T>();
+        return type != nullptr ? Read(data, *type, &object) : ArchiveReadResult::UnregisteredType;
+    }
+
+    // Type-erased versions. type must belong to the registry, and object must be of that type.
+    [[nodiscard]] std::vector<std::byte> Write(const TypeInfo& type, const void* object) const;
+    [[nodiscard]] ArchiveReadResult Read(std::span<const std::byte> data, const TypeInfo& type, void* object) const;
+
+private:
+    const TypeRegistry* m_registry;
+};
+
+} // namespace reality::core
