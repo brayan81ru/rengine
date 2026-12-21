@@ -21,6 +21,9 @@ reality_add_test(RealityCore
     ScopedLogSink.cpp
     ScopedTempDirectory.cpp
     StackAllocatorTest.cpp
+    TaskFunctionTest.cpp
+    ThreadPoolStressTest.cpp
+    ThreadPoolTest.cpp
     WorldOriginTest.cpp
     WorldTransformTest.cpp
 )

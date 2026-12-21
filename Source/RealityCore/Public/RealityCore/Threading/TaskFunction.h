@@ -28,7 +28,7 @@ public:
     template <class F>
         requires(!std::same_as<std::remove_cvref_t<F>, TaskFunction> && std::invocable<std::decay_t<F>&>)
     TaskFunction(F&& function) // Implicit on purpose, so that a lambda can be passed directly.
-        : m_operations(&kOperations<std::decay_t<F>>)
+        : m_operations(GetOperations<std::decay_t<F>>())
     {
         using Callable = std::decay_t<F>;
         static_assert(sizeof(Callable) <= kCapacity, "The captures do not fit in a TaskFunction");
@@ -91,8 +91,13 @@ private:
         std::destroy_at(std::launder(static_cast<Callable*>(callable)));
     }
 
+    // A function local: MSVC reports C4268 for the equivalent static member template.
     template <class Callable>
-    static constexpr Operations kOperations{&Invoke<Callable>, &Relocate<Callable>, &Destroy<Callable>};
+    static const Operations* GetOperations() noexcept
+    {
+        static constexpr Operations operations{&Invoke<Callable>, &Relocate<Callable>, &Destroy<Callable>};
+        return &operations;
+    }
 
     void MoveFrom(TaskFunction& other) noexcept
     {

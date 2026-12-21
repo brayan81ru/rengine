@@ -21,6 +21,7 @@ public:
     friend constexpr bool operator==(const TaskHandle&, const TaskHandle&) noexcept = default;
 
 private:
+    friend class TaskGraph;
     friend class ThreadPool;
 
     constexpr TaskHandle(std::uint32_t index, std::uint32_t generation) noexcept

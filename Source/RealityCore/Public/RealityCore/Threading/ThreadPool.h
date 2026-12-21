@@ -45,7 +45,7 @@ public:
     // dependencies that are still pending).
     //
     // At least one worker is always left for Normal tasks if there are two or more, however many
-    // Background tasks are queued.
+    // Background tasks are queued. The exception is that worker waiting for a Background task.
     TaskHandle Submit(TaskFunction function, TaskPriority priority = TaskPriority::Normal,
                       std::span<const TaskHandle> dependencies = {});
 
@@ -56,6 +56,8 @@ public:
     // - Never call it holding a lock, nor from a thread with a deadline, such as the audio thread.
     // - Inside a task, wait only for tasks submitted by that same task; otherwise the awaited task
     //   may be suspended below on this very stack, which deadlocks. Use dependencies instead.
+    // - For the same reason, what a task waits for must not depend on a task that may wait for it,
+    //   directly or through its own children.
     void Wait(TaskHandle task);
 
 private:

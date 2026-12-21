@@ -1,0 +1,37 @@
+#pragma once
+
+#include <RealityCore/Threading/TaskFunction.h>
+#include <RealityCore/Threading/TaskPriority.h>
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace reality::core
+{
+
+class TaskQueue;
+struct TaskEdge;
+
+inline constexpr std::size_t kTaskPriorityCount = 2;
+
+// Record of one task. It is reused by later tasks and lives as long as its TaskGraph, so that a
+// stale pointer or handle can always read the generation.
+struct TaskSlot
+{
+    TaskFunction m_function;
+    std::atomic<std::uint32_t> m_generation{1}; // Changes when the task completes. Never zero.
+    std::uint32_t m_index = 0;
+    TaskPriority m_priority = TaskPriority::Normal;
+
+    // Guarded by the graph.
+    std::uint32_t m_pendingDependencies = 0;
+    TaskEdge* m_dependents = nullptr;
+
+    // Links of the one list that holds the slot: free, ready or queued.
+    TaskSlot* m_previous = nullptr;
+    TaskSlot* m_next = nullptr;
+    std::atomic<TaskQueue*> m_queue{nullptr}; // Set while queued.
+};
+
+} // namespace reality::core

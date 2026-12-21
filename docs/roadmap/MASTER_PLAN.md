@@ -127,7 +127,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: a 1000 km del origen el error relativo a cámara es menor de 1 mm.
 
 ### Ticket 1.4 — Thread pool con work stealing
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.2 | Spec: §2, §3 (R2.3, R3.4)
 - Alcance: colas por worker, tareas, dependencias y espera cooperativa.
 - Archivos principales: `RealityCore/Threading`
