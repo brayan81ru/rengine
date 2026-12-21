@@ -9,14 +9,4 @@ target_include_directories(RealityEngine
 target_compile_features(RealityEngine PUBLIC cxx_std_20)
 reality_target_defaults(RealityEngine)
 
-target_link_libraries(RealityEngine
-    PUBLIC
-        RealityCore
-        RealityRHI
-        RealityRenderCore
-        RealityRenderer
-        RealityPhysics
-        RealityAudio
-        RealityAI
-        RealityScripting
-)
+reality_link_layers(RealityEngine)

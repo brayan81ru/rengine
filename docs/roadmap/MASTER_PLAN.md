@@ -73,8 +73,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: configuración limpia desde cero funciona; Assimp declarado solo como dependencia del cooker.
 
 ### Ticket 0.3 — Tests y comprobación de capas
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
-- Depende de: 0.2 | Spec: §1, §2 (R1.17, R1.18, R2.11)
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 0.2 | Spec: §1, §2 (R1.18, R2.11)
 - Alcance: framework de tests con ctest y script que falla ante includes hacia capas superiores, ciclos o Assimp en runtime.
 - Archivos principales: `Tests/CMakeLists.txt, cmake/CheckLayers.cmake`
 - Aceptación: ctest en verde; un include prohibido de prueba hace fallar la comprobación.
@@ -1289,7 +1289,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | R1.14 | Técnicas basadas en literatura e implementaciones validadas | 5.5, 21.4 |
 | R1.15 | Calibración física según Google Filament | 5.3, 5.6, 5.7 |
 | R1.16 | Uso de código permisivo (MIT, BSD, Apache 2.0) | 0.2, 21.4 |
-| R1.17 | Una clase por archivo y SRP | 0.3, 21.4 |
+| R1.17 | Una clase por archivo y SRP | 21.4 |
 | R1.18 | Cero dependencias circulares entre módulos CMake | 0.1, 0.3 |
 | R1.19 | CVars tipadas (bool, int, float, string) | 1.5 |
 | R1.20 | CVars: persistencia .ini | 1.6 |

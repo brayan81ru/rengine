@@ -1,0 +1,155 @@
+# Cases for RunCase.cmake. Each one declares a tiny tree and the messages expected.
+# Add the name to REALITY_LAYER_CASES so that ctest runs it.
+set(case_found TRUE)
+
+# --- Accepted ----------------------------------------------------------------
+if(CASE STREQUAL "allowed_dependencies")
+    source(Source/RealityRHI/Public/RealityRHI/Device.h "#include <RealityCore/Core.h>")
+    source(Source/RealityRHI/Private/Device.cpp [[
+#include "RealityRHI/Device.h"
+#include "../Public/RealityRHI/Device.h"
+#include <vector>]])
+    source(Source/RealityEngine/Private/World.cpp "#include <entt/entt.hpp>")
+    source(Tools/AssetCooker/Private/Import.cpp [[
+#include <assimp/Importer.hpp>
+#include <dxc/dxcapi.h>
+#include <mikktspace.h>]])
+    links(RealityRHI RealityCore nvrhi)
+    links(AssetCooker RealityCore assimp::assimp)
+
+elseif(CASE STREQUAL "commented_includes")
+    source(Source/RealityCore/Private/Core.cpp [=[
+// #include <RealityRHI/Device.h>
+/* #include <assimp/scene.h> */
+/*
+#include <entt/entt.hpp>
+*/
+// continued comment \
+#include <RealityEngine/World.h>
+const char* kText = R"x(
+#include <RealityRenderer/Pass.h>
+)x";
+const char* kUrl = "#include <assimp/scene.h>";]=])
+
+elseif(CASE STREQUAL "third_party_ignored")
+    source(third_party/lib/bad.h "#include <RealityEngine/World.h>")
+    source(Source/RealityCore/Private/Core.cpp "#include <nvrhi/nvrhi.h>")
+
+# --- Upward and forbidden includes -------------------------------------------
+elseif(CASE STREQUAL "upward_include_angle")
+    source(Source/RealityCore/Private/Core.cpp "#include <RealityRHI/Device.h>")
+    set(expected "RealityCore must not include RealityRHI")
+
+elseif(CASE STREQUAL "upward_include_quote")
+    source(Source/RealityRenderCore/Private/Graph.cpp "#include \"RealityRenderer/Pass.h\"")
+    set(expected "RealityRenderCore must not include RealityRenderer")
+
+elseif(CASE STREQUAL "sibling_include")
+    source(Source/RealityPhysics/Private/World.cpp "#include <RealityAudio/Mixer.h>")
+    set(expected "RealityPhysics must not include RealityAudio")
+
+elseif(CASE STREQUAL "relative_include")
+    source(Source/RealityRHI/Private/Secret.h "#pragma once")
+    source(Source/RealityCore/Private/Core.cpp "#include \"../../RealityRHI/Private/Secret.h\"")
+    set(expected "RealityCore must not include RealityRHI")
+
+elseif(CASE STREQUAL "relative_include_backslash")
+    source(Source/RealityCore/Private/Core.cpp [[#include "..\..\RealityRHI\Private\Missing.h"]])
+    set(expected "RealityCore must not include RealityRHI")
+
+elseif(CASE STREQUAL "unprefixed_private_header")
+    source(Tools/AssetCooker/Private/MeshImporter.h "#pragma once")
+    source(Source/RealityEngine/Private/World.cpp "#include \"MeshImporter.h\"")
+    set(expected "RealityEngine must not include AssetCooker")
+
+elseif(CASE STREQUAL "disguised_include")
+    # BOM, spacing, a comment before the directive and code full of list metacharacters.
+    string(ASCII 239 187 191 bom)
+    source(Source/RealityCore/Private/Bom.cpp "${bom}#include <RealityAI/Agent.h>")
+    source(Source/RealityCore/Private/Spaced.cpp [=[
+int a[2] = {1'000, 2}; const char* s = "/*"; char q = '"';
+/* why */  #  include   <RealityAudio/Mixer.h> // trailing]=])
+    set(expected
+        "RealityCore must not include RealityAI"
+        "RealityCore must not include RealityAudio")
+
+elseif(CASE STREQUAL "tests_follow_module_rules")
+    source(Tests/RealityCore/CoreTest.cpp "#include <RealityEngine/World.h>")
+    set(expected "RealityCore must not include RealityEngine")
+
+elseif(CASE STREQUAL "unknown_module")
+    source(Source/RealityEditor/Private/Editor.cpp "int x;")
+    set(expected "not inside a module declared")
+
+# --- Restricted libraries ----------------------------------------------------
+elseif(CASE STREQUAL "runtime_includes_assimp")
+    source(Source/RealityEngine/Private/World.cpp "#include <assimp/scene.h>")
+    set(expected "RealityEngine must not include assimp")
+
+elseif(CASE STREQUAL "runtime_includes_dxc")
+    source(Source/RealityRenderCore/Private/Shader.cpp "#include <dxc/dxcapi.h>")
+    set(expected "RealityRenderCore must not include dxc")
+
+elseif(CASE STREQUAL "runtime_includes_mikktspace")
+    source(Source/RealityRenderer/Private/Mesh.cpp "#include \"mikktspace.h\"")
+    set(expected "RealityRenderer must not include mikktspace")
+
+elseif(CASE STREQUAL "runtime_includes_cooker")
+    source(Source/RealityEngine/Private/World.cpp "#include <AssetCooker/Cooker.h>")
+    set(expected "RealityEngine must not include AssetCooker")
+
+elseif(CASE STREQUAL "renderer_includes_entt")
+    source(Source/RealityRenderer/Private/Pass.cpp "#include <entt/entt.hpp>")
+    set(expected "RealityRenderer must not include entt")
+
+elseif(CASE STREQUAL "pragma_comment_lib")
+    source(Source/RealityCore/Private/Core.cpp "#pragma comment(lib, \"assimp-vc143-mt.lib\")")
+    set(expected "RealityCore must not link assimp")
+
+# --- Links -------------------------------------------------------------------
+elseif(CASE STREQUAL "upward_link")
+    links(RealityCore RealityRHI)
+    set(expected "RealityCore must not link RealityRHI")
+
+elseif(CASE STREQUAL "genex_link")
+    links(RealityPhysics "$<LINK_ONLY:RealityEngine>")
+    set(expected "RealityPhysics must not link RealityEngine")
+
+elseif(CASE STREQUAL "runtime_links_assimp")
+    links(RealityEngine "$<$<CONFIG:Debug>:assimp::assimp>")
+    set(expected "RealityEngine must not link assimp")
+
+elseif(CASE STREQUAL "runtime_links_dxc")
+    links(RealityRenderCore Microsoft::DirectXShaderCompiler)
+    set(expected "RealityRenderCore must not link dxc")
+
+elseif(CASE STREQUAL "runtime_links_mikktspace")
+    links(RealityRenderer mikktspace::mikktspace)
+    set(expected "RealityRenderer must not link mikktspace")
+
+elseif(CASE STREQUAL "runtime_links_cooker")
+    links(RealityEngine AssetCooker)
+    set(expected "RealityEngine must not link AssetCooker")
+
+elseif(CASE STREQUAL "renderer_links_entt")
+    links(RealityRenderer EnTT::EnTT)
+    set(expected "RealityRenderer must not link entt")
+
+# --- Cycles ------------------------------------------------------------------
+elseif(CASE STREQUAL "include_cycle")
+    source(Source/RealityCore/Private/Core.cpp "#include <RealityRenderCore/Graph.h>")
+    source(Source/RealityRHI/Private/Device.cpp "#include <RealityCore/Core.h>")
+    source(Source/RealityRenderCore/Private/Graph.cpp "#include <RealityRHI/Device.h>")
+    set(expected "cycle in the includes and links: RealityCore -> RealityRenderCore -> ")
+
+elseif(CASE STREQUAL "table_cycle")
+    source(layers.cmake [[
+set(REALITY_MODULES RealityCore RealityRHI)
+set(REALITY_DEPS_RealityCore RealityRHI)
+set(REALITY_DEPS_RealityRHI RealityCore)]])
+    list(APPEND extra_args "-DREALITY_LAYERS_FILE=${root}/layers.cmake")
+    set(expected "cycle in the dependency table")
+
+else()
+    set(case_found FALSE)
+endif()

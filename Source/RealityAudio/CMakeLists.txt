@@ -9,7 +9,4 @@ target_include_directories(RealityAudio
 target_compile_features(RealityAudio PUBLIC cxx_std_20)
 reality_target_defaults(RealityAudio)
 
-target_link_libraries(RealityAudio
-    PUBLIC
-        RealityCore
-)
+reality_link_layers(RealityAudio)

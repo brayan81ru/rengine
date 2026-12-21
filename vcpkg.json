@@ -12,6 +12,12 @@
       "dependencies": [
         "assimp"
       ]
+    },
+    "tests": {
+      "description": "Unit test framework. Development builds only.",
+      "dependencies": [
+        "doctest"
+      ]
     }
   }
 }

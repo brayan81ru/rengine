@@ -9,8 +9,4 @@ target_include_directories(RealityRenderCore
 target_compile_features(RealityRenderCore PUBLIC cxx_std_20)
 reality_target_defaults(RealityRenderCore)
 
-target_link_libraries(RealityRenderCore
-    PUBLIC
-        RealityCore
-        RealityRHI
-)
+reality_link_layers(RealityRenderCore)

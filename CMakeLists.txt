@@ -2,10 +2,14 @@ cmake_minimum_required(VERSION 3.28)
 
 option(REALITY_BUILD_COOKER "Build the offline AssetCooker tool" ON)
 option(REALITY_SHIPPING "Shipping build: development-only features are disabled" OFF)
+option(REALITY_BUILD_TESTS "Build the unit tests (ignored in Shipping)" ON)
 
 # Must precede project(): the vcpkg toolchain installs the manifest features there.
 if(REALITY_BUILD_COOKER)
     list(APPEND VCPKG_MANIFEST_FEATURES "cooker")
+endif()
+if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
+    list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
 
 project(RealityEngine VERSION 0.1.0 LANGUAGES CXX)
@@ -14,11 +18,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(cmake/RealityLayers.cmake)
+include(cmake/RealityLinkGraph.cmake)
 include(cmake/RealityTargetDefaults.cmake)
 
 add_subdirectory(third_party)
 
-# Ordered from the lowest layer to the highest. Allowed dependencies: see CLAUDE.md.
+# Ordered from the lowest layer to the highest. Allowed dependencies: cmake/RealityLayers.cmake.
 add_subdirectory(Source/RealityCore)
 add_subdirectory(Source/RealityRHI)
 add_subdirectory(Source/RealityRenderCore)
@@ -32,3 +38,9 @@ add_subdirectory(Source/RealityEngine)
 if(REALITY_BUILD_COOKER)
     add_subdirectory(Tools/AssetCooker)
 endif()
+
+enable_testing()
+add_subdirectory(Tests)
+
+# Deferred to the end of the configuration, once every target has its final links.
+cmake_language(DEFER CALL reality_write_link_graph "${PROJECT_BINARY_DIR}/RealityLinkGraph.cmake")

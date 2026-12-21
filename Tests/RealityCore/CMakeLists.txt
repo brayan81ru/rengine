@@ -1,0 +1,1 @@
+reality_add_test(RealityCore BuildConfigTest.cpp)

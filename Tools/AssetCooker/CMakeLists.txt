@@ -8,8 +8,5 @@ add_executable(AssetCooker
 target_include_directories(AssetCooker PRIVATE Private)
 target_compile_features(AssetCooker PRIVATE cxx_std_20)
 reality_target_defaults(AssetCooker)
-target_link_libraries(AssetCooker
-    PRIVATE
-        RealityCore
-        assimp::assimp
-)
+reality_link_layers(AssetCooker)
+target_link_libraries(AssetCooker PRIVATE assimp::assimp)
