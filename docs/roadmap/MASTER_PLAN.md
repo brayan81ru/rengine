@@ -80,7 +80,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: ctest en verde; un include prohibido de prueba hace fallar la comprobación.
 
 ### Ticket 0.4 — CI multiplataforma
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 0.3 | Spec: §1 (R1.5, R1.6)
 - Alcance: GitHub Actions para Windows, Linux y macOS ARM64 con caché de vcpkg y tests sin GPU (requiere remoto en GitHub, a crear por el autor).
 - Archivos principales: `.github/workflows/ci.yml`
