@@ -96,7 +96,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 1 — Core mínimo
 
 ### Ticket 1.1 — Log, asserts y abstracción de plataforma
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 0.3 | Spec: §1, §2 (R1.2, R2.9)
 - Alcance: logger por categorías, asserts, rutas y archivos por plataforma.
 - Archivos principales: `RealityCore/Log, RealityCore/Platform`

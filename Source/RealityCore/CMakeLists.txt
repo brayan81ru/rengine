@@ -1,5 +1,29 @@
+# The only place that selects OS specific sources.
+if(WIN32)
+    set(platform_dir Windows)
+elseif(APPLE)
+    set(platform_dir Mac)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(platform_dir Linux)
+else()
+    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
+endif()
+
+find_package(Threads REQUIRED)
+
 add_library(RealityCore STATIC
-    Private/RealityCoreModule.cpp
+    Private/Assert/Assert.cpp
+    Private/Log/ConsoleLogSink.cpp
+    Private/Log/CoreLogCategories.cpp
+    Private/Log/FileLogSink.cpp
+    Private/Log/LogFormatter.cpp
+    Private/Log/Logger.cpp
+    Private/Platform/FileSystem.cpp
+    Private/Platform/Paths.cpp
+    Private/Platform/Utf8.cpp
+    Private/Platform/${platform_dir}/PlatformConsole.cpp
+    Private/Platform/${platform_dir}/PlatformDebug.cpp
+    Private/Platform/${platform_dir}/PlatformPaths.cpp
 )
 
 target_include_directories(RealityCore
@@ -8,4 +32,8 @@ target_include_directories(RealityCore
 )
 target_compile_features(RealityCore PUBLIC cxx_std_20)
 target_compile_definitions(RealityCore PUBLIC REALITY_SHIPPING=$<BOOL:${REALITY_SHIPPING}>)
+target_link_libraries(RealityCore PUBLIC Threads::Threads)
+if(WIN32)
+    target_link_libraries(RealityCore PRIVATE shell32 ole32)
+endif()
 reality_target_defaults(RealityCore)
