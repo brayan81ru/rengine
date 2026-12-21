@@ -44,10 +44,23 @@ ScalabilityController::ScalabilityController(CVarRegistry& registry, const IniDo
     ApplyCurrent();
 }
 
-void ScalabilityController::SetProfile(ScalabilityProfile profile)
+CVarSetResult ScalabilityController::SetProfile(ScalabilityProfile profile)
 {
-    m_profileCVar.Set(std::string(GetName(profile)), CVarLayer::User);
+    const std::string_view name = GetName(profile);
+    if (name.empty())
+    {
+        return CVarSetResult::InvalidValue;
+    }
+    const CVarSetResult result = m_profileCVar.Set(std::string(name), CVarLayer::User);
+    // NotFound: the CVar was refused, so the name belongs to someone else.
+    if (result != CVarSetResult::Applied && result != CVarSetResult::Shadowed)
+    {
+        return result;
+    }
+    m_registry.Clear(kProfileCVarName, CVarLayer::Runtime);
     ApplyCurrent();
+    return m_registry.GetActiveLayer(kProfileCVarName) > CVarLayer::User ? CVarSetResult::Shadowed
+                                                                         : CVarSetResult::Applied;
 }
 
 std::string_view ScalabilityController::GetName(ScalabilityProfile profile) noexcept

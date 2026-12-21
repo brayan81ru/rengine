@@ -446,6 +446,16 @@ void CVarRegistry::Unregister(ICVar& cvar) noexcept
         m_impl->m_subscriptions.erase(subscriber.m_id);
     }
     std::erase(m_impl->m_dirty, &found->second);
+    // The values between Default and Runtime wait for the name again. Allocation failure here is
+    // fatal, as this function cannot report it.
+    for (std::size_t i = static_cast<std::size_t>(CVarLayer::Project); i < static_cast<std::size_t>(CVarLayer::Runtime);
+         ++i)
+    {
+        if (const std::optional<CVarValue>& value = found->second.GetLayer(static_cast<CVarLayer>(i)))
+        {
+            m_impl->m_pending[i].insert_or_assign(std::string(found->first), CVarText::Format(*value));
+        }
+    }
     m_impl->m_entries.erase(found);
 }
 

@@ -90,7 +90,9 @@ private:
     // and is not registered. Valid: dot-separated parts of ASCII letters, digits and '_'.
     void Register(ICVar& cvar);
 
-    // Also drops its values and pending notifications. Ignored if it is not registered.
+    // Its Project, Scalability, User and CommandLine values go back to waiting for the name, as if
+    // it had not been registered yet; the Runtime value and pending notifications are dropped.
+    // Ignored if it is not registered.
     void Unregister(ICVar& cvar) noexcept;
 
     void Unsubscribe(std::uint64_t id) noexcept;

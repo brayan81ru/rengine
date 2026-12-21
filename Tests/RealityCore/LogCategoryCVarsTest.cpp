@@ -2,8 +2,8 @@
 #include "ScopedLogSink.h"
 
 #include <RealityCore/CVar/CVarRegistry.h>
+#include <RealityCore/Config/LogCategoryCVars.h>
 #include <RealityCore/Log/CoreLogCategories.h>
-#include <RealityCore/Log/LogCategoryCVars.h>
 
 #include <doctest/doctest.h>
 

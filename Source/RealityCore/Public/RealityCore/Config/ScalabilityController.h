@@ -2,6 +2,7 @@
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/CVar/CVarAssignment.h>
+#include <RealityCore/CVar/CVarSetResult.h>
 #include <RealityCore/CVar/CVarSubscription.h>
 #include <RealityCore/Config/ScalabilityProfile.h>
 
@@ -26,7 +27,8 @@ class IniDocument;
 // the previous profile. A missing section is logged and behaves as empty.
 //
 // Ownership: copies the profiles, so the document may be discarded. The application owns it.
-// Lifetime: one per registry, which must outlive it. The destructor leaves the layer as it is.
+// Lifetime: one per registry, which must outlive it. The destructor leaves the layer as it is, and
+// the chosen profile stays in the registry to be saved.
 // Threads: belongs to the thread that calls CVarRegistry::DispatchChanges.
 class ScalabilityController
 {
@@ -42,8 +44,10 @@ public:
     // Profile applied last. If the CVar holds an unknown name, it is logged and this one stays.
     ScalabilityProfile GetProfile() const noexcept { return m_profile; }
 
-    // Sets the CVar in the User layer, to be saved, and applies the effective profile at once.
-    void SetProfile(ScalabilityProfile profile);
+    // Sets the CVar in the User layer, to be saved, then clears its Runtime layer and applies the
+    // effective profile at once. Shadowed if the command line, which is never cleared, decides it.
+    // InvalidValue, changing nothing, if profile is not one of the enumerators.
+    CVarSetResult SetProfile(ScalabilityProfile profile);
 
     // "Low", "Medium", "High", "Epic" and "Cinematic".
     static std::string_view GetName(ScalabilityProfile profile) noexcept;

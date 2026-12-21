@@ -1,5 +1,6 @@
 #include <RealityCore/Config/CVarIniFile.h>
 
+#include "CVar/CVarEntry.h"
 #include "Config/IniLine.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -60,6 +61,15 @@ bool IsSameValue(const CVarRegistry& registry, const CVarAssignment& assignment,
     return value && CVarText::Format(*value) == assignment.m_value;
 }
 
+// Whether Load would give this entry to a registered CVar. Only such an entry, when its layer no
+// longer has a value, was cleared by the program; anything else in the file belongs to the user.
+bool IsApplicable(const CVarRegistry& registry, CVarLayer layer, const IniDocument::Entry& entry)
+{
+    const ICVar* cvar = registry.Find(entry.first);
+    return cvar != nullptr && CVarEntry::IsLayerAllowed(cvar->GetFlags(), layer) &&
+           CVarText::Parse(cvar->GetType(), entry.second).has_value();
+}
+
 } // namespace
 
 ConfigLoadResult CVarIniFile::Load(const std::filesystem::path& path, CVarLayer layer, CVarRegistry& registry)
@@ -106,7 +116,8 @@ bool CVarIniFile::Save(const std::filesystem::path& path, CVarLayer layer, const
     const std::vector<CVarAssignment> assignments = registry.GetLayer(layer); // Sorted by name.
     for (const IniDocument::Entry& entry : document.GetEntries(kSection))
     {
-        if (!std::ranges::binary_search(assignments, entry.first, {}, &CVarAssignment::m_name))
+        if (!std::ranges::binary_search(assignments, entry.first, {}, &CVarAssignment::m_name) &&
+            IsApplicable(registry, layer, entry))
         {
             document.Remove(kSection, entry.first);
         }

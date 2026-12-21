@@ -183,7 +183,7 @@ TEST_CASE("CVar: duplicated and malformed names assert and are not registered")
     CHECK(registry.Find("t.Name") == &original);
 }
 
-TEST_CASE("CVar: destroying a CVar drops it and its values")
+TEST_CASE("CVar: destroying a CVar drops it and its Runtime value")
 {
     CVarRegistry registry;
     {
@@ -194,6 +194,33 @@ TEST_CASE("CVar: destroying a CVar drops it and its values")
     CHECK(registry.GetLayer(CVarLayer::Runtime).empty());
     CVar<std::int32_t> again("t.Temporary", 1, "", CVarFlags::None, registry);
     CHECK(again.Get() == 1);
+}
+
+TEST_CASE("CVar: the values of a destroyed CVar wait for the name, except the Runtime one")
+{
+    CVarRegistry registry;
+    {
+        CVar<float> cvar("t.Kept", 0.0f, "", CVarFlags::None, registry);
+        cvar.Set(1.0f, CVarLayer::Project);
+        cvar.Set(2.0f, CVarLayer::Scalability);
+        cvar.Set(0.1f, CVarLayer::User);
+        cvar.Set(-0.0f, CVarLayer::CommandLine);
+        cvar.Set(5.0f, CVarLayer::Runtime);
+    }
+    CHECK(registry.GetLayer(CVarLayer::Runtime).empty());
+    CHECK(registry.GetLayer(CVarLayer::Default).empty());
+    REQUIRE(registry.GetLayer(CVarLayer::User).size() == 1u);
+    CHECK(registry.GetLayer(CVarLayer::User)[0].m_name == "t.Kept");
+
+    CVar<float> again("t.Kept", 0.0f, "", CVarFlags::None, registry);
+    CHECK(registry.GetActiveLayer("t.Kept") == CVarLayer::CommandLine);
+    CHECK(CVarText::Format(again.GetValue()) == "-0");
+    registry.Clear("t.Kept", CVarLayer::CommandLine);
+    CHECK(again.Get() == 0.1f);
+    registry.Clear("t.Kept", CVarLayer::User);
+    CHECK(again.Get() == 2.0f);
+    registry.Clear("t.Kept", CVarLayer::Scalability);
+    CHECK(again.Get() == 1.0f);
 }
 
 TEST_CASE("CVar: reading, writing and dispatching numbers does not allocate")

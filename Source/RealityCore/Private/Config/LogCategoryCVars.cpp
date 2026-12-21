@@ -1,4 +1,4 @@
-#include <RealityCore/Log/LogCategoryCVars.h>
+#include <RealityCore/Config/LogCategoryCVars.h>
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/CVar/CVarSubscription.h>

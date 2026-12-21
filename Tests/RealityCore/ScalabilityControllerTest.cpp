@@ -5,8 +5,8 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Config/CVarIniFile.h>
 #include <RealityCore/Config/IniDocument.h>
+#include <RealityCore/Config/LogCategoryCVars.h>
 #include <RealityCore/Config/ScalabilityController.h>
-#include <RealityCore/Log/LogCategoryCVars.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace reality::core;
 
@@ -136,6 +137,49 @@ TEST_CASE("Scalability: the chosen profile is saved and restored")
     const ScalabilityController controller(registry, IniDocument::Parse(kProfiles));
     CHECK(controller.GetProfile() == ScalabilityProfile::Medium);
     CHECK(size.Get() == 1024);
+}
+
+TEST_CASE("Scalability: destroying the controller before saving keeps the chosen profile")
+{
+    const ScopedTempDirectory directory;
+    const auto path = directory.GetPath() / "User.ini";
+    REQUIRE(FileSystem::WriteText(path, "[CVars]\nsys.Scalability.Profile = Low\n"));
+    CVarRegistry registry;
+    REQUIRE(CVarIniFile::Load(path, CVarLayer::User, registry) == ConfigLoadResult::Loaded);
+    {
+        ScalabilityController controller(registry, IniDocument::Parse(kProfiles));
+        CHECK(controller.SetProfile(ScalabilityProfile::Medium) == CVarSetResult::Applied);
+    }
+    REQUIRE(CVarIniFile::Save(path, CVarLayer::User, registry));
+    CHECK(FileSystem::ReadText(path) == "[CVars]\nsys.Scalability.Profile = Medium\n");
+}
+
+TEST_CASE("Scalability: SetProfile replaces a Runtime choice but not the command line")
+{
+    CVarRegistry registry;
+    CVar<std::int32_t> size("t.Size", 1, "", CVarFlags::None, registry);
+    ScalabilityController controller(registry, IniDocument::Parse(kProfiles));
+
+    registry.SetFromText("sys.Scalability.Profile", "Cinematic", CVarLayer::Runtime);
+    registry.DispatchChanges();
+    REQUIRE(size.Get() == 8192);
+    CHECK(controller.SetProfile(ScalabilityProfile::Low) == CVarSetResult::Applied);
+    CHECK(controller.GetProfile() == ScalabilityProfile::Low);
+    CHECK(size.Get() == 512);
+    CHECK(registry.GetActiveLayer("sys.Scalability.Profile") == CVarLayer::User);
+
+    registry.SetFromText("sys.Scalability.Profile", "Epic", CVarLayer::CommandLine);
+    registry.SetFromText("sys.Scalability.Profile", "Cinematic", CVarLayer::Runtime);
+    CHECK(controller.SetProfile(ScalabilityProfile::Medium) == CVarSetResult::Shadowed);
+    CHECK(controller.GetProfile() == ScalabilityProfile::Epic);
+    CHECK(size.Get() == 4096);
+    CHECK(registry.GetActiveLayer("sys.Scalability.Profile") == CVarLayer::CommandLine);
+    const std::vector<CVarAssignment> user = registry.GetLayer(CVarLayer::User);
+    REQUIRE(user.size() == 1u);
+    CHECK(user[0].m_value == "Medium");
+
+    CHECK(controller.SetProfile(static_cast<ScalabilityProfile>(200)) == CVarSetResult::InvalidValue);
+    CHECK(registry.GetLayer(CVarLayer::User)[0].m_value == "Medium");
 }
 
 TEST_CASE("Scalability: the shipped .ini files are well formed and only name existing CVars")

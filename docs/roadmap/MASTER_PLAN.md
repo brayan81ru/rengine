@@ -162,7 +162,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: round-trip y carga de una versión anterior.
 
 ### Ticket 1.9 — Correcciones de contrato de CVars y configuración
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.6 | Spec: §1 (R1.19, R1.20, R1.22)
 - Alcance:
   - `CVarIniFile::Save` solo borra entradas que `Load` habría aplicado: conserva las de CVars no registradas, nombres mal formados, valores inválidos y capas prohibidas por los flags.

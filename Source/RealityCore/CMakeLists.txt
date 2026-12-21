@@ -17,6 +17,7 @@ add_library(RealityCore STATIC
     Private/Config/CVarIniFile.cpp
     Private/Config/IniDocument.cpp
     Private/Config/IniLine.cpp
+    Private/Config/LogCategoryCVars.cpp
     Private/Config/ScalabilityController.cpp
     Private/CVar/CVar.cpp
     Private/CVar/CVarEntry.cpp
@@ -27,7 +28,6 @@ add_library(RealityCore STATIC
     Private/Log/CoreLogCategories.cpp
     Private/Log/LogCategoryRegistry.cpp
     Private/Log/FileLogSink.cpp
-    Private/Log/LogCategoryCVars.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
     Private/Math/Aabb.cpp

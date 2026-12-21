@@ -87,6 +87,55 @@ TEST_CASE("CVarIniFile: saving makes the section match the layer and preserves t
     CHECK(FileSystem::ReadText(path) == "; mine\n[CVars]\nt.A = 10\nt.C = 30\n\n[Other]\nt.B = 3\n");
 }
 
+TEST_CASE("CVarIniFile: saving keeps, byte for byte, the entries that Load does not apply")
+{
+    const auto sink = std::make_shared<MemoryLogSink>();
+    const ScopedLogSink scoped(sink);
+    const ScopedTempDirectory directory;
+    const auto path = directory.GetPath() / "User.ini";
+    const std::string kept = "[CVars]\r\nt.Int   =  abc\r\nbad name = \"1\"\r\nt..Dots=2\r\nt.Unknown = 3 \r\n";
+    REQUIRE(FileSystem::WriteText(path, kept + "t.Valid = 4\r\n"));
+
+    CVarRegistry registry;
+    CVar<std::int32_t> number("t.Int", 0, "", CVarFlags::None, registry);
+    CVar<std::int32_t> valid("t.Valid", 0, "", CVarFlags::None, registry);
+    CVar<std::int32_t> added("t.Added", 0, "", CVarFlags::None, registry);
+    SUBCASE("after loading them")
+    {
+        REQUIRE(CVarIniFile::Load(path, CVarLayer::User, registry) == ConfigLoadResult::Loaded);
+        CHECK(valid.Get() == 4);
+    }
+    SUBCASE("without loading them")
+    {
+    }
+
+    // The valid value is cleared, and so removed. Adding another one forces a rewrite.
+    registry.Clear("t.Valid", CVarLayer::User);
+    added.Set(5, CVarLayer::User);
+    REQUIRE(CVarIniFile::Save(path, CVarLayer::User, registry));
+    CHECK(FileSystem::ReadText(path) == kept + "t.Added = 5\r\n");
+}
+
+// DevelopmentOnly forbids layers only in Shipping, where there are no unit tests; StartupOnly
+// forbids the Runtime layer in every build and goes through the same rule.
+TEST_CASE("CVarIniFile: saving keeps the entries of a layer that the flags forbid")
+{
+    const auto sink = std::make_shared<MemoryLogSink>();
+    const ScopedLogSink scoped(sink);
+    const ScopedTempDirectory directory;
+    const auto path = directory.GetPath() / "Runtime.ini";
+    const std::string text = "[CVars]\nt.Startup  = 2\n";
+    REQUIRE(FileSystem::WriteText(path, text));
+
+    CVarRegistry registry;
+    CVar<std::int32_t> startup("t.Startup", 1, "", CVarFlags::StartupOnly, registry);
+    REQUIRE(CVarIniFile::Load(path, CVarLayer::Runtime, registry) == ConfigLoadResult::Loaded);
+    CHECK(startup.Get() == 1);
+    CHECK(sink->m_entries.size() == 1u);
+    REQUIRE(CVarIniFile::Save(path, CVarLayer::Runtime, registry));
+    CHECK(FileSystem::ReadText(path) == text);
+}
+
 TEST_CASE("CVarIniFile: missing, unreadable and oversized files leave everything as it was")
 {
     const ScopedTempDirectory directory;
