@@ -120,7 +120,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de alineación, agotamiento y reutilización.
 
 ### Ticket 1.3 — Math y coordenadas de mundo
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §2, §3 (R2.2, R3.9)
 - Alcance: GLM en float y double, transform de mundo, conversión relativa a origen, AABB y frustum.
 - Archivos principales: `RealityCore/Math`

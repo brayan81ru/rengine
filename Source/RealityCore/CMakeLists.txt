@@ -10,6 +10,7 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
+find_package(glm CONFIG REQUIRED)
 
 add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
@@ -19,6 +20,10 @@ add_library(RealityCore STATIC
     Private/Log/FileLogSink.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
+    Private/Math/Aabb.cpp
+    Private/Math/Frustum.cpp
+    Private/Math/WorldOrigin.cpp
+    Private/Math/WorldTransform.cpp
     Private/Memory/FrameAllocator.cpp
     Private/Memory/LinearAllocator.cpp
     Private/Memory/PoolAllocator.cpp
@@ -37,8 +42,13 @@ target_include_directories(RealityCore
     PRIVATE Private
 )
 target_compile_features(RealityCore PUBLIC cxx_std_20)
-target_compile_definitions(RealityCore PUBLIC REALITY_SHIPPING=$<BOOL:${REALITY_SHIPPING}>)
-target_link_libraries(RealityCore PUBLIC Threads::Threads)
+target_compile_definitions(RealityCore PUBLIC
+    REALITY_SHIPPING=$<BOOL:${REALITY_SHIPPING}>
+    # Required by RealityCore/Math/Glm.h.
+    GLM_FORCE_DEPTH_ZERO_TO_ONE
+    GLM_FORCE_EXPLICIT_CTOR
+)
+target_link_libraries(RealityCore PUBLIC Threads::Threads glm::glm)
 if(WIN32)
     target_link_libraries(RealityCore PRIVATE shell32 ole32)
 endif()
