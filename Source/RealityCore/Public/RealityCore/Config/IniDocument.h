@@ -20,6 +20,8 @@ namespace reality::core
 //   key = "a \"b\""   Quoted value, with the escapes \" \\ \n \r \t.
 // Keys before the first section belong to the section "". Names are case-sensitive.
 // Repeated sections are merged, and the last value of a repeated key wins.
+// Lines that are not valid UTF-8 or contain NUL are malformed. After a malformed section header,
+// keys belong to no section until the next valid one.
 //
 // A value type: owns its text. Threads: not synchronized.
 class IniDocument
@@ -45,7 +47,8 @@ public:
 
     // Updates the line of the key, or adds one at the end of the section, creating it if needed.
     // Quotes the value when required to read it back unchanged. Asserts if the names contain line
-    // breaks, are padded with spaces or could not be parsed back.
+    // breaks, are padded with spaces or could not be parsed back, or if the value has NUL characters
+    // or is not UTF-8; the document is then left unchanged.
     void Set(std::string_view section, std::string_view key, std::string_view value);
 
     // Removes every occurrence of the key. Returns false if there was none.

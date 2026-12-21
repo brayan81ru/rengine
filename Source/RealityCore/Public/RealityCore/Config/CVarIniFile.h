@@ -13,6 +13,8 @@ class CVarRegistry;
 // Moves one CVar layer between the registry and the [CVars] section of an .ini file.
 // The caller chooses paths and layers: Project from Config/Engine.ini, User from its data folder.
 //
+// Files larger than 1 MiB are refused as Unreadable.
+//
 // Stateless. Blocking file access: call it from the Game Thread at startup and shutdown, or from a
 // background task. Concurrent calls must not use the same file.
 class CVarIniFile
@@ -23,7 +25,9 @@ public:
 
     // Makes the [CVars] section match the layer and preserves the rest of an existing file.
     // Creates the parent directory. The file is replaced atomically: a crash leaves the old or the
-    // new contents. Returns false, without touching it, if an existing file cannot be read.
+    // new contents. Returns false, without touching it, if an existing file cannot be read or the
+    // result would exceed the size limit. Values that are already written in an equivalent way, such
+    // as "1" for "true", are kept as they are.
     [[nodiscard]] static bool Save(const std::filesystem::path& path, CVarLayer layer, const CVarRegistry& registry);
 };
 

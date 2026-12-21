@@ -14,6 +14,10 @@ find_package(glm CONFIG REQUIRED)
 
 add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
+    Private/Config/CVarIniFile.cpp
+    Private/Config/IniDocument.cpp
+    Private/Config/IniLine.cpp
+    Private/Config/ScalabilityController.cpp
     Private/CVar/CVar.cpp
     Private/CVar/CVarEntry.cpp
     Private/CVar/CVarRegistry.cpp

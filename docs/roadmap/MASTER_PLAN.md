@@ -141,7 +141,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests por tipo; el callback se dispara una vez por cambio.
 
 ### Ticket 1.6 — Persistencia .ini y perfiles de escalabilidad
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1b, 1.5 | Spec: §1 (R1.20, R1.22)
 - Alcance: carga y guardado .ini, orden de precedencia y cinco perfiles.
 - Archivos principales: `RealityCore/Config, Config/*.ini`
