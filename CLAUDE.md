@@ -48,6 +48,7 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 ## Convenciones
 
 - `Source/<Módulo>/Public/<Módulo>/` y `Source/<Módulo>/Private/`; tests en `Tests/<Módulo>/`; shaders en `Shaders/`; C# en `Managed/`; cooker en `Tools/AssetCooker/`.
+- Espacio de mundo (igual que glTF): mano derecha, +Y arriba, cámara mirando hacia -Z, unidades en metros.
 - Namespace `reality::<modulo>`. Tipos y funciones `PascalCase`, miembros `m_camelCase`, interfaces con prefijo `I`.
 - CVars: `r.Shadows.CSM.Resolution` (prefijos `r.`, `p.`, `a.`, `ai.`, `s.`, `sys.`).
 - Identificadores y comentarios en inglés; documentación en español.
