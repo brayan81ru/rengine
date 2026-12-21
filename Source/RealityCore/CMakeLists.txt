@@ -14,10 +14,16 @@ find_package(glm CONFIG REQUIRED)
 
 add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
+    Private/CVar/CVar.cpp
+    Private/CVar/CVarEntry.cpp
+    Private/CVar/CVarRegistry.cpp
+    Private/CVar/CVarSubscription.cpp
+    Private/CVar/CVarText.cpp
     Private/Log/ConsoleLogSink.cpp
     Private/Log/CoreLogCategories.cpp
     Private/Log/LogCategoryRegistry.cpp
     Private/Log/FileLogSink.cpp
+    Private/Log/LogCategoryCVars.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
     Private/Math/Aabb.cpp

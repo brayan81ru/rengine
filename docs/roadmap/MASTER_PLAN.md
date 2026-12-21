@@ -134,7 +134,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: test de estrés de 100k tareas sin pérdidas ni bloqueos.
 
 ### Ticket 1.5 — Registro de CVars
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §1 (R1.19, R1.21)
 - Alcance: CVars tipadas con ayuda, flags y callbacks seguros entre hilos.
 - Archivos principales: `RealityCore/CVar`

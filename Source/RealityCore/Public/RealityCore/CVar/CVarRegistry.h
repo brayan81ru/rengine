@@ -75,12 +75,16 @@ public:
     // the one at the previous dispatch (or at registration). Several sets in between count as one
     // change, and none if the value ends where it was. Called once per frame.
     // Callbacks may set CVars, notified in the next call, and create or destroy subscriptions.
+    // They must not call DispatchChanges: it asserts and does nothing.
     void DispatchChanges();
 
 private:
     template <CVarValueType T>
     friend class CVar;
     friend class CVarSubscription;
+
+    // Set for CVar<T>::Set: NotFound if this object is not the one registered under its name.
+    CVarSetResult Set(const ICVar& cvar, const CVarValue& value, CVarLayer layer);
 
     // Applies the values that were waiting for this name. A duplicated or malformed name asserts
     // and is not registered. Valid: dot-separated parts of ASCII letters, digits and '_'.

@@ -3,10 +3,15 @@ reality_add_test(RealityCore
     AllocationCounter.cpp
     AssertTest.cpp
     BuildConfigTest.cpp
+    CVarCallbackTest.cpp
+    CVarTest.cpp
+    CVarTextTest.cpp
+    CVarThreadingTest.cpp
     FileSystemTest.cpp
     FrameAllocatorTest.cpp
     FrustumTest.cpp
     LinearAllocatorTest.cpp
+    LogCategoryCVarsTest.cpp
     LogTest.cpp
     MemoryLogSink.cpp
     PathsTest.cpp
