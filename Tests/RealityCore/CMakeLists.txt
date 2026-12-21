@@ -1,6 +1,7 @@
 reality_add_test(RealityCore
     AabbTest.cpp
     AllocationCounter.cpp
+    ArrayAccessTest.cpp
     AssertTest.cpp
     BuildConfigTest.cpp
     CVarIniFileTest.cpp
@@ -8,7 +9,9 @@ reality_add_test(RealityCore
     CVarTest.cpp
     CVarTextTest.cpp
     CVarThreadingTest.cpp
+    EnumBuilderTest.cpp
     FileSystemTest.cpp
+    Fnv1a64Test.cpp
     FrameAllocatorTest.cpp
     FrustumTest.cpp
     IniDocumentTest.cpp
@@ -19,6 +22,7 @@ reality_add_test(RealityCore
     PathsTest.cpp
     PlatformPathsTest.cpp
     PoolAllocatorTest.cpp
+    PropertyAccessTest.cpp
     ScalabilityControllerTest.cpp
     ScopedAssertRecorder.cpp
     ScopedLogSink.cpp
@@ -27,6 +31,8 @@ reality_add_test(RealityCore
     TaskFunctionTest.cpp
     ThreadPoolStressTest.cpp
     ThreadPoolTest.cpp
+    TypeBuilderTest.cpp
+    TypeRegistryTest.cpp
     WorldOriginTest.cpp
     WorldTransformTest.cpp
 )

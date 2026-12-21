@@ -148,7 +148,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: round-trip sin pérdidas; cambiar de perfil actualiza las CVars.
 
 ### Ticket 1.7 — Reflexión C++20
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.2, 1.3 | Spec: §2, §3 (R2.4, R3.6)
 - Alcance: registro explícito de tipos, propiedades y metadatos.
 - Archivos principales: `RealityCore/Reflection`

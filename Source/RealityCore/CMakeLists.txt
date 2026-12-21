@@ -41,6 +41,8 @@ add_library(RealityCore STATIC
     Private/Platform/FileSystem.cpp
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp
+    Private/Reflection/BuiltInTypes.cpp
+    Private/Reflection/TypeRegistry.cpp
     Private/Threading/TaskGraph.cpp
     Private/Threading/TaskQueue.cpp
     Private/Threading/TaskSignal.cpp
