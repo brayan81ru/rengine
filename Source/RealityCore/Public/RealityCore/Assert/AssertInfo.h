@@ -1,6 +1,7 @@
 #pragma once
 
-#include <source_location>
+#include <RealityCore/Diagnostics/SourceLocation.h>
+
 #include <string_view>
 
 namespace reality::core
@@ -11,7 +12,7 @@ struct AssertInfo
 {
     std::string_view m_expression;
     std::string_view m_message; // Empty when the assert has none.
-    std::source_location m_location;
+    SourceLocation m_location;
 };
 
 } // namespace reality::core

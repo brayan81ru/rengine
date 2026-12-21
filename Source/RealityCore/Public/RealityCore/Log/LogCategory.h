@@ -9,6 +9,7 @@ namespace reality::core
 
 // Named source of log records with its own runtime threshold.
 // Constant initialized, so it is usable from any static constructor.
+// Categories defined with REALITY_DEFINE_LOG_CATEGORY are listed in LogCategoryRegistry.
 class LogCategory
 {
 public:
@@ -32,8 +33,13 @@ public:
     bool IsEnabled(LogLevel level) const noexcept { return level >= GetMinLevel(); }
 
 private:
+    friend class LogCategoryRegistry;
+
     const char* m_name;
     std::atomic<LogLevel> m_minLevel;
+    // Intrusive list owned by LogCategoryRegistry, so registering never allocates.
+    LogCategory* m_next = nullptr;
+    std::atomic<bool> m_isRegistered{false};
 };
 
 } // namespace reality::core

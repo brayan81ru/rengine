@@ -1,5 +1,12 @@
 #include <RealityCore/Platform/FileSystem.h>
 
+#include <RealityCore/Platform/Paths.h>
+#include <RealityCore/Platform/PlatformFile.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <format>
 #include <fstream>
 #include <system_error>
 
@@ -35,6 +42,56 @@ std::optional<Container> ReadWhole(const std::filesystem::path& path)
     return content;
 }
 
+// Unique among processes and threads, and independent of the target name, which may already be as
+// long as the file system allows. The clock separates leftovers of a recycled process id.
+std::filesystem::path MakeTemporaryName()
+{
+    static std::atomic<std::uint32_t> nextIndex{0};
+    const std::string name = std::format(".reality-{}-{}-{}.tmp", PlatformFile::CurrentProcessId(),
+                                         nextIndex.fetch_add(1, std::memory_order_relaxed),
+                                         std::chrono::steady_clock::now().time_since_epoch().count());
+    return Paths::FromUtf8(name).value();
+}
+
+bool WriteAtomically(const std::filesystem::path& path, std::span<const std::byte> data)
+{
+    if (!path.has_filename())
+    {
+        return false;
+    }
+
+    // Replace what a symbolic link points to, not the link.
+    std::error_code error;
+    std::filesystem::path target = path;
+    if (std::filesystem::is_symlink(path, error))
+    {
+        target = std::filesystem::canonical(path, error);
+        if (error)
+        {
+            return false;
+        }
+    }
+
+    // Renaming over a device or a pipe would destroy it.
+    const std::filesystem::file_status status = std::filesystem::status(target, error);
+    if (std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
+    {
+        return false;
+    }
+
+    const std::filesystem::path temporary = target.parent_path() / MakeTemporaryName();
+    if (!PlatformFile::WriteNewFile(temporary, data, target))
+    {
+        return false;
+    }
+    if (!PlatformFile::RenameOver(temporary, target))
+    {
+        std::filesystem::remove(temporary, error);
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 std::optional<std::vector<std::byte>> FileSystem::ReadBinary(const std::filesystem::path& path)
@@ -47,21 +104,22 @@ std::optional<std::string> FileSystem::ReadText(const std::filesystem::path& pat
     return ReadWhole<std::string>(path);
 }
 
+bool FileSystem::CreateDirectories(const std::filesystem::path& path)
+{
+    std::error_code error;
+    std::filesystem::create_directories(path, error);
+    // The result of create_directories is false for an existing directory too.
+    return std::filesystem::is_directory(path, error);
+}
+
 bool FileSystem::WriteBinary(const std::filesystem::path& path, std::span<const std::byte> data)
 {
-    return WriteText(path, std::string_view(reinterpret_cast<const char*>(data.data()), data.size()));
+    return WriteAtomically(path, data);
 }
 
 bool FileSystem::WriteText(const std::filesystem::path& path, std::string_view text)
 {
-    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-    if (!stream)
-    {
-        return false;
-    }
-    stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-    stream.close();
-    return !stream.fail();
+    return WriteAtomically(path, std::as_bytes(std::span(text.data(), text.size())));
 }
 
 } // namespace reality::core

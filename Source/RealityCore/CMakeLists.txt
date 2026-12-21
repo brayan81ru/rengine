@@ -15,6 +15,7 @@ add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
     Private/Log/ConsoleLogSink.cpp
     Private/Log/CoreLogCategories.cpp
+    Private/Log/LogCategoryRegistry.cpp
     Private/Log/FileLogSink.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
@@ -23,6 +24,7 @@ add_library(RealityCore STATIC
     Private/Platform/Utf8.cpp
     Private/Platform/${platform_dir}/PlatformConsole.cpp
     Private/Platform/${platform_dir}/PlatformDebug.cpp
+    Private/Platform/${platform_dir}/PlatformFile.cpp
     Private/Platform/${platform_dir}/PlatformPaths.cpp
 )
 

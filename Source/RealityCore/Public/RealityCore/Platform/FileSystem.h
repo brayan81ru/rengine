@@ -19,7 +19,16 @@ public:
     static std::optional<std::vector<std::byte>> ReadBinary(const std::filesystem::path& path);
     static std::optional<std::string> ReadText(const std::filesystem::path& path);
 
-    // Creates or truncates. The parent directory must exist.
+    // Creates the directory and its missing parents. true if it exists on return.
+    static bool CreateDirectories(const std::filesystem::path& path);
+
+    // Creates or replaces the file atomically: the data goes to a temporary file in the same
+    // directory, is flushed to disk and then renamed over the target. On failure the previous
+    // file is left untouched. The parent directory must exist.
+    // A symbolic link is followed. POSIX permission bits are preserved; on Windows the new file
+    // gets the ACL and attributes of a new file. Fails on read-only targets and, on Windows,
+    // while another handle without delete sharing (such as a std::ifstream) has the target open.
+    // A crash during the write may leave a ".reality-*.tmp" file behind.
     static bool WriteBinary(const std::filesystem::path& path, std::span<const std::byte> data);
     static bool WriteText(const std::filesystem::path& path, std::string_view text);
 };

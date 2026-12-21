@@ -57,4 +57,20 @@ bool Utf8::IsValid(std::string_view text) noexcept
     return true;
 }
 
+std::size_t Utf8::CompletePrefixLength(std::string_view text) noexcept
+{
+    // Find the lead byte of the last sequence: a sequence has at most three continuation bytes.
+    std::size_t start = text.size();
+    while (start > 0 && text.size() - start < 4)
+    {
+        const auto byte = static_cast<unsigned char>(text[--start]);
+        if ((byte & 0xC0) != 0x80)
+        {
+            const std::size_t length = byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : byte >= 0xC0 ? 2 : 1;
+            return length > text.size() - start ? start : text.size();
+        }
+    }
+    return text.size();
+}
+
 } // namespace reality::core

@@ -32,7 +32,7 @@ Assert::Handler Assert::SetHandler(Handler handler) noexcept
     return g_handler.exchange(handler != nullptr ? handler : &DefaultHandler);
 }
 
-void Assert::Fail(const char* expression, const char* message, const std::source_location& location)
+void Assert::Fail(const char* expression, const char* message, const SourceLocation& location)
 {
     const AssertAction action = g_handler.load()(AssertInfo{
         .m_expression = expression,

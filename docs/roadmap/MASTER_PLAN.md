@@ -26,7 +26,7 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. Soporte de NVRHI sobre MoltenVK sin confirmar (Ticket 2.5). |
 | 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
 | 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
-| 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Pendiente de confirmar por el autor. |
+| 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Confirmado por el autor. |
 | 15 | CVars | Un valor por capa: Default < Project < Scalability < User < CommandLine < Runtime. Lectura inmediata desde cualquier hilo; callbacks solo en el Game Thread. |
 | 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. |
 
@@ -106,7 +106,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de log y rutas en las tres plataformas.
 
 ### Ticket 1.1b — Correcciones de contrato de log y archivos
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho (verificado solo en Windows; Linux y macOS pendientes de CI) | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.1 | Spec: §1, §2 (R1.2, R2.9)
 - Alcance: escritura atómica y creación de directorios en `FileSystem`; ubicación de origen propia en `LogRecord` y `AssertInfo` en lugar de `std::source_location`; búsqueda de categorías de log por nombre.
 - Archivos principales: `RealityCore/Platform/FileSystem, RealityCore/Log, RealityCore/Assert`

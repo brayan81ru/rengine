@@ -38,7 +38,8 @@ void LogFormatter::AppendLine(const LogRecord& record, std::string& out)
                    record.m_threadIndex, record.m_message);
     if (record.m_level >= LogLevel::Error)
     {
-        std::format_to(std::back_inserter(out), " ({}:{})", record.m_location.file_name(), record.m_location.line());
+        std::format_to(std::back_inserter(out), " ({}:{})", record.m_location.m_file,
+                       record.m_location.m_line);
     }
     out.push_back('\n');
 }

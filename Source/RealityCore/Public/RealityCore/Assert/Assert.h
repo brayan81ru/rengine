@@ -2,8 +2,7 @@
 
 #include <RealityCore/Assert/AssertAction.h>
 #include <RealityCore/Assert/AssertInfo.h>
-
-#include <source_location>
+#include <RealityCore/Diagnostics/SourceLocation.h>
 
 namespace reality::core
 {
@@ -19,7 +18,7 @@ public:
     // then breaks if a debugger is attached and aborts otherwise.
     static Handler SetHandler(Handler handler) noexcept;
 
-    static void Fail(const char* expression, const char* message, const std::source_location& location);
+    static void Fail(const char* expression, const char* message, const SourceLocation& location);
 };
 
 } // namespace reality::core
@@ -30,7 +29,7 @@ public:
         if (!(__VA_ARGS__))                                                                  \
         {                                                                                    \
             ::reality::core::Assert::Fail(#__VA_ARGS__, message,                             \
-                                          std::source_location::current());                  \
+                                          ::reality::core::SourceLocation::Current());         \
         }                                                                                    \
     } while (false)
 

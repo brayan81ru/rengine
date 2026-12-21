@@ -16,6 +16,9 @@ public:
         std::string m_category;
         std::string m_message;
         std::uint32_t m_threadIndex;
+        std::string m_file;
+        std::uint32_t m_line;
+        std::string m_function;
     };
 
     void Write(const reality::core::LogRecord& record) override;

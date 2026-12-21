@@ -10,3 +10,7 @@ reality_add_test(RealityCore
     ScopedLogSink.cpp
     ScopedTempDirectory.cpp
 )
+
+if(WIN32)
+    target_sources(RealityCoreTests PRIVATE FileSystemWindowsTest.cpp)
+endif()

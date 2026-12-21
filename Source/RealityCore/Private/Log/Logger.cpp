@@ -71,7 +71,7 @@ Logger::SinkList Logger::SetSinks(SinkList sinks)
     return sinks;
 }
 
-void Logger::Submit(const LogCategory& category, LogLevel level, const std::source_location& location,
+void Logger::Submit(const LogCategory& category, LogLevel level, const SourceLocation& location,
                     std::string_view message) noexcept
 {
     Dispatch(LogRecord{

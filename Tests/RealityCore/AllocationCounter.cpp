@@ -8,6 +8,7 @@
 namespace
 {
 thread_local std::size_t t_allocations = 0;
+thread_local std::size_t t_failureThreshold = 0;
 }
 
 std::size_t AllocationCounter::GetCount() noexcept
@@ -15,9 +16,18 @@ std::size_t AllocationCounter::GetCount() noexcept
     return t_allocations;
 }
 
+void AllocationCounter::FailAllocationsLargerThan(std::size_t size) noexcept
+{
+    t_failureThreshold = size;
+}
+
 void* operator new(std::size_t size)
 {
     ++t_allocations;
+    if (t_failureThreshold != 0 && size > t_failureThreshold)
+    {
+        throw std::bad_alloc();
+    }
     if (void* memory = std::malloc(size != 0 ? size : 1))
     {
         return memory;

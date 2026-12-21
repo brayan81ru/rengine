@@ -1,11 +1,11 @@
 #pragma once
 
+#include <RealityCore/Diagnostics/SourceLocation.h>
 #include <RealityCore/Log/ILogSink.h>
 #include <RealityCore/Log/LogCategory.h>
 
 #include <memory>
 #include <mutex>
-#include <source_location>
 #include <string_view>
 #include <vector>
 
@@ -14,6 +14,8 @@ namespace reality::core
 
 // Thread-safe dispatcher of log records to the registered sinks.
 // Starts with one ConsoleLogSink. Records of level Error or higher flush every sink.
+// Logging is synchronous: the calling thread takes a lock and runs every sink, including its I/O,
+// before returning. Never log from the audio thread or from any other real-time thread.
 class Logger
 {
 public:
@@ -33,8 +35,9 @@ public:
     // Replaces every sink and returns the previous ones.
     SinkList SetSinks(SinkList sinks);
 
-    // Stamps a record with time and thread, then dispatches it. Does not filter.
-    void Submit(const LogCategory& category, LogLevel level, const std::source_location& location,
+    // Stamps a record with time and thread, then dispatches it synchronously. Does not filter.
+    // location and message are only read during the call. Not for the audio thread.
+    void Submit(const LogCategory& category, LogLevel level, const SourceLocation& location,
                 std::string_view message) noexcept;
 
     void Flush() noexcept;

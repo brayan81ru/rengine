@@ -1,13 +1,14 @@
 #pragma once
 
+#include <RealityCore/Diagnostics/SourceLocation.h>
 #include <RealityCore/Log/LogCategory.h>
 #include <RealityCore/Log/LogLevel.h>
 #include <RealityCore/Log/Logger.h>
+#include <RealityCore/Platform/Utf8.h>
 
 #include <array>
 #include <cstddef>
 #include <format>
-#include <source_location>
 #include <string_view>
 
 namespace reality::core
@@ -20,21 +21,40 @@ inline constexpr LogLevel kCompiledMinLogLevel = REALITY_SHIPPING ? LogLevel::In
 inline constexpr std::size_t kLogStackBufferSize = 1024;
 
 // Formats and submits a message. Use REALITY_LOG, which filters before evaluating the arguments.
+// Never throws, so noexcept code can log: if a long message cannot be allocated it is delivered
+// truncated to the stack buffer. Synchronous (see Logger): not for the audio thread.
 template <class... Args>
-void LogMessage(const LogCategory& category, LogLevel level, const std::source_location& location,
-                std::format_string<const Args&...> format, const Args&... args)
+void LogMessage(const LogCategory& category, LogLevel level, const SourceLocation& location,
+                std::format_string<const Args&...> format, const Args&... args) noexcept
 {
     std::array<char, kLogStackBufferSize> buffer;
-    const auto result = std::format_to_n(buffer.data(), static_cast<std::ptrdiff_t>(buffer.size()), format, args...);
-    const auto size = static_cast<std::size_t>(result.size);
-    if (size <= buffer.size())
+    bool isTruncated = false;
+    try
     {
-        Logger::Get().Submit(category, level, location, std::string_view(buffer.data(), size));
-    }
-    else
-    {
+        const auto result =
+            std::format_to_n(buffer.data(), static_cast<std::ptrdiff_t>(buffer.size()), format, args...);
+        const auto size = static_cast<std::size_t>(result.size);
+        if (size <= buffer.size())
+        {
+            Logger::Get().Submit(category, level, location, std::string_view(buffer.data(), size));
+            return;
+        }
+        isTruncated = true;
         Logger::Get().Submit(category, level, location, std::format(format, args...));
+        return;
     }
+    catch (...)
+    {
+        // Handled below: Submit is noexcept, so nothing has been delivered yet.
+    }
+
+    std::string_view fallback = "(log message could not be formatted)";
+    if (isTruncated)
+    {
+        const std::string_view text(buffer.data(), buffer.size());
+        fallback = text.substr(0, Utf8::CompletePrefixLength(text));
+    }
+    Logger::Get().Submit(category, level, location, fallback);
 }
 
 } // namespace reality::core
@@ -50,7 +70,7 @@ void LogMessage(const LogCategory& category, LogLevel level, const std::source_l
             if ((category).IsEnabled(::reality::core::LogLevel::level))                            \
             {                                                                                      \
                 ::reality::core::LogMessage((category), ::reality::core::LogLevel::level,          \
-                                            std::source_location::current(), __VA_ARGS__);         \
+                                            ::reality::core::SourceLocation::Current(), __VA_ARGS__);  \
             }                                                                                      \
         }                                                                                          \
     } while (false)
