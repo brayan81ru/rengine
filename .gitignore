@@ -1,0 +1,29 @@
+# Build
+/build/
+/out/
+CMakeUserPresets.json
+vcpkg_installed/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# C#
+Managed/**/bin/
+Managed/**/obj/
+
+# Cooked output
+*.pak
+
+# Secrets (AES keys never go into the repository)
+*.key
+*.aeskey
+.env
+
+# Local tooling
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

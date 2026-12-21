@@ -1,0 +1,1515 @@
+# Reality Engine — Plan Maestro
+
+Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sección 11 (agentes) está en `.claude/agents/`.
+
+## Cómo usarlo
+
+- Pide «implementa el Ticket X.Y». Se comprueba que sus dependencias estén `Hecho` y lo ejecuta el agente indicado.
+- Estados: `Pendiente`, `En curso`, `Hecho`, `Bloqueado`.
+- Si un ticket no cabe en una sesión, `reality-architect` lo divide (`X.Ya`, `X.Yb`) antes de implementarlo.
+- Además de sus criterios propios, todo ticket cumple la definición de terminado de `CLAUDE.md`.
+
+## Decisiones de arquitectura
+
+| # | Tema | Decisión |
+|---|---|---|
+| 1 | FSR | FSR SDK 2.4 (FSR 4.1.2 por ML y 3.1.6 analítico). Sustituye a «FSR 3.4+» de la spec. Confirmado por el autor. |
+| 2 | Dependencias | Manifiesto vcpkg con versiones fijadas; `third_party/` para NVRHI y SDKs de upscaling. Confirmado por el autor. |
+| 3 | Verificación | Windows en local; GitHub Actions compila Linux y macOS con tests sin GPU. Confirmado por el autor. |
+| 4 | Orden | Vertical primero: malla PBR cocinada en pantalla cuanto antes. Confirmado por el autor. |
+| 5 | Compilación de shaders | El cooker genera SPIR-V. El runtime carga SPIR-V y crea pipelines al inicio o en background. HLSL en caliente solo en desarrollo. |
+| 6 | Capas | Physics, Audio, AI y Scripting no incluyen headers de Engine; los puentes con EnTT viven en `RealityEngine`. El Renderer solo consume proxies. |
+| 7 | Reflexión | C++20 no tiene reflexión nativa: registro explícito de tipos en `RealityCore`. |
+| 8 | .NET | .NET 10 LTS. Hay que instalar el SDK 10 antes de la Fase 17. |
+| 9 | Ray Reconstruction | En Vulkan solo con DLSS (Ray Regeneration de AMD es solo DX12 en SDK 2.4); denoiser propio como respaldo. |
+| 10 | Hardware | El equipo local tiene una AMD RX 7900 XTX: lo específico de NVIDIA queda pendiente de verificar. |
+| 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. Soporte de NVRHI sobre MoltenVK sin confirmar (Ticket 2.5). |
+| 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
+| 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
+
+## Fases
+
+| Fase | Contenido | Tickets | Depende de fases |
+|---|---|---|---|
+| 0 | Fundaciones de build | 5 | — |
+| 1 | Core mínimo | 8 | 0 |
+| 2 | Ventana, RHI y dispositivo | 7 | 0, 1 |
+| 3 | RenderCore | 7 | 1, 2 |
+| 4 | Cooker mínimo | 5 | 0, 1 |
+| 5 | Vertical: primera malla PBR | 7 | 1, 2, 3, 4 |
+| 6 | Sistemas core reutilizables | 10 | 1, 5 |
+| 7 | Render GPU-driven | 6 | 4, 5 |
+| 8 | Materiales y shaders core | 11 | 6, 7 |
+| 9 | Luces, sombras, cámaras, sondas y decals | 10 | 5, 6, 7, 8 |
+| 10 | Ray Tracing | 3 | 2, 7, 8, 9 |
+| 11 | Entorno, atmósfera y clima | 12 | 5, 9 |
+| 12 | Imagen: AA, exposición, color, post y salida | 12 | 5, 6, 7, 9 |
+| 13 | AO, reflexiones, refracciones y GI | 12 | 9, 10, 12 |
+| 14 | Upscalers y latencia | 7 | 12, 13 |
+| 15 | Física | 3 | 1, 5 |
+| 16 | Animación | 9 | 4, 5, 6, 12, 15 |
+| 17 | Scripting C# | 7 | 0, 1, 6, 15 |
+| 18 | IA y audio | 5 | 1, 6, 15 |
+| 19 | Partículas, terreno, agua y vegetación | 10 | 6, 7, 8, 9, 11, 12, 13, 15 |
+| 20 | Paquetes, datos y streaming | 7 | 1, 2, 4, 6, 16, 17, 18, 19 |
+| 21 | Integración y cierre | 4 | 2, 14, 19, 20 |
+
+Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de otro posterior.
+
+## Fase 0 — Fundaciones de build
+
+### Ticket 0.1 — Repositorio y estructura CMake de 10 módulos
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: — | Spec: §1, §2 (R1.1, R1.2, R1.18, R2.9)
+- Alcance: git init, .gitignore, árbol de carpetas, CMake C++20 con un target vacío por módulo y el cooker.
+- Archivos principales: `CMakeLists.txt, Source/*/CMakeLists.txt`
+- Aceptación: configura y compila en Windows; cada target enlaza solo lo permitido en CLAUDE.md.
+
+### Ticket 0.2 — Presets, warnings y dependencias
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 0.1 | Spec: §1, §2 (R1.4, R1.16, R2.11)
+- Alcance: CMakePresets (windows, linux, macos; debug, release, shipping), warnings como error, vcpkg.json con baseline fijada, third_party/ con NVRHI y NOTICES.md.
+- Archivos principales: `CMakePresets.json, vcpkg.json, third_party/NOTICES.md`
+- Aceptación: configuración limpia desde cero funciona; Assimp declarado solo como dependencia del cooker.
+
+### Ticket 0.3 — Tests y comprobación de capas
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 0.2 | Spec: §1, §2 (R1.17, R1.18, R2.11)
+- Alcance: framework de tests con ctest y script que falla ante includes hacia capas superiores, ciclos o Assimp en runtime.
+- Archivos principales: `Tests/CMakeLists.txt, cmake/CheckLayers.cmake`
+- Aceptación: ctest en verde; un include prohibido de prueba hace fallar la comprobación.
+
+### Ticket 0.4 — CI multiplataforma
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 0.3 | Spec: §1 (R1.5, R1.6)
+- Alcance: GitHub Actions para Windows, Linux y macOS ARM64 con caché de vcpkg y tests sin GPU (requiere remoto en GitHub, a crear por el autor).
+- Archivos principales: `.github/workflows/ci.yml`
+- Aceptación: los tres jobs compilan y pasan tests.
+
+### Ticket 0.5 — Compilación mínima de shaders en el build
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 0.2 | Spec: §5 (R5.12)
+- Alcance: regla CMake que compila HLSL a SPIR-V con DXC del Vulkan SDK, previa al cooker de shaders.
+- Archivos principales: `cmake/CompileShaders.cmake, Shaders/`
+- Aceptación: un shader de prueba se compila y valida con spirv-val.
+
+## Fase 1 — Core mínimo
+
+### Ticket 1.1 — Log, asserts y abstracción de plataforma
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 0.3 | Spec: §1, §2 (R1.2, R2.9)
+- Alcance: logger por categorías, asserts, rutas y archivos por plataforma.
+- Archivos principales: `RealityCore/Log, RealityCore/Platform`
+- Aceptación: tests de log y rutas en las tres plataformas.
+
+### Ticket 1.2 — Allocators propios
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.1 | Spec: §2 (R2.1)
+- Alcance: linear/frame, pool y stack con estadísticas.
+- Archivos principales: `RealityCore/Memory`
+- Aceptación: tests de alineación, agotamiento y reutilización.
+
+### Ticket 1.3 — Math y coordenadas de mundo
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.1 | Spec: §2, §3 (R2.2, R3.9)
+- Alcance: GLM en float y double, transform de mundo, conversión relativa a origen, AABB y frustum.
+- Archivos principales: `RealityCore/Math`
+- Aceptación: a 1000 km del origen el error relativo a cámara es menor de 1 mm.
+
+### Ticket 1.4 — Thread pool con work stealing
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.2 | Spec: §2, §3 (R2.3, R3.4)
+- Alcance: colas por worker, tareas, dependencias y espera cooperativa.
+- Archivos principales: `RealityCore/Threading`
+- Aceptación: test de estrés de 100k tareas sin pérdidas ni bloqueos.
+
+### Ticket 1.5 — Registro de CVars
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.1 | Spec: §1 (R1.19, R1.21)
+- Alcance: CVars tipadas con ayuda, flags y callbacks seguros entre hilos.
+- Archivos principales: `RealityCore/CVar`
+- Aceptación: tests por tipo; el callback se dispara una vez por cambio.
+
+### Ticket 1.6 — Persistencia .ini y perfiles de escalabilidad
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.5 | Spec: §1 (R1.20, R1.22)
+- Alcance: carga y guardado .ini, orden de precedencia y cinco perfiles.
+- Archivos principales: `RealityCore/CVar, Config/*.ini`
+- Aceptación: round-trip sin pérdidas; cambiar de perfil actualiza las CVars.
+
+### Ticket 1.7 — Reflexión C++20
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.2 | Spec: §2, §3 (R2.4, R3.6)
+- Alcance: registro explícito de tipos, propiedades y metadatos.
+- Archivos principales: `RealityCore/Reflection`
+- Aceptación: enumerar, leer y escribir propiedades de un tipo registrado.
+
+### Ticket 1.8 — Serialización binaria versionada
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.7 | Spec: §2, §3 (R2.5, R3.6)
+- Alcance: archivo binario con versión, sobre reflexión.
+- Archivos principales: `RealityCore/Serialization`
+- Aceptación: round-trip y carga de una versión anterior.
+
+## Fase 2 — Ventana, RHI y dispositivo
+
+### Ticket 2.1 — Ventana GLFW
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 1.5 | Spec: §1 (R1.9, R1.2)
+- Alcance: ciclo de vida, eventos, redimensionado y pantalla completa.
+- Archivos principales: `RealityRHI/Platform`
+- Aceptación: abrir, redimensionar y cerrar sin fugas.
+
+### Ticket 2.2 — Entrada unificada
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
+- Depende de: 2.1 | Spec: §1 (R1.11)
+- Alcance: interfaz de entrada en Core e implementación GLFW para teclado, ratón y gamepads.
+- Archivos principales: `RealityCore/Input, RealityRHI/Platform`
+- Aceptación: tests con fuente simulada; gamepad conectado en caliente detectado.
+
+### Ticket 2.3 — Dispositivo NVRHI sobre Vulkan 1.3
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.1 | Spec: §1, §2 (R1.7, R2.7, R1.4, R1.5)
+- Alcance: instancia, selección de GPU, colas, capacidades y validation layers.
+- Archivos principales: `RealityRHI/Device`
+- Aceptación: arranca en la GPU local y registra capacidades sin errores de validación.
+
+### Ticket 2.4 — Swapchain y presentación
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.3 | Spec: §1 (R1.7)
+- Alcance: swapchain, frames en vuelo, vsync y recreación.
+- Archivos principales: `RealityRHI/Swapchain`
+- Aceptación: limpia a color durante 10 min con redimensionados, sin errores.
+
+### Ticket 2.5 — Investigación de NVRHI sobre MoltenVK
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.4 | Spec: §1 (R1.6, R1.8)
+- Alcance: comprobar extensiones que exige NVRHI frente a MoltenVK, probar arranque en CI macOS y documentar fallbacks.
+- Archivos principales: `docs/research/moltenvk.md`
+- Aceptación: informe con carencias, decisión y tickets nuevos si hacen falta.
+
+### Ticket 2.6 — Recursos, barreras y subida de datos
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.4 | Spec: §2 (R2.7, R2.8)
+- Alcance: buffers, texturas, samplers, staging y seguimiento de estados.
+- Archivos principales: `RealityRHI/Resources`
+- Aceptación: subida y lectura de vuelta verificadas; synchronization validation limpia.
+
+### Ticket 2.7 — Bindless descriptors
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.6, 0.5 | Spec: §6 (R6.2)
+- Alcance: tablas globales de texturas y buffers con índices estables.
+- Archivos principales: `RealityRHI/Bindless`
+- Aceptación: un shader muestrea 1000 texturas por índice sin errores.
+
+## Fase 3 — RenderCore
+
+### Ticket 3.1 — Contrato del RDG
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRenderCore
+- Depende de: 2.6 | Spec: §5 (R5.2, R5.3, R5.4)
+- Alcance: headers de pases, recursos virtuales, accesos y compilación del grafo.
+- Archivos principales: `RealityRenderCore/RDG`
+- Aceptación: headers compilan; el diseño cubre aliasing, fusión y culling.
+
+### Ticket 3.2 — RDG: compilación y ejecución
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.1 | Spec: §5 (R5.4)
+- Alcance: orden de pases, barreras automáticas y culling de pases sin uso.
+- Archivos principales: `RealityRenderCore/RDG`
+- Aceptación: tests de CPU de orden y culling; frame de prueba sin errores.
+
+### Ticket 3.3 — RDG: recursos transitorios con aliasing
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.2 | Spec: §2, §5 (R5.2, R2.8)
+- Alcance: Transient Resource Pool y aliasing de memoria por tiempo de vida.
+- Archivos principales: `RealityRenderCore/Transient`
+- Aceptación: dos recursos no solapados comparten memoria; estadística de VRAM visible.
+
+### Ticket 3.4 — RDG: fusión de pases y marcadores de GPU
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.3 | Spec: §5 (R5.3)
+- Alcance: fusionar pases compatibles y medir tiempo de GPU por pase.
+- Archivos principales: `RealityRenderCore/RDG`
+- Aceptación: el grafo de prueba reduce pases; tiempos por pase registrados.
+
+### Ticket 3.5 — Librería de shaders y caché de pipelines
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.2 | Spec: §5 (R5.12)
+- Alcance: carga de SPIR-V con reflexión, permutaciones y caché de pipelines al inicio.
+- Archivos principales: `RealityRenderCore/Shaders`
+- Aceptación: segundo arranque usa la caché; fallo claro si falta un shader.
+
+### Ticket 3.6 — Pipelines en background con fallback
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.5, 1.4 | Spec: §5 (R5.13)
+- Alcance: creación en workers, shader de respaldo y CVar de modo; recompilación HLSL solo en build de desarrollo.
+- Archivos principales: `RealityRenderCore/Shaders`
+- Aceptación: sin tirones al aparecer un material nuevo; Shipping no enlaza DXC.
+
+### Ticket 3.7 — Render Thread y proxies
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: 3.2, 1.4 | Spec: §3 (R3.2)
+- Alcance: hilo dedicado, colas de comandos y doble/triple buffer de proxies por CVar.
+- Archivos principales: `RealityRenderCore/RenderThread`
+- Aceptación: estrés sin carreras; Game Thread nunca bloquea más de un frame.
+
+## Fase 4 — Cooker mínimo
+
+### Ticket 4.1 — Formatos base de malla, textura y material
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
+- Depende de: 1.8 | Spec: §10 (R10.20, R10.22, R10.24)
+- Alcance: headers binarios versionados de .rmesh, .rmat y manifiesto de assets; DDS para texturas.
+- Archivos principales: `RealityCore/Formats`
+- Aceptación: static_assert de tamaños; especificación en docs/formats.
+
+### Ticket 4.2 — Cooker CLI e importación de mallas
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 4.1, 0.2 | Spec: §2, §10 (R2.10, R10.32, R10.34, R10.24)
+- Alcance: CLI, Assimp para GLB y OBJ, MikkTSpace, meshoptimizer y escritura de .rmesh y .rmat.
+- Archivos principales: `Tools/AssetCooker/Mesh`
+- Aceptación: cocinar modelos de referencia; salida idéntica byte a byte entre ejecuciones.
+
+### Ticket 4.3 — Cooker de texturas a DDS
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 4.2 | Spec: §10 (R10.20, R10.35, R10.36)
+- Alcance: PNG, JPG, TGA, TIFF, HDR y EXR a DDS con mips y BC1-BC7/BC6H.
+- Archivos principales: `Tools/AssetCooker/Texture`
+- Aceptación: DDS válidos; prueba por cada formato de entrada.
+
+### Ticket 4.4 — Cooker de shaders a SPIR-V
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 4.2 | Spec: §2, §5 (R2.10, R5.12)
+- Alcance: sustituye la regla de 0.5 por el cooker con DXC o Slang, includes, permutaciones y validación de layouts C++/HLSL.
+- Archivos principales: `Tools/AssetCooker/Shader`
+- Aceptación: SPIR-V pasa spirv-val; un layout incoherente rompe el build.
+
+### Ticket 4.5 — Carga de assets en runtime
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 4.3, 1.4 | Spec: §2 (R2.11)
+- Alcance: proveedor de archivos sueltos y carga asíncrona de .rmesh, DDS y .rmat.
+- Archivos principales: `RealityCore/Assets`
+- Aceptación: carga verificada por test; rechazo de archivos corruptos.
+
+## Fase 5 — Vertical: primera malla PBR
+
+### Ticket 5.1 — ECS y escena
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 1.7 | Spec: §3 (R3.1, R3.5)
+- Alcance: registro EnTT, mundo, bucle de juego y ciclo de sistemas.
+- Archivos principales: `RealityEngine/Scene`
+- Aceptación: crear y destruir 100k entidades; orden de sistemas determinista.
+
+### Ticket 5.2 — TransformComponent
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 5.1, 1.3 | Spec: §3 (R3.9, R3.10, R3.11, R3.12)
+- Alcance: transform double, jerarquía, Layers, Tags y Movilidad.
+- Archivos principales: `RealityEngine/Transform`
+- Aceptación: tests de jerarquía, dirty flags, ciclos rechazados y máscaras.
+
+### Ticket 5.3 — Cámara física y luz direccional
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 5.2, 2.2 | Spec: §1, §7 (R7.4, R7.13, R1.15)
+- Alcance: componentes con EV100 y lux según Filament y cámara libre.
+- Archivos principales: `RealityEngine/Camera, RealityEngine/Light`
+- Aceptación: EV100 coincide con valores de referencia de Filament.
+
+### Ticket 5.4 — Puente de proxies ECS a Renderer
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 5.3, 3.7, 4.5 | Spec: §3 (R3.2, R3.9)
+- Alcance: extracción de proxies y conversión relativa a cámara.
+- Archivos principales: `RealityEngine/RenderBridge`
+- Aceptación: sin temblor a 1000 km; Renderer no incluye EnTT.
+
+### Ticket 5.5 — G-Buffer y pase base
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.4, 3.5, 2.7 | Spec: §1, §5 (R5.1, R1.14)
+- Alcance: depth prepass, G-Buffer compacto y materiales bindless.
+- Archivos principales: `RealityRenderer/Deferred, Shaders/GBuffer`
+- Aceptación: canales del G-Buffer visualizables; validación limpia.
+
+### Ticket 5.6 — Core_PBR y lighting deferred
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.5 | Spec: §1, §5, §6, §7 (R6.12, R5.1, R1.15, R7.1)
+- Alcance: exposición manual EV100, tonemap provisional, BRDF de Filament con compensación de energía y luz direccional física.
+- Archivos principales: `Shaders/Core_PBR, Shaders/Lighting`
+- Aceptación: hito: malla cocinada iluminada; rejilla rugosidad/metal comparada con Filament.
+
+### Ticket 5.7 — IBL y cielo HDR inicial
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.6 | Spec: §1, §8 (R8.7, R1.15)
+- Alcance: prefiltrado, DFG LUT, irradiancia y skybox.
+- Archivos principales: `RealityRenderer/Environment`
+- Aceptación: furnace test con pérdida de energía menor del 2 %.
+
+## Fase 6 — Sistemas core reutilizables
+
+### Ticket 6.1 — Core Node Graph: modelo
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.8 | Spec: §3 (R3.13)
+- Alcance: grafo, nodos, pines tipados, conexiones y serialización.
+- Archivos principales: `RealityCore/NodeGraph`
+- Aceptación: rechaza tipos incompatibles y ciclos prohibidos; round-trip.
+
+### Ticket 6.2 — Core Node Graph: evaluación y compilación
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 6.1 | Spec: §3 (R3.13)
+- Alcance: orden topológico, registro de nodos y backends de ejecución o generación.
+- Archivos principales: `RealityCore/NodeGraph`
+- Aceptación: un grafo de prueba se evalúa y genera salida determinista.
+
+### Ticket 6.3 — Cálculo de curvas
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 1.3 | Spec: §3 (R3.15)
+- Alcance: Bezier, Hermite, Catmull-Rom, splines, longitud de arco y muestreo.
+- Archivos principales: `RealityCore/Curves`
+- Aceptación: comparación numérica con valores analíticos.
+
+### Ticket 6.4 — Curvas de parámetros
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 6.3, 1.8 | Spec: §3 (R3.14)
+- Alcance: pistas float, vector y gradiente serializables, con LUT para GPU.
+- Archivos principales: `RealityCore/CurveParams`
+- Aceptación: evaluación CPU y LUT coinciden dentro de tolerancia.
+
+### Ticket 6.5 — Tweening
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 6.3 | Spec: §3 (R3.16)
+- Alcance: easings, secuencias, paralelos y callbacks.
+- Archivos principales: `RealityCore/Tween`
+- Aceptación: valores finales exactos; callbacks una sola vez.
+
+### Ticket 6.6 — Gizmos y debug draw
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.6, 1.3 | Spec: §3 (R3.17)
+- Alcance: interfaz en Core y pase de líneas, arcos, cajas, esferas y flechas.
+- Archivos principales: `RealityCore/DebugDraw, RealityRenderer/Gizmos`
+- Aceptación: todas las primitivas visibles con grosor estable.
+
+### Ticket 6.7 — Outline de selección
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 6.6 | Spec: §3, §6 (R3.18, R6.7)
+- Alcance: stencil y Jump Flood con color y grosor por CVar.
+- Archivos principales: `RealityRenderer/Outline`
+- Aceptación: contorno estable a cualquier distancia, con y sin oclusión.
+
+### Ticket 6.8 — Sprites y texto MSDF
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.6 | Spec: §6 (R6.17, R6.18)
+- Alcance: Core_2D_Sprites_UI, Core_Fonts_UI, atlas MSDF cocinado y batching mínimo (sin framework de widgets).
+- Archivos principales: `Shaders/Core_UI, RealityRenderer/UI`
+- Aceptación: texto nítido de 8 a 200 px; sprites con alpha correctos.
+
+### Ticket 6.9 — Consola en runtime
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 6.6, 1.6, 6.8 | Spec: §1 (R1.23)
+- Alcance: consola con historial, autocompletado y comandos sobre CVars.
+- Archivos principales: `RealityEngine/Console`
+- Aceptación: cambiar una CVar en ejecución tiene efecto inmediato.
+
+### Ticket 6.10 — Escenas y prefabs
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 5.2, 1.8 | Spec: §3, §10 (R3.7, R3.8, R10.18, R10.19)
+- Alcance: .rscene y .rprefab con referencias y overrides.
+- Archivos principales: `RealityEngine/Serialization`
+- Aceptación: guardar, cargar y comparar escena idéntica.
+
+## Fase 7 — Render GPU-driven
+
+### Ticket 7.1 — Escena en GPU y dibujo indirecto
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.6 | Spec: §5 (R5.6)
+- Alcance: buffers persistentes de instancias y DrawIndexedIndirect.
+- Archivos principales: `RealityRenderer/GpuScene`
+- Aceptación: 10k instancias con un número constante de llamadas de CPU.
+
+### Ticket 7.2 — Frustum culling y LOD en compute
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.1 | Spec: §5 (R5.6)
+- Alcance: culling y selección de LOD en compute.
+- Archivos principales: `Shaders/Culling`
+- Aceptación: contadores coinciden con una referencia en CPU.
+
+### Ticket 7.3 — HZB y oclusión en dos pasadas
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.2 | Spec: §5 (R5.8)
+- Alcance: pirámide de profundidad y two-pass occlusion.
+- Archivos principales: `Shaders/HZB`
+- Aceptación: sin popping al girar; porcentaje ocluido visible.
+
+### Ticket 7.4 — Jerarquía de meshlets en el cooker
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 4.2 | Spec: §5, §10 (R5.9, R10.24)
+- Alcance: clusters, grupos, simplificación y errores en .rmesh.
+- Archivos principales: `Tools/AssetCooker/Meshlet`
+- Aceptación: sin grietas entre niveles en los modelos de prueba.
+
+### Ticket 7.5 — Render de meshlets con LOD continuo
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.3, 7.4 | Spec: §5 (R5.7, R5.9)
+- Alcance: culling por cluster, DrawMeshTasks y fallback compute+indirect.
+- Archivos principales: `RealityRenderer/Meshlets`
+- Aceptación: misma imagen en ambas rutas; error en pantalla por CVar.
+
+### Ticket 7.6 — Forward+ para translúcidos
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.3 | Spec: §5, §6 (R5.5, R6.4)
+- Alcance: clusters de luces y pase translúcido ordenado.
+- Archivos principales: `RealityRenderer/ForwardPlus`
+- Aceptación: 256 luces; translúcidos correctos frente a opacos.
+
+## Fase 8 — Materiales y shaders core
+
+### Ticket 8.1 — Jerarquía de materiales y registro de shaders
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRenderer
+- Depende de: 7.6, 6.2 | Spec: §6 (R6.1, R6.25)
+- Alcance: contratos de Shader Base, Master, Instance y registro extensible.
+- Archivos principales: `RealityRenderer/Material`
+- Aceptación: registrar un shader de prueba sin tocar el renderer.
+
+### Ticket 8.2 — Material Master e Instance bindless
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.1 | Spec: §6 (R6.1, R6.2)
+- Alcance: parámetros por instancia en buffers bindless y permutaciones.
+- Archivos principales: `RealityRenderer/Material`
+- Aceptación: 1000 instancias sin pipelines adicionales.
+
+### Ticket 8.3 — Material Graph a HLSL
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: AssetCooker, RealityRenderer
+- Depende de: 8.2, 6.2, 6.4 | Spec: §6, §10 (R6.1, R10.22)
+- Alcance: nodos de material y generación de HLSL desde .rmatgraph en el cooker, con nodo de muestreo de curvas.
+- Archivos principales: `Tools/AssetCooker/Material`
+- Aceptación: un grafo compila a .rmat y se ve como el equivalente escrito a mano.
+
+### Ticket 8.4 — Modos de transparencia
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.3, R6.4, R6.5, R6.6)
+- Alcance: Opaque, Blend, Alpha-to-Coverage (ruta MSAA en forward) y Masked.
+- Archivos principales: `Shaders/Material`
+- Aceptación: escena de prueba con los cuatro modos.
+
+### Ticket 8.5 — POM y Silhouette POM
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.8, R6.9)
+- Alcance: parallax con autosombra y recorte de silueta, toggleables.
+- Archivos principales: `Shaders/Material/Parallax`
+- Aceptación: sin escalones visibles en ángulos rasantes con calidad Epic.
+
+### Ticket 8.6 — Humedad y flujos de agua
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.10, R6.11)
+- Alcance: capa global por porosidad y escurrimiento según normal de mundo y oclusión.
+- Archivos principales: `Shaders/Material/Wetness`
+- Aceptación: el flujo sigue la gravedad en una esfera; parámetro global lo controla.
+
+### Ticket 8.7 — Core_MultiLayer_PBR
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.13)
+- Alcance: capas con conservación de energía estilo Substrate.
+- Archivos principales: `Shaders/Core_MultiLayer_PBR`
+- Aceptación: furnace test sin ganancia de energía.
+
+### Ticket 8.8 — Core_PBR_Toon
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2, 6.7 | Spec: §6 (R6.14, R6.7)
+- Alcance: rampas de cel-shading y outline por material.
+- Archivos principales: `Shaders/Core_PBR_Toon`
+- Aceptación: rampa y grosor editables en ejecución.
+
+### Ticket 8.9 — Core_Skin
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.19)
+- Alcance: SSS separable o Burley opcional.
+- Archivos principales: `Shaders/Core_Skin`
+- Aceptación: comparación con SSS activado y desactivado.
+
+### Ticket 8.10 — Core_Eyes
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.2 | Spec: §6 (R6.20)
+- Alcance: refracción de córnea y parallax de iris.
+- Archivos principales: `Shaders/Core_Eyes`
+- Aceptación: iris coherente al orbitar la cámara.
+
+### Ticket 8.11 — Core_Hair
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.4 | Spec: §6 (R6.22, R6.5)
+- Alcance: BSDF anisotrópica de Filament o Marschner y A2C.
+- Archivos principales: `Shaders/Core_Hair`
+- Aceptación: brillos anisotrópicos estables en movimiento.
+
+## Fase 9 — Luces, sombras, cámaras, sondas y decals
+
+### Ticket 9.1 — Luces point y spot
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 7.6 | Spec: §7 (R7.3, R7.6, R7.1, R7.7)
+- Alcance: componentes con lumen/candela, atenuación de Filament, presets y CastShadows.
+- Archivos principales: `RealityEngine/Light, Shaders/Lighting`
+- Aceptación: iluminancia medida coincide con el cálculo analítico.
+
+### Ticket 9.2 — Luz rectangular LTC
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.1 | Spec: §7 (R7.5)
+- Alcance: RectangleLightComponent con LUTs LTC.
+- Archivos principales: `Shaders/Lighting/LTC`
+- Aceptación: comparación con integración de referencia.
+
+### Ticket 9.3 — Cookies en todos los tipos de luz
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.2 | Spec: §7 (R7.2)
+- Alcance: cookies 2D y cúbicas por bindless.
+- Archivos principales: `Shaders/Lighting/Cookie`
+- Aceptación: una cookie visible por cada tipo de luz.
+
+### Ticket 9.4 — CSM direccional
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.2, 9.1 | Spec: §7 (R7.8, R7.7, R7.10)
+- Alcance: hasta 4 cascadas, resoluciones 1024 a 8192, estabilización, hard shadows y CVars.
+- Archivos principales: `RealityRenderer/Shadows`
+- Aceptación: sin shimmering al mover la cámara; visualización de cascadas.
+
+### Ticket 9.5 — Sombras de point, spot y rect
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.3, 9.4 | Spec: §7 (R7.7, R7.10)
+- Alcance: atlas de sombras y caché según Movilidad.
+- Archivos principales: `RealityRenderer/Shadows`
+- Aceptación: luces estáticas no redibujan cada frame.
+
+### Ticket 9.6 — Filtros PCF y PCSS
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.5 | Spec: §7 (R7.11, R7.12)
+- Alcance: selector Hard/PCF/PCSS con parámetros por CVar.
+- Archivos principales: `Shaders/Shadows`
+- Aceptación: sin acné ni peter-panning en la escena de prueba.
+
+### Ticket 9.7 — Viewports, stacking y LayerMask
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 9.1, 6.10 | Spec: §1, §7 (R7.14, R7.15, R7.16, R1.10)
+- Alcance: varias cámaras y ventanas, StackDepth y LayerMask.
+- Archivos principales: `RealityEngine/Camera, RealityRenderer/View`
+- Aceptación: dos ventanas y una cámara apilada con capas distintas.
+
+### Ticket 9.8 — Reflection probes
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Depende de: 9.6, 5.7 | Spec: §7 (R7.17, R7.18)
+- Alcance: componentes, captura, prefiltrado, esfera y caja con parallax correction.
+- Archivos principales: `RealityRenderer/Probes`
+- Aceptación: reflejo alineado con las paredes en una sala de prueba.
+
+### Ticket 9.9 — Deferred decals y Core_PBR_DeferredDecal
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.6 | Spec: §6, §7 (R7.19, R6.16)
+- Alcance: decals PBR clusterizados con orden y máscara de capas.
+- Archivos principales: `Shaders/Core_PBR_DeferredDecal`
+- Aceptación: 256 decals sin costuras ni artefactos de mip.
+
+### Ticket 9.10 — Decals de agua
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 9.9, 8.6 | Spec: §6, §7 (R7.20, R6.10, R6.11)
+- Alcance: humedad, flujo y splats por normal.
+- Archivos principales: `Shaders/Core_PBR_DeferredDecal`
+- Aceptación: charcos, flujo vertical y salpicaduras correctos.
+
+## Fase 10 — Ray Tracing
+
+### Ticket 10.1 — BLAS y TLAS
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 7.1, 2.5 | Spec: §5 (R5.10, R5.11)
+- Alcance: construcción, compactación, actualización y detección de soporte.
+- Archivos principales: `RealityRHI/RayTracing`
+- Aceptación: TLAS de la escena de prueba; arranque sin RT sigue funcionando.
+
+### Ticket 10.2 — Pipeline RT y acceso a materiales
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 10.1, 8.2 | Spec: §5 (R5.10, R5.11)
+- Alcance: ray query o shader table, geometría bindless y fallback por CVar.
+- Archivos principales: `RealityRenderer/RayTracing`
+- Aceptación: vista de depuración de rayos primarios coincide con raster.
+
+### Ticket 10.3 — RT Shadows
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 10.2, 9.6 | Spec: §7 (R7.9)
+- Alcance: sombras trazadas con denoiser espacio-temporal.
+- Archivos principales: `Shaders/RayTracing/Shadows`
+- Aceptación: sin ruido ni ghosting según métrica de referencia; fallback a CSM.
+
+## Fase 11 — Entorno, atmósfera y clima
+
+### Ticket 11.1 — EnvironmentComponent y volúmenes
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 9.7 | Spec: §7, §8 (R8.1, R8.2, R7.16)
+- Alcance: volumen global o BBox, mezcla y activación por Layer u objeto.
+- Archivos principales: `RealityEngine/Environment`
+- Aceptación: transición continua al cruzar el borde.
+
+### Ticket 11.2 — Viento
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 11.1 | Spec: §8 (R8.3)
+- Alcance: dirección, velocidad, ráfagas y flujos vectoriales subidos a GPU.
+- Archivos principales: `RealityEngine/Wind`
+- Aceptación: gizmo de viento y valores estables por frame.
+
+### Ticket 11.3 — Tiempo y astronomía
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 11.1 | Spec: §7, §8 (R8.4, R8.5, R7.1)
+- Alcance: hora, latitud, longitud, avance, Sol y Luna con lux físicos.
+- Archivos principales: `RealityEngine/TimeOfDay`
+- Aceptación: posición solar a menos de 1 grado de una efeméride de referencia.
+
+### Ticket 11.4 — Cielo sólido, HDR y físico
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.3, 5.7 | Spec: §8 (R8.6, R8.7, R8.8)
+- Alcance: selector de cielo y atmósfera multi-scattering (Hillaire).
+- Archivos principales: `RealityRenderer/Sky`
+- Aceptación: amanecer a noche sin banding; perspectiva aérea.
+
+### Ticket 11.5 — Nubes 2D
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.4, 11.2 | Spec: §8 (R8.9)
+- Alcance: capas de nubes movidas por el viento.
+- Archivos principales: `Shaders/Sky/Clouds2D`
+- Aceptación: sí/no y parámetros por CVar.
+
+### Ticket 11.6 — Nubes volumétricas
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.5 | Spec: §8 (R8.10)
+- Alcance: raymarching con reproyección y sombras de nube.
+- Archivos principales: `Shaders/Sky/CloudsVolumetric`
+- Aceptación: sin ghosting con cámara y viento en movimiento.
+
+### Ticket 11.7 — Niebla exponencial de altura
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.4 | Spec: §8 (R8.15)
+- Alcance: height fog integrada con el cielo y los translúcidos.
+- Archivos principales: `Shaders/Fog`
+- Aceptación: sí/no y parámetros; sin costura en el horizonte.
+
+### Ticket 11.8 — Niebla volumétrica y god rays
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.7, 9.6 | Spec: §8 (R8.16)
+- Alcance: froxels con sombras, luces locales y filtrado temporal.
+- Archivos principales: `Shaders/Fog/Volumetric`
+- Aceptación: haces correctos; sin flicker.
+
+### Ticket 11.9 — Weather System y presets
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 11.6, 11.8 | Spec: §8 (R8.11)
+- Alcance: presets que modifican cielo, nubes y viento con transiciones.
+- Archivos principales: `RealityEngine/Weather`
+- Aceptación: cambiar de preset interpola sin saltos.
+
+### Ticket 11.10 — Lluvia
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.9, 9.10 | Spec: §8 (R8.12)
+- Alcance: precipitación, mapa de cobertura superior y acumulación por humedad y decals.
+- Archivos principales: `RealityRenderer/Weather`
+- Aceptación: bajo techo no llueve ni se moja.
+
+### Ticket 11.11 — Nieve
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.10 | Spec: §8 (R8.13)
+- Alcance: precipitación y acumulación progresiva según normal y cobertura.
+- Archivos principales: `RealityRenderer/Weather`
+- Aceptación: acumula y se derrite según el preset.
+
+### Ticket 11.12 — Relámpagos
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 11.9 | Spec: §8 (R8.14)
+- Alcance: destellos atmosféricos y luz transitoria con sombras.
+- Archivos principales: `RealityRenderer/Weather`
+- Aceptación: destello ilumina escena, nubes y niebla.
+
+## Fase 12 — Imagen: AA, exposición, color, post y salida
+
+### Ticket 12.1 — Velocity buffer y jitter
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 7.5, 7.6 | Spec: §5, §8 (R5.16, R8.44)
+- Alcance: vectores de movimiento por objeto, jitter y bias de mips.
+- Archivos principales: `RealityRenderer/Velocity`
+- Aceptación: vectores correctos con instancias y meshlets.
+
+### Ticket 12.2 — FXAA y SMAA
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.1 | Spec: §5 (R5.14, R5.15)
+- Alcance: ambos filtros con selector por CVar.
+- Archivos principales: `Shaders/AA`
+- Aceptación: comparación visual en patrón de prueba.
+
+### Ticket 12.3 — TAA con variance clipping
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.2 | Spec: §5 (R5.16)
+- Alcance: historia, variance clipping y rechazo por profundidad.
+- Archivos principales: `Shaders/AA/TAA`
+- Aceptación: sin ghosting en la secuencia de referencia.
+
+### Ticket 12.4 — Exposición física y auto-exposición
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 5.6 | Spec: §7, §8 (R8.17, R7.13)
+- Alcance: histograma en compute, activo por defecto, y modo manual.
+- Archivos principales: `Shaders/Post/Exposure`
+- Aceptación: adaptación suave; EV100 manual coincide con Filament.
+
+### Ticket 12.5 — AgX y Neutral
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.4 | Spec: §8 (R8.18, R8.21)
+- Alcance: AgX con Gentle, Normal y Punchy, y tonemapper Neutral.
+- Archivos principales: `Shaders/Post/Tonemap`
+- Aceptación: valores de una rampa coinciden con la referencia.
+
+### Ticket 12.6 — ACES 2.0 y Filmic
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.5 | Spec: §8 (R8.19, R8.20)
+- Alcance: implementación de ACES 2.0 y curva filmic.
+- Archivos principales: `Shaders/Post/Tonemap`
+- Aceptación: comparación con salida de referencia de ACES.
+
+### Ticket 12.7 — LUT 3D y Color Correction
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.6, 6.4 | Spec: §8, §10 (R8.22, R8.23, R10.21, R10.37)
+- Alcance: importar .cube y .dds, temperatura, tinte, saturación, contraste y LGG, animables con curvas de parámetros.
+- Archivos principales: `Shaders/Post/ColorGrading, Tools/AssetCooker/Lut`
+- Aceptación: LUT identidad no altera la imagen.
+
+### Ticket 12.8 — Bloom, Lens Flares y Sun Shafts
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.4 | Spec: §8 (R8.38, R8.39, R8.40)
+- Alcance: bloom multi-escala, flares con dirty lens y rayos crepusculares.
+- Archivos principales: `Shaders/Post/Bloom`
+- Aceptación: activación individual; sin parpadeo por píxeles brillantes.
+
+### Ticket 12.9 — Vignette, aberración y film grain
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.5 | Spec: §8 (R8.41, R8.42, R8.47)
+- Alcance: tres efectos físicos con parámetros.
+- Archivos principales: `Shaders/Post/Lens`
+- Aceptación: activación individual; grain en el espacio correcto.
+
+### Ticket 12.10 — Motion blur de cámara y por objeto
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.1 | Spec: §8 (R8.43, R8.44)
+- Alcance: tile max y reconstrucción según obturación.
+- Archivos principales: `Shaders/Post/MotionBlur`
+- Aceptación: activación independiente de ambos.
+
+### Ticket 12.11 — DOF con bokeh y autofocus
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Depende de: 12.3, 9.7 | Spec: §7, §8 (R8.45, R8.46, R7.13)
+- Alcance: DOF físico y enfoque por Tag, LayerMask o Transform.
+- Archivos principales: `Shaders/Post/DOF`
+- Aceptación: el foco sigue al objetivo con transición suave.
+
+### Ticket 12.12 — HDR10 y VRR
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 12.6 | Spec: §1, §8 (R1.12, R1.13, R8.18)
+- Alcance: swapchain Rec.2020/PQ, tonemapping HDR, metadatos y modos de presentación VRR.
+- Archivos principales: `RealityRHI/Swapchain`
+- Aceptación: verificado en pantalla HDR y VRR (manual); fallback SDR limpio.
+
+## Fase 13 — AO, reflexiones, refracciones y GI
+
+### Ticket 13.1 — SSAO y HBAO
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.3 | Spec: §8 (R8.24, R8.25)
+- Alcance: AO con selector y denoise.
+- Archivos principales: `Shaders/AO`
+- Aceptación: sin halos en la escena de prueba.
+
+### Ticket 13.2 — GTAO
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.1 | Spec: §8 (R8.26)
+- Alcance: GTAO con multi-bounce de Filament.
+- Archivos principales: `Shaders/AO/GTAO`
+- Aceptación: comparación con referencia trazada.
+
+### Ticket 13.3 — RTAO
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.2, 10.3 | Spec: §8 (R8.27)
+- Alcance: AO trazada con denoiser y fallback a GTAO.
+- Archivos principales: `Shaders/AO/RTAO`
+- Aceptación: sin ruido ni ghosting según métrica.
+
+### Ticket 13.4 — SSR físicamente correcto
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.3, 9.8 | Spec: §8 (R8.29)
+- Alcance: trazado sobre HZB, BRDF importance sampling y fallback a probes.
+- Archivos principales: `Shaders/Reflections/SSR`
+- Aceptación: coherente con probes en bordes; estable.
+
+### Ticket 13.5 — Planar Reflections
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.4 | Spec: §8 (R8.28)
+- Alcance: vista reflejada con plano de recorte y resolución configurable.
+- Archivos principales: `RealityRenderer/PlanarReflection`
+- Aceptación: reflejo correcto en suelo de prueba.
+
+### Ticket 13.6 — RT Reflections
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.4, 10.3 | Spec: §8 (R8.30)
+- Alcance: reflexiones trazadas con denoiser y fallback a SSR.
+- Archivos principales: `Shaders/RayTracing/Reflections`
+- Aceptación: sin ruido ni ghosting según métrica.
+
+### Ticket 13.7 — Refracción raster y RT
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.6 | Spec: §8 (R8.31, R8.32)
+- Alcance: refracción de translúcidos y RTRefractions.
+- Archivos principales: `Shaders/Refraction`
+- Aceptación: IOR correcto frente a referencia; fallback raster.
+
+### Ticket 13.8 — Harness de calidad temporal
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Tests
+- Depende de: 12.3 | Spec: §8 (R8.33)
+- Alcance: secuencias deterministas, capturas de referencia y métricas de ruido y ghosting.
+- Archivos principales: `Tests/ImageQuality`
+- Aceptación: detecta una regresión inyectada a propósito.
+
+### Ticket 13.9 — SSGI
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.8, 13.4 | Spec: §8 (R8.34, R8.33)
+- Alcance: GI de pantalla con acumulación y denoiser.
+- Archivos principales: `Shaders/GI/SSGI`
+- Aceptación: pasa los umbrales del harness.
+
+### Ticket 13.10 — Irradiance Volumes
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.8, 10.2 | Spec: §8 (R8.35, R8.33)
+- Alcance: componente, bake offline en GPU, serialización y muestreo sin fugas.
+- Archivos principales: `RealityRenderer/GI/IrradianceVolume`
+- Aceptación: escena bakeada carga sin RT; sin fugas de luz.
+
+### Ticket 13.11 — DDGI
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.10 | Spec: §8 (R8.36, R8.33)
+- Alcance: probes dinámicas trazadas con visibilidad y relocalización.
+- Archivos principales: `Shaders/GI/DDGI`
+- Aceptación: converge tras mover una luz; pasa umbrales.
+
+### Ticket 13.12 — RTGI
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 13.11 | Spec: §8 (R8.37, R8.33)
+- Alcance: GI trazada con ReSTIR o equivalente y denoiser.
+- Archivos principales: `Shaders/GI/RTGI`
+- Aceptación: pasa umbrales en cámara estática y móvil.
+
+## Fase 14 — Upscalers y latencia
+
+### Ticket 14.1 — Interfaz de upscalers
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRHI
+- Depende de: 12.3 | Spec: §5 (R5.17, R5.18, R5.19, R5.20)
+- Alcance: contrato común, entradas requeridas, resolución dinámica y capacidades.
+- Archivos principales: `RealityRHI/Upscaling`
+- Aceptación: implementación nula funciona a escala 100 % y 67 %.
+
+### Ticket 14.2 — FSR SDK 2.4 upscaling
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.1 | Spec: §5 (R5.17)
+- Alcance: FSR 4.1.2 y FSR 3.1.6 analítico como respaldo.
+- Archivos principales: `RealityRHI/Upscaling/Fsr, third_party`
+- Aceptación: ambos verificados en la GPU AMD local.
+
+### Ticket 14.3 — FSR Frame Generation
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.2, 12.12 | Spec: §5 (R5.19)
+- Alcance: generación de frames, UI separada y frame pacing.
+- Archivos principales: `RealityRHI/Upscaling/Fsr`
+- Aceptación: pacing estable medido; UI sin artefactos.
+
+### Ticket 14.4 — DLSS Super Resolution
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.1 | Spec: §5 (R5.18)
+- Alcance: integración por SDK oficial de NVIDIA sobre Vulkan.
+- Archivos principales: `RealityRHI/Upscaling/Dlss`
+- Aceptación: Bloqueado por hardware: verificar en GPU NVIDIA; en AMD queda desactivado sin error.
+
+### Ticket 14.5 — DLSS Frame Generation y Ray Reconstruction
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.4, 13.12 | Spec: §5 (R5.19, R5.20)
+- Alcance: integración y sustitución del denoiser propio cuando esté activo.
+- Archivos principales: `RealityRHI/Upscaling/Dlss`
+- Aceptación: Bloqueado por hardware: verificar en GPU NVIDIA; denoiser propio como respaldo.
+
+### Ticket 14.6 — AMD Anti-Lag
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.3 | Spec: §5 (R5.22)
+- Alcance: VK_AMD_anti_lag y medición de latencia.
+- Archivos principales: `RealityRHI/Latency`
+- Aceptación: marcadores visibles y mejora medida en GPU local.
+
+### Ticket 14.7 — NVIDIA Reflex
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 14.6 | Spec: §5 (R5.21)
+- Alcance: VK_NV_low_latency2 con marcadores de frame.
+- Archivos principales: `RealityRHI/Latency`
+- Aceptación: Bloqueado por hardware: verificar en GPU NVIDIA.
+
+## Fase 15 — Física
+
+### Ticket 15.1 — Mundo Jolt e interfaz
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityPhysics
+- Depende de: 1.4, 1.3 | Spec: §2, §10 (R10.1, R2.9)
+- Alcance: inicialización multihilo en doble precisión, cuerpos, formas, capas y consultas.
+- Archivos principales: `RealityPhysics/World`
+- Aceptación: tests de caída, raycast y determinismo.
+
+### Ticket 15.2 — Hilo de físicas dedicado
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityPhysics
+- Depende de: 15.1 | Spec: §3, §10 (R3.3, R10.1)
+- Alcance: paso fijo, buffers de estado y barreras.
+- Archivos principales: `RealityPhysics/Thread`
+- Aceptación: paso estable con frame rate variable; sin carreras.
+
+### Ticket 15.3 — Puente Physics-ECS
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 15.2, 5.2 | Spec: §3, §10 (R10.2, R3.3)
+- Alcance: componentes, sincronización en barreras, interpolación y debug draw.
+- Archivos principales: `RealityEngine/Physics`
+- Aceptación: movimiento suave a 30 y 240 Hz; mobility respetada.
+
+## Fase 16 — Animación
+
+### Ticket 16.1 — Formatos .rskel y .ranim
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
+- Depende de: 4.1 | Spec: §10 (R10.25, R10.26)
+- Alcance: headers de esqueleto, sockets, colisionadores, curvas y eventos.
+- Archivos principales: `RealityCore/Formats`
+- Aceptación: static_assert y documentación.
+
+### Ticket 16.2 — Importación de esqueletos, animaciones y FBX
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 16.1, 4.2 | Spec: §10 (R10.33, R10.25, R10.26)
+- Alcance: FBX y GLB con skins, morphs y clips.
+- Archivos principales: `Tools/AssetCooker/Animation`
+- Aceptación: modelo de referencia cocinado sin deformaciones.
+
+### Ticket 16.3 — Pose y muestreo de clips
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 16.2, 5.2, 6.4 | Spec: §10 (R10.12, R10.13)
+- Alcance: muestreo, mezcla, curvas y notifies.
+- Archivos principales: `RealityEngine/Animation`
+- Aceptación: notifies disparados una vez, también en loops.
+
+### Ticket 16.4 — GPU Skinning
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 16.3, 12.1 | Spec: §10 (R10.7)
+- Alcance: skinning en compute con velocidad y actualización de BLAS.
+- Archivos principales: `Shaders/Skinning`
+- Aceptación: 100 personajes; motion vectors correctos.
+
+### Ticket 16.5 — Morph Targets
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 16.4 | Spec: §10 (R10.8)
+- Alcance: deltas dispersos en compute.
+- Archivos principales: `Shaders/Skinning/Morph`
+- Aceptación: pesos animables por curva.
+
+### Ticket 16.6 — Skeleton Sockets
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 16.3 | Spec: §10 (R10.9)
+- Alcance: anclar entidades a huesos.
+- Archivos principales: `RealityEngine/Animation/Socket`
+- Aceptación: el objeto anclado sigue sin retraso de un frame.
+
+### Ticket 16.7 — Animation State Machine
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 16.3, 6.2 | Spec: §10 (R10.14)
+- Alcance: estados, transiciones, parámetros, blend spaces, capas y aditivas.
+- Archivos principales: `RealityEngine/Animation/Graph`
+- Aceptación: locomoción de prueba con transiciones continuas.
+
+### Ticket 16.8 — Keyframe Animation System
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 16.3, 6.4 | Spec: §10 (R10.15, R10.26)
+- Alcance: crear pistas por API, guardar .ranim y reproducir.
+- Archivos principales: `RealityEngine/Animation/Keyframe`
+- Aceptación: round-trip de una animación creada por código.
+
+### Ticket 16.9 — Colisionadores por hueso y ragdolls
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityPhysics, RealityEngine
+- Depende de: 16.7, 15.3 | Spec: §10 (R10.10, R10.11)
+- Alcance: generación de cuerpos y constraints, activación y mezcla con animación.
+- Archivos principales: `RealityPhysics/Ragdoll`
+- Aceptación: ragdoll estable sin explosiones; recuperación a animación.
+
+## Fase 17 — Scripting C#
+
+### Ticket 17.1 — Host CoreCLR
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 0.4, 1.1 | Spec: §1, §4 (R4.1, R1.3)
+- Alcance: hostfxr con .NET 10 en las tres plataformas (requisito previo: instalar SDK 10).
+- Archivos principales: `RealityScripting/Host, Managed`
+- Aceptación: llama a un método C# en CI de los tres sistemas.
+
+### Ticket 17.2 — Interop zero-allocation
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 17.1 | Spec: §4 (R4.3, R4.7, R4.6)
+- Alcance: tabla de punteros de función para log, CVars e input.
+- Archivos principales: `RealityScripting/Interop`
+- Aceptación: benchmark sin asignaciones administradas por frame.
+
+### Ticket 17.3 — API de entidades, componentes y física
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityEngine, RealityScripting
+- Depende de: 17.2, 15.3 | Spec: §3, §4 (R4.4, R4.5, R3.1)
+- Alcance: puente en Engine y API C# con ciclo de vida de scripts.
+- Archivos principales: `RealityEngine/Scripting, Managed/Reality.Api`
+- Aceptación: un script mueve una entidad y lanza un raycast.
+
+### Ticket 17.4 — Hot-reload
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 17.3 | Spec: §4 (R4.2)
+- Alcance: AssemblyLoadContext descargable con conservación de estado.
+- Archivos principales: `RealityScripting/Reload`
+- Aceptación: 10 recargas sin fugas del contexto.
+
+### Ticket 17.5 — Nodos y formato .rscriptgraph
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 17.3, 6.2 | Spec: §4, §10 (R4.8, R10.28)
+- Alcance: catálogo de nodos, validación y serialización.
+- Archivos principales: `RealityScripting/VisualGraph`
+- Aceptación: grafo de prueba válido hace round-trip.
+
+### Ticket 17.6 — Transpilador a C# con Roslyn
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 17.5, 17.4 | Spec: §4 (R4.9, R4.11)
+- Alcance: generar .cs legible, compilar y exportar.
+- Archivos principales: `Managed/Reality.GraphCompiler`
+- Aceptación: la salida es determinista y compila.
+
+### Ticket 17.7 — Depuración de grafos
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting
+- Depende de: 17.6 | Spec: §4 (R4.10)
+- Alcance: PDB, mapa nodo-línea y adjuntar depurador.
+- Archivos principales: `Managed/Reality.GraphCompiler`
+- Aceptación: un breakpoint en el .cs generado se detiene (manual).
+
+## Fase 18 — IA y audio
+
+### Ticket 18.1 — NavMesh con Recast multi-agente
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityAI
+- Depende de: 1.8, 1.4 | Spec: §10 (R10.3, R10.4)
+- Alcance: generación por tiles para varios radios y alturas, .rnavmesh.
+- Archivos principales: `RealityAI/NavMesh`
+- Aceptación: dos tamaños de agente obtienen rutas distintas.
+
+### Ticket 18.2 — Componentes de navegación
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityAI, RealityEngine
+- Depende de: 18.1, 15.3 | Spec: §10 (R10.5, R10.4)
+- Alcance: DetourCrowd, agentes, obstáculos, offmesh links y debug draw.
+- Archivos principales: `RealityEngine/Navigation`
+- Aceptación: multitud llega sin atravesarse.
+
+### Ticket 18.3 — AI State Machine por nodos
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityAI
+- Depende de: 18.2, 6.2 | Spec: §10 (R10.6)
+- Alcance: estados, transiciones, blackboard y nodos de acción.
+- Archivos principales: `RealityAI/StateMachine`
+- Aceptación: patrullar, perseguir y volver en una escena.
+
+### Ticket 18.4 — Motor de audio espacial 3D
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityAudio
+- Depende de: 1.4, 1.2 | Spec: §10 (R10.16)
+- Alcance: mezclador, voces, streaming, atenuación, panorama y Doppler; .rsound cocinado.
+- Archivos principales: `RealityAudio/Mixer, Tools/AssetCooker/Audio`
+- Aceptación: sin cortes ni locks en el hilo de audio.
+
+### Ticket 18.5 — Audio Cues por nodos
+- Estado: Pendiente | Agente: `physics-ai-audio-eng` | Módulo: RealityAudio, RealityEngine
+- Depende de: 18.4, 6.2 | Spec: §3, §10 (R10.17, R3.13)
+- Alcance: nodos de selección, mezcla, envolventes y componente emisor.
+- Archivos principales: `RealityAudio/Cue`
+- Aceptación: cue aleatorio y en capas reproducible con semilla.
+
+## Fase 19 — Partículas, terreno, agua y vegetación
+
+### Ticket 19.1 — Grafo y simulación GPU de partículas
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 8.3, 6.4, 11.2 | Spec: §9, §10 (R9.1, R9.4, R10.23)
+- Alcance: .rparticle, emisores, módulos y simulación en compute.
+- Archivos principales: `RealityRenderer/Particles`
+- Aceptación: 1M partículas; parámetros por curvas.
+
+### Ticket 19.2 — Core_Particle
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 19.1, 11.8 | Spec: §6, §9 (R9.2, R9.3, R6.15)
+- Alcance: iluminación, sombras, distorsión y soft particles.
+- Archivos principales: `Shaders/Core_Particle`
+- Aceptación: partículas reciben niebla y sombras.
+
+### Ticket 19.3 — Terreno de malla en 64 bits
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Depende de: 7.5, 15.3 | Spec: §9 (R9.11, R9.12)
+- Alcance: tiles, LOD sin grietas, culling, colisión y cooker de terreno.
+- Archivos principales: `RealityRenderer/Terrain, Tools/AssetCooker/Terrain`
+- Aceptación: 10x10 km sin temblor ni grietas.
+
+### Ticket 19.4 — Core_Terrain y Terrain Blend
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 19.3, 8.2 | Spec: §6 (R6.23)
+- Alcance: capas, pesos y mezcla de objetos con el terreno, toggleable.
+- Archivos principales: `Shaders/Core_Terrain`
+- Aceptación: una roca se funde sin costura dura.
+
+### Ticket 19.5 — Océano espectral
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 12.3, 11.2 | Spec: §9 (R9.5, R9.10)
+- Alcance: FFT oceánica, malla con LOD y volúmenes localizados.
+- Archivos principales: `RealityRenderer/Water`
+- Aceptación: sin tiling evidente; reacciona al viento.
+
+### Ticket 19.6 — Core_Ocean: sombreado, espuma y cáusticas
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 19.5, 13.7 | Spec: §6, §8, §9 (R6.24, R9.7, R9.8, R8.32)
+- Alcance: reflexión, refracción, absorción, espuma y cáusticas.
+- Archivos principales: `Shaders/Core_Ocean`
+- Aceptación: costa y fondo poco profundo correctos.
+
+### Ticket 19.7 — Ríos e interacción
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Depende de: 19.6, 19.3, 15.3 | Spec: §9 (R9.6, R9.9)
+- Alcance: splines con flujo direccional, ondas por objetos y flotación.
+- Archivos principales: `RealityRenderer/Water`
+- Aceptación: objeto flota río abajo y deja estela.
+
+### Ticket 19.8 — Vegetación instanciada y Core_Vegetation
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 19.3, 9.6 | Spec: §6, §9 (R9.13, R6.21)
+- Alcance: scatter, LODs, impostores, viento y grass SSS.
+- Archivos principales: `Shaders/Core_Vegetation`
+- Aceptación: 100k instancias; viento coherente con el entorno.
+
+### Ticket 19.9 — Vegetación con meshlets
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 19.8, 7.5 | Spec: §9 (R9.14)
+- Alcance: ruta geométrica con cluster culling y viento.
+- Archivos principales: `RealityRenderer/Vegetation`
+- Aceptación: densidad alta sin popping.
+
+### Ticket 19.10 — Vegetación voxel a distancia
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, AssetCooker
+- Depende de: 19.9 | Spec: §9 (R9.15)
+- Alcance: voxelización en cooker y transición continua.
+- Archivos principales: `RealityRenderer/Vegetation/Voxel`
+- Aceptación: transición imperceptible en la secuencia de referencia.
+
+## Fase 20 — Paquetes, datos y streaming
+
+### Ticket 20.1 — Formato .pak
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
+- Depende de: 4.1 | Spec: §2, §10 (R10.29, R10.30, R10.31, R2.6)
+- Alcance: cabecera, índice, bloques comprimidos, bundles y cifrado autenticado.
+- Archivos principales: `RealityCore/Pak`
+- Aceptación: especificación revisada, con versionado y modelo de amenazas.
+
+### Ticket 20.2 — Empaquetador .pak
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 20.1, 4.2 | Spec: §10 (R10.29, R10.30, R10.31)
+- Alcance: LZ4, Zstd, AES y bundles; clave fuera del repositorio.
+- Archivos principales: `Tools/AssetCooker/Pak`
+- Aceptación: salida reproducible y verificable.
+
+### Ticket 20.3 — Lector y descifrador .pak
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Depende de: 20.2, 4.5 | Spec: §2, §10 (R2.6, R10.29, R10.31)
+- Alcance: montaje, lectura por bloques y descompresión en workers.
+- Archivos principales: `RealityCore/Pak`
+- Aceptación: round-trip; datos manipulados se rechazan.
+
+### Ticket 20.4 — Tablas de datos .rdata
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore, AssetCooker
+- Depende de: 20.3, 1.7 | Spec: §10 (R10.27)
+- Alcance: esquema por reflexión, cooker y consulta.
+- Archivos principales: `RealityCore/Data`
+- Aceptación: cargar tabla y consultar por clave.
+
+### Ticket 20.5 — Cooker incremental y formatos restantes
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 20.2, 16.2, 19.1, 17.5, 6.10 | Spec: §10 (R10.18, R10.19, R10.22, R10.23, R10.28)
+- Alcance: grafo de dependencias, caché y cocinado de todos los assets a .pak.
+- Archivos principales: `Tools/AssetCooker/Build`
+- Aceptación: un proyecto de prueba completo se ejecuta solo desde .pak.
+
+### Ticket 20.6 — Streaming asíncrono de assets
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 20.3, 2.7 | Spec: §10 (R10.38)
+- Alcance: prioridades, presupuestos de memoria, mips y LODs.
+- Archivos principales: `RealityEngine/Streaming`
+- Aceptación: sin bloqueos del Game Thread.
+
+### Ticket 20.7 — World streaming
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 20.6, 19.3, 18.2 | Spec: §9, §10 (R10.38, R9.11)
+- Alcance: celdas, carga y descarga con histéresis de entidades, física y navmesh.
+- Archivos principales: `RealityEngine/WorldPartition`
+- Aceptación: recorrido de 10 km sin tirones ni fugas.
+
+## Fase 21 — Integración y cierre
+
+### Ticket 21.1 — Perfiles de escalabilidad completos
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 14.6, 19.10 | Spec: §1 (R1.22)
+- Alcance: asignar cada CVar de calidad a los cinco perfiles.
+- Archivos principales: `Config/Scalability.ini`
+- Aceptación: los cinco perfiles cargan y se diferencian en coste.
+
+### Ticket 21.2 — Presupuestos de rendimiento y memoria
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Tests
+- Depende de: 21.1, 20.7 | Spec: §5 (R5.1, R5.2)
+- Alcance: benchmarks reproducibles y presupuestos por pase.
+- Archivos principales: `Tests/Performance`
+- Aceptación: informe por perfil; regresión detectada en CI local.
+
+### Ticket 21.3 — Paridad Linux y macOS
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 21.2, 2.5 | Spec: §1, §5 (R1.5, R1.6, R1.8, R5.11)
+- Alcance: ejecución con GPU y fallbacks de RT, mesh shaders y upscalers.
+- Archivos principales: `docs/platforms.md`
+- Aceptación: requiere hardware Linux y macOS; resultados documentados.
+
+### Ticket 21.4 — Escena de demostración y auditoría de la spec
+- Estado: Pendiente | Agente: `reality-architect` | Módulo: Proyecto
+- Depende de: 21.3 | Spec: §1 (R1.14, R1.16, R1.17)
+- Alcance: escena que ejercita cada sistema y revisión de requisitos, SRP y licencias.
+- Archivos principales: `docs/audit.md`
+- Aceptación: cada requisito con evidencia o ticket de seguimiento.
+
+## Matriz de trazabilidad
+
+| ID | Requisito | Tickets |
+|---|---|---|
+| R1.1 | Motor "Reality Engine", autor Brayan Rivas | 0.1 |
+| R1.2 | C++20 para núcleo, renderer, física, audio, IA y herramientas | 0.1, 1.1, 2.1 |
+| R1.3 | C# (.NET CoreCLR / Roslyn) para gameplay y grafos visuales | 17.1 |
+| R1.4 | Plataforma Windows x64 | 0.2, 2.3 |
+| R1.5 | Plataforma Linux x64 | 0.4, 2.3, 21.3 |
+| R1.6 | Plataforma macOS ARM64 | 0.4, 2.5, 21.3 |
+| R1.7 | NVRHI con Vulkan 1.3+ en Windows/Linux | 2.3, 2.4 |
+| R1.8 | MoltenVK en macOS | 2.5, 21.3 |
+| R1.9 | GLFW: ventanas multiplataforma | 2.1 |
+| R1.10 | GLFW: multi-viewport | 9.7 |
+| R1.11 | Entrada unificada: teclado, ratón, gamepads | 2.2 |
+| R1.12 | VRR (G-Sync / FreeSync) por CVar | 12.12 |
+| R1.13 | HDR10 Rec.2020 / PQ por CVar | 12.12 |
+| R1.14 | Técnicas basadas en literatura e implementaciones validadas | 5.5, 21.4 |
+| R1.15 | Calibración física según Google Filament | 5.3, 5.6, 5.7 |
+| R1.16 | Uso de código permisivo (MIT, BSD, Apache 2.0) | 0.2, 21.4 |
+| R1.17 | Una clase por archivo y SRP | 0.3, 21.4 |
+| R1.18 | Cero dependencias circulares entre módulos CMake | 0.1, 0.3 |
+| R1.19 | CVars tipadas (bool, int, float, string) | 1.5 |
+| R1.20 | CVars: persistencia .ini | 1.6 |
+| R1.21 | CVars: callbacks en tiempo real | 1.5 |
+| R1.22 | CVars: perfiles Low/Medium/High/Epic/Cinematic | 1.6, 21.1 |
+| R1.23 | Consola interactiva en runtime | 6.9 |
+| R2.1 | RealityCore: allocators propios | 1.2 |
+| R2.2 | RealityCore: math GLM y coordenadas double | 1.3 |
+| R2.3 | RealityCore: thread pool | 1.4 |
+| R2.4 | RealityCore: reflexión C++20 | 1.7 |
+| R2.5 | RealityCore: serialización binaria | 1.8 |
+| R2.6 | RealityCore: lector/descifrador .pak | 20.1, 20.3 |
+| R2.7 | RealityRHI: abstracción NVRHI | 2.3, 2.6 |
+| R2.8 | RealityRenderCore: gestión de recursos GPU | 2.6, 3.3 |
+| R2.9 | Capas CMake unidireccionales (10 módulos) | 0.1, 1.1, 15.1 |
+| R2.10 | AssetCooker offline independiente con Assimp, DXC/Slang, MikkTSpace, meshoptimizer | 4.2, 4.4 |
+| R2.11 | El runtime jamás enlaza ni incluye Assimp | 0.2, 0.3, 4.5 |
+| R3.1 | Main/Game Thread: lógica, ECS y scripts | 5.1, 17.3 |
+| R3.2 | Render Thread dedicado con proxies y doble/triple buffer | 3.7, 5.4 |
+| R3.3 | Physics Thread a paso fijo con barreras e interpolación | 15.2, 15.3 |
+| R3.4 | Workers con work stealing | 1.4 |
+| R3.5 | Escena basada en EnTT | 5.1 |
+| R3.6 | Reflexión y serialización de componentes | 1.7, 1.8 |
+| R3.7 | Prefabs | 6.10 |
+| R3.8 | Escenas serializables, preparadas para Editor | 6.10 |
+| R3.9 | TransformComponent: LWC 64-bit y conversión relativa a cámara | 1.3, 5.2, 5.4 |
+| R3.10 | TransformComponent: jerarquía padre-hijo | 5.2 |
+| R3.11 | Layers (máscaras) y Tags múltiples | 5.2 |
+| R3.12 | Movilidad Static/Stationary/Movable | 5.2 |
+| R3.13 | Core Node Graph System con pines tipados, reutilizable | 6.1, 6.2, 18.5 |
+| R3.14 | Core Curves Parameter System (float, vector, gradiente) | 6.4 |
+| R3.15 | Core Curves Calculation (Bezier, Hermite, Catmull-Rom, splines) | 6.3 |
+| R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
+| R3.17 | Core Gizmos (líneas, círculos, arcos, cajas, esferas, flechas) | 6.6 |
+| R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
+| R4.1 | CoreCLR embebido multiplataforma | 17.1 |
+| R4.2 | Hot-reload de ensamblados | 17.4 |
+| R4.3 | Interop zero-allocation con punteros de función | 17.2 |
+| R4.4 | API C# para entidades y componentes | 17.3 |
+| R4.5 | API C# para física | 17.3 |
+| R4.6 | API C# para input | 17.2 |
+| R4.7 | API C# para CVars | 17.2 |
+| R4.8 | Visual Scripting sobre Core Node Graph | 17.5 |
+| R4.9 | Transpilación a .cs y compilación con Roslyn | 17.6 |
+| R4.10 | Depuración con breakpoints reales | 17.7 |
+| R4.11 | Exportar grafo a C# editable | 17.6 |
+| R5.1 | Deferred rendering optimizado | 5.5, 5.6, 21.2 |
+| R5.2 | RDG: aliasing de recursos transitorios | 3.1, 3.3, 21.2 |
+| R5.3 | RDG: fusión de pases | 3.1, 3.4 |
+| R5.4 | RDG: pass culling | 3.1, 3.2 |
+| R5.5 | Forward+ para translúcidos | 7.6 |
+| R5.6 | GPU frustum culling y LOD en compute con DrawIndexedIndirect | 7.1, 7.2 |
+| R5.7 | DrawMeshTasks | 7.5 |
+| R5.8 | HZB y oclusión en dos pasadas | 7.3 |
+| R5.9 | Meshlets jerárquicos con LOD continuo por error en pantalla | 7.4, 7.5 |
+| R5.10 | BLAS/TLAS y buffers de geometría para RT | 10.1, 10.2 |
+| R5.11 | Fallback limpio sin Ray Tracing | 10.1, 10.2, 21.3 |
+| R5.12 | Shaders: precompilación / caché SPIR-V al inicio | 0.5, 3.5, 4.4 |
+| R5.13 | Shaders: compilación en background con fallback | 3.6 |
+| R5.14 | FXAA | 12.2 |
+| R5.15 | SMAA | 12.2 |
+| R5.16 | TAA con variance clipping | 12.1, 12.3 |
+| R5.17 | AMD FSR (SDK 2.4: FSR 4.1 y 3.1) | 14.1, 14.2 |
+| R5.18 | NVIDIA DLSS 4+ | 14.1, 14.4 |
+| R5.19 | Frame Generation | 14.1, 14.3, 14.5 |
+| R5.20 | Ray Reconstruction | 14.1, 14.5 |
+| R5.21 | Reducción de latencia: NVIDIA Reflex | 14.7 |
+| R5.22 | Reducción de latencia: AMD Anti-Lag | 14.6 |
+| R6.1 | Jerarquía Shader Base, Material Graph, Master, Instance | 8.1, 8.2, 8.3 |
+| R6.2 | Parámetros de instancia en buffers bindless | 2.7, 8.2 |
+| R6.3 | Modo Opaque | 8.4 |
+| R6.4 | Modo Alpha Blending | 7.6, 8.4 |
+| R6.5 | Modo Alpha-to-Coverage | 8.4, 8.11 |
+| R6.6 | Modo Masked (cutout) | 8.4 |
+| R6.7 | Outlining de material | 6.7, 8.8 |
+| R6.8 | Parallax Occlusion Mapping | 8.5 |
+| R6.9 | Silhouette POM | 8.5 |
+| R6.10 | Capa global de humedad (albedo y rugosidad por porosidad) | 8.6, 9.10 |
+| R6.11 | Flujos de agua animados según normal y oclusión | 8.6, 9.10 |
+| R6.12 | Core_PBR | 5.6 |
+| R6.13 | Core_MultiLayer_PBR (estilo Substrate) | 8.7 |
+| R6.14 | Core_PBR_Toon | 8.8 |
+| R6.15 | Core_Particle | 19.2 |
+| R6.16 | Core_PBR_DeferredDecal | 9.9 |
+| R6.17 | Core_2D_Sprites_UI | 6.8 |
+| R6.18 | Core_Fonts_UI (MSDF/SDF) | 6.8 |
+| R6.19 | Core_Skin con SSS opcional | 8.9 |
+| R6.20 | Core_Eyes (refracción y parallax) | 8.10 |
+| R6.21 | Core_Vegetation (grass SSS y viento) | 19.8 |
+| R6.22 | Core_Hair (anisotrópico, A2C) | 8.11 |
+| R6.23 | Core_Terrain con Terrain Blend | 19.4 |
+| R6.24 | Core_Ocean | 19.6 |
+| R6.25 | Registro extensible de shaders core | 8.1 |
+| R7.1 | Unidades físicas de luz y presets calibrados | 5.6, 9.1, 11.3 |
+| R7.2 | Cookies en todos los tipos de luz | 9.3 |
+| R7.3 | PointLightComponent | 9.1 |
+| R7.4 | DirectionalLightComponent | 5.3 |
+| R7.5 | RectangleLightComponent (LTC) | 9.2 |
+| R7.6 | SpotLightComponent | 9.1 |
+| R7.7 | CastShadows por luz | 9.1, 9.4, 9.5 |
+| R7.8 | CSM 1024-8192, máx. 4 cascadas, CVars | 9.4 |
+| R7.9 | RT Shadows | 10.3 |
+| R7.10 | Sombras Hard | 9.4, 9.5 |
+| R7.11 | PCF | 9.6 |
+| R7.12 | PCSS | 9.6 |
+| R7.13 | Cámara física (f-stop, obturación, ISO, focal, sensor) | 5.3, 12.4, 12.11 |
+| R7.14 | Múltiples viewports | 9.7 |
+| R7.15 | Camera Stacking por StackDepth | 9.7 |
+| R7.16 | LayerMask por cámara | 9.7, 11.1 |
+| R7.17 | Reflection probes esféricas | 9.8 |
+| R7.18 | Reflection probes en caja con parallax correction | 9.8 |
+| R7.19 | Deferred Decals PBR | 9.9 |
+| R7.20 | Decals de humedad, flujos y splats de agua | 9.10 |
+| R8.1 | Volumen de entorno global o BBox con mezcla | 11.1 |
+| R8.2 | Activación por Layer u objeto/cámara | 11.1 |
+| R8.3 | Viento: dirección, velocidad, ráfagas y flujo personalizado | 11.2 |
+| R8.4 | Hora, latitud, longitud y avance automático | 11.3 |
+| R8.5 | Posición física de Sol y Luna | 11.3 |
+| R8.6 | Cielo de color sólido | 11.4 |
+| R8.7 | Cielo HDR cubemap | 5.7, 11.4 |
+| R8.8 | Cielo físico con multi-scattering Rayleigh/Mie | 11.4 |
+| R8.9 | Nubes 2D | 11.5 |
+| R8.10 | Nubes volumétricas | 11.6 |
+| R8.11 | Weather System con presets | 11.9 |
+| R8.12 | Lluvia con oclusión de techos y acumulación | 11.10 |
+| R8.13 | Nieve con acumulación | 11.11 |
+| R8.14 | Relámpagos | 11.12 |
+| R8.15 | Exponential Height Fog | 11.7 |
+| R8.16 | Niebla volumétrica y god rays | 11.8 |
+| R8.17 | Exposición física y auto-exposición por histograma | 12.4 |
+| R8.18 | AgX con presets Gentle/Normal/Punchy y HDR | 12.5, 12.12 |
+| R8.19 | ACES 2.0 | 12.6 |
+| R8.20 | Tonemapper Filmic | 12.6 |
+| R8.21 | Tonemapper Neutral | 12.5 |
+| R8.22 | LUT 3D | 12.7 |
+| R8.23 | Color Correction (temperatura, tinte, saturación, contraste, LGG) | 12.7 |
+| R8.24 | SSAO | 13.1 |
+| R8.25 | HBAO | 13.1 |
+| R8.26 | GTAO | 13.2 |
+| R8.27 | RTAO | 13.3 |
+| R8.28 | Planar Reflections | 13.5 |
+| R8.29 | SSR físicamente correcto | 13.4 |
+| R8.30 | RT Reflections | 13.6 |
+| R8.31 | RT Refractions | 13.7 |
+| R8.32 | Refracción en translúcidos y agua | 13.7, 19.6 |
+| R8.33 | GI sin ruido ni ghosting | 13.8, 13.9, 13.10, 13.11, 13.12 |
+| R8.34 | SSGI | 13.9 |
+| R8.35 | Irradiance Volumes prebakeados | 13.10 |
+| R8.36 | DDGI | 13.11 |
+| R8.37 | RTGI | 13.12 |
+| R8.38 | Bloom físico multi-escala | 12.8 |
+| R8.39 | Lens Flares con Dirty Lens | 12.8 |
+| R8.40 | Sun Shafts | 12.8 |
+| R8.41 | Vignette | 12.9 |
+| R8.42 | Chromatic Aberration | 12.9 |
+| R8.43 | Motion Blur de cámara | 12.10 |
+| R8.44 | Per-Object Motion Blur | 12.1, 12.10 |
+| R8.45 | DOF con bokeh | 12.11 |
+| R8.46 | Autofocus por Tag, LayerMask o Transform | 12.11 |
+| R8.47 | Film Grain | 12.9 |
+| R9.1 | Partículas GPU como assets sobre Node Graph | 19.1 |
+| R9.2 | Partículas: iluminación y sombras | 19.2 |
+| R9.3 | Partículas: distorsión y soft particles | 19.2 |
+| R9.4 | Partículas controladas por Curves | 19.1 |
+| R9.5 | Océano espectral con olas | 19.5 |
+| R9.6 | Interacción con el agua | 19.7 |
+| R9.7 | Espuma | 19.6 |
+| R9.8 | Cáusticas | 19.6 |
+| R9.9 | Ríos con flujo direccional | 19.7 |
+| R9.10 | Agua en volúmenes localizados | 19.5 |
+| R9.11 | Terrenos de mallas dinámicas en 64 bits | 19.3, 20.7 |
+| R9.12 | Particionado espacial y optimización de terreno | 19.3 |
+| R9.13 | Vegetación instanciada con viento y LODs | 19.8 |
+| R9.14 | Vegetación con meshlets | 19.9 |
+| R9.15 | Vegetación voxel a distancia sin popping | 19.10 |
+| R10.1 | Jolt multihilo | 15.1, 15.2 |
+| R10.2 | Física sincronizada con ECS | 15.3 |
+| R10.3 | NavMesh con Recast/Detour | 18.1 |
+| R10.4 | Agentes de tamaño variable | 18.1, 18.2 |
+| R10.5 | Componentes de navegación | 18.2 |
+| R10.6 | AI Logic State Machine sobre Node Graph | 18.3 |
+| R10.7 | GPU Skinning | 16.4 |
+| R10.8 | Morph Targets | 16.5 |
+| R10.9 | Skeleton Sockets | 16.6 |
+| R10.10 | Colisionadores por hueso | 16.9 |
+| R10.11 | Ragdolls | 16.9 |
+| R10.12 | Curvas de animación | 16.3 |
+| R10.13 | Anim Notifies | 16.3 |
+| R10.14 | Animation State Machine con nodos de mezcla | 16.7 |
+| R10.15 | Keyframe Animation: crear y reproducir | 16.8 |
+| R10.16 | Audio espacial 3D | 18.4 |
+| R10.17 | Audio Cues sobre Node Graph | 18.5 |
+| R10.18 | Formato .rscene | 6.10, 20.5 |
+| R10.19 | Formato .rprefab | 6.10, 20.5 |
+| R10.20 | Texturas DDS con mipmaps, BC1-BC7 y BC6H | 4.1, 4.3 |
+| R10.21 | LUT .cube / .dds | 12.7 |
+| R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3, 20.5 |
+| R10.23 | Formato .rparticle | 19.1, 20.5 |
+| R10.24 | Formato .rmesh con LOD y meshlets | 4.1, 4.2, 7.4 |
+| R10.25 | Formato .rskel con sockets y colisionadores | 16.1, 16.2 |
+| R10.26 | Formato .ranim con curvas y eventos | 16.1, 16.2, 16.8 |
+| R10.27 | Formato .rdata (tablas) | 20.4 |
+| R10.28 | Formato .rscriptgraph | 17.5, 20.5 |
+| R10.29 | .pak con LZ4/Zstd | 20.1, 20.2, 20.3 |
+| R10.30 | .pak con bundles | 20.1, 20.2 |
+| R10.31 | .pak con cifrado AES | 20.1, 20.2, 20.3 |
+| R10.32 | Importar GLB | 4.2 |
+| R10.33 | Importar FBX | 16.2 |
+| R10.34 | Importar OBJ | 4.2 |
+| R10.35 | Importar JPG, PNG, TGA, TIFF | 4.3 |
+| R10.36 | Importar HDR y EXR | 4.3 |
+| R10.37 | Importar LUTs | 12.7 |
+| R10.38 | Streaming asíncrono de assets y mundo | 20.6, 20.7 |
+
+## Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| NVRHI no funciona sobre MoltenVK | Ticket 2.5 temprano, antes de construir encima |
+| Sin GPU NVIDIA ni equipos Linux/macOS | Tickets marcados; verificar antes de cerrar 14 y 21 |
+| «Cero ruido y ghosting» es cualitativo | Ticket 13.8 fija métricas antes de implementar GI |
+| Alcance muy grande | Cada fase termina en un estado ejecutable |
+| Cambios de API en SDKs externos | Versiones fijadas y verificación en documentación oficial |
