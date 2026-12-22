@@ -17,6 +17,7 @@
 #include "Gizmos/GizmoPass.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/SceneBindings.h"
+#include "Hzb/HzbPass.h"
 #include "Hzb/HzbView.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
@@ -41,8 +42,8 @@
 #include <RealityRenderer/Scene/SceneProxy.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
-#include <span>
 #include <utility>
 
 namespace reality::renderer
@@ -110,7 +111,7 @@ struct SceneRenderer::Impl
     {
     }
 
-    // The objects of a view that are drawn. onCpu: of that view. counters: Invalid if nobody counts.
+    // The objects of a view that are drawn, without occlusion. onCpu: of that view. counters: Invalid if nobody counts.
     InstanceDrawLists AddCulling(rendercore::RenderGraph& graph, const SceneProxy& scene,
                                  const SceneBufferIds& sceneBuffers, const CullingView& view, bool isOnCpu,
                                  CpuCulling& onCpu, rendercore::RdgBufferId counters)
@@ -133,6 +134,7 @@ struct SceneRenderer::Impl
     std::unique_ptr<GpuScene> gpuScene;
     std::unique_ptr<SceneBindings> sceneBindings;
     std::unique_ptr<InstanceCulling> instanceCulling;
+    std::unique_ptr<HzbPass> hzb;
     // Instead of the previous one with r.Culling.OnCpu. An object has the results of one view.
     std::unique_ptr<CpuCulling> mainCpuCulling;
     std::unique_ptr<CpuCulling> selectionCpuCulling;
@@ -183,7 +185,8 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
         return nullptr;
     }
     impl->instanceCulling = InstanceCulling::Create(context, *impl->sceneBindings);
-    if (!impl->instanceCulling)
+    impl->hzb = HzbPass::Create(context);
+    if (!impl->instanceCulling || !impl->hzb)
     {
         return nullptr;
     }
@@ -231,6 +234,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     Impl& impl = *m_impl;
     if (!impl.relative.Build(scene))
     {
+        impl.hzb->Invalidate();
         return false;
     }
     const CameraProxy& camera = *scene.camera;
@@ -252,20 +256,42 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         CullingView::FromCamera(relativeCamera, camera.nearPlane, camera.extent, settings, false);
     const rendercore::RdgBufferId counters =
         settings.isOnCpu ? rendercore::RdgBufferId::Invalid : impl.cullingReadback.BeginFrame(graph);
-    SceneDrawLists lists;
-    if (canDraw)
+    const bool isOcclusionCulling =
+        canDraw && settings.isOcclusionCulling && impl.hzb->BeginFrame(graph, relativeCamera, camera.extent);
+    std::array<SceneDrawLists, 2> phases; // The second one, only with occlusion.
+    SceneDrawLists& lists = phases[0];
+    if (isOcclusionCulling)
     {
-        lists.instances =
-            impl.AddCulling(graph, scene, sceneBuffers, view, settings.isOnCpu, *impl.mainCpuCulling, counters);
+        lists.instances = impl.instanceCulling->AddPasses(graph, *impl.gpuScene, sceneBuffers, view, CullingPhase::First,
+                                                          impl.hzb->GetPrevious(), nullptr, counters);
+    }
+    else
+    {
+        impl.hzb->Invalidate();
+        if (canDraw)
+        {
+            lists.instances =
+                impl.AddCulling(graph, scene, sceneBuffers, view, settings.isOnCpu, *impl.mainCpuCulling, counters);
+        }
+    }
+
+    const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
+    impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, lists, true);
+    if (isOcclusionCulling)
+    {
+        const HzbView hzb = impl.hzb->AddPasses(graph, gbuffer.depth);
+        phases[1].instances = impl.instanceCulling->AddPasses(graph, *impl.gpuScene, sceneBuffers, view,
+                                                              CullingPhase::Second, hzb, &lists.instances, counters);
+        if (phases[1].instances.commands != rendercore::RdgBufferId::Invalid)
+        {
+            impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, phases[1], false);
+        }
     }
     if (!settings.isOnCpu)
     {
         impl.cullingReadback.AddCopyPass(graph, counters);
     }
-
-    const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
-    impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, lists, true);
-    impl.geometry->AddGBufferPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, std::span(&lists, 1));
+    impl.geometry->AddGBufferPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, phases);
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
     const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
     if (debugView != SceneDebugView::None)

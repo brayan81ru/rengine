@@ -50,6 +50,8 @@ void StatsOverlay::Draw(const FrameStats& stats, float seconds)
         ImGui::Text("Render thread: %.2f ms", static_cast<double>(stats.renderMilliseconds));
         ImGui::Separator();
         ImGui::Text("Meshes: %u (%u culled)", stats.scene.meshes, stats.scene.culledMeshes);
+        ImGui::Text("Occluded: %u (%.1f %% of those in view)", stats.scene.culling.occludedInstances,
+                    static_cast<double>(stats.scene.culling.GetOccludedPercent()));
         ImGui::Text("Draws: %u, triangles: %llu", stats.scene.draws,
                     static_cast<unsigned long long>(stats.scene.triangles));
         ImGui::Text("Loaded: %u meshes, %u materials, %u textures", stats.scene.loadedMeshes,

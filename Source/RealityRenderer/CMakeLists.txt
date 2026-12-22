@@ -24,6 +24,7 @@ add_library(RealityRenderer STATIC
     Private/GpuScene/RangeAllocator.cpp
     Private/GpuScene/SceneBindings.cpp
     Private/GpuScene/SceneBufferIds.cpp
+    Private/Hzb/HzbPass.cpp
     Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingPass.cpp
     Private/Outline/OutlinePass.cpp

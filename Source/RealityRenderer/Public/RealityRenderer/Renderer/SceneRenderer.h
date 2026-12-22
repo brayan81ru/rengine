@@ -41,7 +41,8 @@ struct UiProxy;
 //       ... compile, execute, present ...
 //   }
 //
-// Order: upload of the frame, culling, depth prepass, G-buffer, lighting, sky, tone mapping, outline of the selection
+// Order: upload of the frame, culling, depth prepass, with occlusion the HZB, the culling of what the first one deferred
+// and its depth, G-buffer, lighting, sky, tone mapping, outline of the selection
 // and debug draw. The last two write colors of the screen, so also over the views of r.Debug.View. Depth is reversed and
 // infinite, see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that
 // they fit in 16-bit floats.
@@ -57,6 +58,8 @@ struct UiProxy;
 // - r.Mesh.MaxErrorPixels: error on the screen, in pixels, that a mesh may have because of its level of detail. Smaller
 //   is more detailed. Limited to [0.1, 100]. Defaults to 1.
 // - r.Culling.Frustum: does not draw what is outside of the view. Defaults to true.
+// - r.Culling.Occlusion: does not draw what is completely hidden behind other objects. The image is the same. Without
+//   effect with r.Culling.OnCpu. Defaults to true.
 // - r.Culling.OnCpu: chooses what is drawn in the CPU and not in compute shaders, to compare. The image is the same.
 //   Defaults to false. DevelopmentOnly.
 // - r.Environment.*: see EnvironmentMaps, in this module.

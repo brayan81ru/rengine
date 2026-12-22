@@ -624,6 +624,8 @@ TEST_CASE("Instance culling: the image is the same with r.Culling.OnCpu")
         f.scene.environment.emplace().intensity = 1.0f;
         f.scene.directionalLights.emplace_back();
 
+        // The CPU does not know what is hidden.
+        const ScopedCVar occlusion("r.Culling.Occlusion", false);
         ScopedCVar onCpu("r.Culling.OnCpu", false);
         std::uint32_t mostCulled = 0;
         for (const float error : {1.0f, 8.0f})

@@ -16,6 +16,7 @@ struct InstanceCullingLimits
     std::uint32_t batchCount = 0; // DrawBatches::GetCommandIndices.
     std::uint32_t meshCount = 0; // SceneBindings::GetCapacity of the table.
     std::uint32_t lodCount = 0;
+    std::uint32_t deferredCount = 0; // Of the list between both phases. What does not fit there is drawn at once.
 };
 
 } // namespace reality::renderer

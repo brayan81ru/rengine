@@ -23,6 +23,13 @@ struct GpuCullingStats
     std::uint32_t triangles = 0; // Drawn, in each geometry pass.
     std::uint32_t droppedItems = 0; // Not zero: the lists of r.Meshlets.Max* are too small, and something is missing.
 
+    // Of the instances in the view, how many others hide, in [0, 100].
+    constexpr float GetOccludedPercent() const noexcept
+    {
+        const std::uint32_t inView = occludedInstances + visibleInstances;
+        return inView != 0 ? 100.0f * static_cast<float>(occludedInstances) / static_cast<float>(inView) : 0.0f;
+    }
+
     bool operator==(const GpuCullingStats&) const = default;
 };
 

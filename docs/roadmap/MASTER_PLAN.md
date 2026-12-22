@@ -565,7 +565,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: contadores coinciden con una referencia en CPU.
 
 ### Ticket 7.3 — HZB y oclusión en dos pasadas
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.2 | Spec: §5 (R5.8)
 - Alcance: pirámide de profundidad y two-pass occlusion.
 - Archivos principales: `Shaders/HZB`
@@ -1450,7 +1450,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: un diálogo abierto desde el callback de otro funciona y cada callback se llama una vez (test); la galería muestra todos los widgets e iconos en ambos skins.
 
 ### Ticket E.4 — Imágenes externas en ImGui
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
 - Depende de: 7.1, 6.8b | Spec: §3 (R3.19)
 - Alcance: ids reservados para texturas del RDG y de assets, con dependencia de lectura declarada.
 - Archivos principales: `RealityRenderer/ImGui, RealityEngine/ImGui`

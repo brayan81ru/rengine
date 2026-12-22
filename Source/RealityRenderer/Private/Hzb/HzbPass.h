@@ -76,10 +76,11 @@ private:
 
     const RendererContext& m_context;
     nvrhi::BindingLayoutHandle m_layout;
-    rendercore::ComputePipelineId m_depthPipeline = rendercore::ComputePipelineId::Invalid; // Its source is the depth.
-    rendercore::ComputePipelineId m_mipPipeline = rendercore::ComputePipelineId::Invalid; // A mip of the pyramid.
+    // Its source is the depth or a mip of the pyramid: the shader reads both in the same way.
+    rendercore::ComputePipelineId m_pipeline = rendercore::ComputePipelineId::Invalid;
     nvrhi::TextureHandle m_texture;
-    rhi::Extent2D m_depthExtent; // Of m_texture.
+    rhi::Extent2D m_depthExtent; // Of m_texture. The one of the last BeginFrame.
+    rhi::Extent2D m_failedExtent; // The last one without memory for it, to log it only once. Empty: none.
 
     // Of the frame that made m_texture. The origin is the one of WorldOrigin: the relative space of each frame is not
     // the same one.

@@ -13,6 +13,7 @@
 #include "ShaderTypes/GpuMeshData.h"
 #include "ShaderTypes/InstanceCullingLimits.h"
 #include "ShaderTypes/VisibleDraw.h"
+#include "ShaderTypes/WorkQueueHeader.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Formats/MeshFormat.h>
@@ -32,6 +33,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 
 namespace reality::renderer
@@ -48,20 +50,22 @@ static_assert(layout::GpuMeshData::Matches<GpuMeshData>());
 static_assert(layout::InstanceCullingLimits::Matches<InstanceCullingLimits>());
 static_assert(layout::InstanceDrawData::Matches<InstanceDrawData>());
 static_assert(layout::VisibleDraw::Matches<VisibleDraw>());
+static_assert(layout::WorkQueueHeader::Matches<WorkQueueHeader>());
 
 // The bindings of Shaders/Culling/InstanceCulling.hlsl.
 constexpr std::uint32_t kConstantsSlot = SceneBindings::kFirstPassSlot;
 constexpr std::uint32_t kCommandsSlot = kConstantsSlot + 1;
 constexpr std::uint32_t kVisibleDrawsSlot = kConstantsSlot + 2;
 constexpr std::uint32_t kCountersSlot = kConstantsSlot + 3;
-constexpr std::uint32_t kPushConstantsSlot = kConstantsSlot + 4;
+constexpr std::uint32_t kHzbSlot = kConstantsSlot + 4;
+constexpr std::uint32_t kDeferredSlot = kConstantsSlot + 5;
+constexpr std::uint32_t kDeferredHeaderSlot = kConstantsSlot + 6;
+constexpr std::uint32_t kPushConstantsSlot = kConstantsSlot + 7;
 
 // The constants of the shader with the same names.
 constexpr std::uint32_t kThreadCount = 64;
 constexpr std::uint32_t kMaxGroupsX = 65535;
 static_assert(core::MeshFormat::kMaxLodCount == 8, "Change MAX_LOD_COUNT of InstanceCulling.hlsl");
-
-constexpr std::uint32_t kMaxViewsPerFrame = 8;
 
 // Rounded up, so that a scene that changes does not ask for other buffers, and other sets, in each frame.
 rendercore::RdgBufferDesc MakeBufferDesc(std::size_t count, std::size_t stride) noexcept
@@ -88,28 +92,48 @@ std::unique_ptr<InstanceCulling> InstanceCulling::Create(const RendererContext& 
                             static_cast<std::uint32_t>(sizeof(CullingConstants)), "Culling",
                             (rhi::FramesInFlight::kMaxCount + 1) * kMaxViewsPerFrame));
 
-    nvrhi::BindingLayoutDesc desc;
-    desc.visibility = nvrhi::ShaderType::Compute;
-    desc.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(kConstantsSlot))
-        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(kCommandsSlot))
-        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(kVisibleDrawsSlot))
-        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(kCountersSlot))
-        .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
-    culling->m_layout = GpuFactory::CreateLayout(context.device, desc);
-    if (!culling->m_constantsBuffer || !culling->m_layout)
+    using Item = nvrhi::BindingLayoutItem;
+    const auto createLayout = [&context](std::initializer_list<Item> items) {
+        nvrhi::BindingLayoutDesc desc;
+        desc.visibility = nvrhi::ShaderType::Compute;
+        desc.addItem(Item::VolatileConstantBuffer(kConstantsSlot))
+            .addItem(Item::StructuredBuffer_UAV(kCommandsSlot))
+            .addItem(Item::StructuredBuffer_UAV(kVisibleDrawsSlot))
+            .addItem(Item::StructuredBuffer_UAV(kCountersSlot));
+        for (const Item& item : items)
+        {
+            desc.addItem(item);
+        }
+        desc.addItem(Item::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
+        return GpuFactory::CreateLayout(context.device, desc);
+    };
+    culling->m_layout = createLayout({});
+    culling->m_firstLayout =
+        createLayout({Item::Texture_SRV(kHzbSlot), Item::StructuredBuffer_UAV(kDeferredSlot),
+                      Item::StructuredBuffer_UAV(kDeferredHeaderSlot)});
+    culling->m_deferredLayout =
+        createLayout({Item::Texture_SRV(kHzbSlot), Item::StructuredBuffer_SRV(kDeferredSlot),
+                      Item::StructuredBuffer_SRV(kDeferredHeaderSlot)});
+    if (!culling->m_constantsBuffer || !culling->m_layout || !culling->m_firstLayout || !culling->m_deferredLayout)
     {
         return nullptr;
     }
 
-    rendercore::ComputePipelineRequest request;
-    request.shader = {"Culling/InstanceCulling", "AllCS", nvrhi::ShaderType::Compute, {}};
-    context.tables.AddLayouts(request.bindingLayouts);
-    request.bindingLayouts.push_back(bindings.GetLayout());
-    request.bindingLayouts.push_back(culling->m_layout);
-    culling->m_allPipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(culling->m_allPipeline) != rendercore::PipelineStatus::Ready)
+    const auto createPipeline = [&](const char* entry, const nvrhi::BindingLayoutHandle& layout,
+                                    rendercore::ComputePipelineId& id) {
+        rendercore::ComputePipelineRequest request;
+        request.shader = {"Culling/InstanceCulling", entry, nvrhi::ShaderType::Compute, {}};
+        context.tables.AddLayouts(request.bindingLayouts);
+        request.bindingLayouts.push_back(bindings.GetLayout());
+        request.bindingLayouts.push_back(layout);
+        id = context.pipelines.RequestNow(request);
+        return context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready;
+    };
+    if (!createPipeline("AllCS", culling->m_layout, culling->m_allPipeline)
+        || !createPipeline("FirstCS", culling->m_firstLayout, culling->m_firstPipeline)
+        || !createPipeline("DeferredCS", culling->m_deferredLayout, culling->m_deferredPipeline))
     {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the culling of instances could not be created");
+        REALITY_LOG(LogRenderer, Error, "The pipelines of the culling of instances could not be created");
         return nullptr;
     }
     return culling;
@@ -117,7 +141,7 @@ std::unique_ptr<InstanceCulling> InstanceCulling::Create(const RendererContext& 
 
 InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, const GpuScene& scene,
                                              const SceneBufferIds& sceneBuffers, const CullingView& view,
-                                             CullingPhase phase, const HzbView& hzb, const InstanceDrawLists* /*first*/,
+                                             CullingPhase phase, const HzbView& hzb, const InstanceDrawLists* first,
                                              rendercore::RdgBufferId counters)
 {
     using rendercore::RdgAccess;
@@ -125,15 +149,25 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
     using rendercore::RdgLoad;
     using rendercore::RdgPassContext;
     using rendercore::RdgPassKind;
-    REALITY_ASSERT_MSG(phase == CullingPhase::Single || !hzb.IsValid(), "Occlusion: Ticket 7.3");
     REALITY_ASSERT_MSG(!view.isUsingClusters, "Clusters: Ticket 7.5");
+    REALITY_ASSERT_MSG((phase == CullingPhase::Second) == (first != nullptr), "The lists of the first phase");
 
     InstanceDrawLists lists;
-    // Without the HZB, the first phase defers nothing: the second one has nothing to do.
-    if (phase == CullingPhase::Second || scene.GetSlotCount() == 0)
+    const auto slotCount =
+        static_cast<std::uint32_t>(std::min(std::size_t{scene.GetSlotCount()}, scene.GetInstances().size()));
+    if (slotCount == 0)
     {
         return lists;
     }
+    const bool isFirst = phase == CullingPhase::First && hzb.IsValid();
+    const bool isSecond = phase == CullingPhase::Second;
+    if (isSecond
+        && (first == nullptr || first->deferredInstances == RdgBufferId::Invalid
+            || first->deferredInstancesHeader == RdgBufferId::Invalid))
+    {
+        return lists; // The first one drew everything.
+    }
+    REALITY_ASSERT_MSG(!isSecond || hzb.IsValid(), "What was deferred would not be drawn");
 
     const DrawBatches& batches = scene.GetBatches();
     const std::span<const nvrhi::DrawIndexedIndirectArguments> commands = batches.GetCommands();
@@ -154,34 +188,90 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
             });
     }
 
+    // The list of what is deferred, with room for every slot, and its header without items nor groups.
+    const std::uint32_t deferredCapacity = std::min(slotCount, WorkQueueHeader::kMaxCapacity);
+    RdgBufferId deferred = RdgBufferId::Invalid;
+    RdgBufferId deferredHeader = RdgBufferId::Invalid;
+    if (isFirst)
+    {
+        deferred = graph.CreateBuffer("Culling.Deferred", MakeBufferDesc(deferredCapacity, sizeof(std::uint32_t)));
+        deferredHeader = graph.CreateBuffer("Culling.DeferredHeader", MakeBufferDesc(1, sizeof(WorkQueueHeader)));
+        lists.deferredInstances = deferred;
+        lists.deferredInstancesHeader = deferredHeader;
+        graph.AddPass("InstanceCulling.Header", RdgPassKind::Copy)
+            .Write(deferredHeader, RdgAccess::CopyWrite, RdgLoad::Discard)
+            .Execute([deferredHeader](const RdgPassContext& context) {
+                const WorkQueueHeader empty{};
+                context.GetCommandList().writeBuffer(&context.GetBuffer(deferredHeader), &empty, sizeof(empty));
+            });
+    }
+    else if (isSecond)
+    {
+        deferred = first->deferredInstances;
+        deferredHeader = first->deferredInstancesHeader;
+    }
+
     // The shader always counts: without somebody who wants it, in a buffer whose contents do not matter.
     const bool isCounting = counters != RdgBufferId::Invalid;
     const RdgBufferId usedCounters =
         isCounting ? counters : graph.CreateBuffer("Culling.UnusedCounters", MakeBufferDesc(1, sizeof(CullingCounters)));
 
-    rendercore::RdgPassBuilder pass = graph.AddPass("InstanceCulling", RdgPassKind::Compute);
+    const std::uint32_t constantsIndex = m_nextConstants;
+    m_nextConstants = (m_nextConstants + 1) % kMaxViewsPerFrame;
+    m_constants[constantsIndex] = view.MakeConstants(slotCount, isFirst || isSecond ? hzb : HzbView{}, isFirst);
+
+    rendercore::RdgPassBuilder pass =
+        graph.AddPass(isSecond ? "InstanceCulling.Second" : "InstanceCulling", RdgPassKind::Compute);
     sceneBuffers.DeclareReads(pass, RdgAccess::NonPixelShaderRead);
     pass.Write(commandBuffer, RdgAccess::Uav, commands.empty() ? RdgLoad::Discard : RdgLoad::Keep);
     pass.Write(visibleDraws, RdgAccess::Uav, RdgLoad::Discard);
     pass.Write(usedCounters, RdgAccess::Uav, isCounting ? RdgLoad::Keep : RdgLoad::Discard);
-    pass.Execute([this, &scene, view, commandBuffer, visibleDraws, usedCounters](const RdgPassContext& context) {
+    if (isFirst)
+    {
+        pass.Read(hzb.texture, RdgAccess::NonPixelShaderRead);
+        pass.Write(deferred, RdgAccess::Uav, RdgLoad::Discard);
+        pass.Write(deferredHeader, RdgAccess::Uav, RdgLoad::Keep);
+    }
+    else if (isSecond)
+    {
+        pass.Read(hzb.texture, RdgAccess::NonPixelShaderRead);
+        pass.Read(deferred, RdgAccess::NonPixelShaderRead);
+        pass.Read(deferredHeader, RdgAccess::NonPixelShaderRead);
+        pass.Read(deferredHeader, RdgAccess::IndirectRead);
+    }
+    pass.Execute([this, &scene, commandBuffer, visibleDraws, usedCounters, deferred, deferredHeader,
+                  hzbTexture = hzb.texture, constantsIndex, deferredCapacity, isFirst,
+                  isSecond](const RdgPassContext& context) {
+        using SetItem = nvrhi::BindingSetItem;
         nvrhi::BindingSetDesc setDesc;
-        setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(kConstantsSlot, m_constantsBuffer))
-            .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(kCommandsSlot, &context.GetBuffer(commandBuffer)))
-            .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(kVisibleDrawsSlot, &context.GetBuffer(visibleDraws)))
-            .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(kCountersSlot, &context.GetBuffer(usedCounters)))
-            .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
-        nvrhi::IBindingSet* const set = m_context.bindingSets.Get(setDesc, *m_layout);
-        nvrhi::IComputePipeline* const pipeline = m_context.pipelines.Get(m_allPipeline);
+        setDesc.addItem(SetItem::ConstantBuffer(kConstantsSlot, m_constantsBuffer))
+            .addItem(SetItem::StructuredBuffer_UAV(kCommandsSlot, &context.GetBuffer(commandBuffer)))
+            .addItem(SetItem::StructuredBuffer_UAV(kVisibleDrawsSlot, &context.GetBuffer(visibleDraws)))
+            .addItem(SetItem::StructuredBuffer_UAV(kCountersSlot, &context.GetBuffer(usedCounters)));
+        if (isFirst)
+        {
+            setDesc.addItem(SetItem::Texture_SRV(kHzbSlot, &context.GetTexture(hzbTexture)))
+                .addItem(SetItem::StructuredBuffer_UAV(kDeferredSlot, &context.GetBuffer(deferred)))
+                .addItem(SetItem::StructuredBuffer_UAV(kDeferredHeaderSlot, &context.GetBuffer(deferredHeader)));
+        }
+        else if (isSecond)
+        {
+            setDesc.addItem(SetItem::Texture_SRV(kHzbSlot, &context.GetTexture(hzbTexture)))
+                .addItem(SetItem::StructuredBuffer_SRV(kDeferredSlot, &context.GetBuffer(deferred)))
+                .addItem(SetItem::StructuredBuffer_SRV(kDeferredHeaderSlot, &context.GetBuffer(deferredHeader)));
+        }
+        setDesc.addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
+        nvrhi::IBindingLayout& layout = isFirst ? *m_firstLayout : isSecond ? *m_deferredLayout : *m_layout;
+        nvrhi::IBindingSet* const set = m_context.bindingSets.Get(setDesc, layout);
+        nvrhi::IComputePipeline* const pipeline =
+            m_context.pipelines.Get(isFirst ? m_firstPipeline : isSecond ? m_deferredPipeline : m_allPipeline);
         if (set == nullptr || pipeline == nullptr || m_bindings.Get() == nullptr)
         {
-            return; // The commands have no instances: nothing is drawn.
+            return; // The commands have no instances: nothing is drawn. The header has no groups.
         }
 
         const DrawBatches& usedBatches = scene.GetBatches();
-        const auto slotCount =
-            static_cast<std::uint32_t>(std::min(std::size_t{scene.GetSlotCount()}, scene.GetInstances().size()));
-        const CullingConstants constants = view.MakeConstants(slotCount, HzbView{}, false);
+        const CullingConstants& constants = m_constants[constantsIndex];
         InstanceCullingLimits limits;
         limits.commandCount = static_cast<std::uint32_t>(usedBatches.GetCommands().size());
         limits.visibleDrawCount = usedBatches.GetVisibleCapacity();
@@ -189,6 +279,7 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
         limits.batchCount = static_cast<std::uint32_t>(usedBatches.GetCommandIndices().size());
         limits.meshCount = m_bindings.GetCapacity(SceneBindings::kMeshesSlot);
         limits.lodCount = m_bindings.GetCapacity(SceneBindings::kLodsSlot);
+        limits.deferredCount = deferredCapacity;
 
         nvrhi::ICommandList& commandList = context.GetCommandList();
         commandList.writeBuffer(m_constantsBuffer, &constants, sizeof(constants));
@@ -197,9 +288,16 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
         m_context.tables.AddSets(state.bindings);
         state.bindings.push_back(m_bindings.Get());
         state.bindings.push_back(set);
+        state.indirectParams = isSecond ? &context.GetBuffer(deferredHeader) : nullptr;
         commandList.setComputeState(state);
         commandList.setPushConstants(&limits, sizeof(limits));
-        const std::uint32_t groups = slotCount / kThreadCount + (slotCount % kThreadCount != 0 ? 1u : 0u);
+        if (isSecond)
+        {
+            commandList.dispatchIndirect(0);
+            return;
+        }
+        const std::uint32_t slots = constants.instanceCount;
+        const std::uint32_t groups = slots / kThreadCount + (slots % kThreadCount != 0 ? 1u : 0u);
         // More than a row only with more than 4 million slots. The shader ignores what is left of the last one.
         commandList.dispatch(std::min(groups, kMaxGroupsX), (groups + kMaxGroupsX - 1) / kMaxGroupsX);
     });

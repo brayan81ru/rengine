@@ -156,12 +156,14 @@ TEST_CASE("GPU scene: 10000 instances are drawn with the calls of 10")
         };
         render(10);
         const std::uint32_t draws = f.sceneRenderer->GetStats().draws;
-        const std::size_t passes = f.graph.GetPasses().size();
         CHECK(draws == 4);
+        // Not the first frame, which has no second pass of occlusion because there is no previous depth, and declares, once,
+        // what makes the environment.
+        render(20);
+        const std::size_t passes = f.graph.GetPasses().size();
         render(10000);
         CHECK(f.sceneRenderer->GetStats().draws == draws);
-        // The first frame also declares, once, what sends the order of the commands and makes the environment.
-        CHECK(f.graph.GetPasses().size() <= passes);
+        CHECK(f.graph.GetPasses().size() == passes);
     });
 }
 

@@ -9,6 +9,7 @@ reality_add_test(RealityRenderer
     GizmoDrawListTest.cpp
     GpuSceneFixture.cpp
     GpuSceneTest.cpp
+    HzbPassTest.cpp
     LightingConstantsTest.cpp
     LodMetricTest.cpp
     MaterialBuilder.cpp
@@ -51,6 +52,7 @@ add_executable(RealityRendererGpuTests
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp
     Gpu/MeshSource.cpp
+    Gpu/OcclusionGpuTest.cpp
     Gpu/OutlineGpuTest.cpp
     Gpu/PipelineLimitsGpuTest.cpp
     Gpu/SceneFixture.cpp

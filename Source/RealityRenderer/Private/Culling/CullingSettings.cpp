@@ -13,6 +13,8 @@ constexpr float kMinErrorPixels = 0.1f;
 constexpr float kMaxErrorPixels = 100.0f;
 
 core::CVar<bool> CVarFrustumCulling("r.Culling.Frustum", true, "Does not draw what is outside of the view.");
+core::CVar<bool> CVarOcclusionCulling("r.Culling.Occlusion", true,
+                                      "Does not draw what is completely hidden behind other objects.");
 core::CVar<bool> CVarOnCpu("r.Culling.OnCpu", false,
                            "Chooses what is drawn in the CPU and not in compute shaders, to compare.",
                            core::CVarFlags::DevelopmentOnly);
@@ -29,8 +31,8 @@ CullingSettings CullingSettings::FromCVars()
 {
     CullingSettings settings;
     settings.isFrustumCulling = CVarFrustumCulling.Get();
-    settings.isOcclusionCulling = false; // Its CVar comes with the HZB, in the Ticket 7.3.
     settings.isOnCpu = CVarOnCpu.Get();
+    settings.isOcclusionCulling = CVarOcclusionCulling.Get() && !settings.isOnCpu;
     settings.forcedLod = std::max(CVarMeshLod.Get(), -1);
     // In this order, NaN is the minimum.
     settings.maxErrorPixels = std::min(std::max(kMinErrorPixels, CVarMaxErrorPixels.Get()), kMaxErrorPixels);

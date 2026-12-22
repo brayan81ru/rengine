@@ -2,12 +2,15 @@
 
 #include "Culling/CullingPhase.h"
 #include "Culling/InstanceDrawLists.h"
+#include "ShaderTypes/CullingConstants.h"
 
 #include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/Shaders/ComputePipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
+#include <array>
+#include <cstdint>
 #include <memory>
 
 namespace reality::rendercore
@@ -50,7 +53,7 @@ public:
 
     // Declares the passes of a phase of a view. scene: it must not change until the graph has been executed.
     // - hzb: Single ignores it. First, HzbPass::GetPrevious; if it is not valid, nothing is deferred. Second, the one of
-    //   HzbPass::AddPass.
+    //   HzbPass::AddPasses.
     // - first: the lists of the phase First of the same view. Only for Second.
     // - counters: a CullingCounters that is already zero or has the first phase. Invalid: nobody counts.
     InstanceDrawLists AddPasses(rendercore::RenderGraph& graph, const GpuScene& scene, const SceneBufferIds& sceneBuffers,
@@ -58,14 +61,25 @@ public:
                                 const InstanceDrawLists* first, rendercore::RdgBufferId counters);
 
 private:
+    static constexpr std::uint32_t kMaxViewsPerFrame = 8; // Calls to AddPasses for each graph.
+
     InstanceCulling(const RendererContext& context, const SceneBindings& bindings) noexcept;
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
     nvrhi::BufferHandle m_constantsBuffer; // Volatile, CullingConstants: with versions for several views in each frame.
-    nvrhi::BindingLayoutHandle m_layout; // Its sets come from the BindingSetCache: the lists are transient.
-    rendercore::ComputePipelineId m_allPipeline = rendercore::ComputePipelineId::Invalid;
-    // The one of the deferred instances: Ticket 7.3.
+
+    // Of the last AddPasses, until their graph is executed: they do not fit in the functions of the passes. In turns.
+    std::array<CullingConstants, kMaxViewsPerFrame> m_constants;
+    std::uint32_t m_nextConstants = 0;
+
+    // One for each entry of the shader. Their sets come from the BindingSetCache: the lists are transient.
+    nvrhi::BindingLayoutHandle m_layout;
+    nvrhi::BindingLayoutHandle m_firstLayout;
+    nvrhi::BindingLayoutHandle m_deferredLayout;
+    rendercore::ComputePipelineId m_allPipeline = rendercore::ComputePipelineId::Invalid; // Without HZB.
+    rendercore::ComputePipelineId m_firstPipeline = rendercore::ComputePipelineId::Invalid;
+    rendercore::ComputePipelineId m_deferredPipeline = rendercore::ComputePipelineId::Invalid;
 };
 
 } // namespace reality::renderer

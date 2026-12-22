@@ -14,7 +14,8 @@ struct SceneRendererStats
     std::uint32_t culledMeshes = 0; // Outside of the view. Of an older frame, as culling.
     // Commands of drawIndexedIndirect in each geometry pass: one for each submesh, level of detail and pipeline that the
     // scene uses, whatever the number of meshes, and also if none is visible, which only the GPU knows. 0 if there is
-    // nothing that these passes can draw.
+    // nothing that these passes can draw. With occlusion they are given twice: those of the second time have only what
+    // the first one deferred.
     std::uint32_t draws = 0;
     std::uint64_t triangles = 0; // In each geometry pass. Of an older frame, as culling.
 
