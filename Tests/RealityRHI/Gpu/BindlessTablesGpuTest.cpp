@@ -6,6 +6,7 @@
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Resources/TextureSubresourceData.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
+#include <ShaderLayouts/Test/BindlessTest.h>
 
 #include <doctest/doctest.h>
 #include <nvrhi/nvrhi.h>
@@ -36,6 +37,13 @@ constexpr std::uint32_t kTextureCount = 1000;
 // Entries after those of the 2D textures: see BindlessTest.hlsl.
 constexpr std::uint32_t kExtraCount = 4;
 constexpr std::uint32_t kGroupSize = 64;
+
+// The push constants of BindlessTest.hlsl.
+struct Constants
+{
+    std::uint32_t count;
+};
+static_assert(reality::shaderlayout::Test::BindlessTest::Constants::Matches<Constants>());
 
 using Color = std::array<std::uint8_t, 4>;
 using Float4 = std::array<float, 4>;
@@ -142,7 +150,7 @@ public:
         layoutDesc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0))
             .addItem(nvrhi::BindingLayoutItem::Sampler(1))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(2))
-            .addItem(nvrhi::BindingLayoutItem::PushConstants(0, sizeof(std::uint32_t)));
+            .addItem(nvrhi::BindingLayoutItem::PushConstants(0, sizeof(Constants)));
         const nvrhi::BindingLayoutHandle layout = nvrhiDevice.createBindingLayout(layoutDesc);
         REQUIRE(layout);
 
@@ -176,7 +184,7 @@ public:
         setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(0, m_indices))
             .addItem(nvrhi::BindingSetItem::Sampler(1, sampler))
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(2, m_output))
-            .addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(std::uint32_t)));
+            .addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(Constants)));
         m_set = nvrhiDevice.createBindingSet(setDesc, layout);
         REQUIRE(m_set);
     }
@@ -192,8 +200,8 @@ public:
         m_tables.AddSets(state.bindings);
         state.bindings.push_back(m_set);
         commands.setComputeState(state);
-        const auto count = static_cast<std::uint32_t>(indices.size() - kExtraCount);
-        commands.setPushConstants(&count, sizeof(count));
+        const Constants constants{static_cast<std::uint32_t>(indices.size() - kExtraCount)};
+        commands.setPushConstants(&constants, sizeof(constants));
         commands.dispatch((static_cast<std::uint32_t>(indices.size()) + kGroupSize - 1) / kGroupSize);
         REQUIRE(readback.Record(commands, *m_output,
                                 nvrhi::BufferRange(0, indices.size() * sizeof(Float4))));

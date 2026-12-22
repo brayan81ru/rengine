@@ -7,7 +7,7 @@
 namespace reality::rendercore
 {
 
-// Loose SPIR-V files, as cmake/CompileShaders.cmake writes them: "<root>/<ShaderKey::ToString>.spv".
+// Loose SPIR-V files, as the build writes them: "<root>/<ShaderKey::ToString>.spv".
 //
 // Threads: safe from any thread. It keeps no state other than the root.
 class ShaderDirectory final : public IShaderSource

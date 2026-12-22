@@ -43,7 +43,8 @@ add_executable(RealityRenderCoreGpuTests
 )
 target_compile_features(RealityRenderCoreGpuTests PRIVATE cxx_std_20)
 reality_target_defaults(RealityRenderCoreGpuTests)
-target_link_libraries(RealityRenderCoreGpuTests PRIVATE RealityRenderCore doctest::doctest Vulkan::Headers)
+target_link_libraries(RealityRenderCoreGpuTests PRIVATE RealityRenderCore RealityShaderLayouts doctest::doctest
+    Vulkan::Headers)
 target_compile_definitions(RealityRenderCoreGpuTests PRIVATE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
 if(WIN32)
     target_compile_definitions(RealityRenderCoreGpuTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

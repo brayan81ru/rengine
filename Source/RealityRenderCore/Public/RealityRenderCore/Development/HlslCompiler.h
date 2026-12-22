@@ -15,8 +15,9 @@ namespace reality::rendercore
 
 struct ShaderKey;
 
-// Compiles HLSL while the engine runs, by running the same dxc, with the same options, as
-// cmake/CompileShaders.cmake: the result is the same as the one of the build. Nothing links or includes DXC.
+// Compiles HLSL while the engine runs, by running the same dxc, with the same options, as the shader cooker of
+// the build (Tools/AssetCooker): the result is the same. It does not check the C++ layouts, only the build does.
+// Nothing links or includes DXC.
 //
 // CVars, both DevelopmentOnly:
 // - r.Shaders.Compiler: path of dxc. Empty, the default, for the one that built the engine. StartupOnly.

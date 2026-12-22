@@ -49,7 +49,7 @@ add_executable(RealityRHIGpuTests
 )
 target_compile_features(RealityRHIGpuTests PRIVATE cxx_std_20)
 reality_target_defaults(RealityRHIGpuTests)
-target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI doctest::doctest glfw)
+target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI RealityShaderLayouts doctest::doctest glfw)
 # The swapchain test reaches the native window to minimize and hide it.
 target_include_directories(RealityRHIGpuTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityRHI/Private")
 target_compile_definitions(RealityRHIGpuTests PRIVATE GLFW_INCLUDE_NONE)

@@ -11,6 +11,7 @@ reality_add_test(AssetCooker
     LodTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
+    ShaderCookerTest.cpp
     TestImages.cpp
     TestModels.cpp
     TextureCorruptTest.cpp
@@ -28,6 +29,11 @@ target_compile_definitions(AssetCookerTests PRIVATE
     REALITY_COOKER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/Data"
 )
 add_dependencies(AssetCookerTests AssetCookerCli)
+target_link_libraries(AssetCookerTests PRIVATE ShaderCookerLib)
+target_compile_definitions(AssetCookerTests PRIVATE
+    REALITY_DXC="${REALITY_DXC}"
+    REALITY_SPIRV_VAL="${REALITY_SPIRV_VAL}"
+)
 
 # The tests write the image files that they cook.
 find_package(Stb REQUIRED)

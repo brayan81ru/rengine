@@ -1,3 +1,35 @@
+# The shader cooker: it compiles the shaders while the engine is built, in every configuration, Shipping
+# included. So it needs only RealityCore and SPIRV-Reflect, which the base dependencies have, and runs the dxc
+# and spirv-val of the Vulkan SDK as processes. Nothing of it is part of the runtime.
+add_library(ShaderCookerLib STATIC
+    Private/Shader/DependencyFile.cpp
+    Private/Shader/ShaderCommandLine.cpp
+    Private/Shader/ShaderCompiler.cpp
+    Private/Shader/ShaderLayoutGenerator.cpp
+    Private/Shader/ShaderLayoutHeader.cpp
+    Private/Shader/ShaderLayoutReflector.cpp
+    Private/Shader/ShaderToolRunner.cpp
+)
+target_include_directories(ShaderCookerLib PRIVATE Private)
+target_compile_features(ShaderCookerLib PUBLIC cxx_std_20)
+reality_target_defaults(ShaderCookerLib)
+target_link_libraries(ShaderCookerLib PRIVATE ${REALITY_DEPS_AssetCooker})
+find_package(unofficial-spirv-reflect CONFIG REQUIRED)
+target_link_libraries(ShaderCookerLib PRIVATE unofficial::spirv-reflect)
+# The port installs a broken copy of the header at the root of include/ (see RealityRenderCore).
+get_target_property(spirv_reflect_include unofficial::spirv-reflect INTERFACE_INCLUDE_DIRECTORIES)
+cmake_path(GET spirv_reflect_include PARENT_PATH spirv_reflect_parent)
+target_include_directories(ShaderCookerLib SYSTEM PRIVATE "${spirv_reflect_parent}")
+
+add_executable(ShaderCooker Private/Shader/ShaderCookerMain.cpp)
+target_include_directories(ShaderCooker PRIVATE Private)
+reality_target_defaults(ShaderCooker)
+target_link_libraries(ShaderCooker PRIVATE ShaderCookerLib ${REALITY_DEPS_AssetCooker})
+
+if(NOT REALITY_BUILD_COOKER)
+    return()
+endif()
+
 # Offline tool. Its libraries are restricted to this module (cmake/RealityLayers.cmake) and come from the
 # vcpkg manifest feature "cooker". The library exists so that the tests can call it.
 find_package(assimp CONFIG REQUIRED)

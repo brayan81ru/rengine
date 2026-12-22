@@ -15,6 +15,7 @@
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Transient/TransientResourcePool.h>
+#include <ShaderLayouts/Test/RdgTest.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -38,6 +39,13 @@ namespace
 {
 
 constexpr std::uint32_t kSize = 16;
+
+// The push constants of SolidPS in RdgTest.hlsl.
+struct SolidConstants
+{
+    nvrhi::Color color;
+};
+static_assert(shaderlayout::Test::RdgTest::SolidConstants::Matches<SolidConstants>());
 
 nvrhi::ShaderHandle LoadShader(nvrhi::IDevice& device, const char* entry, nvrhi::ShaderType type)
 {
@@ -94,7 +102,7 @@ struct Scene
     {
         computeLayout = CreateLayout(device, nvrhi::ShaderType::Compute, {nvrhi::BindingLayoutItem::Texture_UAV(0)});
         solidLayout = CreateLayout(device, nvrhi::ShaderType::Pixel,
-                                   {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(nvrhi::Color))});
+                                   {nvrhi::BindingLayoutItem::PushConstants(0, sizeof(SolidConstants))});
         sampleLayout = CreateLayout(device, nvrhi::ShaderType::Pixel, {nvrhi::BindingLayoutItem::Texture_SRV(1)});
         nvrhi::ComputePipelineDesc desc;
         desc.CS = LoadShader(device, "WriteCS", nvrhi::ShaderType::Compute);

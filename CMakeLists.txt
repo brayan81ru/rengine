@@ -36,9 +36,8 @@ add_subdirectory(Source/RealityAI)
 add_subdirectory(Source/RealityScripting)
 add_subdirectory(Source/RealityEngine)
 
-if(REALITY_BUILD_COOKER)
-    add_subdirectory(Tools/AssetCooker)
-endif()
+# Always: the shader cooker builds the shaders. The asset cooker only with REALITY_BUILD_COOKER.
+add_subdirectory(Tools/AssetCooker)
 
 add_subdirectory(Shaders)
 

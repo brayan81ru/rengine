@@ -42,7 +42,7 @@ set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)
 
 # Restricted third-party libraries. Only the modules in _MODULES may use them.
 # _INCLUDE and _LINK are regular expressions matched against lower-cased names.
-set(REALITY_RESTRICTED assimp dxc slang mikktspace meshoptimizer openexr libdeflate stb entt)
+set(REALITY_RESTRICTED assimp dxc slang mikktspace meshoptimizer openexr libdeflate stb shadercooker entt)
 
 set(REALITY_RESTRICTED_assimp_MODULES AssetCooker)
 set(REALITY_RESTRICTED_assimp_INCLUDE "(^|/)assimp/")
@@ -76,6 +76,11 @@ set(REALITY_RESTRICTED_libdeflate_LINK "libdeflate")
 set(REALITY_RESTRICTED_stb_MODULES AssetCooker)
 set(REALITY_RESTRICTED_stb_INCLUDE "(^|/)stb_[a-z0-9_]+[.]h$")
 set(REALITY_RESTRICTED_stb_LINK "(^|[^a-z])stb([^a-z]|$)")
+
+# The shader cooker, a build tool. Its headers are private, so an include of them is caught by the module rules.
+set(REALITY_RESTRICTED_shadercooker_MODULES AssetCooker)
+set(REALITY_RESTRICTED_shadercooker_INCLUDE "(^|/)shader/shader(cooker|compiler|layout)")
+set(REALITY_RESTRICTED_shadercooker_LINK "shadercooker")
 
 # The ECS belongs to RealityEngine: Renderer consumes proxies, the rest expose interfaces.
 set(REALITY_RESTRICTED_entt_MODULES RealityEngine)

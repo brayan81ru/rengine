@@ -8,6 +8,7 @@
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
+#include <ShaderLayouts/Sandbox/Quad.h>
 
 #include <cstdint>
 
@@ -17,13 +18,13 @@ namespace reality::sandbox
 namespace
 {
 
-// It must match Quad.hlsl.
 struct QuadConstants
 {
     float rect[4]; // Normalized device coordinates: left, top, width, height (downwards).
     std::uint32_t textureIndex;
     float border;
 };
+static_assert(shaderlayout::Sandbox::Quad::Quad::Matches<QuadConstants>());
 
 } // namespace
 

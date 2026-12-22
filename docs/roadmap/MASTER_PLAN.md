@@ -391,14 +391,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: DDS válidos; prueba por cada formato de entrada.
 
 ### Ticket 4.4 — Cooker de shaders a SPIR-V
-- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.2 | Spec: §2, §5 (R2.10, R5.12)
 - Alcance: sustituye la regla de 0.5 por el cooker con DXC o Slang, includes, permutaciones y validación de layouts C++/HLSL.
 - Archivos principales: `Tools/AssetCooker/Shader`
 - Aceptación: SPIR-V pasa spirv-val; un layout incoherente rompe el build.
 
 ### Ticket 4.5 — Carga de assets en runtime
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 4.3, 1.4, 1.12 | Spec: §2 (R2.11)
 - Alcance: proveedor de archivos sueltos y carga asíncrona de .rmesh, DDS y .rmat.
 - Archivos principales: `RealityCore/Assets`

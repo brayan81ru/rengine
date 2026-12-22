@@ -157,7 +157,7 @@ bool HlslCompiler::Compile(const ShaderKey& key, std::vector<std::byte>& spirv, 
         return false;
     }
 
-    // The options of cmake/CompileShaders.cmake.
+    // The options of the shader cooker (Tools/AssetCooker, ShaderCompiler).
     std::vector<std::string> arguments = {"-T",     std::string(prefix) + "_" + m_desc.shaderModel,
                                           "-E",     key.entry,
                                           "-spirv", "-fspv-target-env=" + m_desc.targetEnvironment,

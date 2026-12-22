@@ -15,6 +15,7 @@ set(REALITY_LAYER_CASES
     disguised_include tests_follow_module_rules unknown_module
     runtime_includes_assimp runtime_includes_dxc runtime_includes_mikktspace
     runtime_includes_cooker renderer_includes_entt pragma_comment_lib
+    runtime_links_shader_cooker
     upward_link genex_link runtime_links_assimp runtime_links_dxc
     runtime_links_mikktspace runtime_links_cooker renderer_links_entt
     include_cycle table_cycle
@@ -45,8 +46,26 @@ get_property(shader_outputs GLOBAL PROPERTY REALITY_SHADER_OUTPUTS)
 foreach(output IN LISTS shader_outputs)
     file(RELATIVE_PATH name "${REALITY_SHADER_OUTPUT_DIR}" "${output}")
     add_test(NAME Shaders.SpirvVal.${name}
-        COMMAND "${REALITY_SPIRV_VAL}" --target-env ${REALITY_SHADER_TARGET_ENV} "${output}")
+        COMMAND "${REALITY_SPIRV_VAL}" --target-env ${REALITY_SHADER_TARGET_ENV} "${name}"
+        # spirv-val cannot open paths outside the code page of Windows: relative to the build.
+        WORKING_DIRECTORY "${REALITY_SHADER_OUTPUT_DIR}")
 endforeach()
+
+# The shader rules: an incoherent layout or a changed include, in a throwaway project that really builds. It
+# needs no GPU either.
+add_test(NAME Shaders.Build
+    COMMAND "${CMAKE_COMMAND}"
+        "-DREALITY_CMAKE_DIR=${PROJECT_SOURCE_DIR}/cmake"
+        "-DREALITY_SHADER_COOKER=$<TARGET_FILE:ShaderCooker>"
+        "-DREALITY_DXC=${REALITY_DXC}"
+        "-DREALITY_SPIRV_VAL=${REALITY_SPIRV_VAL}"
+        "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/ShaderBuild"
+        "-DGENERATOR=${CMAKE_GENERATOR}"
+        "-DGENERATOR_PLATFORM=${CMAKE_GENERATOR_PLATFORM}"
+        "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+        "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/ShaderBuild/RunShaderBuild.cmake"
+)
 
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)

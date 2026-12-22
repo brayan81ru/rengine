@@ -22,6 +22,8 @@ target_include_directories(Sandbox PRIVATE Private)
 target_compile_features(Sandbox PRIVATE cxx_std_20)
 reality_target_defaults(Sandbox)
 reality_link_layers(Sandbox)
+# The C++ structs of the shaders are checked against the layouts that the shader cooker reads.
+target_link_libraries(Sandbox PRIVATE RealityShaderLayouts)
 
 # The files read at run time go next to the executable, so that it finds them without paths of the build
 # machine. A target of its own, so that a change of a shader or an .ini is copied without relinking.

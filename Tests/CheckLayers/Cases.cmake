@@ -149,6 +149,10 @@ elseif(CASE STREQUAL "runtime_links_cooker")
     links(RealityEngine AssetCooker)
     set(expected "RealityEngine must not link AssetCooker")
 
+elseif(CASE STREQUAL "runtime_links_shader_cooker")
+    links(RealityRenderCore ShaderCookerLib)
+    set(expected "RealityRenderCore must not link shadercooker")
+
 elseif(CASE STREQUAL "renderer_links_entt")
     links(RealityRenderer EnTT::EnTT)
     set(expected "RealityRenderer must not link entt")
