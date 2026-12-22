@@ -43,6 +43,9 @@ public:
     // camera: with a transform and a CameraComponent; otherwise the proxy has no camera.
     // extent: of the image, in pixels. Empty, such as while minimized: without camera too.
     //
+    // The environment is the one of the first EnvironmentComponent. If it has a texture that cannot be used yet, the
+    // proxy has no environment: a sky of a single color would be a flash of light.
+    //
     // Positions stay in double: renderer::RelativeScene makes them relative to the camera, on the Render Thread.
     void Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
 

@@ -1,0 +1,102 @@
+#pragma once
+
+#include <RealityRenderCore/RDG/RdgTextureId.h>
+#include <RealityRenderer/Renderer/SceneRendererStats.h>
+
+#include <nvrhi/nvrhi.h>
+
+#include <memory>
+
+namespace reality::rendercore
+{
+class PipelineLibrary;
+class RenderGraph;
+}
+
+namespace reality::rhi
+{
+class BindlessTables;
+class Device;
+class SamplerCache;
+}
+
+namespace reality::renderer
+{
+
+struct SceneAssetUpdates;
+struct SceneProxy;
+
+// Draws a scene with deferred shading: declares its passes in the graph of whoever owns the frame, which may have
+// others before and after.
+//
+//   tables.BeginFrame(frames); pipelines.Update();
+//   sceneRenderer.ApplyAssets(proxy.assets);              // Always, also if nothing will be drawn.
+//   if (swapchain.BeginFrame(size) == SwapchainStatus::Ready)
+//   {
+//       graph.Reset();
+//       const RdgTextureId screen = graph.ImportTexture("Screen", *swapchain.GetBackBuffer());
+//       if (!sceneRenderer.AddPasses(graph, proxy, screen)) { ... clear the screen in a pass ... }
+//       ... compile, execute, present ...
+//   }
+//
+// Order: upload of the frame, depth prepass, G-buffer, lighting, sky, tone mapping. Depth is reversed and infinite,
+// see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that they fit
+// in 16-bit floats.
+//
+// Only what is in the scene is drawn: opaque and masked materials. Those that blend are not drawn, and say so in the
+// log once, because they need a forward pass.
+//
+// CVars, read by every AddPasses:
+// - r.Debug.View: a SceneDebugView as an integer, clamped to the valid range. Defaults to None. DevelopmentOnly.
+// - r.Tonemap.Mode: a TonemapMode as an integer, clamped to the valid range. Defaults to PbrNeutral.
+// - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to 0.
+// - r.Culling.Frustum: does not draw what is outside of the view. Defaults to true.
+// - r.Environment.*: see EnvironmentMaps, in this module.
+//
+// Ownership: whoever renders, one for each view of a scene. It owns the GPU resources of the assets.
+// Lifetime: everything given to Create must outlive it. The passes use it and not the proxy, so it must live, without
+// another AddPasses, until the graph has been executed.
+// Threads: the Render Thread, or the one that submits to the Device where there is none.
+class SceneRenderer
+{
+public:
+    // nullptr, with the reason logged, if something could not be created: a shader, a pipeline, a format. It blocks
+    // until the pipelines are ready.
+    // outputFormat: of the texture that AddPasses writes, such as Swapchain::GetFormat. sRGB formats are written with
+    // linear values; for any other, the shader applies the curve of sRGB.
+    static std::unique_ptr<SceneRenderer> Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
+                                                 rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
+                                                 nvrhi::Format outputFormat);
+    ~SceneRenderer();
+
+    SceneRenderer(const SceneRenderer&) = delete;
+    SceneRenderer& operator=(const SceneRenderer&) = delete;
+
+    // Creates and releases the GPU resources of the assets, with the rules of SceneAssetUpdates, and submits the
+    // copies. Exactly once for each frame of the RenderThread, before recording anything that draws them. It keeps no
+    // handle: the files may leave the memory as soon as the proxy is cleared.
+    //
+    // An asset that cannot be created is logged and counts as missing: the mesh is not drawn, the material is the
+    // default one, and the texture is as if the material did not have it.
+    //
+    // false, with the reason logged, only if the copies could not be submitted.
+    bool ApplyAssets(const SceneAssetUpdates& updates);
+
+    // Declares the passes that draw the scene in the whole of output. At most once for each graph. The image has the
+    // size of CameraProxy::extent and is scaled if output has another one, which only happens while a window changes.
+    //
+    // output: a 2D texture of the graph, with the format given to Create. Its contents are discarded.
+    //
+    // false, and nothing is declared, if the scene has no camera: whoever calls must write output.
+    bool AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, rendercore::RdgTextureId output);
+
+    const SceneRendererStats& GetStats() const noexcept;
+
+private:
+    struct Impl;
+    explicit SceneRenderer(std::unique_ptr<Impl> impl) noexcept;
+
+    std::unique_ptr<Impl> m_impl;
+};
+
+} // namespace reality::renderer

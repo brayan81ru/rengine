@@ -3,6 +3,7 @@
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityRenderer/Scene/CameraProxy.h>
 #include <RealityRenderer/Scene/DirectionalLightProxy.h>
+#include <RealityRenderer/Scene/EnvironmentProxy.h>
 #include <RealityRenderer/Scene/MeshProxy.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 
@@ -23,6 +24,7 @@ struct SceneProxy
     std::vector<MeshProxy> meshes; // In any order, but the same in every run.
     std::vector<core::AssetId> materials; // See MeshProxy. Zero: the default material of the engine.
     std::vector<DirectionalLightProxy> directionalLights;
+    std::optional<EnvironmentProxy> environment; // Without it, the sky is black and gives no light.
     SceneAssetUpdates assets;
 
     // Keeps the memory of the vectors, so that filling it again allocates nothing.
@@ -32,6 +34,7 @@ struct SceneProxy
         meshes.clear();
         materials.clear();
         directionalLights.clear();
+        environment.reset();
         assets.Clear();
     }
 };

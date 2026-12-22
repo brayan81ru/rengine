@@ -1,0 +1,26 @@
+#pragma once
+
+#include <cstdint>
+
+namespace reality::renderer
+{
+
+// What makes the pipeline of a mesh different from the one of another.
+struct MeshPipelineVariant
+{
+    static constexpr std::uint32_t kCount = 8;
+
+    bool isMasked = false; // The depth prepass needs a pixel shader.
+    bool isTwoSided = false; // Without culling.
+    bool isMirrored = false; // MeshInstance::isMirrored: front faces are clockwise.
+
+    // In [0, kCount). Masked ones go last, after all that can fill the depth without a pixel shader.
+    constexpr std::uint32_t ToIndex() const noexcept
+    {
+        return (isMasked ? 4u : 0u) + (isTwoSided ? 2u : 0u) + (isMirrored ? 1u : 0u);
+    }
+
+    bool operator==(const MeshPipelineVariant&) const = default;
+};
+
+} // namespace reality::renderer

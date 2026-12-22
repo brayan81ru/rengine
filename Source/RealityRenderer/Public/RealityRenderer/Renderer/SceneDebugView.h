@@ -1,0 +1,26 @@
+#pragma once
+
+#include <cstdint>
+
+namespace reality::renderer
+{
+
+// What SceneRenderer shows instead of the final image. Value of the CVar r.Debug.View: do not reorder.
+//
+// Data is shown so that a channel of value x gives the output code round(255 * x), that is, without the curve of
+// sRGB; only colors have it. Pixels without geometry are black.
+enum class SceneDebugView : std::int32_t
+{
+    None = 0,     // The final image.
+    BaseColor = 1, // As a color.
+    Normal = 2,    // World space: normal * 0.5 + 0.5.
+    Roughness = 3, // Perceptual, as in the material.
+    Metallic = 4,
+    Reflectance = 5,
+    Occlusion = 6,
+    Emissive = 7, // As a color, with the exposure, clamped to 1.
+    Depth = 8,    // Of the depth buffer: 1 at the near plane, 0 at infinity.
+    Count
+};
+
+} // namespace reality::renderer

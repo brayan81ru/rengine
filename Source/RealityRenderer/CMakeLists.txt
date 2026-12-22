@@ -8,8 +8,13 @@ target_sources(RealityRenderer
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityRenderer/Renderer/SceneDebugView.h
+        Public/RealityRenderer/Renderer/SceneRenderer.h
+        Public/RealityRenderer/Renderer/SceneRendererStats.h
+        Public/RealityRenderer/Renderer/TonemapMode.h
         Public/RealityRenderer/Scene/CameraProxy.h
         Public/RealityRenderer/Scene/DirectionalLightProxy.h
+        Public/RealityRenderer/Scene/EnvironmentProxy.h
         Public/RealityRenderer/Scene/MeshInstance.h
         Public/RealityRenderer/Scene/MeshProxy.h
         Public/RealityRenderer/Scene/RelativeCamera.h

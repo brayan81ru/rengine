@@ -24,6 +24,7 @@ target_sources(RealityEngine
         Public/RealityEngine/Camera/CameraComponent.h
         Public/RealityEngine/Camera/CameraOptics.h
         Public/RealityEngine/Camera/FreeCameraSystem.h
+        Public/RealityEngine/Environment/EnvironmentComponent.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
         Public/RealityEngine/Reflection/EngineTypes.h
         Public/RealityEngine/RenderBridge/MeshComponent.h

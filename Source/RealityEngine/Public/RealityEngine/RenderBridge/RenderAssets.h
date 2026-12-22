@@ -53,6 +53,10 @@ public:
     // is zero.
     core::AssetId UseMaterial(core::AssetId material);
 
+    // For textures that are not of a material, such as the one of the sky. The same id if it can be used, or zero
+    // while it loads, if it failed or if it is zero.
+    core::AssetId UseTexture(core::AssetId texture);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;

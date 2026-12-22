@@ -33,6 +33,7 @@ target_sources(RealityRenderCore
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityRenderCore/Bindings/BindingSetCache.h
         Public/RealityRenderCore/RDG/RdgAccess.h
         Public/RealityRenderCore/RDG/RdgAccessRules.h
         Public/RealityRenderCore/RDG/RdgBufferDesc.h
