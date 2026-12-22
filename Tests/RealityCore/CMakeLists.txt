@@ -9,11 +9,13 @@ reality_add_test(RealityCore
     AssertTest.cpp
     BinaryStreamTest.cpp
     BuildConfigTest.cpp
+    CVarCommandLineTest.cpp
     CVarIniFileTest.cpp
     CVarCallbackTest.cpp
     CVarTest.cpp
     CVarTextTest.cpp
     CVarThreadingTest.cpp
+    ConfigSessionTest.cpp
     EnumBuilderTest.cpp
     FileSystemTest.cpp
     Fnv1a64Test.cpp
@@ -25,6 +27,7 @@ reality_add_test(RealityCore
     LogTest.cpp
     MemoryLogSink.cpp
     PathsTest.cpp
+    PlatformCommandLineTest.cpp
     PlatformPathsTest.cpp
     PoolAllocatorTest.cpp
     PropertyAccessTest.cpp
@@ -46,5 +49,15 @@ reality_add_test(RealityCore
 target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config")
 
 if(WIN32)
-    target_sources(RealityCoreTests PRIVATE FileSystemWindowsTest.cpp)
+    target_sources(RealityCoreTests PRIVATE FileSystemWindowsTest.cpp PlatformCommandLineWindowsTest.cpp)
 endif()
+
+# PlatformCommandLine can only be checked against arguments given from outside.
+add_test(NAME RealityCore.CommandLine
+    COMMAND RealityCoreTests
+        "--test-case=*arguments of the process arrive unchanged" --no-skip
+        "ñandú 日本 🎮" "" "a b=c d" --cvar "t.Name=ñ"
+)
+# A filter that matches no test case would also succeed.
+set_tests_properties(RealityCore.CommandLine PROPERTIES
+    PASS_REGULAR_EXPRESSION "test cases: +1 \\| +1 passed \\| +0 failed")

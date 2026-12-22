@@ -14,6 +14,8 @@ find_package(glm CONFIG REQUIRED)
 
 add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
+    Private/Config/ConfigSession.cpp
+    Private/Config/CVarCommandLine.cpp
     Private/Config/CVarIniFile.cpp
     Private/Config/IniDocument.cpp
     Private/Config/IniLine.cpp
@@ -54,6 +56,7 @@ add_library(RealityCore STATIC
     Private/Threading/TaskQueue.cpp
     Private/Threading/TaskSignal.cpp
     Private/Threading/ThreadPool.cpp
+    Private/Platform/${platform_dir}/PlatformCommandLine.cpp
     Private/Platform/${platform_dir}/PlatformConsole.cpp
     Private/Platform/${platform_dir}/PlatformDebug.cpp
     Private/Platform/${platform_dir}/PlatformFile.cpp

@@ -186,7 +186,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de `Resolve` tras `Freeze` (nulo, `GetAll` sin cambios, sin assert) y con nombre de array ya ocupado; una comprobación en compilación acepta enums con tipo fijo y rechaza uno sin él; registrar la versión 0 produce un assert y no registra el tipo; el test de cambio de tipo de un enum comprueba un único aviso aunque haya varios elementos; ningún target enlaza la librería compilada de GLM; CI en verde en las tres plataformas.
 
 ### Ticket 1.11 — Arranque de la configuración y línea de comandos
-- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.9 | Spec: §1 (R1.19, R1.20, R1.22)
 - Alcance: argumentos del proceso en UTF-8 por plataforma, lectura de `--cvar nombre=valor` a la capa CommandLine y un objeto dueño del orden de arranque y cierre: Project, User, CommandLine, `LogCategoryCVars` y `ScalabilityController`; al cerrar, guardar User antes de destruirlos. Hoy nada escribe la capa CommandLine ni instancia esas clases.
 - Archivos principales: `RealityCore/Config, RealityCore/Platform`
