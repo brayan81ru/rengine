@@ -32,7 +32,7 @@ namespace
 #if defined(NDEBUG)
 constexpr ValidationLevel kDefaultValidation = ValidationLevel::Off;
 #else
-constexpr ValidationLevel kDefaultValidation = ValidationLevel::Core;
+constexpr ValidationLevel kDefaultValidation = ValidationLevel::Synchronization;
 #endif
 
 core::CVar<std::string> CVarGpu(

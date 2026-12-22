@@ -76,7 +76,7 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
-- `r.Device.Validation=2`: validación de sincronización (no disponible en Shipping).
+- `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
 - `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`, `sys.Sandbox.Background.Hue=120`, `sys.Sandbox.Texture.Count=32`.
 
 Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 sin sistema de ventanas o GPU compatible.

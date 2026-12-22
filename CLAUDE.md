@@ -19,6 +19,7 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 | `RealityAI` | Core | Recast/Detour, máquinas de estado |
 | `RealityScripting` | Core | host CoreCLR, interop, Visual Scripting → C# |
 | `RealityEngine` | todos los anteriores | ECS, escena, cámaras, luces, animación, streaming, puentes con los demás módulos |
+| `Apps/` (`Sandbox`) | la API pública de cualquier módulo | ejecutables de demostración; ningún módulo depende de ellos |
 | `Tools/AssetCooker` | Core | Assimp, DXC/Slang, MikkTSpace, meshoptimizer, empaquetado |
 
 ## Reglas inviolables
@@ -47,7 +48,7 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 
 ## Convenciones
 
-- `Source/<Módulo>/Public/<Módulo>/` y `Source/<Módulo>/Private/`; tests en `Tests/<Módulo>/`; shaders en `Shaders/`; C# en `Managed/`; cooker en `Tools/AssetCooker/`.
+- `Source/<Módulo>/Public/<Módulo>/` y `Source/<Módulo>/Private/`; tests en `Tests/<Módulo>/`; shaders en `Shaders/`; C# en `Managed/`; cooker en `Tools/AssetCooker/`; aplicaciones en `Apps/`.
 - Espacio de mundo (igual que glTF): mano derecha, +Y arriba, cámara mirando hacia -Z, unidades en metros.
 - Namespace `reality::<modulo>`. Tipos y funciones `PascalCase`, miembros `m_camelCase`, interfaces con prefijo `I`.
 - CVars: `r.Shadows.CSM.Resolution` (prefijos `r.`, `p.`, `a.`, `ai.`, `s.`, `sys.`).

@@ -23,7 +23,7 @@ struct DeviceDesc;
 // - r.Device.Gpu: part of the name of the GPU to use, ignoring ASCII case. Empty, or without a
 //   compatible match (warning): the best one, see GpuSelector.
 // - r.Device.Validation: a ValidationLevel as an integer, clamped to the valid range. Defaults to
-//   Core in debug builds and Off in the others. DevelopmentOnly.
+//   Synchronization in debug builds and Off in the others. DevelopmentOnly.
 // - r.Device.DisabledFeatures: optional features to ignore, see DeviceFeatureSet::Parse. For trying
 //   the fallbacks on a GPU that does not need them.
 //
