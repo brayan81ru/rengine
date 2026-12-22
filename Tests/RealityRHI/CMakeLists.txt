@@ -5,6 +5,7 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(VulkanHeaders CONFIG REQUIRED)
 
 reality_add_test(RealityRHI
+    Bindless/BindlessIndexAllocatorTest.cpp
     Device/DeviceConfigTest.cpp
     Device/DeviceFeatureSetTest.cpp
     Device/DeviceMessageSinkTest.cpp
@@ -38,6 +39,7 @@ endif()
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRHIGpuTests
     Gpu/GpuTestMain.cpp
+    Gpu/BindlessTablesGpuTest.cpp
     Gpu/DeviceGpuTest.cpp
     Gpu/FramesInFlightGpuTest.cpp
     Gpu/ResourceUploadGpuTest.cpp
@@ -50,6 +52,9 @@ target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI doctest::doctest glf
 # The swapchain test reaches the native window to minimize and hide it.
 target_include_directories(RealityRHIGpuTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityRHI/Private")
 target_compile_definitions(RealityRHIGpuTests PRIVATE GLFW_INCLUDE_NONE)
+# The shaders that the tests load.
+add_dependencies(RealityRHIGpuTests RealityShaders)
+target_compile_definitions(RealityRHIGpuTests PRIVATE REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}")
 add_test(NAME RealityRHI.Gpu COMMAND RealityRHIGpuTests)
 set_tests_properties(RealityRHI.Gpu PROPERTIES SKIP_RETURN_CODE 77)
 

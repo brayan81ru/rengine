@@ -269,14 +269,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: subida y lectura de vuelta verificadas; synchronization validation limpia.
 
 ### Ticket 2.7 — Bindless descriptors
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.6, 0.5 | Spec: §6 (R6.2)
 - Alcance: tablas globales de texturas y buffers con índices estables.
 - Archivos principales: `RealityRHI/Bindless`
 - Aceptación: un shader muestrea 1000 texturas por índice sin errores.
 
 ### Ticket 2.8 — Sandbox y demo de la Fase 2
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: Apps
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: Apps
 - Depende de: 2.2, 2.7 | Spec: §1 (R1.9, R1.11)
 - Alcance: ejecutable `Apps/Sandbox` con `ConfigSession`, ventana, entrada y dispositivo; muestra lo indicado en la sección Sandbox. La comprobación de capas impide que un módulo dependa de la aplicación.
 - Archivos principales: `Apps/Sandbox`

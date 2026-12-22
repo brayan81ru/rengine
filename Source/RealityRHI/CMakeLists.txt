@@ -3,6 +3,8 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(VulkanHeaders CONFIG REQUIRED)
 
 add_library(RealityRHI STATIC
+    Private/Bindless/BindlessIndexAllocator.cpp
+    Private/Bindless/BindlessTables.cpp
     Private/Device/AsciiText.cpp
     Private/Device/Device.cpp
     Private/Device/DeviceConfig.cpp
