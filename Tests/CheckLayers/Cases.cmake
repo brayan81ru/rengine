@@ -14,6 +14,10 @@ if(CASE STREQUAL "allowed_dependencies")
 #include <assimp/Importer.hpp>
 #include <dxc/dxcapi.h>
 #include <mikktspace.h>]])
+    source(Apps/Sandbox/Private/Main.cpp [[
+#include <RealityEngine/World.h>
+#include <RealityRHI/Device.h>]])
+    links(Sandbox RealityCore RealityRHI RealityEngine)
     links(RealityRHI RealityCore nvrhi)
     links(AssetCooker RealityCore assimp::assimp)
 
@@ -80,6 +84,20 @@ elseif(CASE STREQUAL "tests_follow_module_rules")
 elseif(CASE STREQUAL "unknown_module")
     source(Source/RealityEditor/Private/Editor.cpp "int x;")
     set(expected "not inside a module declared")
+
+# --- Modules never depend on applications -------------------------------------
+elseif(CASE STREQUAL "module_includes_app")
+    source(Source/RealityEngine/Private/World.cpp "#include <Sandbox/Demo.h>")
+    set(expected "RealityEngine must not include Sandbox")
+
+elseif(CASE STREQUAL "module_includes_app_header")
+    source(Apps/Sandbox/Private/Demo.h "#pragma once")
+    source(Source/RealityCore/Private/Core.cpp "#include \"Demo.h\"")
+    set(expected "RealityCore must not include Sandbox")
+
+elseif(CASE STREQUAL "module_links_app")
+    links(RealityEngine Sandbox)
+    set(expected "RealityEngine must not link Sandbox")
 
 # --- Restricted libraries ----------------------------------------------------
 elseif(CASE STREQUAL "runtime_includes_assimp")

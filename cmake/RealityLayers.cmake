@@ -13,6 +13,7 @@ set(REALITY_MODULES
     RealityScripting
     RealityEngine
     AssetCooker
+    Sandbox
 )
 
 # Internal modules each module may include and link directly.
@@ -35,6 +36,9 @@ set(REALITY_DEPS_RealityEngine
     RealityScripting
 )
 set(REALITY_DEPS_AssetCooker RealityCore)
+# Applications (Apps/) use the runtime modules. No list above may name one: the engine never depends on
+# its applications.
+set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)
 
 # Restricted third-party libraries. Only the modules in _MODULES may use them.
 # _INCLUDE and _LINK are regular expressions matched against lower-cased names.

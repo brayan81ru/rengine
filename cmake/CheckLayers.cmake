@@ -3,7 +3,7 @@
 #   cmake -DREALITY_ROOT=<source dir> [-DREALITY_LINK_GRAPH=<file>]
 #         [-DREALITY_LAYERS_FILE=<file>] -P cmake/CheckLayers.cmake
 #
-# Scans Source/<Module>, Tools/<Module> and Tests/<Module>; third_party/ is never scanned.
+# Scans Source/<Module>, Tools/<Module>, Apps/<Module> and Tests/<Module>; third_party/ is never scanned.
 # The link graph is the file written at configure time by RealityLinkGraph.cmake.
 cmake_minimum_required(VERSION 3.28)
 
@@ -111,7 +111,7 @@ endfunction()
 # Maps a path relative to the root to its module, or to "" (third_party, unknown).
 function(module_of_path relative out_var)
     set(result "")
-    if(relative MATCHES "^(Source|Tools|Tests)/([^/]+)/")
+    if(relative MATCHES "^(Source|Tools|Apps|Tests)/([^/]+)/")
         if(CMAKE_MATCH_2 IN_LIST REALITY_MODULES)
             set(result "${CMAKE_MATCH_2}")
         endif()
@@ -148,7 +148,7 @@ function(resolve_include file_dir include out_var)
     # 3. An unprefixed header reachable through another module's include directory.
     if(NOT result)
         foreach(module IN LISTS REALITY_MODULES)
-            foreach(base Source Tools)
+            foreach(base Source Tools Apps)
                 foreach(visibility Public Private)
                     if(EXISTS "${REALITY_ROOT}/${base}/${module}/${visibility}/${include}")
                         list(APPEND result ${module})
@@ -263,7 +263,7 @@ endfunction()
 
 # --- Sources -----------------------------------------------------------------
 set(scanned 0)
-foreach(base Source Tools Tests)
+foreach(base Source Tools Apps Tests)
     file(GLOB_RECURSE files "${REALITY_ROOT}/${base}/*")
     foreach(path IN LISTS files)
         cmake_path(GET path EXTENSION LAST_ONLY extension)

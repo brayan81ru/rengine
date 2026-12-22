@@ -45,7 +45,7 @@ jobs:
             preset: macos
             sdk-sha256: 7acc181b8fd9b4781bf51ed086222ec95d22004b85b3d0a6683a7e48ca5a1679
             # The GPU tests run apart, in the MoltenVK diagnostics step.
-            test-args: -E "^RealityRHI[.]Gpu$"
+            test-args: -E "^(RealityRHI[.]Gpu|Sandbox[.]Smoke)$"
 
     steps:
       - name: Checkout

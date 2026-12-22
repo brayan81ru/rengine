@@ -1,0 +1,33 @@
+#include "ControlsHelp.h"
+
+#include "SandboxLog.h"
+
+#include <RealityCore/Log/Log.h>
+
+#include <string_view>
+
+namespace reality::sandbox
+{
+
+void ControlsHelp::Log()
+{
+    static constexpr std::string_view kLines[] = {
+        "Controls (keyboard | mouse | gamepad):",
+        "  Background hue        Left/Right      | right drag X  | left stick X",
+        "  Background brightness Up/Down         | right drag Y  | left stick Y",
+        "  Move image            W A S D         | left drag     | right stick",
+        "  Scale image           Z / X           | wheel         | left / right trigger",
+        "  Select texture        Q / E           | click on it   | LB / RB, d-pad left/right",
+        "  Reset                 R               |               | A (south)",
+        "  Fullscreen            F11, Alt+Enter  |               | Y (north)",
+        "  VSync off/on/mailbox  V               |               | X (west)",
+        "  Show this list        F1              |               | Back",
+        "  Quit                  Escape          | close window  | Start",
+    };
+    for (const std::string_view line : kLines)
+    {
+        REALITY_LOG(LogSandbox, Info, "{}", line);
+    }
+}
+
+} // namespace reality::sandbox

@@ -48,6 +48,39 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 
 A partir de la Fase 3, ampliar Sandbox forma parte del último ticket de cada fase.
 
+### Cómo ejecutarlo
+
+```
+cmake --preset windows-debug
+cmake --build --preset windows-debug
+build\windows-debug\Apps\Sandbox\Debug\Sandbox.exe
+```
+
+En Linux y macOS el ejecutable queda en `build/<preset>/Apps/Sandbox/Sandbox`. Los shaders y los `.ini` se copian junto al ejecutable (`Shaders/`, `Config/`); los ajustes del usuario se leen de `RealityEngine/Sandbox.ini` en su carpeta de datos (`%LOCALAPPDATA%` en Windows).
+
+Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa que decide cada uno y la lista de controles. El título de la ventana muestra la GPU y el estado.
+
+| Acción | Teclado | Ratón | Gamepad |
+|---|---|---|---|
+| Tono del fondo | Izquierda/Derecha | Arrastrar con el derecho (horizontal) | Stick izquierdo X |
+| Brillo del fondo | Arriba/Abajo | Arrastrar con el derecho (vertical) | Stick izquierdo Y |
+| Mover la imagen | W A S D | Arrastrar con el izquierdo | Stick derecho |
+| Escalar la imagen | Z / X | Rueda | Gatillos |
+| Elegir textura | Q / E | Clic en la miniatura | LB / RB, cruceta |
+| Restablecer | R | | A (sur) |
+| Pantalla completa | F11, Alt+Enter | | Y (norte) |
+| VSync (no, sí, mailbox) | V | | X (oeste) |
+| Lista de controles | F1 | | Back |
+| Salir | Escape | Cerrar la ventana | Start |
+
+Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
+
+- `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
+- `r.Device.Validation=2`: validación de sincronización (no disponible en Shipping).
+- `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`, `sys.Sandbox.Background.Hue=120`, `sys.Sandbox.Texture.Count=32`.
+
+Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 sin sistema de ventanas o GPU compatible.
+
 ## Fases
 
 | Fase | Contenido | Tickets | Depende de fases |

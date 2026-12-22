@@ -42,6 +42,9 @@ endif()
 
 add_subdirectory(Shaders)
 
+# Applications are above every module and no module depends on them.
+add_subdirectory(Apps/Sandbox)
+
 enable_testing()
 add_subdirectory(Tests)
 

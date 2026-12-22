@@ -1,0 +1,241 @@
+#include "SandboxApplication.h"
+
+#include "ControlsHelp.h"
+#include "GraphicsContext.h"
+#include "SandboxController.h"
+#include "SandboxLog.h"
+#include "SandboxPaths.h"
+#include "SandboxRenderer.h"
+#include "StatusReport.h"
+
+#include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Input/InputSystem.h>
+#include <RealityCore/Log/Log.h>
+#include <RealityRHI/Device/Device.h>
+#include <RealityRHI/Device/DeviceCaps.h>
+#include <RealityRHI/Platform/Window.h>
+#include <RealityRHI/Platform/WindowSystem.h>
+#include <RealityRHI/Swapchain/FramesInFlight.h>
+#include <RealityRHI/Swapchain/Swapchain.h>
+
+#include <algorithm>
+#include <thread>
+
+namespace reality::sandbox
+{
+
+namespace
+{
+
+core::CVar<std::int32_t> CVarExitAfterFrames("sys.Sandbox.ExitAfterFrames", 0,
+                                             "Quits after this many frames. 0: never.");
+core::CVar<std::int32_t> CVarIdleSleep("sys.Sandbox.IdleSleep", 10,
+                                       "Milliseconds of pause when nothing can be presented.");
+core::CVar<float> CVarMaxTimeStep("sys.Sandbox.MaxTimeStep", 0.1f, "Longest frame time used, in seconds.");
+core::CVar<float> CVarTitleInterval("sys.Sandbox.TitleInterval", 0.1f,
+                                    "Seconds between updates of the window title.");
+
+constexpr std::string_view kVSyncName = "r.Swapchain.VSync";
+constexpr std::int32_t kVSyncModes = 3;
+
+} // namespace
+
+SandboxApplication::SandboxApplication(core::CVarRegistry& registry,
+                                       rhi::DeviceMessageCounters& counters) noexcept
+    : m_registry(registry)
+    , m_counters(counters)
+{
+}
+
+SandboxApplication::~SandboxApplication() = default;
+
+SandboxExitCode SandboxApplication::Run(const SandboxPaths& paths)
+{
+    const SandboxExitCode initialized = Initialize(paths);
+    return initialized == SandboxExitCode::Success ? RunLoop() : initialized;
+}
+
+SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
+{
+    SandboxExitCode failure = SandboxExitCode::Failure;
+    m_graphics = GraphicsContext::Create(m_counters, failure);
+    if (!m_graphics)
+    {
+        return failure;
+    }
+    rhi::Device& device = m_graphics->GetDevice();
+    m_renderer = SandboxRenderer::Create(device, m_graphics->GetSwapchain().GetFormat(),
+                                         paths.GetShaderDirectory());
+    if (!m_renderer)
+    {
+        return SandboxExitCode::Failure;
+    }
+    m_input = std::make_unique<core::InputSystem>(m_graphics->GetWindowSystem().GetInputSource());
+    m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount());
+
+    StatusReport::LogCapabilities(device.GetCaps());
+    StatusReport::LogSettings(m_registry);
+    ControlsHelp::Log();
+    return SandboxExitCode::Success;
+}
+
+SandboxExitCode SandboxApplication::RunLoop()
+{
+    rhi::FramesInFlight& frames = m_graphics->GetFrames();
+    m_previousFrame = Clock::now();
+    m_nextTitle = m_previousFrame;
+    std::uint64_t frameCount = 0;
+    bool isRunning = true;
+    while (isRunning)
+    {
+        // Waits for the GPU: the input is read after it, for lower latency.
+        if (!frames.Begin())
+        {
+            m_exitCode = SandboxExitCode::Failure;
+            break;
+        }
+        m_renderer->BeginFrame(frames);
+        isRunning = RunFrame();
+        frames.End();
+
+        ++frameCount;
+        const std::int32_t limit = CVarExitAfterFrames.Get();
+        isRunning = isRunning && (limit <= 0 || frameCount < static_cast<std::uint64_t>(limit));
+    }
+    m_graphics->GetDevice().WaitIdle();
+    REALITY_LOG(LogSandbox, Info, "Closing after {} frames, {} presented", frameCount, m_presentedFrames);
+    return m_exitCode;
+}
+
+bool SandboxApplication::RunFrame()
+{
+    rhi::Window& window = m_graphics->GetWindow();
+    bool isCloseRequested = false;
+    for (const rhi::WindowEvent& event : m_graphics->GetWindowSystem().PollEvents())
+    {
+        isCloseRequested |=
+            event.window == window.GetId() && event.type == rhi::WindowEventType::CloseRequested;
+    }
+    m_input->Update();
+
+    const Clock::time_point now = Clock::now();
+    const float seconds = std::min(std::chrono::duration<float>(now - m_previousFrame).count(),
+                                   std::max(CVarMaxTimeStep.Get(), 0.0f));
+    m_previousFrame = now;
+
+    if (isCloseRequested || !ProcessInput(seconds))
+    {
+        return false;
+    }
+    m_registry.DispatchChanges();
+    UpdateTitle();
+    return Render();
+}
+
+bool SandboxApplication::ProcessInput(float seconds)
+{
+    for (std::size_t slot = 0; slot < core::InputSystem::kMaxGamepads; ++slot)
+    {
+        if (m_input->WasGamepadConnected(slot))
+        {
+            REALITY_LOG(LogSandbox, Info, "Gamepad {} connected: {}", slot, m_input->GetGamepadName(slot));
+        }
+        if (m_input->WasGamepadDisconnected(slot))
+        {
+            REALITY_LOG(LogSandbox, Info, "Gamepad {} disconnected", slot);
+        }
+    }
+
+    rhi::Window& window = m_graphics->GetWindow();
+    const SandboxCommands commands = m_controller->Update(*m_input, window.GetSize(), seconds);
+    if (commands.toggleFullscreen)
+    {
+        window.SetMode(window.GetMode() == rhi::WindowMode::Windowed ? rhi::WindowMode::Fullscreen
+                                                                     : rhi::WindowMode::Windowed);
+    }
+    if (commands.cycleVSync)
+    {
+        CycleVSync();
+    }
+    if (commands.printControls)
+    {
+        ControlsHelp::Log();
+    }
+    return !commands.quit;
+}
+
+bool SandboxApplication::Render()
+{
+    rhi::Window& window = m_graphics->GetWindow();
+    rhi::Swapchain& swapchain = m_graphics->GetSwapchain();
+    rhi::SwapchainStatus status = swapchain.BeginFrame(window.GetFramebufferSize());
+    if (status == rhi::SwapchainStatus::Ready)
+    {
+        m_renderer->Draw(swapchain, window.GetSize(), m_controller->GetState());
+        status = swapchain.Present();
+        if (status == rhi::SwapchainStatus::Ready)
+        {
+            ++m_presentedFrames;
+        }
+    }
+
+    switch (status)
+    {
+    case rhi::SwapchainStatus::Ready:
+        return true;
+    case rhi::SwapchainStatus::Unavailable:
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::max(CVarIdleSleep.Get(), 0)));
+        return true;
+    case rhi::SwapchainStatus::SurfaceLost:
+        if (m_graphics->RecreateSwapchain())
+        {
+            return true;
+        }
+        break;
+    case rhi::SwapchainStatus::DeviceLost:
+        break;
+    }
+    m_exitCode = SandboxExitCode::Failure;
+    return false;
+}
+
+std::int32_t SandboxApplication::GetVSync() const
+{
+    const core::ICVar* cvar = m_registry.Find(kVSyncName);
+    if (cvar == nullptr)
+    {
+        return 0;
+    }
+    const core::CVarValue value = cvar->GetValue();
+    const std::int32_t* mode = std::get_if<std::int32_t>(&value);
+    return mode != nullptr ? std::clamp(*mode, 0, kVSyncModes - 1) : 0;
+}
+
+void SandboxApplication::CycleVSync()
+{
+    const std::int32_t next = (GetVSync() + 1) % kVSyncModes;
+    m_registry.Set(kVSyncName, core::CVarValue{next}, core::CVarLayer::Runtime);
+    REALITY_LOG(LogSandbox, Info, "r.Swapchain.VSync = {}", next);
+}
+
+void SandboxApplication::UpdateTitle()
+{
+    const Clock::time_point now = Clock::now();
+    if (now < m_nextTitle)
+    {
+        return;
+    }
+    m_nextTitle = now + std::chrono::duration_cast<Clock::duration>(
+                            std::chrono::duration<float>(std::max(CVarTitleInterval.Get(), 0.0f)));
+    const SandboxState& state = m_controller->GetState();
+    std::string title = StatusReport::MakeTitle(m_graphics->GetDevice().GetCaps(), state,
+                                                m_renderer->GetTextureCount(),
+                                                m_renderer->GetTextureIndex(state.selected), GetVSync());
+    if (title != m_title)
+    {
+        m_title = std::move(title);
+        m_graphics->GetWindow().SetTitle(m_title);
+    }
+}
+
+} // namespace reality::sandbox
