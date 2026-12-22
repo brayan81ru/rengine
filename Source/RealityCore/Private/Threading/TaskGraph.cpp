@@ -2,6 +2,7 @@
 
 #include <RealityCore/Assert/Assert.h>
 
+#include <cstdint>
 #include <utility>
 
 namespace reality::core

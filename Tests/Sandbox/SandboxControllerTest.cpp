@@ -6,6 +6,8 @@
 
 #include <doctest/doctest.h>
 
+#include <cstdint>
+
 using namespace reality;
 using namespace reality::sandbox;
 using core::GamepadAxis;

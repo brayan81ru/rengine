@@ -10,6 +10,7 @@
 #include <RealityRHI/Swapchain/Swapchain.h>
 
 #include <algorithm>
+#include <cstdint>
 
 namespace reality::sandbox
 {

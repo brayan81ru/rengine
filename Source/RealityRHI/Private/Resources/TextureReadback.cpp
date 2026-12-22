@@ -7,6 +7,7 @@
 #include <RealityRHI/Device/Device.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <exception>
 #include <utility>

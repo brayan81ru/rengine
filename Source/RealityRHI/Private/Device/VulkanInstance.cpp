@@ -9,6 +9,7 @@
 #include <vulkan/vulkan.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 #include <string_view>
 

@@ -12,6 +12,7 @@
 #include <GLFW/glfw3.h>
 
 #include <atomic>
+#include <cstdint>
 #include <limits>
 
 namespace reality::rhi

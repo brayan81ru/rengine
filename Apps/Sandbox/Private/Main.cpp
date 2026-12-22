@@ -10,6 +10,7 @@
 #include <RealityCore/Platform/PlatformCommandLine.h>
 #include <RealityRHI/Device/DeviceMessageCounters.h>
 
+#include <cstdint>
 #include <exception>
 #include <utility>
 

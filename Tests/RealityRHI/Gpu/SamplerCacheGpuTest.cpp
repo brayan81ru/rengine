@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cstdint>
 #include <thread>
 
 using namespace reality::rhi;
@@ -19,10 +20,14 @@ TEST_CASE("Sampler cache: one sampler per adapted description, from any thread")
 
         std::array<nvrhi::SamplerHandle, 8> samplers;
         {
-            std::array<std::jthread, 8> threads;
+            std::array<std::thread, 8> threads;
             for (std::size_t i = 0; i < threads.size(); ++i)
             {
-                threads[i] = std::jthread([&cache, &desc, &samplers, i] { samplers[i] = cache.Get(desc); });
+                threads[i] = std::thread([&cache, &desc, &samplers, i] { samplers[i] = cache.Get(desc); });
+            }
+            for (std::thread& thread : threads)
+            {
+                thread.join();
             }
         }
         REQUIRE(samplers[0]);

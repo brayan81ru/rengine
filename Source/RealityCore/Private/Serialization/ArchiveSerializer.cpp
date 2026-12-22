@@ -13,6 +13,7 @@
 #include "Serialization/ArchiveSchema.h"
 #include "Serialization/ArchiveSchemaWriter.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace reality::core
