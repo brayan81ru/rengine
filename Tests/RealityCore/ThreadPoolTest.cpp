@@ -316,3 +316,116 @@ TEST_CASE("ThreadPool: repeated construction and destruction")
     }
     CHECK(count == 100);
 }
+
+namespace
+{
+
+// Submits root and lets the only worker run it and everything it submits.
+template <typename Function>
+void RunAsTask(ThreadPool& pool, Function root)
+{
+    PollUntilComplete(pool, pool.Submit(root));
+}
+
+} // namespace
+
+TEST_CASE("ThreadPool: a task waiting for a pending task it did not submit asserts")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool pool(1);
+    std::atomic<bool> go{false};
+    TaskHandle foreign;
+    const TaskHandle waiter = pool.Submit([&] {
+        SpinUntil(go);
+        pool.Wait(foreign);
+    });
+    foreign = pool.Submit([] {}); // Stays queued: the only worker is busy with the waiter.
+    go = true;
+    PollUntilComplete(pool, waiter);
+    CHECK(asserts.GetCount() == 1);
+}
+
+TEST_CASE("ThreadPool: waiting for a sibling or a grandchild asserts")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool pool(1);
+    RunAsTask(pool, [&pool] {
+        const TaskHandle sibling = pool.Submit([] {});
+        pool.Wait(pool.Submit([&pool, sibling] { pool.Wait(sibling); }));
+    });
+    CHECK(asserts.GetCount() == 1);
+
+    RunAsTask(pool, [&pool] {
+        TaskHandle grandchild;
+        pool.Wait(pool.Submit([&] { grandchild = pool.Submit([] {}); }));
+        pool.Wait(grandchild);
+    });
+    CHECK(asserts.GetCount() == 2);
+}
+
+TEST_CASE("ThreadPool: the current task is restored after running others inside Wait")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool pool(1);
+    std::atomic<bool> go{false};
+    TaskHandle foreign;
+    const TaskHandle root = pool.Submit([&] {
+        SpinUntil(go);
+        const TaskHandle first = pool.Submit([] {});
+        // Runs inside this Wait, and runs its own child inside another one.
+        pool.Wait(pool.Submit([&pool] { pool.Wait(pool.Submit([] {})); }));
+        pool.Wait(first);
+        CHECK(asserts.GetCount() == 0);
+        pool.Wait(foreign);
+    });
+    foreign = pool.Submit([] {}, TaskPriority::Normal);
+    go = true;
+    PollUntilComplete(pool, root);
+    CHECK(asserts.GetCount() == 1);
+}
+
+TEST_CASE("ThreadPool: waiting for a child or a completed task does not assert")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool pool(1);
+    const TaskHandle done = pool.Submit([] {});
+    pool.Wait(done);
+    RunAsTask(pool, [&pool, done] {
+        pool.Wait(done);
+        pool.Wait(TaskHandle());
+        // A child that is queued later, by whoever completes its dependency.
+        const TaskHandle first = pool.Submit([] {});
+        pool.Wait(pool.Submit([] {}, TaskPriority::Normal, std::span<const TaskHandle>(&first, 1)));
+    });
+    CHECK(asserts.GetCount() == 0);
+}
+
+TEST_CASE("ThreadPool: waiting from a thread outside the pool does not assert")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool pool(1);
+    std::atomic<bool> started{false};
+    std::atomic<bool> release{false};
+    const TaskHandle blocker = pool.Submit([&] {
+        started = true;
+        SpinUntil(release);
+    });
+    SpinUntil(started);
+    // Both run on this thread, which belongs to no task again after the first one.
+    const TaskHandle first = pool.Submit([] {});
+    const TaskHandle second = pool.Submit([] {});
+    pool.Wait(first);
+    pool.Wait(second);
+    release = true;
+    pool.Wait(blocker);
+    CHECK(asserts.GetCount() == 0);
+}
+
+TEST_CASE("ThreadPool: a child submitted to another pool can be waited for")
+{
+    const ScopedAssertRecorder asserts;
+    ThreadPool other(1);
+    ThreadPool pool(1);
+    RunAsTask(pool, [&other] { other.Wait(other.Submit([] {})); });
+    CHECK(asserts.GetCount() == 0);
+}

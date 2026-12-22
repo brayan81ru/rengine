@@ -193,7 +193,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de precedencia entre las tres fuentes, de una CVar registrada después del arranque, de argumentos mal formados y no ASCII, y de que un nivel de log y un perfil elegidos por el usuario sobreviven a un cierre y un nuevo arranque.
 
 ### Ticket 1.12 — Detección de esperas prohibidas en ThreadPool
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.4 | Spec: §2, §3 (R2.3, R3.4)
 - Alcance: cada tarea recuerda qué tarea la envió; `Wait` dentro de una tarea produce un assert si la tarea esperada sigue pendiente y no la envió la actual. La tarea actual se restaura al anidar ejecuciones. El interbloqueo por dependencias indirectas sigue sin detectarse y queda documentado.
 - Archivos principales: `RealityCore/Threading`

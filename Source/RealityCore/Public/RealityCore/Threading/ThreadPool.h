@@ -59,8 +59,11 @@ public:
     // - Never call it holding a lock, nor from a thread with a deadline, such as the audio thread.
     // - Inside a task, wait only for tasks submitted by that same task; otherwise the awaited task
     //   may be suspended below on this very stack, which deadlocks. Use dependencies instead.
+    //   Asserted if the awaited task is still pending, so a violation that happens to find it
+    //   completed goes unnoticed.
     // - For the same reason, what a task waits for must not depend on a task that may wait for it,
-    //   directly or through its own children.
+    //   directly or through its own children. This indirect deadlock is NOT detected: a child that
+    //   depends on an unrelated task passes the check even if that task ends up waiting for it.
     void Wait(TaskHandle task);
 
 private:

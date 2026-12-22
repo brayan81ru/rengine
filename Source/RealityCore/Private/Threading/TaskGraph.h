@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TaskEdge.h"
+#include "TaskId.h"
 #include "TaskSlot.h"
 #include "TaskSubmission.h"
 
@@ -31,12 +32,13 @@ public:
     TaskGraph& operator=(const TaskGraph&) = delete;
 
     // Throws std::bad_alloc, leaving the graph unchanged.
-    TaskSubmission Add(TaskFunction function, TaskPriority priority, std::span<const TaskHandle> dependencies);
+    TaskSubmission Add(TaskFunction function, TaskPriority priority, std::span<const TaskHandle> dependencies,
+                       TaskId submitter);
 
     bool IsComplete(TaskHandle task) const noexcept;
 
-    // The slot of a pending task and its priority, or nullptr if it has completed.
-    TaskSlot* FindPending(TaskHandle task, TaskPriority& priority) const noexcept;
+    // The slot of a pending task, its priority and its submitter, or nullptr if it has completed.
+    TaskSlot* FindPending(TaskHandle task, TaskPriority& priority, TaskId& submitter) const noexcept;
 
     // Marks the task completed and recycles its slot. Returns the dependents that became ready,
     // linked by m_next.

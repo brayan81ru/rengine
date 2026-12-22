@@ -7,7 +7,8 @@
 namespace reality::core
 {
 
-TaskSubmission TaskGraph::Add(TaskFunction function, TaskPriority priority, std::span<const TaskHandle> dependencies)
+TaskSubmission TaskGraph::Add(TaskFunction function, TaskPriority priority, std::span<const TaskHandle> dependencies,
+                              TaskId submitter)
 {
     const std::lock_guard lock(m_mutex);
     // Everything that can throw happens before the graph is modified.
@@ -19,6 +20,7 @@ TaskSubmission TaskGraph::Add(TaskFunction function, TaskPriority priority, std:
     slot.m_next = nullptr;
     slot.m_function = std::move(function);
     slot.m_priority = priority;
+    slot.m_submitter = submitter;
 
     TaskSubmission submission;
     submission.m_handle = TaskHandle(slot.m_index, slot.m_generation.load(std::memory_order_relaxed));
@@ -52,13 +54,14 @@ bool TaskGraph::IsComplete(TaskHandle task) const noexcept
     return GetSlot(task) == nullptr;
 }
 
-TaskSlot* TaskGraph::FindPending(TaskHandle task, TaskPriority& priority) const noexcept
+TaskSlot* TaskGraph::FindPending(TaskHandle task, TaskPriority& priority, TaskId& submitter) const noexcept
 {
     const std::lock_guard lock(m_mutex);
     TaskSlot* const slot = GetSlot(task);
     if (slot != nullptr)
     {
         priority = slot->m_priority;
+        submitter = slot->m_submitter;
     }
     return slot;
 }

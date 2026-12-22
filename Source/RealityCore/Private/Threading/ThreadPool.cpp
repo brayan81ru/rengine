@@ -1,6 +1,7 @@
 #include <RealityCore/Threading/ThreadPool.h>
 
 #include "TaskGraph.h"
+#include "TaskId.h"
 #include "TaskQueue.h"
 #include "TaskSignal.h"
 
@@ -24,6 +25,9 @@ constexpr std::uint32_t kEngineThreadCount = 3;
 // Set in worker threads, so that what they submit goes to their own queue.
 thread_local const void* t_pool = nullptr;
 thread_local std::uint32_t t_workerIndex = 0;
+
+// The innermost task running on this thread, of any pool.
+thread_local TaskId t_currentTask;
 
 } // namespace
 
@@ -114,12 +118,16 @@ struct ThreadPool::Impl
     // noexcept: an exception escaping a task terminates the process.
     void Execute(TaskSlot& slot) noexcept
     {
+        // Restored below: this may be running inside the Wait of another task.
+        const TaskId outer =
+            std::exchange(t_currentTask, TaskId{&slot, slot.m_generation.load(std::memory_order_relaxed)});
         if (slot.m_function)
         {
             slot.m_function();
         }
         // The captures are destroyed before anyone can see the task as completed.
         slot.m_function = TaskFunction();
+        t_currentTask = outer;
 
         TaskSlot* ready = m_graph.Complete(slot);
         while (ready != nullptr)
@@ -154,14 +162,23 @@ struct ThreadPool::Impl
 
     void Wait(TaskHandle task, std::uint32_t generation) noexcept
     {
+        bool isChecked = false;
         for (;;)
         {
             const std::uint64_t epoch = m_signal.GetEpoch();
             TaskPriority priority = TaskPriority::Normal;
-            TaskSlot* const awaited = m_graph.FindPending(task, priority);
+            TaskId submitter;
+            TaskSlot* const awaited = m_graph.FindPending(task, priority, submitter);
             if (awaited == nullptr)
             {
                 return;
+            }
+            // Checked once: what matters is the call, not each turn of this loop.
+            if (!isChecked)
+            {
+                REALITY_ASSERT_MSG(t_currentTask == TaskId{} || submitter == t_currentTask,
+                                   "a task waits for a pending task that it did not submit");
+                isChecked = true;
             }
             // The awaited task first: it keeps unrelated work off this stack.
             TaskQueue* const queue = awaited->m_queue.load(std::memory_order_acquire);
@@ -222,7 +239,7 @@ TaskHandle ThreadPool::Submit(TaskFunction function, TaskPriority priority,
     TaskSubmission submission;
     try
     {
-        submission = m_impl->m_graph.Add(std::move(function), priority, dependencies);
+        submission = m_impl->m_graph.Add(std::move(function), priority, dependencies, t_currentTask);
     }
     catch (...)
     {

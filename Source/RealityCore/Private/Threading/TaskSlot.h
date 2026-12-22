@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TaskId.h"
+
 #include <RealityCore/Threading/TaskFunction.h>
 #include <RealityCore/Threading/TaskPriority.h>
 
@@ -25,6 +27,7 @@ struct TaskSlot
     TaskPriority m_priority = TaskPriority::Normal;
 
     // Guarded by the graph.
+    TaskId m_submitter; // The task that submitted this one, if any.
     std::uint32_t m_pendingDependencies = 0;
     TaskEdge* m_dependents = nullptr;
 
