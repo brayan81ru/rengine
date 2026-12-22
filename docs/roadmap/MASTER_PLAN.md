@@ -461,21 +461,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 6 — Sistemas core reutilizables
 
 ### Ticket 6.1 — Core Node Graph: modelo
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.8 | Spec: §3 (R3.13)
 - Alcance: grafo, nodos, pines tipados, conexiones y serialización.
 - Archivos principales: `RealityCore/NodeGraph`
 - Aceptación: rechaza tipos incompatibles y ciclos prohibidos; round-trip.
 
 ### Ticket 6.2 — Core Node Graph: evaluación y compilación
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 6.1 | Spec: §3 (R3.13)
 - Alcance: orden topológico, registro de nodos y backends de ejecución o generación.
 - Archivos principales: `RealityCore/NodeGraph`
 - Aceptación: un grafo de prueba se evalúa y genera salida determinista.
 
 ### Ticket 6.3 — Cálculo de curvas
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.3 | Spec: §3 (R3.15)
 - Alcance: Bezier, Hermite, Catmull-Rom, splines, longitud de arco y muestreo.
 - Archivos principales: `RealityCore/Curves`

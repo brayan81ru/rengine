@@ -56,6 +56,17 @@ add_library(RealityCore STATIC
     Private/Memory/LinearAllocator.cpp
     Private/Memory/PoolAllocator.cpp
     Private/Memory/StackAllocator.cpp
+    Private/NodeGraph/CodeNumber.cpp
+    Private/NodeGraph/GraphCodeSession.cpp
+    Private/NodeGraph/GraphConnectionRules.cpp
+    Private/NodeGraph/GraphProgram.cpp
+    Private/NodeGraph/GraphTopology.cpp
+    Private/NodeGraph/NodeEmitContext.cpp
+    Private/NodeGraph/NodeEvaluationContext.cpp
+    Private/NodeGraph/NodeGraph.cpp
+    Private/NodeGraph/NodeGraphSchema.cpp
+    Private/NodeGraph/NodeGraphSerializer.cpp
+    Private/NodeGraph/NodeType.cpp
     Private/Platform/FileSystem.cpp
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp

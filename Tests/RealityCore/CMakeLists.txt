@@ -42,6 +42,16 @@ reality_add_test(RealityCore
     LogCategoryCVarsTest.cpp
     LogTest.cpp
     MemoryLogSink.cpp
+    BraceTestLanguage.cpp
+    CodeNumberTest.cpp
+    GraphCodeSessionTest.cpp
+    GraphLargeChainTest.cpp
+    GraphProgramTest.cpp
+    ListTestLanguage.cpp
+    NodeGraphSchemaTest.cpp
+    NodeGraphSerializerTest.cpp
+    NodeGraphTest.cpp
+    TestGraphSchema.cpp
     PathsTest.cpp
     PlatformCommandLineTest.cpp
     PlatformPathsTest.cpp
