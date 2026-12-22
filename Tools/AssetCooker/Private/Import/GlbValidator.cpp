@@ -391,6 +391,77 @@ bool CheckMeshes(const Value& root, const std::vector<Accessor>& accessors, std:
     return true;
 }
 
+// Every "somethingTexture" of a material, at any depth of its members and extensions, names a texture.
+bool CheckTextureInfos(const Value& value, std::uint64_t textureCount, int depth)
+{
+    if (depth > kMaxJsonDepth || !value.IsObject())
+    {
+        return true;
+    }
+    for (const auto& member : value.GetObject())
+    {
+        const std::string_view name(member.name.GetString(), member.name.GetStringLength());
+        if (name.ends_with("Texture"))
+        {
+            std::uint64_t index = textureCount;
+            if (!member.value.IsObject() || !ReadUint(member.value, "index", index) || index >= textureCount)
+            {
+                return false;
+            }
+        }
+        else if (!CheckTextureInfos(member.value, textureCount, depth + 1))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool CheckImages(const Value& root, std::size_t viewCount, std::string& error)
+{
+    const Value* images = Objects(root, "images");
+    const Value* textures = Objects(root, "textures");
+    const Value* samplers = Objects(root, "samplers");
+    const Value* materials = Objects(root, "materials");
+    if (images == nullptr || textures == nullptr || samplers == nullptr || materials == nullptr)
+    {
+        error = "images, textures, samplers or materials are malformed";
+        return false;
+    }
+    for (const Value& image : images->GetArray())
+    {
+        std::uint64_t view = 0;
+        const Value* uri = Member(image, "uri");
+        const bool hasView = Member(image, "bufferView") != nullptr;
+        if (!ReadUint(image, "bufferView", view) || (hasView ? view >= viewCount : uri == nullptr || !uri->IsString()))
+        {
+            error = "an image has neither a valid bufferView nor a uri";
+            return false;
+        }
+    }
+    for (const Value& texture : textures->GetArray())
+    {
+        std::uint64_t source = 0;
+        std::uint64_t sampler = 0;
+        if (!ReadUint(texture, "source", source) || !ReadUint(texture, "sampler", sampler) ||
+            (Member(texture, "source") != nullptr && source >= images->Size()) ||
+            (Member(texture, "sampler") != nullptr && sampler >= samplers->Size()))
+        {
+            error = "a texture uses an image or a sampler that does not exist";
+            return false;
+        }
+    }
+    for (const Value& material : materials->GetArray())
+    {
+        if (!CheckTextureInfos(material, textures->Size(), 0))
+        {
+            error = "a material uses a texture that does not exist";
+            return false;
+        }
+    }
+    return true;
+}
+
 // The nodes must form trees: Assimp walks them recursively.
 bool CheckNodes(const Value& root, std::string& error)
 {
@@ -536,7 +607,7 @@ bool GlbValidator::Validate(std::span<const std::byte> file, std::string& error)
     std::vector<Accessor> accessors;
     return CheckExtensions(document, error) && CheckViews(document, bin.size(), views, error) &&
            CheckAccessors(document, views, accessors, error) && CheckMeshes(document, accessors, bin, error) &&
-           CheckNodes(document, error);
+           CheckImages(document, views.size(), error) && CheckNodes(document, error);
 }
 
 } // namespace reality::cooker

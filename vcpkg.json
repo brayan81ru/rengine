@@ -14,9 +14,12 @@
       "description": "Offline AssetCooker tool. Never used by the runtime.",
       "dependencies": [
         "assimp",
+        "libdeflate",
         "meshoptimizer",
         "mikktspace",
-        "rapidjson"
+        "openexr",
+        "rapidjson",
+        "stb"
       ]
     },
     "tests": {

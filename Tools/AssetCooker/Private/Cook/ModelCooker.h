@@ -2,22 +2,23 @@
 
 #include <Cook/CookReport.h>
 #include <Cook/CookSettings.h>
+#include <Cook/CookedModel.h>
 #include <Cook/SourceFile.h>
-#include <Output/CookedAsset.h>
+#include <Texture/TextureLibrary.h>
 
 #include <filesystem>
-#include <vector>
+#include <optional>
 
 namespace reality::cooker
 {
 
-// Cooks one model in memory: a mesh and one material per material of the source.
+// Cooks one model in memory: its mesh, and its materials up to the paths of their textures.
 class ModelCooker
 {
 public:
     // Empty result, with the reason in the report, if the model cannot be cooked.
-    static std::vector<CookedAsset> Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
-                                         const CookSettings& settings, CookReport& report);
+    static std::optional<CookedModel> Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
+                                           const CookSettings& settings, TextureLibrary& textures, CookReport& report);
 };
 
 } // namespace reality::cooker

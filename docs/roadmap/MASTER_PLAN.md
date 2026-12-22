@@ -384,14 +384,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: cocinar modelos de referencia; salida idéntica byte a byte entre ejecuciones.
 
 ### Ticket 4.3 — Cooker de texturas a DDS
-- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.2 | Spec: §10 (R10.20, R10.35, R10.36)
 - Alcance: PNG, JPG, TGA, TIFF, HDR y EXR a DDS con mips y BC1-BC7/BC6H.
 - Archivos principales: `Tools/AssetCooker/Texture`
 - Aceptación: DDS válidos; prueba por cada formato de entrada.
 
 ### Ticket 4.4 — Cooker de shaders a SPIR-V
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.2 | Spec: §2, §5 (R2.10, R5.12)
 - Alcance: sustituye la regla de 0.5 por el cooker con DXC o Slang, includes, permutaciones y validación de layouts C++/HLSL.
 - Archivos principales: `Tools/AssetCooker/Shader`

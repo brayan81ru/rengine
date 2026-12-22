@@ -1,6 +1,7 @@
 #include <Cook/CookSettingsCVars.h>
 
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Formats/DdsFileHeader.h>
 #include <RealityCore/Formats/MeshFormat.h>
 
 #include <algorithm>
@@ -28,6 +29,29 @@ core::CVar<float> CVarLodError("sys.Cooker.Mesh.LodMaxRelativeError", kDefaults.
 core::CVar<float> CVarOverdraw("sys.Cooker.Mesh.OverdrawThreshold", kDefaults.overdrawThreshold,
     "Vertex cache efficiency that the overdraw optimization may lose (1 = none).");
 
+core::CVar<std::string> CVarColorFormat("sys.Cooker.Texture.ColorFormat", "auto",
+    "Format of color textures: auto (bc7), bc1, bc2, bc3, bc7 or rgba8. Written as sRGB.");
+core::CVar<std::string> CVarDataFormat("sys.Cooker.Texture.DataFormat", "auto",
+    "Format of linear data textures: auto (bc4 for a single channel, else bc7), bc1 to bc5, bc7 or rgba8.");
+core::CVar<std::string> CVarNormalFormat("sys.Cooker.Texture.NormalFormat", "auto",
+    "Format of normal maps: auto (bc5), bc5, bc7 or rgba8.");
+core::CVar<std::string> CVarHdrFormat("sys.Cooker.Texture.HdrFormat", "auto",
+    "Format of floating point textures: auto (bc6h), bc6h or rgba16f.");
+core::CVar<bool> CVarGenerateMips("sys.Cooker.Texture.GenerateMips", kDefaults.texture.generateMips,
+    "Write the whole mip chain.");
+core::CVar<bool> CVarAlphaWeightedMips("sys.Cooker.Texture.AlphaWeightedMips", kDefaults.texture.alphaWeightedMips,
+    "Weigh the color of each texel by its alpha when filtering mips of transparent color textures.");
+core::CVar<std::int32_t> CVarMaxDimension("sys.Cooker.Texture.MaxDimension",
+    static_cast<std::int32_t>(kDefaults.texture.maxDimension), "Larger textures are filtered down (1 to 16384).");
+core::CVar<std::int32_t> CVarMaxPixels("sys.Cooker.Texture.MaxMegapixels",
+    static_cast<std::int32_t>(kDefaults.texture.maxPixels / (1024 * 1024)),
+    "Largest source image, in units of 1024 x 1024 pixels.");
+core::CVar<std::int32_t> CVarRefinePasses("sys.Cooker.Texture.RefinePasses",
+    static_cast<std::int32_t>(kDefaults.texture.refinePasses),
+    "Least squares passes of the block compressors (0 to 16). More is slower and a bit better.");
+core::CVar<std::int32_t> CVarWorkers("sys.Cooker.Texture.Workers", 0,
+    "Threads that compress textures; 0 picks by the machine. They do not change the output.");
+
 } // namespace
 
 CookSettings CookSettingsCVars::Read()
@@ -45,6 +69,19 @@ CookSettings CookSettingsCVars::Read()
     settings.lodTriangleRatio = clamped(CVarLodRatio.Get(), 0.01f, 0.99f, kDefaults.lodTriangleRatio);
     settings.lodMaxRelativeError = clamped(CVarLodError.Get(), 0.0f, 1.0f, kDefaults.lodMaxRelativeError);
     settings.overdrawThreshold = clamped(CVarOverdraw.Get(), 1.0f, 3.0f, kDefaults.overdrawThreshold);
+    TextureSettings& texture = settings.texture;
+    texture.colorFormat = CVarColorFormat.Get();
+    texture.dataFormat = CVarDataFormat.Get();
+    texture.normalFormat = CVarNormalFormat.Get();
+    texture.hdrFormat = CVarHdrFormat.Get();
+    texture.generateMips = CVarGenerateMips.Get();
+    texture.alphaWeightedMips = CVarAlphaWeightedMips.Get();
+    texture.maxDimension = static_cast<std::uint32_t>(std::clamp<std::int32_t>(
+        CVarMaxDimension.Get(), 1, static_cast<std::int32_t>(core::DdsFileHeader::kMaxDimension2D)));
+    texture.maxPixels =
+        static_cast<std::uint64_t>(std::clamp<std::int32_t>(CVarMaxPixels.Get(), 1, 1024)) * 1024 * 1024;
+    texture.refinePasses = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarRefinePasses.Get(), 0, 16));
+    texture.workerCount = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarWorkers.Get(), 0, 256));
     return settings;
 }
 

@@ -1,15 +1,22 @@
 reality_add_test(AssetCooker
     AssetFile.cpp
+    BlockDecoder.cpp
     CliTest.cpp
     CookFixture.cpp
     CorruptInputTest.cpp
+    DdsFile.cpp
     DeterminismTest.cpp
     GlbBuilder.cpp
     GlbCookTest.cpp
     LodTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
+    TestImages.cpp
     TestModels.cpp
+    TextureCorruptTest.cpp
+    TextureFormatTest.cpp
+    TextureMaterialTest.cpp
+    TextureModels.cpp
     "${PROJECT_SOURCE_DIR}/Tests/RealityCore/ScopedTempDirectory.cpp"
 )
 target_include_directories(AssetCookerTests PRIVATE
@@ -21,3 +28,12 @@ target_compile_definitions(AssetCookerTests PRIVATE
     REALITY_COOKER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/Data"
 )
 add_dependencies(AssetCookerTests AssetCookerCli)
+
+# The tests write the image files that they cook.
+find_package(Stb REQUIRED)
+find_package(OpenEXR CONFIG REQUIRED)
+find_package(libdeflate CONFIG REQUIRED)
+target_include_directories(AssetCookerTests SYSTEM PRIVATE ${Stb_INCLUDE_DIR})
+target_link_libraries(AssetCookerTests PRIVATE
+    OpenEXR::OpenEXR
+    $<IF:$<TARGET_EXISTS:libdeflate::libdeflate_shared>,libdeflate::libdeflate_shared,libdeflate::libdeflate_static>)

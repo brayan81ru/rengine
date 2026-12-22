@@ -1,0 +1,18 @@
+#pragma once
+
+#include <Cook/SourceFile.h>
+
+#include <string>
+#include <vector>
+
+namespace reality::cooker
+{
+
+// What is in a source directory, each list sorted by path.
+struct ScanResult
+{
+    std::vector<SourceFile> models;
+    std::vector<std::string> images; // Relative paths, as SourceFile::relativePath.
+};
+
+} // namespace reality::cooker

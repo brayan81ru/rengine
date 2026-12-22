@@ -8,7 +8,7 @@ namespace reality::cooker
 // What the command line asks for.
 struct CookRequest
 {
-    std::filesystem::path sourceDirectory; // Every .glb and .obj under it is cooked.
+    std::filesystem::path sourceDirectory; // Every model and image under it is cooked.
     std::filesystem::path outputDirectory; // Root of the cooked assets.
     bool showHelp = false;
 };

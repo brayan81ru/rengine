@@ -33,7 +33,11 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 | polyclipping | 6.4.2#13 | BSL-1.0 | solo AssetCooker (vía assimp) |
 | pugixml | 1.15#1 | MIT | solo AssetCooker (vía assimp) |
 | rapidjson | 2025-02-26 | MIT | solo AssetCooker (directo y vía assimp) |
-| stb | 2024-07-29#1 | MIT OR CC-PDDC | solo AssetCooker (vía assimp) |
+| stb | 2024-07-29#1 | MIT OR CC-PDDC (se usa bajo MIT) | solo AssetCooker (directo: `stb_image` para PNG y JPEG, `stb_image_write` en sus tests; y vía assimp) |
+| openexr | 3.4.12 | BSD-3-Clause | solo AssetCooker |
+| imath | 3.2.2 | BSD-3-Clause | solo AssetCooker (vía openexr) |
+| libdeflate | 1.25 | MIT | solo AssetCooker (directo: TIFF Deflate y CRC de PNG; y vía openexr) |
+| openjph | 0.27.2#1 | BSD-2-Clause | solo AssetCooker (vía openexr) |
 | utfcpp | 4.1.1 | BSL-1.0 | solo AssetCooker (vía assimp) |
 | zlib | 1.3.2 | Zlib | solo AssetCooker (vía assimp) |
 

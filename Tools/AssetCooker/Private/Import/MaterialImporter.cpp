@@ -6,6 +6,8 @@
 #include <assimp/material.h>
 
 #include <cmath>
+#include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -21,16 +23,131 @@ float Positive(float value) noexcept
     return value + 0.0f;
 }
 
-bool HasTextures(const aiMaterial& material)
+core::MaterialAddressMode ToAddressMode(int mode) noexcept
 {
-    for (int type = aiTextureType_DIFFUSE; type <= AI_TEXTURE_TYPE_MAX; ++type)
+    switch (mode)
     {
-        if (material.GetTextureCount(static_cast<aiTextureType>(type)) != 0)
+    case aiTextureMapMode_Mirror:
+        return core::MaterialAddressMode::MirroredRepeat;
+    case aiTextureMapMode_Clamp:
+    case aiTextureMapMode_Decal:
+        return core::MaterialAddressMode::ClampToEdge;
+    default:
+        return core::MaterialAddressMode::Repeat;
+    }
+}
+
+std::string Reference(const aiMaterial& material, aiTextureType type)
+{
+    aiString path;
+    return material.Get(AI_MATKEY_TEXTURE(type, 0), path) == aiReturn_SUCCESS ? std::string(path.C_Str())
+                                                                              : std::string();
+}
+
+// Adds the first texture of a type, if there is one.
+void AddTexture(const aiMaterial& material, aiTextureType type, MaterialTextureSlot slot, const std::string& label,
+                SourceFormat format, ImportedMaterial& result, CookReport& report)
+{
+    ImportedTexture texture;
+    texture.slot = slot;
+    texture.reference = Reference(material, type);
+    if (texture.reference.empty())
+    {
+        return;
+    }
+    int value = 0;
+    if (material.Get(AI_MATKEY_MAPPINGMODE_U(type, 0), value) == aiReturn_SUCCESS)
+    {
+        texture.addressU = ToAddressMode(value);
+    }
+    if (material.Get(AI_MATKEY_MAPPINGMODE_V(type, 0), value) == aiReturn_SUCCESS)
+    {
+        texture.addressV = ToAddressMode(value);
+    }
+    if (format == SourceFormat::Glb)
+    {
+        constexpr int kGltfNearest = 9728;
+        if (material.Get(AI_MATKEY_GLTF_MAPPINGFILTER_MAG(type, 0), value) == aiReturn_SUCCESS && value == kGltfNearest)
         {
-            return true;
+            texture.filter = core::MaterialFilter::Nearest;
+        }
+        if (material.Get(AI_MATKEY_UVWSRC(type, 0), value) == aiReturn_SUCCESS)
+        {
+            if (value != 0 && value != 1)
+            {
+                report.AddWarning("a texture of the material " + label +
+                                  " uses texture coordinates other than the first two sets: it is left out");
+                return;
+            }
+            texture.texCoordSet = static_cast<std::uint8_t>(value);
+        }
+        aiUVTransform transform;
+        if (material.Get(AI_MATKEY_UVTRANSFORM(type, 0), transform) == aiReturn_SUCCESS)
+        {
+            report.AddWarning("the texture transform of the material " + label + " is not applied");
         }
     }
-    return false;
+    result.textures.push_back(std::move(texture));
+}
+
+void ImportTextures(const aiMaterial& material, const std::string& label, SourceFormat format,
+                    ImportedMaterial& result, CookReport& report)
+{
+    const auto add = [&](aiTextureType type, MaterialTextureSlot slot) {
+        AddTexture(material, type, slot, label, format, result, report);
+    };
+    const auto leftOut = [&](std::initializer_list<aiTextureType> types) {
+        for (const aiTextureType type : types)
+        {
+            if (material.GetTextureCount(type) != 0)
+            {
+                report.AddWarning("the material " + label + " has textures that Core_PBR does not use: they are left out");
+                return;
+            }
+        }
+    };
+
+    if (format == SourceFormat::Glb)
+    {
+        add(aiTextureType_BASE_COLOR, MaterialTextureSlot::BaseColor);
+        add(aiTextureType_GLTF_METALLIC_ROUGHNESS, MaterialTextureSlot::MetallicRoughness);
+        add(aiTextureType_NORMALS, MaterialTextureSlot::Normal);
+        add(aiTextureType_LIGHTMAP, MaterialTextureSlot::Occlusion);
+        add(aiTextureType_EMISSIVE, MaterialTextureSlot::Emissive);
+        leftOut({aiTextureType_SPECULAR, aiTextureType_SHEEN, aiTextureType_CLEARCOAT, aiTextureType_TRANSMISSION,
+                 aiTextureType_ANISOTROPY});
+        return;
+    }
+
+    add(aiTextureType_DIFFUSE, MaterialTextureSlot::BaseColor);
+    add(aiTextureType_EMISSIVE, MaterialTextureSlot::Emissive);
+    if (material.GetTextureCount(aiTextureType_NORMALS) != 0)
+    {
+        add(aiTextureType_NORMALS, MaterialTextureSlot::Normal);
+    }
+    else
+    {
+        add(aiTextureType_HEIGHT, MaterialTextureSlot::Bump);
+    }
+    // map_Pm and map_Pr are usable when they name one image packed as glTF does.
+    const std::string metallic = Reference(material, aiTextureType_METALNESS);
+    const std::string roughness = Reference(material, aiTextureType_DIFFUSE_ROUGHNESS);
+    if (!metallic.empty() && metallic == roughness)
+    {
+        add(aiTextureType_DIFFUSE_ROUGHNESS, MaterialTextureSlot::MetallicRoughness);
+    }
+    else if (!metallic.empty() || !roughness.empty())
+    {
+        report.AddWarning("the material " + label +
+                          " has separate metallic and roughness maps, which are not packed yet: they are left out");
+    }
+    const std::string opacity = Reference(material, aiTextureType_OPACITY);
+    if (!opacity.empty() && opacity != Reference(material, aiTextureType_DIFFUSE))
+    {
+        leftOut({aiTextureType_OPACITY});
+    }
+    leftOut({aiTextureType_AMBIENT, aiTextureType_SPECULAR, aiTextureType_SHININESS, aiTextureType_DISPLACEMENT,
+             aiTextureType_REFLECTION});
 }
 
 bool AreFinite(const ImportedMaterial& m) noexcept
@@ -166,10 +283,23 @@ std::optional<ImportedMaterial> MaterialImporter::Import(const aiMaterial& mater
         report.AddError("the material " + label + " has a value that is not finite, or a negative alpha cutoff");
         return std::nullopt;
     }
-    if (HasTextures(material))
+    ImportTextures(material, label, format, result, report);
+    if (format == SourceFormat::Obj)
     {
-        report.AddWarning("the textures of the material " + label +
-                          " are left out: they are cooked from ticket 4.3 on");
+        // An MTL gives no factor for a map that stands alone: it must not multiply it away.
+        for (const ImportedTexture& texture : result.textures)
+        {
+            if (texture.slot == MaterialTextureSlot::MetallicRoughness &&
+                material.Get(AI_MATKEY_METALLIC_FACTOR, value) != aiReturn_SUCCESS)
+            {
+                result.metallic = 1.0f;
+            }
+            if (texture.slot == MaterialTextureSlot::Emissive && result.emissive[0] == 0.0f &&
+                result.emissive[1] == 0.0f && result.emissive[2] == 0.0f)
+            {
+                result.emissive[0] = result.emissive[1] = result.emissive[2] = 1.0f;
+            }
+        }
     }
     return result;
 }

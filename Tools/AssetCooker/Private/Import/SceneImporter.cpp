@@ -11,6 +11,7 @@
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
+#include <assimp/texture.h>
 
 #include <algorithm>
 #include <array>
@@ -327,6 +328,32 @@ std::optional<ImportedModel> SceneImporter::Import(const std::filesystem::path& 
     if (morphed)
     {
         report.AddWarning("morph targets are not cooked yet");
+    }
+    for (const ImportedPart& part : model.parts)
+    {
+        if (!part.material)
+        {
+            continue;
+        }
+        for (const ImportedTexture& texture : part.material->textures)
+        {
+            if (!texture.reference.starts_with('*') ||
+                std::any_of(model.embedded.begin(), model.embedded.end(),
+                            [&texture](const EmbeddedImage& image) { return image.reference == texture.reference; }))
+            {
+                continue;
+            }
+            const aiTexture* texels = scene->GetEmbeddedTexture(texture.reference.c_str());
+            // mHeight 0: the bytes of an image file, mWidth of them.
+            if (texels == nullptr || texels->mHeight != 0 || texels->mWidth == 0)
+            {
+                report.AddError("an embedded texture cannot be read");
+                return std::nullopt;
+            }
+            const auto* bytes = reinterpret_cast<const std::byte*>(texels->pcData);
+            model.embedded.push_back(
+                {texture.reference, std::string(texels->mFilename.C_Str()), {bytes, bytes + texels->mWidth}});
+        }
     }
     if (model.parts.empty())
     {

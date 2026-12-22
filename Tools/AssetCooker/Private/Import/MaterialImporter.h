@@ -15,7 +15,7 @@ class MaterialImporter
 {
 public:
     // Empty result, with the reason in the report, if the material has values that cannot be written.
-    // Textures are reported and left out: they are cooked from ticket 4.3 on.
+    // The textures of the slots of Core_PBR are listed by their reference; the others are reported.
     static std::optional<ImportedMaterial> Import(const aiMaterial& material, std::size_t index,
                                                   SourceFormat format, CookReport& report);
 };

@@ -17,7 +17,7 @@
 namespace reality::cooker
 {
 
-std::vector<std::byte> MaterialWriter::Write(const ImportedMaterial& material)
+std::vector<std::byte> MaterialWriter::Write(const ImportedMaterial& material, std::vector<Texture> textures)
 {
     using core::CorePbrMaterial;
     using core::MaterialParameterType;
@@ -46,6 +46,11 @@ std::vector<std::byte> MaterialWriter::Write(const ImportedMaterial& material)
     {
         strings.Add(value.name);
     }
+    std::sort(textures.begin(), textures.end(), [](const Texture& a, const Texture& b) { return a.first < b.first; });
+    for (const Texture& texture : textures)
+    {
+        strings.Add(texture.first);
+    }
     const std::vector<std::byte> stringBytes = strings.Build();
 
     core::MaterialInfo info;
@@ -64,11 +69,19 @@ std::vector<std::byte> MaterialWriter::Write(const ImportedMaterial& material)
         parameters.push_back(parameter);
     }
 
+    std::vector<core::MaterialTexture> records;
+    for (auto& [name, record] : textures)
+    {
+        record.m_name = strings.Find(name);
+        records.push_back(record);
+    }
+
     constexpr std::uint32_t kRequired = core::AssetSectionRecord::kFlagRequired;
     AssetContainerWriter container;
     container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Info), 0, kRequired,
                        std::vector<core::MaterialInfo>{info});
     container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Parameters), 0, kRequired, parameters);
+    container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Textures), 0, kRequired, records);
     container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Strings), 0, kRequired, stringBytes);
     return container.Build(core::MaterialFormat::kMagic, core::MaterialFormat::kVersion);
 }

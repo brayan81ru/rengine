@@ -79,7 +79,8 @@ TEST_CASE("The OBJ cube cooks into a mesh with two materials")
     const bool cooked = fixture.Cook();
     INFO(fixture.GetErrors());
     REQUIRE(cooked);
-    CHECK(fixture.GetWarnings().find("ticket 4.3") != std::string::npos);
+    // The .mtl names a texture that is not there.
+    CHECK(fixture.GetWarnings().find("does not exist") != std::string::npos);
 
     const auto output = fixture.ReadOutput();
     REQUIRE(output.size() == 4);

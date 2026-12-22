@@ -12,6 +12,8 @@ class GlbBuilder
 public:
     int AddFloats(const std::vector<float>& values, int components);
     int AddIndices(const std::vector<std::uint16_t>& indices);
+    // A buffer view of bytes without accessor, such as an image. Returns its index; add it last.
+    int AddBytes(const std::vector<std::byte>& data);
 
     // body: the members of the JSON other than asset, buffers, bufferViews and accessors.
     std::vector<std::byte> Build(std::string_view body) const;

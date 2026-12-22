@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Cook/TextureSettings.h>
+
 #include <cstdint>
 
 namespace reality::cooker
@@ -14,6 +16,7 @@ struct CookSettings
     float lodTriangleRatio = 0.5f; // Target triangles of each LOD relative to the previous one.
     float lodMaxRelativeError = 0.05f; // Of the largest side of the bounds of the mesh.
     float overdrawThreshold = 1.05f; // Vertex cache efficiency that the overdraw pass may lose.
+    TextureSettings texture;
 };
 
 } // namespace reality::cooker

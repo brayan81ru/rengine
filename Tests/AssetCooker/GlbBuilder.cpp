@@ -34,6 +34,15 @@ int GlbBuilder::AddIndices(const std::vector<std::uint16_t>& indices)
     return Add(indices.data(), indices.size() * sizeof(std::uint16_t), indices.size(), 5123, 1);
 }
 
+int GlbBuilder::AddBytes(const std::vector<std::byte>& data)
+{
+    m_views += std::string(m_count == 0 ? "" : ",") + "{\"buffer\":0,\"byteOffset\":" + std::to_string(m_bin.size()) +
+               ",\"byteLength\":" + std::to_string(data.size()) + "}";
+    Append(m_bin, data.data(), data.size());
+    m_bin.resize((m_bin.size() + 3) / 4 * 4);
+    return m_count++;
+}
+
 int GlbBuilder::Add(const void* data, std::size_t size, std::size_t count, int componentType, int components)
 {
     const char* const types[] = {"", "SCALAR", "VEC2", "VEC3", "VEC4"};

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <Material/ImportedTexture.h>
+
 #include <RealityCore/Formats/MaterialBlendMode.h>
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 namespace reality::cooker
 {
@@ -22,6 +25,7 @@ struct ImportedMaterial
     float normalScale = 1.0f;
     float occlusionStrength = 1.0f;
     float emissive[3] = {0.0f, 0.0f, 0.0f};
+    std::vector<ImportedTexture> textures; // At most one per slot.
 };
 
 } // namespace reality::cooker

@@ -87,5 +87,5 @@ TEST_CASE("A source directory without models fails")
 {
     CookFixture fixture;
     CHECK_FALSE(fixture.Cook());
-    CHECK(fixture.GetErrors().find("no .glb nor .obj") != std::string::npos);
+    CHECK(fixture.GetErrors().find("no model nor image") != std::string::npos);
 }

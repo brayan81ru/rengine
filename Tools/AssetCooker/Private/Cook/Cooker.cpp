@@ -2,14 +2,21 @@
 
 #include <Cook/ModelCooker.h>
 #include <Cook/SourceScanner.h>
+#include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
+#include <Texture/TextureEncoder.h>
+#include <Texture/TextureLibrary.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
+#include <RealityCore/Threading/ThreadPool.h>
 
+#include <algorithm>
 #include <exception>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -37,6 +44,31 @@ bool WriteAsset(const std::filesystem::path& root, const std::string& path, cons
     return false;
 }
 
+// The .rmat of a material, now that its textures have their paths.
+CookedAsset WriteMaterial(const PendingMaterial& pending, const TextureLibrary& textures)
+{
+    CookedAsset asset;
+    asset.path = pending.path;
+    asset.type = core::AssetType::Material;
+    std::vector<MaterialWriter::Texture> records;
+    for (const BoundTexture& bound : pending.textures)
+    {
+        core::MaterialTexture record;
+        record.m_texture = core::AssetId::FromPath(textures.GetPath(bound.source, bound.variant));
+        record.m_addressU = bound.addressU;
+        record.m_addressV = bound.addressV;
+        record.m_filter = bound.filter;
+        record.m_texCoordSet = bound.texCoordSet;
+        records.emplace_back(bound.name, record);
+        asset.dependencies.push_back(record.m_texture);
+    }
+    std::sort(asset.dependencies.begin(), asset.dependencies.end());
+    asset.dependencies.erase(std::unique(asset.dependencies.begin(), asset.dependencies.end()),
+                             asset.dependencies.end());
+    asset.bytes = MaterialWriter::Write(pending.material, std::move(records));
+    return asset;
+}
+
 } // namespace
 
 bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookReport& report)
@@ -49,25 +81,31 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         return false;
     }
 
-    const std::vector<SourceFile> sources = SourceScanner::Scan(sourceRoot, report);
-    if (sources.empty())
+    const std::string settingsError = TextureEncoder::GetSettingsError(settings.texture);
+    if (!settingsError.empty())
     {
-        report.AddError("there is no .glb nor .obj under the source directory");
+        report.AddError(settingsError);
+        return false;
     }
 
+    const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
+    if (sources.models.empty() && sources.images.empty())
+    {
+        report.AddError("there is no model nor image under the source directory");
+    }
+
+    TextureLibrary textures(sourceRoot, sources.images, settings);
     std::vector<CookedAsset> assets;
-    AssetPathRegistry paths;
-    for (const SourceFile& source : sources)
+    std::vector<PendingMaterial> materials;
+    for (const SourceFile& source : sources.models)
     {
         report.SetContext(source.relativePath);
         try
         {
-            for (CookedAsset& asset : ModelCooker::Cook(sourceRoot, source, settings, report))
+            if (std::optional<CookedModel> model = ModelCooker::Cook(sourceRoot, source, settings, textures, report))
             {
-                if (paths.Add(asset.path, report))
-                {
-                    assets.push_back(std::move(asset));
-                }
+                assets.push_back(std::move(model->mesh));
+                std::move(model->materials.begin(), model->materials.end(), std::back_inserter(materials));
             }
         }
         catch (const std::exception& exception)
@@ -76,6 +114,27 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
+    // Compressing is the slow part: not worth it if the run already failed.
+    if (report.HasErrors())
+    {
+        return false;
+    }
+
+    core::ThreadPool pool(settings.texture.workerCount != 0 ? settings.texture.workerCount
+                                                            : core::ThreadPool::GetDefaultWorkerCount());
+    for (CookedAsset& asset : textures.Cook(pool, report))
+    {
+        assets.push_back(std::move(asset));
+    }
+    for (const PendingMaterial& material : materials)
+    {
+        assets.push_back(WriteMaterial(material, textures));
+    }
+    AssetPathRegistry paths;
+    for (const CookedAsset& asset : assets)
+    {
+        paths.Add(asset.path, report);
+    }
     if (report.HasErrors())
     {
         return false;
