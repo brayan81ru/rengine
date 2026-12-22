@@ -66,6 +66,50 @@ add_library(RealityCore STATIC
     Private/Platform/${platform_dir}/PlatformProcess.cpp
 )
 
+# Only the binary formats, so that CMake can check that each header compiles on its own and that its layout
+# assertions hold. Not part of the default build:
+#   cmake --build --preset <preset> --target RealityCore_verify_interface_header_sets
+target_sources(RealityCore
+    PUBLIC FILE_SET HEADERS
+    BASE_DIRS Public
+    FILES
+        Public/RealityCore/Formats/AssetFileHeader.h
+        Public/RealityCore/Formats/AssetId.h
+        Public/RealityCore/Formats/AssetReadResult.h
+        Public/RealityCore/Formats/AssetSectionRecord.h
+        Public/RealityCore/Formats/AssetType.h
+        Public/RealityCore/Formats/CorePbrMaterial.h
+        Public/RealityCore/Formats/DdsFileHeader.h
+        Public/RealityCore/Formats/DdsHeader.h
+        Public/RealityCore/Formats/DdsHeaderDxt10.h
+        Public/RealityCore/Formats/DdsPixelFormat.h
+        Public/RealityCore/Formats/DxgiFormat.h
+        Public/RealityCore/Formats/FileString.h
+        Public/RealityCore/Formats/ManifestEntry.h
+        Public/RealityCore/Formats/ManifestFormat.h
+        Public/RealityCore/Formats/ManifestSection.h
+        Public/RealityCore/Formats/MaterialAddressMode.h
+        Public/RealityCore/Formats/MaterialBlendMode.h
+        Public/RealityCore/Formats/MaterialFilter.h
+        Public/RealityCore/Formats/MaterialFormat.h
+        Public/RealityCore/Formats/MaterialInfo.h
+        Public/RealityCore/Formats/MaterialParameter.h
+        Public/RealityCore/Formats/MaterialParameterType.h
+        Public/RealityCore/Formats/MaterialSection.h
+        Public/RealityCore/Formats/MaterialTexture.h
+        Public/RealityCore/Formats/MeshFormat.h
+        Public/RealityCore/Formats/MeshInfo.h
+        Public/RealityCore/Formats/MeshLod.h
+        Public/RealityCore/Formats/MeshMaterialSlot.h
+        Public/RealityCore/Formats/MeshSection.h
+        Public/RealityCore/Formats/MeshSubmesh.h
+        Public/RealityCore/Formats/MeshVertexAttributes.h
+        Public/RealityCore/Formats/MeshVertexColor.h
+        Public/RealityCore/Formats/MeshVertexPosition.h
+        Public/RealityCore/Formats/MeshVertexTexCoord.h
+)
+set_target_properties(RealityCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+
 # What Linux and macOS share of running processes.
 if(NOT WIN32)
     target_sources(RealityCore PRIVATE Private/Platform/Posix/PosixChildProcess.cpp)

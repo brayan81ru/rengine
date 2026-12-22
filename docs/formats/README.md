@@ -1,0 +1,96 @@
+# Formatos de assets
+
+Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Source/RealityCore/Public/RealityCore/Formats/`; aquí se explican las reglas que un struct no puede expresar.
+
+| Archivo | Contenido | Documento |
+|---|---|---|
+| `.rmesh` | Malla con LODs | [rmesh.md](rmesh.md) |
+| `.rmat` | Material | [rmat.md](rmat.md) |
+| `.dds` | Textura | [dds.md](dds.md) |
+| `Assets.rmanifest` | Lista de todos los assets cocinados | Este |
+
+## Contenedor
+
+`.rmesh`, `.rmat` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
+
+```
+0     AssetFileHeader                 32 bytes
+32    AssetSectionRecord[N]           40 bytes cada uno
+...   secciones                       cada una en un múltiplo de 16
+```
+
+- Little-endian, sin punteros. Los offsets se cuentan desde el inicio del archivo.
+- La tabla está ordenada por `(m_type, m_index)`, sin pares repetidos.
+- Las secciones siguen el orden de la tabla. Solo las separa el relleno de alineación, y el archivo acaba con el último byte de la última.
+- Una sección es un array de elementos de tamaño `m_stride`. Si el array está vacío, la sección no existe.
+- Relleno y campos reservados: siempre cero.
+- Cada sección tiene su hash (FNV-1a de 64 bits) y la cabecera tiene el de la tabla, así que se puede leer y comprobar un solo LOD. El hash detecta corrupción accidental, no manipulación: de eso se ocupa el `.pak` (Ticket 20.1).
+
+### Versionado
+
+El runtime solo acepta la versión actual de cada formato. No hay conversión: los assets se vuelven a cocinar desde sus fuentes.
+
+| Cambio | Qué se hace |
+|---|---|
+| Datos nuevos que un lector antiguo puede ignorar | Tipo de sección nuevo. La versión no cambia |
+| Datos nuevos sin los que el asset se vería o funcionaría mal | Tipo de sección nuevo con `kFlagRequired`. La versión no cambia |
+| Valor nuevo de un enum o flag nuevo | Se añade al final. Los lectores antiguos rechazan el archivo |
+| Otro layout u otro significado en una sección existente | Sube la versión del formato |
+
+Los números de sección y de enum no se reutilizan nunca.
+
+## Identificador de asset
+
+`AssetId` es el FNV-1a de 64 bits de la **ruta lógica**: la del archivo cocinado, relativa a la raíz de assets y con extensión, por ejemplo `Characters/Hero.rmesh`.
+
+Una ruta lógica válida:
+
+- usa solo ASCII imprimible (0x20 a 0x7E), sin `\ : * ? " < > |`;
+- separa con `/`, sin barra inicial, final ni doble;
+- no tiene componentes `.` ni `..`, ni componentes que acaben en punto o espacio;
+- distingue mayúsculas de minúsculas, pero dos rutas del mismo manifiesto no pueden diferir solo en eso, porque Windows y macOS no las distinguen en disco.
+
+ASCII evita que el mismo nombre dé dos ids según cómo normalice Unicode cada sistema. El cooker falla con un mensaje claro si una ruta no es válida, si dos rutas tienen el mismo id o si un id es cero.
+
+Si un archivo fuente produce varios assets, los secundarios van en una carpeta con su nombre: `Characters/Hero.glb` da `Characters/Hero.rmesh` y `Characters/Hero/Body.rmat`.
+
+## Manifiesto
+
+`Assets.rmanifest` está en la raíz de los assets cocinados.
+
+| Sección | Tipo | Elementos |
+|---|---|---|
+| `Entries` | 1 | `ManifestEntry`, por id estrictamente creciente (búsqueda binaria) |
+| `Dependencies` | 2 | `AssetId` |
+| `Strings` | 3 | Rutas |
+
+- Las dependencias son solo las directas: malla a materiales, material a texturas.
+- `m_contentHash` cubre el archivo entero y es la única comprobación de integridad de un `.dds`.
+- No guarda fechas, rutas absolutas ni datos de las fuentes. La caché del cooker incremental (Ticket 20.5) es otro archivo.
+- Un `m_type` desconocido es válido: ese asset no se puede cargar, pero el resto sí.
+
+## Salida determinista
+
+Cocinar el mismo contenido da los mismos bytes en cada ejecución y en cada plataforma. El escritor:
+
+1. Rellena los structs desde sus valores por defecto y escribe ceros en relleno y reservados.
+2. Ordena todo lo que el formato pide ordenado. No depende del orden del sistema de archivos, de tablas hash ni de los hilos.
+3. Guarda cada texto una sola vez, en orden de bytes y sin huecos.
+4. Escribe `-0.0` como `+0.0`, y nunca NaN ni infinito.
+5. No depende de la contracción a FMA ni de funciones matemáticas de la plataforma cuyo redondeo varíe (`sin`, `pow`). GCC contrae por defecto donde hay FMA, y ARM64 siempre la tiene: el cooker y sus dependencias se compilan con `-ffp-contract=off`.
+
+## Validación
+
+Todo archivo es dato no confiable. El lector comprueba, en este orden, y no reserva memoria según un tamaño leído hasta haberlo validado:
+
+1. Hay al menos 32 bytes y el magic es el esperado (`WrongFormat`).
+2. La versión es la actual (`UnsupportedVersion`). `m_headerSize` es 32 y `m_fileSize` es el tamaño real.
+3. `m_sectionCount` no es cero y la tabla cabe en el archivo. Su hash coincide.
+4. Por cada sección: orden estricto, flags conocidos (`UnsupportedFeature`), stride distinto de cero, tamaño distinto de cero y múltiplo del stride, y offset exactamente en la siguiente posición alineada. La última acaba en `m_fileSize`.
+5. Una sección desconocida se salta, salvo que tenga `kFlagRequired` (`UnsupportedFeature`). Una conocida tiene el stride de su tipo.
+6. El hash de cada sección que se va a usar.
+7. Las reglas propias del formato: secciones obligatorias, enums en rango, índices y rangos dentro de sus arrays, floats finitos, textos en UTF-8 dentro de `Strings`.
+
+Salvo donde se indica otra cosa, el resultado es `Corrupt`. Las sumas y productos se hacen en 64 bits comprobando el desbordamiento (`offset > total || size > total - offset`). La memoria leída puede no estar alineada: los structs se copian con `memcpy` o se carga el archivo en un buffer alineado a 16.
+
+Las rutas del manifiesto se validan con las reglas de la ruta lógica antes de abrir nada: es lo que impide salir de la raíz de assets. Además, `m_id` debe ser el hash de la ruta.

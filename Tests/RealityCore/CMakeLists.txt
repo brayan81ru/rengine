@@ -2,6 +2,7 @@ reality_add_test(RealityCore
     AabbTest.cpp
     AllocationCounter.cpp
     ArchiveCorruptionTest.cpp
+    FormatsTest.cpp
     ArchiveImage.cpp
     ArchiveSerializerTest.cpp
     ArchiveVersioningTest.cpp

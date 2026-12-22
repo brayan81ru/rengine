@@ -370,14 +370,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 4 — Cooker mínimo
 
 ### Ticket 4.1 — Formatos base de malla, textura y material
-- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
+- Estado: Hecho | Agente: `reality-architect` | Módulo: RealityCore
 - Depende de: 1.8, 1.10 | Spec: §10 (R10.20, R10.22, R10.24)
 - Alcance: headers binarios versionados de .rmesh, .rmat y manifiesto de assets; DDS para texturas.
 - Archivos principales: `RealityCore/Formats`
 - Aceptación: static_assert de tamaños; especificación en docs/formats.
 
 ### Ticket 4.2 — Cooker CLI e importación de mallas
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.1, 0.2 | Spec: §2, §10 (R2.10, R10.32, R10.34, R10.24)
 - Alcance: CLI, Assimp para GLB y OBJ, MikkTSpace, meshoptimizer y escritura de .rmesh y .rmat.
 - Archivos principales: `Tools/AssetCooker/Mesh`
