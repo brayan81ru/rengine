@@ -3,6 +3,7 @@
 #include <RealityCore/Assert/Assert.h>
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Camera/CameraOptics.h>
+#include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/World.h>
@@ -25,6 +26,11 @@ namespace
 float NotNegative(float value) noexcept
 {
     return std::isfinite(value) && value > 0.0f ? value : 0.0f;
+}
+
+glm::vec3 NotNegative(const glm::vec3& value) noexcept
+{
+    return glm::vec3(NotNegative(value.r), NotNegative(value.g), NotNegative(value.b));
 }
 
 void ExtractCamera(const World& world, Entity entity, rhi::Extent2D extent, renderer::SceneProxy& proxy)
@@ -100,11 +106,32 @@ void ExtractDirectionalLights(const World& world, renderer::SceneProxy& proxy)
         renderer::DirectionalLightProxy& result = proxy.directionalLights.emplace_back();
         result.direction =
             glm::vec3(glm::normalize(transform.Get().m_rotation * glm::dvec3(0.0, 0.0, -1.0)));
-        result.color = glm::vec3(NotNegative(light.m_color.r), NotNegative(light.m_color.g),
-                                 NotNegative(light.m_color.b));
+        result.color = NotNegative(light.m_color);
         result.illuminance = NotNegative(light.m_illuminance);
         result.angularRadius = glm::radians(angularRadius);
     }
+}
+
+void ExtractEnvironment(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
+{
+    const auto view = world.GetRegistry().view<const EnvironmentComponent>();
+    if (view.begin() == view.end())
+    {
+        return;
+    }
+    const EnvironmentComponent& environment = view.get<const EnvironmentComponent>(*view.begin());
+    const core::AssetId texture = assets.UseTexture(environment.m_skyTexture);
+    if (texture != environment.m_skyTexture)
+    {
+        return; // Loading or failed.
+    }
+
+    renderer::EnvironmentProxy& result = proxy.environment.emplace();
+    result.texture = texture;
+    result.color = NotNegative(environment.m_skyColor);
+    result.intensity = NotNegative(environment.m_skyIntensity);
+    // A negative angle is a turn the other way.
+    result.rotation = std::isfinite(environment.m_skyRotation) ? glm::radians(environment.m_skyRotation) : 0.0f;
 }
 
 } // namespace
@@ -118,6 +145,7 @@ void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D ex
     // Also without a camera: what is in the scene stays loaded while the window is minimized.
     ExtractMeshes(world, m_assets, proxy);
     ExtractDirectionalLights(world, proxy);
+    ExtractEnvironment(world, m_assets, proxy);
 }
 
 } // namespace reality::engine

@@ -1,5 +1,6 @@
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Camera/CameraOptics.h>
+#include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
@@ -219,6 +220,83 @@ TEST_CASE("SceneExtractor: directional lights")
     CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(0.25f)));
 }
 
+TEST_CASE("SceneExtractor: without the component there is no environment")
+{
+    ExtractorFixture f;
+    f.Extract();
+    CHECK_FALSE(f.proxy.environment.has_value());
+
+    const Entity sky = f.world.Create(); // It needs no transform.
+    f.world.GetRegistry().emplace<EnvironmentComponent>(sky);
+    f.Extract();
+    REQUIRE(f.proxy.environment.has_value());
+    CHECK(f.proxy.environment->texture.m_value == 0);
+    CHECK(f.proxy.environment->color == glm::vec3(1.0f));
+    CHECK(f.proxy.environment->intensity == 30000.0f);
+    CHECK(f.proxy.environment->rotation == 0.0f);
+
+    f.world.Destroy(sky);
+    f.Extract();
+    CHECK_FALSE(f.proxy.environment.has_value());
+}
+
+TEST_CASE("SceneExtractor: the values of the environment")
+{
+    ExtractorFixture f;
+    auto& sky = f.world.GetRegistry().emplace<EnvironmentComponent>(f.world.Create());
+    sky.m_skyColor = glm::vec3(0.5f, -1.0f, std::numeric_limits<float>::infinity());
+    sky.m_skyIntensity = -5.0f;
+    sky.m_skyRotation = -90.0f;
+    f.Extract({0, 0}); // Also without camera.
+    REQUIRE(f.proxy.environment.has_value());
+    CHECK(f.proxy.environment->color == glm::vec3(0.5f, 0.0f, 0.0f));
+    CHECK(f.proxy.environment->intensity == 0.0f);
+    CHECK(f.proxy.environment->rotation == doctest::Approx(glm::radians(-90.0f)));
+
+    sky.m_skyIntensity = std::numeric_limits<float>::quiet_NaN();
+    sky.m_skyRotation = std::numeric_limits<float>::quiet_NaN();
+    f.Extract();
+    REQUIRE(f.proxy.environment.has_value());
+    CHECK(f.proxy.environment->intensity == 0.0f);
+    CHECK(f.proxy.environment->rotation == 0.0f);
+}
+
+TEST_CASE("SceneExtractor: no environment while the texture of the sky is loading")
+{
+    ExtractorFixture f;
+    f.world.GetRegistry().emplace<EnvironmentComponent>(f.world.Create()).m_skyTexture = f.texture;
+    f.source.CloseGate();
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        f.Extract();
+        CHECK_FALSE(f.proxy.environment.has_value());
+        CHECK(f.proxy.assets.loadedTextures.empty());
+    }
+    f.source.OpenGate();
+    f.Wait<TextureView>(f.texture);
+
+    // Announced in the same frame that first uses it.
+    f.Extract();
+    REQUIRE(f.proxy.assets.loadedTextures.size() == 1);
+    CHECK(f.proxy.assets.loadedTextures[0].GetId() == f.texture);
+    REQUIRE(f.proxy.environment.has_value());
+    CHECK(f.proxy.environment->texture == f.texture);
+}
+
+TEST_CASE("SceneExtractor: no environment if the texture of the sky fails")
+{
+    ExtractorFixture f;
+    f.world.GetRegistry().emplace<EnvironmentComponent>(f.world.Create()).m_skyTexture =
+        AssetId::FromPath("Missing.dds");
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        f.Extract();
+        CHECK_FALSE(f.proxy.environment.has_value());
+        CHECK(f.proxy.assets.loadedTextures.empty());
+    }
+    CHECK(f.log->m_entries.size() == 1);
+}
+
 TEST_CASE("SceneExtractor: asserts on transforms that are not up to date")
 {
     ExtractorFixture f;
@@ -235,9 +313,11 @@ TEST_CASE("SceneExtractor: a steady scene allocates nothing")
         f.AddMesh(f.mesh);
     }
     f.world.GetRegistry().emplace<DirectionalLightComponent>(f.AddEntity());
+    f.world.GetRegistry().emplace<EnvironmentComponent>(f.world.Create()).m_skyTexture = f.texture;
     f.Load();
     f.Extract();
     REQUIRE(f.proxy.meshes.size() == 100);
+    REQUIRE(f.proxy.environment.has_value());
     const std::size_t before = AllocationCounter::GetCount();
     for (int frame = 0; frame < 100; ++frame)
     {

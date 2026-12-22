@@ -5,6 +5,7 @@
 #include <RealityCore/Reflection/EnumBuilder.h>
 #include <RealityCore/Reflection/TypeBuilder.h>
 #include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Transform/Mobility.h>
@@ -44,6 +45,11 @@ void EngineTypes::Register(core::TypeRegistry& registry)
         .Property<&DirectionalLightComponent::m_color>("Color")
         .Property<&DirectionalLightComponent::m_illuminance>("Illuminance")
         .Property<&DirectionalLightComponent::m_angularRadius>("AngularRadius");
+    core::TypeBuilder<EnvironmentComponent>(registry, "EnvironmentComponent")
+        .Property<&EnvironmentComponent::m_skyTexture>("SkyTexture")
+        .Property<&EnvironmentComponent::m_skyColor>("SkyColor")
+        .Property<&EnvironmentComponent::m_skyIntensity>("SkyIntensity")
+        .Property<&EnvironmentComponent::m_skyRotation>("SkyRotation");
     core::TypeBuilder<MeshComponent>(registry, "MeshComponent")
         .Property<&MeshComponent::m_mesh>("Mesh")
         .Property<&MeshComponent::m_materials>("Materials")

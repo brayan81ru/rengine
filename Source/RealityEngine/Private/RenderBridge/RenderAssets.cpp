@@ -191,4 +191,14 @@ core::AssetId RenderAssets::UseMaterial(core::AssetId material)
     return entry.isAnnounced ? material : core::AssetId{};
 }
 
+core::AssetId RenderAssets::UseTexture(core::AssetId texture)
+{
+    if (texture.m_value == 0)
+    {
+        return {};
+    }
+    Impl& impl = *m_impl;
+    return impl.textures.Use(impl.loader, texture, impl.frame).isAnnounced ? texture : core::AssetId{};
+}
+
 } // namespace reality::engine

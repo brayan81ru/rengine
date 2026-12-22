@@ -1,6 +1,7 @@
 #include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityCore/Serialization/ArchiveSerializer.h>
 #include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/Reflection/EngineTypes.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
@@ -68,6 +69,18 @@ TEST_CASE("Engine components survive a round trip through an archive")
     REQUIRE(serializer.Read(serializer.Write(light).value(), loadedLight) == core::ArchiveReadResult::Success);
     CHECK(loadedLight.m_color == light.m_color);
     CHECK(loadedLight.m_illuminance == 10.0f);
+
+    const EnvironmentComponent environment{.m_skyTexture = core::AssetId::FromPath("Sky.dds"),
+                                           .m_skyColor = {0.5f, 0.25f, 1.0f},
+                                           .m_skyIntensity = 2.0f,
+                                           .m_skyRotation = -90.0f};
+    EnvironmentComponent loadedEnvironment;
+    REQUIRE(serializer.Read(serializer.Write(environment).value(), loadedEnvironment)
+            == core::ArchiveReadResult::Success);
+    CHECK(loadedEnvironment.m_skyTexture == environment.m_skyTexture);
+    CHECK(loadedEnvironment.m_skyColor == environment.m_skyColor);
+    CHECK(loadedEnvironment.m_skyIntensity == 2.0f);
+    CHECK(loadedEnvironment.m_skyRotation == -90.0f);
 
     const MeshComponent mesh{.m_mesh = core::AssetId::FromPath("A.rmesh"),
                              .m_materials = {core::AssetId{}, core::AssetId::FromPath("B.rmat")},

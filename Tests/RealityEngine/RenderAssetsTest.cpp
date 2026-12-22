@@ -94,6 +94,30 @@ TEST_CASE("RenderAssets: a material is announced with its textures or after them
     CHECK(f.assets.UseMaterial(AssetId{}).m_value == 0);
 }
 
+TEST_CASE("RenderAssets: a texture without material is announced once, and released when not used")
+{
+    ScopedRetainedFrames retained(2);
+    AssetsFixture f;
+    f.Frame();
+    CHECK(f.assets.UseTexture(AssetId{}).m_value == 0);
+    CHECK(f.assets.UseTexture(f.texture).m_value == 0);
+    f.Wait<TextureView>(f.texture);
+    CHECK(f.assets.UseTexture(f.texture).m_value == 0); // Not until the next Update.
+
+    f.Frame();
+    REQUIRE(f.updates.loadedTextures.size() == 1);
+    CHECK(f.updates.loadedTextures[0].GetId() == f.texture);
+    CHECK(f.assets.UseTexture(f.texture) == f.texture);
+
+    f.Frame();
+    CHECK(f.IsEmpty());
+    f.Frame();
+    CHECK(f.IsEmpty());
+    f.Frame();
+    REQUIRE(f.updates.releasedTextures.size() == 1);
+    CHECK(f.updates.releasedTextures[0] == f.texture);
+}
+
 TEST_CASE("RenderAssets: a material whose texture fails is announced without it")
 {
     AssetsFixture f;
