@@ -1,4 +1,5 @@
 reality_add_test(RealityRenderer
+    EnvironmentPrefilterTest.cpp
     FakeMeshResources.cpp
     LightingConstantsTest.cpp
     MaterialBuilder.cpp
@@ -20,8 +21,12 @@ add_executable(RealityRendererGpuTests
     FilamentReference.cpp
     Gpu/CorePbrGpuTest.cpp
     Gpu/DfgLutGpuTest.cpp
+    Gpu/EnvironmentGpuTest.cpp
+    Gpu/EnvironmentMapsGpuTest.cpp
+    Gpu/EquirectImage.cpp
     Gpu/GBufferGpuTest.cpp
     Gpu/GeometryPassesGpuTest.cpp
+    Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
     Gpu/MeshSource.cpp
     Gpu/SceneFixture.cpp
@@ -30,6 +35,8 @@ add_executable(RealityRendererGpuTests
     # Shared with the RealityCore tests.
     ../RealityCore/AssetImage.cpp
     ../RealityCore/FakeAssetSource.cpp
+    ../RealityCore/MemoryLogSink.cpp
+    ../RealityCore/ScopedLogSink.cpp
     ../RealityCore/TestAssets.cpp
 )
 target_compile_features(RealityRendererGpuTests PRIVATE cxx_std_20)

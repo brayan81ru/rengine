@@ -45,7 +45,7 @@ struct CorePbrResult
     float visibility;
     glm::vec3 energyCompensation;
     float roughness;
-    glm::vec3 specularDirection;
+    glm::vec3 lightDirection;
     float f90;
 };
 
@@ -226,7 +226,7 @@ TEST_CASE("Core_PBR: every term is the one of Filament")
     });
 }
 
-TEST_CASE("Core_PBR: the specular of the Sun is that of the nearest point of its disc")
+TEST_CASE("Core_PBR: the light of the Sun comes from the nearest point of its disc, as in Filament")
 {
     RunValidated([](rhi::Device& device) {
         Random random;
@@ -245,7 +245,6 @@ TEST_CASE("Core_PBR: the specular of the Sun is that of the nearest point of its
 
         double direction = 0.0;
         double luminance = 0.0;
-        double fromFilament = 0.0;
         std::uint32_t used = 0;
         std::uint32_t inside = 0;
         for (std::size_t i = 0; i < cases.size(); ++i)
@@ -257,33 +256,24 @@ TEST_CASE("Core_PBR: the specular of the Sun is that of the nearest point of its
             const glm::dvec3 v = glm::normalize(glm::dvec3(test.view));
             const glm::dvec3 center = glm::normalize(glm::dvec3(test.toLight));
             const glm::dvec3 nearest = FilamentReference::SampleSunAreaLight(center, radii[i], n, v);
-            direction = std::max(direction, glm::length(glm::dvec3(results[i].specularDirection) - nearest));
-            if (glm::dot(n, center) < 1e-4 || glm::dot(n, nearest) < 1e-4)
+            direction = std::max(direction, glm::length(glm::dvec3(results[i].lightDirection) - nearest));
+            if (glm::dot(n, nearest) < 1e-4)
             {
                 continue;
             }
             ++used;
             inside += glm::dot(glm::reflect(-v, n), center) >= std::cos(radii[i]) ? 1u : 0u;
             const glm::dvec3 illuminance(test.illuminance);
-            const FilamentReference::Shading atNearest = FilamentReference::Shade(pixel, n, v, nearest);
-            const FilamentReference::Shading atCenter = FilamentReference::Shade(pixel, n, v, center);
-            // Filament also takes the diffuse at the nearest point: here it is the one of the center of the disc.
+            const FilamentReference::Shading expected = FilamentReference::Shade(pixel, n, v, nearest);
             luminance = std::max(luminance, RelativeError(results[i].luminance,
-                                                          (atCenter.diffuse + atNearest.specular) * illuminance));
-            if (radii[i] < glm::radians(0.3) && glm::dot(n, center) > 0.5)
-            {
-                fromFilament =
-                    std::max(fromFilament, RelativeError(results[i].luminance,
-                                                         (atNearest.diffuse + atNearest.specular) * illuminance));
-            }
+                                                          (expected.diffuse + expected.specular) * illuminance));
         }
         MESSAGE("Maximum errors of ", used, " cases, ", inside, " with the reflection in the disc: direction ",
-                direction, ", luminance ", luminance, "; from Filament, with less than 0.3 degrees and NoL > 0.5: ", fromFilament);
+                direction, ", luminance ", luminance);
         CHECK(used > 18000);
         CHECK(inside > 1000);
         CHECK(direction < 0.0001);
         CHECK(luminance < kTolerance);
-        CHECK(fromFilament < kTolerance);
     });
 }
 

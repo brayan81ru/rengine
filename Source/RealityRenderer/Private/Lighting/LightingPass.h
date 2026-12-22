@@ -32,7 +32,7 @@ struct RendererContext;
 // - diffuseColor = baseColor * (1 - metallic); f0 = lerp(0.16 * reflectance^2, baseColor, metallic);
 //   f90 = saturate(dot(f0, 50 * 0.33)). NoV of at least 1e-4.
 // - Specular: D of GGX, V of Smith correlated in height, F of Schlick, times 1 + f0 * (1 / dfg.g - 1). Diffuse: Lambert.
-// - The Sun is an area light only for the specular, whose direction moves towards the reflection within its disc.
+// - The Sun is an area light: both lobes take the direction of its disc that is nearest to the reflection.
 // - Environment, with E = lerp(dfg.r, dfg.g, f0): specular of the map in the dominant direction, times E and the same
 //   compensation; diffuse of the irradiance, times diffuseColor and 1 - E. The occlusion of the material only
 //   affects the environment: the diffuse as it is, and the specular with the approximation of Lagarde.

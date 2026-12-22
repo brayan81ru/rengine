@@ -1,5 +1,6 @@
 // Adds the light that reaches the G-buffer to the color of the scene: renderer::LightingPass.
 #include "Common/Fullscreen.hlsli"
+#include "Environment/Environment.hlsli"
 #include "GBuffer/GBuffer.hlsli"
 #include "Lighting/Lighting.hlsli"
 #include "Scene/View.hlsli"
@@ -11,6 +12,9 @@
 [[vk::binding(4, 0)]] Texture2D<float4> g_Surface;
 [[vk::binding(5, 0)]] Texture2D<float4> g_Dfg;
 [[vk::binding(6, 0)]] SamplerState g_LinearClamp;
+[[vk::binding(7, 0)]] ConstantBuffer<EnvironmentConstants> g_Environment;
+[[vk::binding(8, 0)]] TextureCube<float4> g_EnvironmentSpecular;
+[[vk::binding(9, 0)]] StructuredBuffer<float4> g_EnvironmentIrradiance;
 
 // At infinity, so that the test of depth, Less, rejects the pixels without geometry, whose depth is also 0.
 FullscreenVaryings mainVS(uint vertex : SV_VertexID)
@@ -38,6 +42,12 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
     {
         luminance +=
             ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, energyCompensation);
+    }
+    // Without environment, the maps may have never been filled.
+    if (any(g_Environment.luminance > 0.0))
+    {
+        luminance += ShadeEnvironment(g_Environment, g_EnvironmentSpecular, g_EnvironmentIrradiance, g_LinearClamp, brdf,
+                                      surface.normal, v, NoV, surface.occlusion, dfg, energyCompensation);
     }
     // Strong highlights do not fit in the target. The alpha of the target stays.
     return float4(min(luminance, GBUFFER_MAX_LUMINANCE), 0.0);

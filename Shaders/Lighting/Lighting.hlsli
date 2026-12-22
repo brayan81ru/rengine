@@ -2,8 +2,7 @@
 //
 // Adapted from Google Filament v1.82.0, shaders/src/surface_light_directional.fs and surface_shading_model_standard.fs.
 // Copyright (C) The Android Open Source Project, Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0). See
-// third_party/NOTICES.md. Unlike there, the disc of the light only moves the specular: the diffuse is that of its
-// center.
+// third_party/NOTICES.md.
 #ifndef REALITY_LIGHTING_LIGHTING_HLSLI
 #define REALITY_LIGHTING_LIGHTING_HLSLI
 
@@ -27,10 +26,10 @@ struct LightingConstants
     uint directionalLightCount;
 };
 
-// The direction of the disc of the light that is nearest to the reflection. reflected: normalized.
+// The direction of the disc of the light that is nearest to the reflection, for both lobes. reflected: normalized.
 // Source: Lagarde and de Rousiers, "Moving Frostbite to PBR", SIGGRAPH 2014, listing 15, as sampleSunAreaLight of
 // Filament.
-float3 GetSpecularLightDirection(DirectionalLightData light, float3 reflected)
+float3 GetNearestLightDirection(DirectionalLightData light, float3 reflected)
 {
     // A point. The cosine cannot tell apart angles of less than 0.02 degrees.
     if (light.sinAngularRadius <= 0.0)
@@ -51,12 +50,10 @@ float3 ShadeDirectionalLight(DirectionalLightData light, BrdfParameters brdf, fl
                              float3 energyCompensation)
 {
     const float NoV = dot(n, v);
-    const float3 l = GetSpecularLightDirection(light, 2.0 * NoV * n - v);
+    const float3 l = GetNearestLightDirection(light, 2.0 * NoV * n - v);
     const float NoL = saturate(dot(n, l));
-    const float3 specular =
-        SpecularBrdf(brdf, n, v, l, max(NoV, BRDF_MIN_NOV), NoL) * energyCompensation * NoL;
-    const float3 diffuse = DiffuseBrdf(brdf) * saturate(dot(n, light.toLight));
-    return (diffuse + specular) * light.illuminance;
+    const float3 specular = SpecularBrdf(brdf, n, v, l, max(NoV, BRDF_MIN_NOV), NoL) * energyCompensation;
+    return (DiffuseBrdf(brdf) + specular) * NoL * light.illuminance;
 }
 
 #endif // REALITY_LIGHTING_LIGHTING_HLSLI

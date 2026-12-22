@@ -25,7 +25,7 @@ struct CorePbrResult
     float visibility;
     float3 energyCompensation;
     float roughness;
-    float3 specularDirection;
+    float3 lightDirection;
     float f90;
 };
 
@@ -57,9 +57,9 @@ void mainCS(uint3 id : SV_DispatchThreadID)
     result.luminance = ShadeDirectionalLight(light, brdf, test.normal, test.view, result.energyCompensation);
 
     const float NoV = dot(test.normal, test.view);
-    const float3 l = GetSpecularLightDirection(light, 2.0 * NoV * test.normal - test.view);
+    const float3 l = GetNearestLightDirection(light, 2.0 * NoV * test.normal - test.view);
     const float3 h = BrdfNormalize(test.view + l);
-    result.specularDirection = l;
+    result.lightDirection = l;
     result.distribution = DistributionGgx(brdf.roughness, saturate(dot(test.normal, h)), cross(test.normal, h));
     result.visibility =
         VisibilitySmithGgxCorrelated(brdf.roughness, max(NoV, BRDF_MIN_NOV), saturate(dot(test.normal, l)));

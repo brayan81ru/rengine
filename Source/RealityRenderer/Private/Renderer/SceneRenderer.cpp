@@ -7,6 +7,8 @@
 #include "Deferred/MeshBindings.h"
 #include "Deferred/MeshDrawList.h"
 #include "Environment/DfgLut.h"
+#include "Environment/EnvironmentMaps.h"
+#include "Environment/SkyPass.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
 #include "RendererContext.h"
@@ -70,7 +72,9 @@ struct SceneRenderer::Impl
     std::unique_ptr<GeometryPasses> geometry;
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<DfgLut> dfg;
+    std::unique_ptr<EnvironmentMaps> environment;
     std::unique_ptr<LightingPass> lighting;
+    std::unique_ptr<SkyPass> sky;
     std::unique_ptr<TonemapPass> tonemap;
 
     RelativeScene relative;
@@ -106,9 +110,12 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->geometry = GeometryPasses::Create(context, *impl->meshBindings);
     impl->debugView = DebugViewPass::Create(context, outputFormat);
     impl->dfg = DfgLut::Create(context);
+    impl->environment = EnvironmentMaps::Create(context);
     impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer());
+    impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->tonemap = TonemapPass::Create(context, outputFormat);
-    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->lighting || !impl->tonemap)
+    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lighting || !impl->sky
+        || !impl->tonemap)
     {
         return nullptr;
     }
@@ -162,7 +169,11 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         inputs.directionalLights = scene.directionalLights;
         inputs.exposure = impl.relative.GetCamera().exposure;
         inputs.dfg = impl.dfg->AddToGraph(graph);
+        inputs.environmentTextures =
+            impl.environment->AddToGraph(graph, scene.environment ? &*scene.environment : nullptr,
+                                         impl.resources->GetTextures(), inputs.exposure, inputs.environment);
         impl.lighting->AddPass(graph, gbuffer, inputs);
+        impl.sky->AddPass(graph, gbuffer, inputs.environment);
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
 

@@ -1,7 +1,7 @@
 // The whole SceneRenderer with light: luminance of each pixel against the formulas of Filament.
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "FilamentReference.h"
-#include "RendererFixture.h"
+#include "LightingFixture.h"
 
 #include "Environment/DfgLut.h"
 #include "RendererContext.h"
@@ -32,71 +32,9 @@ using renderer::TonemapMode;
 namespace
 {
 
-double FromSrgb(double code)
-{
-    return code <= 0.04045 ? code / 12.92 : std::pow((code + 0.055) / 1.055, 2.4);
-}
-
-// The nearest value that an 8-bit channel of the G-buffer has, so that storing it changes nothing: with a roughness of
-// 0.1, half a code is 14 % of the luminance.
-double Quantize(double value)
-{
-    return std::round(value * 255.0) / 255.0;
-}
-
 float AsFloat(double value)
 {
     return static_cast<float>(value);
-}
-
-// The light of each pixel, with linear tone mapping.
-struct LightingFixture : RendererFixture
-{
-    explicit LightingFixture(rhi::Device& usedDevice, std::uint32_t size = 64)
-        : RendererFixture(usedDevice, nvrhi::Format::RGBA32_FLOAT, size, size)
-    {
-    }
-
-    void RenderLight(TonemapMode mode = TonemapMode::Linear)
-    {
-        const ScopedCVar tonemap("r.Tonemap.Mode", static_cast<std::int32_t>(mode));
-        bytes = RenderBytes(SceneDebugView::None);
-    }
-
-    glm::dvec3 At(std::uint32_t x, std::uint32_t y) const
-    {
-        glm::vec4 pixel(0.0f);
-        std::memcpy(&pixel, bytes.data() + (std::size_t{y} * target->getDesc().width + x) * sizeof(pixel),
-                    sizeof(pixel));
-        CHECK(pixel.a == 1.0f);
-        // This format has no curve of its own, so the shader applied it.
-        return {FromSrgb(pixel.r), FromSrgb(pixel.g), FromSrgb(pixel.b)};
-    }
-
-    glm::dvec3 AtCenter() const { return At(target->getDesc().width / 2, target->getDesc().height / 2); }
-
-    renderer::DirectionalLightProxy& AddLight(const glm::vec3& toLight, float illuminance)
-    {
-        renderer::DirectionalLightProxy& light = scene.directionalLights.emplace_back();
-        light.direction = -glm::normalize(toLight);
-        light.illuminance = illuminance;
-        return light;
-    }
-
-    void SetExposure(double exposure) { scene.camera->ev100 = AsFloat(std::log2(1.0 / (1.2 * exposure))); }
-
-    std::vector<std::byte> bytes;
-};
-
-double RelativeError(const glm::dvec3& value, const glm::dvec3& expected)
-{
-    double error = 0.0;
-    for (int channel = 0; channel < 3; ++channel)
-    {
-        error = std::max(error, expected[channel] == 0.0 ? std::abs(value[channel])
-                                                         : std::abs(value[channel] / expected[channel] - 1.0));
-    }
-    return error;
 }
 
 AssetId AddDielectric(LightingFixture& f, const char* name, const glm::vec3& albedo, const glm::vec3& emission)
@@ -114,7 +52,7 @@ TEST_CASE("Lighting: the diffuse has a luminance of illuminance * exposure * alb
 {
     RunValidated([](rhi::Device& device) {
         LightingFixture f(device);
-        const glm::dvec3 albedo(1.0, FromSrgb(188.0 / 255.0), FromSrgb(64.0 / 255.0));
+        const glm::dvec3 albedo(1.0, LightingFixture::FromSrgb(188.0 / 255.0), LightingFixture::FromSrgb(64.0 / 255.0));
         const AssetId colored = AddDielectric(f, "Colored", glm::vec3(albedo), glm::vec3(0.0f));
         const AssetId black = AddDielectric(f, "Black", glm::vec3(0.0f), glm::vec3(0.0f));
         f.AddInstance(f.AddMesh("Quad", MeshSource::Quad()), colored, {0.0, 0.0, -1.0});
@@ -129,7 +67,7 @@ TEST_CASE("Lighting: the diffuse has a luminance of illuminance * exposure * alb
                 const glm::dvec3 total = f.At(x, 40);
                 f.scene.materials[0] = black;
                 f.RenderLight();
-                CHECK(RelativeError(total - f.At(x, 40), expected) < 0.005); // Of 16-bit floats.
+                CHECK(LightingFixture::RelativeError(total - f.At(x, 40), expected) < 0.005); // Of 16-bit floats.
             }
         };
         for (const float ev100 : {15.0f, 16.5f})
@@ -162,7 +100,7 @@ TEST_CASE("Lighting: lights and emission add up, and there is nothing where ther
             CHECK(f.At(56, 32) == glm::dvec3(0.0));
             return f.At(8, 32);
         };
-        CHECK(RelativeError(render(), emission) < 0.002);
+        CHECK(LightingFixture::RelativeError(render(), emission) < 0.002);
 
         renderer::DirectionalLightProxy first = f.AddLight({0.0f, 0.0f, 1.0f}, 0.5f);
         first.color = glm::vec3(1.0f, 0.5f, 0.0f);
@@ -176,7 +114,7 @@ TEST_CASE("Lighting: lights and emission add up, and there is nothing where ther
         const glm::dvec3 withSecond = render();
         CHECK(withFirst.r > emission.r + 0.1);
         CHECK(withSecond.b > emission.b + 0.05);
-        CHECK(RelativeError(both, withFirst + withSecond - emission) < 0.002);
+        CHECK(LightingFixture::RelativeError(both, withFirst + withSecond - emission) < 0.002);
 
         // More than what fits in 16 bits is not an infinity, that filtering would turn into NaN.
         f.scene.directionalLights[0].illuminance = 1.0e30f;
@@ -204,7 +142,7 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
         constexpr double kRadius = 0.45;
         f.scene.camera->projection[0][0] = f.scene.camera->projection[1][1] = AsFloat(kFocal);
 
-        const glm::dvec3 baseColor(FromSrgb(230.0 / 255.0), FromSrgb(160.0 / 255.0), FromSrgb(90.0 / 255.0));
+        const glm::dvec3 baseColor(LightingFixture::FromSrgb(230.0 / 255.0), LightingFixture::FromSrgb(160.0 / 255.0), LightingFixture::FromSrgb(90.0 / 255.0));
         const AssetId sphere = f.AddMesh("Sphere", MeshSource::Sphere(64));
         for (int row = 0; row < kCount; ++row)
         {
@@ -215,8 +153,8 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
                     MaterialBuilder()
                         .Parameter("BaseColorFactor", {AsFloat(baseColor.r), AsFloat(baseColor.g), AsFloat(baseColor.b),
                                                        1.0f})
-                        .Parameter("MetallicFactor", {AsFloat(Quantize(row / 10.0))})
-                        .Parameter("RoughnessFactor", {AsFloat(Quantize(column / 10.0))}));
+                        .Parameter("MetallicFactor", {AsFloat(LightingFixture::Quantize(row / 10.0))})
+                        .Parameter("RoughnessFactor", {AsFloat(LightingFixture::Quantize(column / 10.0))}));
                 f.AddInstance(sphere, material, {column - 5.0, 5.0 - row, -kDistance}).world.m_scale =
                     glm::dvec3(kRadius);
             }
@@ -272,8 +210,8 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
 
                     FilamentReference::Material material;
                     material.baseColor = baseColor;
-                    material.metallic = Quantize(row / 10.0);
-                    material.roughness = Quantize(column / 10.0);
+                    material.metallic = LightingFixture::Quantize(row / 10.0);
+                    material.roughness = LightingFixture::Quantize(column / 10.0);
                     material.reflectance = reflectance;
                     const double perceptualRoughness = FilamentReference::GetRoughness(material.roughness);
                     const double dfg =
@@ -282,8 +220,8 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
                     const glm::dvec3 nearest = angularRadius > 0.0
                         ? FilamentReference::SampleSunAreaLight(toLight, angularRadius, n, v)
                         : toLight;
-                    sample.expected = FilamentReference::Shade(pixel, n, v, toLight).diffuse
-                        + FilamentReference::Shade(pixel, n, v, nearest).specular;
+                    const FilamentReference::Shading shading = FilamentReference::Shade(pixel, n, v, nearest);
+                    sample.expected = shading.diffuse + shading.specular;
                     brightest = std::max({brightest, sample.expected.r, sample.expected.g, sample.expected.b});
                 }
             }
@@ -298,7 +236,7 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
             {
                 const glm::dvec3 value = f.At(sample.x, sample.y);
                 const glm::dvec3 expected = sample.expected * illuminance;
-                const double error = RelativeError(value, expected);
+                const double error = LightingFixture::RelativeError(value, expected);
                 largest = std::max(largest, error);
                 sum += error;
                 INFO("light at ", angleAndRadius.x, " degrees, pixel ", sample.x, " ", sample.y, ": ", value.r, " ",

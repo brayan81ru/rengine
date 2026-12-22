@@ -7,9 +7,10 @@
 // What Filament computes for a light and a surface, in double and apart from Shaders/, to compare with it.
 //
 // Transcribed from Google Filament v1.82.0: shaders/src/surface_brdf.fs, surface_material.fs, surface_shading_lit.fs,
-// surface_shading_model_standard.fs and surface_light_directional.fs, with high quality and for desktop, plus
-// libs/ibl/src/CubemapIBL.cpp and filament/src/ToneMapper.cpp. Copyright (C) The Android Open Source Project, Apache
-// License 2.0 (http://www.apache.org/licenses/LICENSE-2.0). See third_party/NOTICES.md.
+// surface_shading_model_standard.fs, surface_light_directional.fs, surface_light_indirect.fs and
+// surface_ambient_occlusion.fs, with high quality and for desktop, plus libs/ibl/src/CubemapIBL.cpp and
+// filament/src/ToneMapper.cpp. Copyright (C) The Android Open Source Project, Apache License 2.0
+// (http://www.apache.org/licenses/LICENSE-2.0). See third_party/NOTICES.md.
 class FilamentReference
 {
 public:
@@ -50,6 +51,9 @@ public:
     static Shading Shade(const Pixel& pixel, const glm::dvec3& n, const glm::dvec3& v, const glm::dvec3& l);
     static glm::dvec3 SampleSunAreaLight(const glm::dvec3& toLight, double angularRadius, const glm::dvec3& n,
                                          const glm::dvec3& v);
+
+    // evaluateIBL, for a surface with this ambient occlusion in an environment of luminance 1 everywhere.
+    static glm::dvec3 ShadeUniformEnvironment(const Pixel& pixel, const glm::dvec2& dfg, double NoV, double occlusion);
 
     // DFV_Multiscatter, with its samples.
     static glm::dvec2 ComputeDfg(double NoV, double roughness, std::uint32_t sampleCount = 1024);

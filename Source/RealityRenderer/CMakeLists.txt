@@ -6,6 +6,9 @@ add_library(RealityRenderer STATIC
     Private/Deferred/MeshBindings.cpp
     Private/Deferred/MeshDrawList.cpp
     Private/Environment/DfgLut.cpp
+    Private/Environment/EnvironmentMaps.cpp
+    Private/Environment/EnvironmentPrefilter.cpp
+    Private/Environment/SkyPass.cpp
     Private/Lighting/LightingPass.cpp
     Private/Renderer/SceneRenderer.cpp
     Private/RendererLogCategories.cpp

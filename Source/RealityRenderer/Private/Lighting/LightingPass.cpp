@@ -34,6 +34,7 @@ namespace
 
 static_assert(shaderlayout::Lighting::DeferredLighting::ViewConstants::Matches<ViewConstants>());
 static_assert(shaderlayout::Lighting::DeferredLighting::LightingConstants::Matches<LightingConstants>());
+static_assert(shaderlayout::Lighting::DeferredLighting::EnvironmentConstants::Matches<EnvironmentConstants>());
 
 // The bindings of Shaders/Lighting/DeferredLighting.hlsl. The textures of the G-buffer go from kFirstTextureSlot.
 constexpr std::uint32_t kViewSlot = 0;
@@ -41,6 +42,9 @@ constexpr std::uint32_t kLightingSlot = 1;
 constexpr std::uint32_t kFirstTextureSlot = 2;
 constexpr std::uint32_t kTextureCount = 4;
 constexpr std::uint32_t kSamplerSlot = kFirstTextureSlot + kTextureCount;
+constexpr std::uint32_t kEnvironmentSlot = kSamplerSlot + 1;
+constexpr std::uint32_t kSpecularSlot = kEnvironmentSlot + 1;
+constexpr std::uint32_t kIrradianceSlot = kSpecularSlot + 1;
 
 std::array<rendercore::RdgTextureId, kTextureCount> GetTextures(const GBuffer& gbuffer,
                                                                 rendercore::RdgTextureId dfg) noexcept
@@ -73,6 +77,10 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
         context.device,
         nvrhi::utils::CreateVolatileConstantBufferDesc(static_cast<std::uint32_t>(sizeof(LightingConstants)),
                                                        "Lighting", rhi::FramesInFlight::kMaxCount + 1));
+    pass->m_environmentBuffer = GpuFactory::CreateBuffer(
+        context.device,
+        nvrhi::utils::CreateVolatileConstantBufferDesc(static_cast<std::uint32_t>(sizeof(EnvironmentConstants)),
+                                                       "Environment", rhi::FramesInFlight::kMaxCount + 1));
 
     nvrhi::SamplerDesc sampler;
     sampler.setAllFilters(true);
@@ -87,9 +95,12 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
     {
         desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kFirstTextureSlot + i));
     }
-    desc.addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot));
+    desc.addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
+        .addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(kEnvironmentSlot))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSpecularSlot))
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kIrradianceSlot));
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
-    if (!pass->m_lightingBuffer || !pass->m_linearClamp || !pass->m_layout)
+    if (!pass->m_lightingBuffer || !pass->m_environmentBuffer || !pass->m_linearClamp || !pass->m_layout)
     {
         REALITY_LOG(LogRenderer, Error, "The resources of the lighting could not be created");
         return nullptr;
@@ -169,18 +180,23 @@ LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightPr
 void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs)
 {
     REALITY_ASSERT(inputs.dfg != rendercore::RdgTextureId::Invalid);
+    REALITY_ASSERT(inputs.environmentTextures.specular != rendercore::RdgTextureId::Invalid);
+    REALITY_ASSERT(inputs.environmentTextures.irradiance != rendercore::RdgBufferId::Invalid);
     m_lighting = MakeConstants(inputs.directionalLights, inputs.exposure);
-    m_environment = inputs.environment; // Not applied until the environment exists: Ticket 5.7.
+    m_environment = inputs.environment;
 
     const auto textures = GetTextures(gbuffer, inputs.dfg);
+    const EnvironmentTextures maps = inputs.environmentTextures;
     rendercore::RdgPassBuilder pass = graph.AddPass("Lighting", rendercore::RdgPassKind::Raster);
     for (const rendercore::RdgTextureId texture : textures)
     {
         pass.Read(texture, rendercore::RdgAccess::PixelShaderRead);
     }
+    pass.Read(maps.specular, rendercore::RdgAccess::PixelShaderRead);
+    pass.Read(maps.irradiance, rendercore::RdgAccess::PixelShaderRead);
     pass.Color({.texture = gbuffer.sceneColor, .load = rendercore::RdgLoad::Keep});
     pass.Depth({.texture = gbuffer.depth, .load = rendercore::RdgLoad::Keep, .isReadOnly = true});
-    pass.Execute([this, textures](const rendercore::RdgPassContext& context) {
+    pass.Execute([this, textures, maps](const rendercore::RdgPassContext& context) {
         nvrhi::BindingSetDesc desc;
         desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(kViewSlot, m_viewBuffer))
             .addItem(nvrhi::BindingSetItem::ConstantBuffer(kLightingSlot, m_lightingBuffer));
@@ -189,7 +205,10 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
         {
             desc.addItem(nvrhi::BindingSetItem::Texture_SRV(slot++, &context.GetTexture(texture)));
         }
-        desc.addItem(nvrhi::BindingSetItem::Sampler(kSamplerSlot, m_linearClamp));
+        desc.addItem(nvrhi::BindingSetItem::Sampler(kSamplerSlot, m_linearClamp))
+            .addItem(nvrhi::BindingSetItem::ConstantBuffer(kEnvironmentSlot, m_environmentBuffer))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(kSpecularSlot, &context.GetTexture(maps.specular)))
+            .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(kIrradianceSlot, &context.GetBuffer(maps.irradiance)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
         nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_pipeline);
         if (set == nullptr || pipeline == nullptr)
@@ -199,6 +218,7 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
 
         nvrhi::ICommandList& commands = context.GetCommandList();
         commands.writeBuffer(m_lightingBuffer, &m_lighting, sizeof(m_lighting));
+        commands.writeBuffer(m_environmentBuffer, &m_environment, sizeof(m_environment));
         nvrhi::IFramebuffer& framebuffer = context.GetFramebuffer();
         nvrhi::GraphicsState state;
         state.pipeline = pipeline;

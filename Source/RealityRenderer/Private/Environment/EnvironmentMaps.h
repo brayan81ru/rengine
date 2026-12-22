@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <unordered_set>
 
 namespace reality::rendercore
 {
@@ -61,6 +62,7 @@ public:
 private:
     explicit EnvironmentMaps(const RendererContext& context) noexcept;
 
+    static std::uint32_t GetRequestedSize(); // Of r.Environment.SpecularSize, already valid.
     bool CreateSpecular(std::uint32_t size);
 
     // Serial of GpuTexture. The other two are not of any texture.
@@ -72,8 +74,10 @@ private:
     nvrhi::TextureHandle m_specular; // In the ShaderResource state outside of the graph, as the next one.
     nvrhi::BufferHandle m_irradiance;
     std::uint32_t m_size = 0; // Of m_specular.
+    std::uint32_t m_failedSize = 0; // Not created for lack of memory: not tried again until another one is asked for.
     std::uint32_t m_sampleCount = 0; // Of what the maps have.
     std::uint64_t m_content = kNothing; // What the maps have. Set by the function of the last pass that fills them.
+    std::unordered_set<std::uint64_t> m_rejectedTextures; // Values of the ids that are already logged.
 };
 
 } // namespace reality::renderer

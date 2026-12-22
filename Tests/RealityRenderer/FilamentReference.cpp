@@ -97,6 +97,15 @@ glm::dvec3 FilamentReference::SampleSunAreaLight(const glm::dvec3& toLight, doub
     return glm::normalize(toLight * d + s * std::sin(angularRadius));
 }
 
+glm::dvec3 FilamentReference::ShadeUniformEnvironment(const Pixel& pixel, const glm::dvec2& dfg, double NoV,
+                                                      double occlusion)
+{
+    const glm::dvec3 e = glm::mix(glm::dvec3(dfg.x), glm::dvec3(dfg.y), pixel.f0);
+    const double specularOcclusion =
+        Saturate(std::pow(NoV + occlusion, std::exp2(-16.0 * pixel.roughness - 1.0)) - 1.0 + occlusion);
+    return e * pixel.energyCompensation * specularOcclusion + pixel.diffuseColor * (1.0 - e) * occlusion;
+}
+
 glm::dvec2 FilamentReference::ComputeDfg(double NoV, double roughness, std::uint32_t sampleCount)
 {
     const glm::dvec3 v(std::sqrt(1.0 - NoV * NoV), 0.0, NoV);

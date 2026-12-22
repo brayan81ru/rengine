@@ -60,7 +60,8 @@ private:
     const RendererContext& m_context;
     nvrhi::SamplerHandle m_equirectSampler; // Repeats in u, clamps in v.
     nvrhi::SamplerHandle m_cubeSampler;
-    nvrhi::BindingLayoutHandle m_cubeLayout; // Of the passes that write a cube.
+    nvrhi::BindingLayoutHandle m_projectLayout; // Its source is in the bindless table.
+    nvrhi::BindingLayoutHandle m_cubeLayout; // Of the other passes that write a cube.
     nvrhi::BindingLayoutHandle m_irradianceLayout;
     rendercore::ComputePipelineId m_project = rendercore::ComputePipelineId::Invalid;
     rendercore::ComputePipelineId m_downsample = rendercore::ComputePipelineId::Invalid;
