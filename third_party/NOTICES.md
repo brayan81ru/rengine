@@ -20,6 +20,7 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 
 | Port | Versión | Licencia | Usado por |
 |---|---|---|---|
+| entt | 3.16.0 | MIT | runtime (RealityEngine) |
 | glfw3 | 3.4#1 | Zlib | runtime (RealityRHI); sin la feature `wayland` |
 | glm | 1.0.3 | MIT | runtime (RealityCore) |
 | spirv-reflect | 1.4.350.0 | Apache-2.0 (incluye `spirv.h` de SPIRV-Headers, con licencia Khronos de tipo MIT) | runtime (RealityRenderCore) |

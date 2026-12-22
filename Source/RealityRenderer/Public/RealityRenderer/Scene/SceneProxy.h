@@ -1,0 +1,39 @@
+#pragma once
+
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityRenderer/Scene/CameraProxy.h>
+#include <RealityRenderer/Scene/DirectionalLightProxy.h>
+#include <RealityRenderer/Scene/MeshProxy.h>
+#include <RealityRenderer/Scene/SceneAssetUpdates.h>
+
+#include <optional>
+#include <vector>
+
+namespace reality::renderer
+{
+
+// Everything that the renderer knows of the scene in a frame: a copy, without pointers to the game. RealityEngine
+// fills it, see its SceneExtractor; this module does not know where it comes from.
+//
+// It goes through a rendercore::ProxyBuffer<SceneProxy>, which gives the rules of ownership, lifetime and threads.
+// Positions are in double and in world space. RelativeScene converts them on the Render Thread.
+struct SceneProxy
+{
+    std::optional<CameraProxy> camera; // Without it, there is nothing to draw. The assets must be applied anyway.
+    std::vector<MeshProxy> meshes; // In any order, but the same in every run.
+    std::vector<core::AssetId> materials; // See MeshProxy. Zero: the default material of the engine.
+    std::vector<DirectionalLightProxy> directionalLights;
+    SceneAssetUpdates assets;
+
+    // Keeps the memory of the vectors, so that filling it again allocates nothing.
+    void Clear() noexcept
+    {
+        camera.reset();
+        meshes.clear();
+        materials.clear();
+        directionalLights.clear();
+        assets.Clear();
+    }
+};
+
+} // namespace reality::renderer

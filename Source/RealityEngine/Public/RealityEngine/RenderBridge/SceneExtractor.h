@@ -1,0 +1,53 @@
+#pragma once
+
+#include <RealityEngine/RenderBridge/RenderAssets.h>
+#include <RealityEngine/Scene/Entity.h>
+#include <RealityRHI/Platform/Extent2D.h>
+
+namespace reality::core
+{
+class AssetLoader;
+}
+
+namespace reality::renderer
+{
+struct SceneProxy;
+}
+
+namespace reality::engine
+{
+
+class World;
+
+// The bridge between the ECS and the renderer: copies into a SceneProxy what has to be drawn. The only place where
+// both meet.
+//
+// Ownership: the application, one for each renderer.
+// Lifetime: the AssetLoader must outlive it.
+// Threads: the Game Thread, between RenderThread::BeginFrame and EndFrame.
+class SceneExtractor
+{
+public:
+    explicit SceneExtractor(core::AssetLoader& loader)
+        : m_assets(loader)
+    {
+    }
+
+    SceneExtractor(const SceneExtractor&) = delete;
+    SceneExtractor& operator=(const SceneExtractor&) = delete;
+
+    // Replaces all of proxy. Exactly once for each frame of the RenderThread, also if nothing will be drawn, because
+    // the changes of the assets are given only once. After GameLoop::Tick: the world transforms must be up to date
+    // (asserted).
+    //
+    // camera: with a transform and a CameraComponent; otherwise the proxy has no camera.
+    // extent: of the image, in pixels. Empty, such as while minimized: without camera too.
+    //
+    // Positions stay in double: renderer::RelativeScene makes them relative to the camera, on the Render Thread.
+    void Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
+
+private:
+    RenderAssets m_assets;
+};
+
+} // namespace reality::engine

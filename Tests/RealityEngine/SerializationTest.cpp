@@ -1,0 +1,80 @@
+#include <RealityCore/Reflection/TypeRegistry.h>
+#include <RealityCore/Serialization/ArchiveSerializer.h>
+#include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Reflection/EngineTypes.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Transform/TagComponent.h>
+#include <RealityEngine/Transform/TransformComponent.h>
+
+#include "ScopedAssertRecorder.h"
+
+#include <doctest/doctest.h>
+
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+
+using namespace reality;
+using namespace reality::engine;
+
+TEST_CASE("Engine components survive a round trip through an archive")
+{
+    core::TypeRegistry registry;
+    ScopedAssertRecorder recorder;
+    EngineTypes::Register(registry);
+    registry.Freeze();
+    CHECK(recorder.GetCount() == 0);
+    const core::ArchiveSerializer serializer(registry);
+
+    World world;
+    const Entity source = world.Create();
+    core::WorldTransform local;
+    local.m_position = {1.0e6 + 0.125, -2.0, 3.0};
+    local.m_rotation = glm::angleAxis(0.5, glm::dvec3(1.0, 0.0, 0.0));
+    local.m_scale = {1.0, 2.0, 3.0};
+    REQUIRE(world.GetTransforms().Add(source, {.m_local = local, .m_mobility = Mobility::Stationary, .m_layer = 7})
+            == TransformResult::Success);
+
+    const auto transformBytes = serializer.Write(world.GetRegistry().get<TransformComponent>(source));
+    REQUIRE(transformBytes.has_value());
+    TransformComponent transform;
+    REQUIRE(serializer.Read(*transformBytes, transform) == core::ArchiveReadResult::Success);
+    CHECK(transform.GetLocal().m_position == local.m_position);
+    CHECK(transform.GetLocal().m_rotation == local.m_rotation);
+    CHECK(transform.GetLocal().m_scale == local.m_scale);
+    CHECK(transform.GetMobility() == Mobility::Stationary);
+    CHECK(transform.GetLayer() == 7);
+
+    TagComponent tags;
+    tags.Add(Tag::FromName("Player"));
+    tags.Add(Tag::FromName("Enemy"));
+    const auto tagBytes = serializer.Write(tags);
+    REQUIRE(tagBytes.has_value());
+    TagComponent loadedTags;
+    REQUIRE(serializer.Read(*tagBytes, loadedTags) == core::ArchiveReadResult::Success);
+    CHECK(std::ranges::equal(loadedTags.GetTags(), tags.GetTags()));
+
+    const CameraComponent camera{.m_aperture = 2.8f, .m_focalLength = 50.0f, .m_nearPlane = 0.25f};
+    CameraComponent loadedCamera;
+    REQUIRE(serializer.Read(serializer.Write(camera).value(), loadedCamera) == core::ArchiveReadResult::Success);
+    CHECK(loadedCamera.m_aperture == 2.8f);
+    CHECK(loadedCamera.m_focalLength == 50.0f);
+    CHECK(loadedCamera.m_nearPlane == 0.25f);
+
+    const DirectionalLightComponent light{.m_color = {0.5f, 0.25f, 1.0f}, .m_illuminance = 10.0f};
+    DirectionalLightComponent loadedLight;
+    REQUIRE(serializer.Read(serializer.Write(light).value(), loadedLight) == core::ArchiveReadResult::Success);
+    CHECK(loadedLight.m_color == light.m_color);
+    CHECK(loadedLight.m_illuminance == 10.0f);
+
+    const MeshComponent mesh{.m_mesh = core::AssetId::FromPath("A.rmesh"),
+                             .m_materials = {core::AssetId{}, core::AssetId::FromPath("B.rmat")},
+                             .m_isVisible = false};
+    MeshComponent loadedMesh;
+    REQUIRE(serializer.Read(serializer.Write(mesh).value(), loadedMesh) == core::ArchiveReadResult::Success);
+    CHECK(loadedMesh.m_mesh == mesh.m_mesh);
+    CHECK(loadedMesh.m_materials == mesh.m_materials);
+    CHECK_FALSE(loadedMesh.m_isVisible);
+}

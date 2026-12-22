@@ -2,6 +2,23 @@ add_library(RealityRenderer STATIC
     Private/RealityRendererModule.cpp
 )
 
+# As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
+#   cmake --build --preset <preset> --target RealityRenderer_verify_interface_header_sets
+target_sources(RealityRenderer
+    PUBLIC FILE_SET HEADERS
+    BASE_DIRS Public
+    FILES
+        Public/RealityRenderer/Scene/CameraProxy.h
+        Public/RealityRenderer/Scene/DirectionalLightProxy.h
+        Public/RealityRenderer/Scene/MeshInstance.h
+        Public/RealityRenderer/Scene/MeshProxy.h
+        Public/RealityRenderer/Scene/RelativeCamera.h
+        Public/RealityRenderer/Scene/RelativeScene.h
+        Public/RealityRenderer/Scene/SceneAssetUpdates.h
+        Public/RealityRenderer/Scene/SceneProxy.h
+)
+set_target_properties(RealityRenderer PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+
 target_include_directories(RealityRenderer
     PUBLIC Public
     PRIVATE Private

@@ -79,7 +79,7 @@ add_library(RealityCore STATIC
     Private/Platform/${platform_dir}/PlatformProcess.cpp
 )
 
-# Only the binary formats and their readers, so that CMake can check that each header compiles on its own and
+# Only the binary formats, their readers and the newest contracts, so that CMake can check that each header compiles on its own and
 # that its layout assertions hold. Not part of the default build:
 #   cmake --build --preset <preset> --target RealityCore_verify_interface_header_sets
 target_sources(RealityCore
@@ -142,6 +142,7 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MeshVertexColor.h
         Public/RealityCore/Formats/MeshVertexPosition.h
         Public/RealityCore/Formats/MeshVertexTexCoord.h
+        Public/RealityCore/Math/Exposure.h
 )
 set_target_properties(RealityCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

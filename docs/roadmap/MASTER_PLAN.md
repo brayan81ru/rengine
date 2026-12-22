@@ -409,21 +409,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 5 — Vertical: primera malla PBR
 
 ### Ticket 5.1 — ECS y escena
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 1.7 | Spec: §3 (R3.1, R3.5)
 - Alcance: registro EnTT, mundo, bucle de juego y ciclo de sistemas.
 - Archivos principales: `RealityEngine/Scene`
 - Aceptación: crear y destruir 100k entidades; orden de sistemas determinista.
 
 ### Ticket 5.2 — TransformComponent
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.1, 1.3 | Spec: §3 (R3.9, R3.10, R3.11, R3.12)
 - Alcance: transform double, jerarquía, Layers, Tags y Movilidad.
 - Archivos principales: `RealityEngine/Transform`
 - Aceptación: tests de jerarquía, dirty flags, ciclos rechazados y máscaras.
 
 ### Ticket 5.3 — Cámara física y luz direccional
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.2, 2.2 | Spec: §1, §7 (R7.4, R7.13, R1.15)
 - Alcance: componentes con EV100 y lux según Filament y cámara libre.
 - Archivos principales: `RealityEngine/Camera, RealityEngine/Light`

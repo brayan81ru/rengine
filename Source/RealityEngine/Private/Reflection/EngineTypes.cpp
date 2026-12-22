@@ -1,0 +1,53 @@
+#include <RealityEngine/Reflection/EngineTypes.h>
+
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityCore/Math/WorldTransform.h>
+#include <RealityCore/Reflection/EnumBuilder.h>
+#include <RealityCore/Reflection/TypeBuilder.h>
+#include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Transform/Mobility.h>
+#include <RealityEngine/Transform/Tag.h>
+#include <RealityEngine/Transform/TagComponent.h>
+#include <RealityEngine/Transform/TransformComponent.h>
+
+namespace reality::engine
+{
+
+void EngineTypes::Register(core::TypeRegistry& registry)
+{
+    // Those used by a property go before it.
+    core::TypeBuilder<core::AssetId>(registry, "AssetId").Property<&core::AssetId::m_value>("Value");
+    core::TypeBuilder<core::WorldTransform>(registry, "WorldTransform")
+        .Property<&core::WorldTransform::m_position>("Position")
+        .Property<&core::WorldTransform::m_rotation>("Rotation")
+        .Property<&core::WorldTransform::m_scale>("Scale");
+    core::EnumBuilder<Mobility>(registry, "Mobility")
+        .Value("Static", Mobility::Static)
+        .Value("Stationary", Mobility::Stationary)
+        .Value("Movable", Mobility::Movable);
+    core::TypeBuilder<Tag>(registry, "Tag").Property<&Tag::m_value>("Value");
+
+    TagComponent::RegisterType(registry);
+    TransformComponent::RegisterType(registry);
+
+    core::TypeBuilder<CameraComponent>(registry, "CameraComponent")
+        .Property<&CameraComponent::m_aperture>("Aperture")
+        .Property<&CameraComponent::m_shutterSpeed>("ShutterSpeed")
+        .Property<&CameraComponent::m_sensitivity>("Sensitivity")
+        .Property<&CameraComponent::m_focalLength>("FocalLength")
+        .Property<&CameraComponent::m_sensorHeight>("SensorHeight")
+        .Property<&CameraComponent::m_focusDistance>("FocusDistance")
+        .Property<&CameraComponent::m_nearPlane>("NearPlane");
+    core::TypeBuilder<DirectionalLightComponent>(registry, "DirectionalLightComponent")
+        .Property<&DirectionalLightComponent::m_color>("Color")
+        .Property<&DirectionalLightComponent::m_illuminance>("Illuminance")
+        .Property<&DirectionalLightComponent::m_angularRadius>("AngularRadius");
+    core::TypeBuilder<MeshComponent>(registry, "MeshComponent")
+        .Property<&MeshComponent::m_mesh>("Mesh")
+        .Property<&MeshComponent::m_materials>("Materials")
+        .Property<&MeshComponent::m_isVisible>("IsVisible");
+}
+
+} // namespace reality::engine

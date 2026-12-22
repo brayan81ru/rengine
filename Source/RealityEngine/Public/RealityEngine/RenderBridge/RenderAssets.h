@@ -1,0 +1,61 @@
+#pragma once
+
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityEngine/RenderBridge/RenderMeshInfo.h>
+
+#include <memory>
+
+namespace reality::core
+{
+class AssetLoader;
+}
+
+namespace reality::renderer
+{
+struct SceneAssetUpdates;
+}
+
+namespace reality::engine
+{
+
+// Loads the assets that the scene draws, tells the renderer when it can use them, and when nobody uses them.
+//
+// In every frame: Update once, and then Use* for everything that is drawn. The first use starts the load, of the
+// textures of a material too. Once an asset is announced its handle is dropped: from there on, the memory is the
+// one of the GPU.
+//
+// A load that fails is not tried again while the asset is in use. AssetLoader has logged it.
+//
+// CVar r.RenderAssets.RetainedFrames, read by every Update: frames without use after which an asset is released,
+// so that hiding something for a moment does not load it again. Defaults to 300, at least 1.
+//
+// Ownership: SceneExtractor.
+// Lifetime: the AssetLoader must outlive it. When it is destroyed the renderer keeps what was announced: whoever
+// makes another one for the same renderer must release it all there first.
+// Threads: the Game Thread. It never waits for a load.
+class RenderAssets
+{
+public:
+    explicit RenderAssets(core::AssetLoader& loader);
+    ~RenderAssets();
+
+    RenderAssets(const RenderAssets&) = delete;
+    RenderAssets& operator=(const RenderAssets&) = delete;
+
+    // Starts a frame: adds to updates what has finished loading and what is released, with the rules of
+    // SceneAssetUpdates. The order within each list is the one of the first uses, not the one of the loads.
+    void Update(renderer::SceneAssetUpdates& updates);
+
+    // nullptr while it cannot be drawn: loading, or failed. Valid until the next Update. mesh: not zero (asserted).
+    const RenderMeshInfo* UseMesh(core::AssetId mesh);
+
+    // The same id if it can be used, or zero, which is the default material, while it loads, if it failed or if it
+    // is zero.
+    core::AssetId UseMaterial(core::AssetId material);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> m_impl;
+};
+
+} // namespace reality::engine
