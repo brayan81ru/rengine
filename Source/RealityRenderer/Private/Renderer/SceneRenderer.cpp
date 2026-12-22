@@ -9,14 +9,19 @@
 #include "Environment/DfgLut.h"
 #include "Environment/EnvironmentMaps.h"
 #include "Environment/SkyPass.h"
+#include "Gizmos/GizmoDrawList.h"
+#include "Gizmos/GizmoPass.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
+#include "Outline/OutlinePass.h"
+#include "Outline/OutlineSettings.h"
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
 #include "Tonemap/TonemapPass.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
@@ -76,9 +81,12 @@ struct SceneRenderer::Impl
     std::unique_ptr<LightingPass> lighting;
     std::unique_ptr<SkyPass> sky;
     std::unique_ptr<TonemapPass> tonemap;
+    std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
+    std::unique_ptr<GizmoPass> gizmos;
 
     RelativeScene relative;
     MeshDrawList draws;
+    GizmoDrawList gizmoDraws;
     SceneRendererStats stats;
     bool areAssetsReady = true; // The last ApplyAssets. Otherwise the buffer of materials may lack some.
 };
@@ -114,10 +122,19 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->tonemap = TonemapPass::Create(context, outputFormat);
+    impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
     if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lighting || !impl->sky
-        || !impl->tonemap)
+        || !impl->tonemap || !impl->gizmos)
     {
         return nullptr;
+    }
+    if (OutlinePass::IsSupported(device))
+    {
+        impl->outline = OutlinePass::Create(context, *impl->meshBindings, outputFormat);
+        if (!impl->outline)
+        {
+            return nullptr;
+        }
     }
     return std::unique_ptr<SceneRenderer>(new SceneRenderer(std::move(impl)));
 }
@@ -176,6 +193,14 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.sky->AddPass(graph, gbuffer, inputs.environment);
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
+
+    if (canDraw && impl.outline && !impl.draws.GetSelectedDraws().empty())
+    {
+        impl.outline->AddPasses(graph, gbuffer, instances, impl.draws.GetSelectedDraws(), OutlineSettings::FromCVars(),
+                                output);
+    }
+    impl.gizmoDraws.Build(scene.debugDraw, core::WorldOrigin(impl.relative.GetCamera().origin));
+    impl.gizmos->AddPass(graph, impl.gizmoDraws, gbuffer.depth, output);
 
     impl.stats.meshes = static_cast<std::uint32_t>(scene.meshes.size());
     impl.stats.culledMeshes = impl.draws.GetCulledCount();

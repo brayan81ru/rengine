@@ -23,14 +23,16 @@ TEST_CASE("MaterialSamplers: each combination has its index")
                     static_cast<MaterialAddressMode>(u), static_cast<MaterialAddressMode>(v),
                     static_cast<MaterialFilter>(filter));
                 CHECK(index == filter * 9u + v * 3u + u);
-                CHECK(index < MaterialSamplers::kCount);
+                CHECK(index < MaterialSamplers::kIndexCount);
+                CHECK((filter == 0) == (index < MaterialSamplers::kNearestSampler));
                 indices.insert(index);
             }
         }
     }
-    CHECK(indices.size() == MaterialSamplers::kCount);
+    CHECK(indices.size() == MaterialSamplers::kIndexCount);
     CHECK(MaterialSamplers::GetIndex(MaterialAddressMode::ClampToEdge, MaterialAddressMode::MirroredRepeat,
                                      MaterialFilter::Nearest) == 14);
+    CHECK(MaterialSamplers::kCount <= 16); // What Vulkan guarantees for each stage.
 }
 
 TEST_CASE("TextureFormat: every format of a .dds has one with the same blocks")

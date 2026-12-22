@@ -1,13 +1,10 @@
 #include "Deferred/GeometryPasses.h"
 
 #include "Deferred/GBuffer.h"
-#include "Deferred/MeshBindings.h"
-#include "Deferred/MeshDraw.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 
 #include <RealityCore/Log/Log.h>
-#include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
@@ -15,28 +12,6 @@
 
 namespace reality::renderer
 {
-namespace
-{
-
-rendercore::ShaderKey GetShader(const char* entry, nvrhi::ShaderType stage)
-{
-    return {"GBuffer/Mesh", entry, stage, {}};
-}
-
-rendercore::GraphicsPipelineRequest MakeRequest(const RendererContext& context, const MeshBindings& bindings,
-                                                const MeshPipelineVariant& variant)
-{
-    rendercore::GraphicsPipelineRequest request;
-    request.vertexShader = GetShader("mainVS", nvrhi::ShaderType::Vertex);
-    nvrhi::RasterState& raster = request.renderState.rasterState;
-    raster.cullMode = variant.isTwoSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
-    raster.frontCounterClockwise = !variant.isMirrored;
-    context.tables.AddLayouts(request.bindingLayouts);
-    request.bindingLayouts.push_back(bindings.GetLayout());
-    return request;
-}
-
-} // namespace
 
 GeometryPasses::GeometryPasses(const RendererContext& context, const MeshBindings& bindings) noexcept
     : m_context(context)
@@ -62,20 +37,13 @@ std::unique_ptr<GeometryPasses> GeometryPasses::Create(const RendererContext& co
             {
                 const MeshPipelineVariant variant{isMasked, isTwoSided, isMirrored};
 
-                // Depth is reversed: the nearest is the greatest.
-                rendercore::GraphicsPipelineRequest depth = MakeRequest(context, bindings, variant);
-                if (isMasked)
-                {
-                    depth.pixelShader = GetShader("maskedPS", nvrhi::ShaderType::Pixel);
-                }
-                depth.renderState.depthStencilState.depthTestEnable = true;
-                depth.renderState.depthStencilState.depthWriteEnable = true;
-                depth.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Greater;
+                rendercore::GraphicsPipelineRequest depth = MeshPass::MakeDepthRequest(context, bindings, variant);
                 depth.framebufferInfo.setDepthFormat(GBuffer::kDepthFormat);
                 passes->m_depthPipelines[variant.ToIndex()] = request(depth);
 
-                rendercore::GraphicsPipelineRequest gbuffer = MakeRequest(context, bindings, variant);
-                gbuffer.pixelShader = GetShader("gbufferPS", nvrhi::ShaderType::Pixel);
+                rendercore::GraphicsPipelineRequest gbuffer = MeshPass::MakeRequest(context, bindings, variant);
+                gbuffer.pixelShader =
+                    rendercore::ShaderKey{"GBuffer/Mesh", "gbufferPS", nvrhi::ShaderType::Pixel, {}};
                 gbuffer.renderState.depthStencilState.depthTestEnable = true;
                 gbuffer.renderState.depthStencilState.depthWriteEnable = false;
                 // Where a masked material was discarded, the depth is that of what is behind, which GreaterOrEqual
@@ -111,7 +79,8 @@ void GeometryPasses::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gb
     readInstances(depth);
     depth.Depth({.texture = gbuffer.depth, .load = RdgLoad::Clear, .clearDepth = 0.0f});
     depth.Execute([this, draws](const rendercore::RdgPassContext& context) {
-        Draw(context.GetCommandList(), context.GetFramebuffer(), m_depthPipelines, draws);
+        MeshPass::Draw(context.GetCommandList(), context.GetFramebuffer(), m_context, m_bindings, m_depthPipelines,
+                       draws);
     });
 
     rendercore::RdgPassBuilder base = graph.AddPass("GBuffer", rendercore::RdgPassKind::Raster);
@@ -122,40 +91,9 @@ void GeometryPasses::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gb
     base.Color({.texture = gbuffer.sceneColor, .load = RdgLoad::Clear, .clearColor = nvrhi::Color(0.0f)});
     base.Depth({.texture = gbuffer.depth, .load = RdgLoad::Keep, .isReadOnly = true});
     base.Execute([this, draws](const rendercore::RdgPassContext& context) {
-        Draw(context.GetCommandList(), context.GetFramebuffer(), m_gbufferPipelines, draws);
+        MeshPass::Draw(context.GetCommandList(), context.GetFramebuffer(), m_context, m_bindings, m_gbufferPipelines,
+                       draws);
     });
-}
-
-void GeometryPasses::Draw(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer, const Pipelines& pipelines,
-                          std::span<const MeshDraw> draws) const
-{
-    if (draws.empty() || m_bindings.Get() == nullptr)
-    {
-        return;
-    }
-    nvrhi::GraphicsState state;
-    state.framebuffer = &framebuffer;
-    state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
-    m_context.tables.AddSets(state.bindings);
-    state.bindings.push_back(m_bindings.Get());
-
-    for (const MeshDraw& draw : draws)
-    {
-        nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(pipelines[draw.variant.ToIndex()]);
-        if (pipeline == nullptr)
-        {
-            continue;
-        }
-        if (state.pipeline != pipeline || state.indexBuffer.buffer != draw.indexBuffer)
-        {
-            state.pipeline = pipeline;
-            state.indexBuffer = nvrhi::IndexBufferBinding().setBuffer(draw.indexBuffer).setFormat(draw.indexFormat);
-            commands.setGraphicsState(state);
-        }
-        commands.setPushConstants(&draw.constants, sizeof(draw.constants));
-        commands.drawIndexed(
-            nvrhi::DrawArguments().setVertexCount(draw.indexCount).setStartIndexLocation(draw.firstIndex));
-    }
 }
 
 } // namespace reality::renderer

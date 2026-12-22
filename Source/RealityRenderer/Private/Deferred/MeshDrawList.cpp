@@ -63,6 +63,7 @@ void MeshDrawList::Build(const SceneProxy& scene, const RelativeScene& relative,
 {
     m_instances.clear();
     m_draws.clear();
+    m_selectedDraws.clear();
     m_sorted.clear();
     m_culledCount = 0;
 
@@ -95,6 +96,7 @@ void MeshDrawList::Build(const SceneProxy& scene, const RelativeScene& relative,
             }
             SortedDraw& sorted = m_sorted.emplace_back();
             sorted.order = static_cast<std::uint32_t>(m_sorted.size() - 1);
+            sorted.isSelected = proxy.isSelected;
             MeshDraw& draw = sorted.draw;
             draw.indexBuffer = chosen.indexBuffer;
             draw.indexFormat = chosen.indexFormat;
@@ -133,6 +135,10 @@ void MeshDrawList::Build(const SceneProxy& scene, const RelativeScene& relative,
     for (const SortedDraw& sorted : m_sorted)
     {
         m_draws.push_back(sorted.draw);
+        if (sorted.isSelected)
+        {
+            m_selectedDraws.push_back(sorted.draw);
+        }
     }
 }
 

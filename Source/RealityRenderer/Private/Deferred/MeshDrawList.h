@@ -49,6 +49,7 @@ private:
         MeshDraw draw;
         std::uint32_t order = 0; // Place in the scene.
         std::uint32_t bufferOrder = 0; // The order of the first draw with its index buffer.
+        bool isSelected = false; // MeshProxy::isSelected.
     };
 
     std::vector<InstanceData> m_instances;

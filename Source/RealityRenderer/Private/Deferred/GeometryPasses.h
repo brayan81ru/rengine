@@ -1,19 +1,11 @@
 #pragma once
 
-#include "Deferred/MeshPipelineVariant.h"
+#include "Deferred/MeshPass.h"
 
 #include <RealityRenderCore/RDG/RdgBufferId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 
-#include <array>
 #include <memory>
 #include <span>
-
-namespace nvrhi
-{
-class ICommandList;
-class IFramebuffer;
-}
 
 namespace reality::rendercore
 {
@@ -54,18 +46,13 @@ public:
                    std::span<const MeshDraw> draws);
 
 private:
-    using Pipelines = std::array<rendercore::GraphicsPipelineId, MeshPipelineVariant::kCount>; // By ToIndex.
-
     GeometryPasses(const RendererContext& context, const MeshBindings& bindings) noexcept;
-
-    void Draw(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer, const Pipelines& pipelines,
-              std::span<const MeshDraw> draws) const;
 
     const RendererContext& m_context;
     const MeshBindings& m_bindings;
     // Filled by Create: an object that exists has all of them.
-    Pipelines m_depthPipelines{};
-    Pipelines m_gbufferPipelines{};
+    MeshPass::Pipelines m_depthPipelines{};
+    MeshPass::Pipelines m_gbufferPipelines{};
 };
 
 } // namespace reality::renderer

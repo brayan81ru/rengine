@@ -46,7 +46,11 @@ add_custom_target(SandboxData
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/GBuffer" "$<TARGET_FILE_DIR:Sandbox>/Shaders/GBuffer"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Gizmos" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Gizmos"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Lighting" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Lighting"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Outline" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Outline"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different

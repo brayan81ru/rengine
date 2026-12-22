@@ -24,8 +24,18 @@ float4 SampleMaterial(MaterialData material, uint slot, uint texture, float4 tex
     {
         return fallback;
     }
-    return g_BindlessTextures2D[texture].Sample(g_MaterialSamplers[GetMaterialSampler(material, slot)],
-                                                GetMaterialTexCoords(material, slot, texCoords));
+    const uint index = GetMaterialSampler(material, slot);
+    const float2 uv = GetMaterialTexCoords(material, slot, texCoords);
+    if (index < MATERIAL_NEAREST_SAMPLER)
+    {
+        return g_BindlessTextures2D[texture].Sample(g_MaterialSamplers[index], uv);
+    }
+    // See renderer::MaterialSamplers. The gradients of the original coordinates, because the others jump at the edges.
+    const uint modes = index - MATERIAL_NEAREST_SAMPLER;
+    const float2 address = float2(ApplyMaterialAddressMode(uv.x, modes % MATERIAL_ADDRESS_MODE_COUNT),
+                                  ApplyMaterialAddressMode(uv.y, modes / MATERIAL_ADDRESS_MODE_COUNT));
+    return g_BindlessTextures2D[texture].SampleGrad(g_MaterialSamplers[MATERIAL_NEAREST_SAMPLER], address, ddx(uv),
+                                                    ddy(uv));
 }
 
 #endif // REALITY_SCENE_MESH_BINDINGS_HLSLI

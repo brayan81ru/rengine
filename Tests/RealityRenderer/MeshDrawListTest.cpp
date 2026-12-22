@@ -254,12 +254,45 @@ TEST_CASE("MeshDrawList: matrices, also mirrored and with scales of zero")
     }
 }
 
+TEST_CASE("MeshDrawList: the selected draws are those of the selected meshes, in the same order")
+{
+    DrawFixture f;
+    f.Add(kBall, kMasked, kTwoSided).isSelected = true;
+    f.Add(kBox, kOpaque, kOpaque);
+    f.Add(kBox, kTwoSided, kBlend).isSelected = true;
+    f.Add(kBox, kOpaque, kOpaque, {0.0, 0.0, 5.0}).isSelected = true; // Culled.
+    f.Build();
+    std::vector<std::array<std::uint32_t, 2>> expected;
+    for (const MeshDraw& draw : f.list.GetDraws())
+    {
+        if (draw.constants.instanceIndex != 1)
+        {
+            expected.push_back({draw.constants.instanceIndex, draw.firstIndex});
+        }
+    }
+    std::vector<std::array<std::uint32_t, 2>> selected;
+    for (const MeshDraw& draw : f.list.GetSelectedDraws())
+    {
+        selected.push_back({draw.constants.instanceIndex, draw.firstIndex});
+    }
+    CHECK(selected.size() == 3);
+    CHECK(selected == expected);
+
+    for (MeshProxy& mesh : f.scene.meshes)
+    {
+        mesh.isSelected = false;
+    }
+    f.Build();
+    CHECK(f.list.GetSelectedDraws().empty());
+}
+
 TEST_CASE("MeshDrawList: building again allocates nothing")
 {
     DrawFixture f;
     for (int i = 0; i < 200; ++i)
     {
-        f.Add(i % 3 == 0 ? kBall : kBox, i % 2 == 0 ? kOpaque : kMasked, i % 5 == 0 ? kTwoSided : kOpaque);
+        f.Add(i % 3 == 0 ? kBall : kBox, i % 2 == 0 ? kOpaque : kMasked, i % 5 == 0 ? kTwoSided : kOpaque).isSelected =
+            i % 4 == 0;
     }
     f.Build();
     const std::size_t before = AllocationCounter::GetCount();

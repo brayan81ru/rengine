@@ -5,13 +5,19 @@ add_library(RealityRenderer STATIC
     Private/Deferred/GeometryPasses.cpp
     Private/Deferred/MeshBindings.cpp
     Private/Deferred/MeshDrawList.cpp
+    Private/Deferred/MeshPass.cpp
     Private/Environment/DfgLut.cpp
     Private/Environment/EnvironmentMaps.cpp
     Private/Environment/EnvironmentPrefilter.cpp
     Private/Environment/SkyPass.cpp
+    Private/Gizmos/GizmoDrawList.cpp
+    Private/Gizmos/GizmoPass.cpp
     Private/Lighting/LightingPass.cpp
+    Private/Outline/OutlinePass.cpp
+    Private/Outline/OutlineSettings.cpp
     Private/Renderer/SceneRenderer.cpp
     Private/RendererLogCategories.cpp
+    Private/Resources/DynamicBuffer.cpp
     Private/Resources/GpuFactory.cpp
     Private/Resources/MaterialResources.cpp
     Private/Resources/MaterialSamplers.cpp

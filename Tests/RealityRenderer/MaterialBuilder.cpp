@@ -47,6 +47,13 @@ MaterialBuilder& MaterialBuilder::Texture(std::string_view name, AssetId texture
     return *this;
 }
 
+MaterialBuilder& MaterialBuilder::Address(MaterialAddressMode u, MaterialAddressMode v)
+{
+    m_material.textures.back().m_addressU = u;
+    m_material.textures.back().m_addressV = v;
+    return *this;
+}
+
 FileString MaterialBuilder::Append(std::string_view text)
 {
     const FileString result{static_cast<std::uint32_t>(m_material.strings.size()),

@@ -496,21 +496,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: valores finales exactos; callbacks una sola vez.
 
 ### Ticket 6.6 — Gizmos y debug draw
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6, 1.3 | Spec: §3 (R3.17)
 - Alcance: interfaz en Core y pase de líneas, arcos, cajas, esferas y flechas.
 - Archivos principales: `RealityCore/DebugDraw, RealityRenderer/Gizmos`
 - Aceptación: todas las primitivas visibles con grosor estable.
 
 ### Ticket 6.7 — Outline de selección
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 6.6 | Spec: §3, §6 (R3.18, R6.7)
 - Alcance: stencil y Jump Flood con color y grosor por CVar.
 - Archivos principales: `RealityRenderer/Outline`
 - Aceptación: contorno estable a cualquier distancia, con y sin oclusión.
 
 ### Ticket 6.8 — Sprites y texto MSDF
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §6 (R6.17, R6.18)
 - Alcance: Core_2D_Sprites_UI, Core_Fonts_UI, atlas MSDF cocinado y batching mínimo (sin framework de widgets).
 - Archivos principales: `Shaders/Core_UI, RealityRenderer/UI`

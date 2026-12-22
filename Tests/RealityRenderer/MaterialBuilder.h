@@ -3,6 +3,7 @@
 #include "../RealityCore/TestAssets.h"
 
 #include <RealityCore/Formats/AssetId.h>
+#include <RealityCore/Formats/MaterialAddressMode.h>
 #include <RealityCore/Formats/MaterialFilter.h>
 #include <RealityCore/Formats/MaterialParameterType.h>
 
@@ -21,6 +22,8 @@ public:
     MaterialBuilder& Texture(std::string_view name, reality::core::AssetId texture,
                              reality::core::MaterialFilter filter = reality::core::MaterialFilter::Nearest,
                              std::uint8_t texCoordSet = 0);
+    // Of the last texture, which repeats by default.
+    MaterialBuilder& Address(reality::core::MaterialAddressMode u, reality::core::MaterialAddressMode v);
 
     std::vector<std::byte> Build() const { return m_material.Build(); }
 

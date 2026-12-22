@@ -34,7 +34,14 @@ static const uint MATERIAL_SLOT_NORMAL = 2;
 static const uint MATERIAL_SLOT_OCCLUSION = 3;
 static const uint MATERIAL_SLOT_EMISSIVE = 4;
 
-static const uint MATERIAL_SAMPLER_COUNT = 18;
+// An index of samplers below MATERIAL_NEAREST_SAMPLER is that of its sampler. The others share that one.
+static const uint MATERIAL_ADDRESS_MODE_COUNT = 3;
+static const uint MATERIAL_NEAREST_SAMPLER = 9;
+static const uint MATERIAL_SAMPLER_COUNT = 10;
+
+// core::MaterialAddressMode.
+static const uint MATERIAL_ADDRESS_REPEAT = 0;
+static const uint MATERIAL_ADDRESS_MIRRORED_REPEAT = 1;
 
 uint GetMaterialSampler(MaterialData material, uint slot)
 {
@@ -45,6 +52,16 @@ uint GetMaterialSampler(MaterialData material, uint slot)
 float2 GetMaterialTexCoords(MaterialData material, uint slot, float4 texCoords)
 {
     return ((material.samplers >> (MATERIAL_TEX_COORD_SET_SHIFT + slot)) & 1u) != 0 ? texCoords.zw : texCoords.xy;
+}
+
+// The coordinate in [0, 1] whose texel, with a nearest filter that clamps, is the one of texCoord with the mode.
+float ApplyMaterialAddressMode(float texCoord, uint mode)
+{
+    if (mode == MATERIAL_ADDRESS_REPEAT)
+    {
+        return frac(texCoord);
+    }
+    return mode == MATERIAL_ADDRESS_MIRRORED_REPEAT ? 1.0 - abs(frac(texCoord * 0.5) * 2.0 - 1.0) : texCoord;
 }
 
 #endif // REALITY_SCENE_MATERIAL_HLSLI
