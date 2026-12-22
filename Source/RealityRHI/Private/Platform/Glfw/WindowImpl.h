@@ -34,6 +34,7 @@ struct Window::Impl
 
     Extent2D GetSize() const;
     Extent2D GetFramebufferSize() const;
+    float GetContentScale() const;
     void SetSize(Extent2D size);
     void SetMode(WindowMode requested);
 

@@ -21,6 +21,7 @@ add_library(RealityRHI STATIC
     Private/Device/VulkanFeatures.cpp
     Private/Device/VulkanInstance.cpp
     Private/Platform/Glfw/GlfwClipboard.cpp
+    Private/Platform/Glfw/GlfwCursor.cpp
     Private/Platform/Glfw/GlfwInputMapping.cpp
     Private/Platform/Glfw/GlfwInputSource.cpp
     Private/Platform/Glfw/GlfwVulkan.cpp

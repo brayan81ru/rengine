@@ -58,4 +58,9 @@ core::IClipboard& WindowSystem::GetClipboard() noexcept
     return m_impl->GetClipboard();
 }
 
+core::ICursor& WindowSystem::GetCursor() noexcept
+{
+    return m_impl->GetCursor();
+}
+
 } // namespace reality::rhi

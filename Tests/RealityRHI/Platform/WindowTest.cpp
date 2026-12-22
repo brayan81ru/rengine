@@ -76,6 +76,15 @@ TEST_CASE("A window starts with the requested state")
     CHECK(Count(events, *window, WindowEventType::FramebufferResized) == 0);
 }
 
+TEST_CASE("Content scale: 1 without a display, in both modes")
+{
+    const auto system = CreateHeadless();
+    const auto window = Open(*system);
+    CHECK(window->GetContentScale() == 1.0f);
+    window->SetMode(WindowMode::Fullscreen);
+    CHECK(window->GetContentScale() == 1.0f);
+}
+
 TEST_CASE("A hidden window is focused when it is shown")
 {
     const auto system = CreateHeadless();

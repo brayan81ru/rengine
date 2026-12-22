@@ -42,6 +42,12 @@ Extent2D Window::GetFramebufferSize() const
     return m_impl->GetFramebufferSize();
 }
 
+float Window::GetContentScale() const
+{
+    m_impl->system->AssertOwnerThread();
+    return m_impl->GetContentScale();
+}
+
 WindowMode Window::GetMode() const noexcept
 {
     return m_impl->mode;

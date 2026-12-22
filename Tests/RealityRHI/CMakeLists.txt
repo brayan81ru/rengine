@@ -14,6 +14,7 @@ reality_add_test(RealityRHI
     Device/QueueFamilySelectionTest.cpp
     Device/VulkanFeaturesTest.cpp
     Platform/ClipboardTest.cpp
+    Platform/GlfwCursorTest.cpp
     Platform/GlfwInputMappingTest.cpp
     Platform/GlfwInputSourceTest.cpp
     Platform/CountingGlfwAllocator.cpp

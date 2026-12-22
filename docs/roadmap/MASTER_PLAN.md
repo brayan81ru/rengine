@@ -1422,14 +1422,14 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: compila en los tres sistemas; los headers de la Fase E pasan `verify_interface_header_sets`; Shipping no construye el editor; un include del editor desde el runtime hace fallar la comprobación de capas; Sandbox se ve igual.
 
 ### Ticket E.2a — Cursor y escala de pantalla
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
 - Depende de: 2.2 | Spec: §1 (R1.9, R1.11)
 - Alcance: `core::ICursor` sobre los cursores estándar de GLFW y `Window::GetContentScale`.
 - Archivos principales: `RealityCore/Input, RealityRHI/Platform`
 - Aceptación: una forma que el sistema no tiene se muestra como flecha; la forma se conserva tras capturar y soltar el ratón; el modo headless la acepta sin efecto.
 
 ### Ticket E.2b — Tema, fuentes e iconos
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, RealityEngine
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, RealityEngine
 - Depende de: E.1, E.2a | Spec: §3 (R3.19)
 - Alcance: tokens y dos skins con los valores del editor antiguo, Roboto y Phosphor incrustadas, y personalización de estilo, fuentes, escala y cursor en `ImGuiSession`.
 - Archivos principales: `RealityEditorUI/Theme, RealityEditorUI/Icons, RealityEngine/ImGui`

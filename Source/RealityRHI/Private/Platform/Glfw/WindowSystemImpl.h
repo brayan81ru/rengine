@@ -1,11 +1,13 @@
 #pragma once
 
 #include "Platform/Glfw/GlfwClipboard.h"
+#include "Platform/Glfw/GlfwCursor.h"
 #include "Platform/Glfw/GlfwInputSource.h"
 
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
 
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -32,6 +34,11 @@ struct WindowSystem::Impl
     GlfwInputSource& GetInputSource() noexcept { return m_inputSource; }
     GlfwClipboard& GetClipboard() noexcept { return m_clipboard; }
 
+    GlfwCursor& GetCursor() noexcept { return m_cursor; }
+
+    // Also those being opened, without a native window yet.
+    std::span<Window::Impl* const> GetWindows() const noexcept { return m_windows; }
+
     void Register(Window::Impl& window);
     // Also discards the events of the window that have not been delivered.
     void Unregister(Window::Impl& window) noexcept;
@@ -50,6 +57,7 @@ private:
     bool m_isInitialized = false;
     GlfwInputSource m_inputSource{*this};
     GlfwClipboard m_clipboard{*this};
+    GlfwCursor m_cursor{*this};
 };
 
 } // namespace reality::rhi

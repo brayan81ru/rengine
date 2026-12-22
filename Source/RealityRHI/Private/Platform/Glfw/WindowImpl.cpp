@@ -12,6 +12,7 @@
 #include <GLFW/glfw3.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 
@@ -142,6 +143,7 @@ bool Window::Impl::Open(const WindowDesc& desc)
     glfwSetCursorPosCallback(handle, &OnCursorPos);
     glfwSetScrollCallback(handle, &OnScroll);
     system->GetInputSource().OnWindowOpened(*this);
+    system->GetCursor().OnWindowOpened(*this);
 
     m_windowedSize = desc.size;
     if (desc.mode == WindowMode::Fullscreen)
@@ -192,6 +194,15 @@ Extent2D Window::Impl::GetFramebufferSize() const
     int height = 0;
     glfwGetFramebufferSize(handle, &width, &height);
     return ToExtent(width, height);
+}
+
+float Window::Impl::GetContentScale() const
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    // Both are the same in every supported system.
+    glfwGetWindowContentScale(handle, &x, &y);
+    return std::isfinite(x) && x > 0.0f ? x : 1.0f;
 }
 
 void Window::Impl::SetSize(Extent2D size)
