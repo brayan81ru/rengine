@@ -23,7 +23,7 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 8 | .NET | .NET 10 LTS. Hay que instalar el SDK 10 antes de la Fase 17. |
 | 9 | Ray Reconstruction | En Vulkan solo con DLSS (Ray Regeneration de AMD es solo DX12 en SDK 2.4); denoiser propio como respaldo. |
 | 10 | Hardware | El equipo local tiene una AMD RX 7900 XTX: lo específico de NVIDIA queda pendiente de verificar. |
-| 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. NVRHI sobre MoltenVK viable según el código y la documentación, sin confirmar en ejecución (Ticket 2.5, `docs/research/moltenvk.md`). |
+| 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. NVRHI sobre MoltenVK confirmado en el CI sobre la GPU paravirtual, sin probar en un Mac real (Ticket 2.5, `docs/research/moltenvk.md`). |
 | 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
 | 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
 | 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Confirmado por el autor. |
@@ -281,7 +281,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: limpia a color durante 10 min con redimensionados, sin errores.
 
 ### Ticket 2.5 — Investigación de NVRHI sobre MoltenVK
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.4 | Spec: §1 (R1.6, R1.8)
 - Alcance: comprobar extensiones que exige NVRHI frente a MoltenVK, probar arranque en CI macOS y documentar fallbacks.
 - Archivos principales: `docs/research/moltenvk.md`
@@ -309,7 +309,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: un shader muestrea 1000 texturas por índice sin errores.
 
 ### Ticket 2.8 — Sandbox y demo de la Fase 2
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: Apps
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: Apps
 - Depende de: 2.2, 2.7 | Spec: §1 (R1.9, R1.11)
 - Alcance: ejecutable `Apps/Sandbox` con `ConfigSession`, ventana, entrada y dispositivo; muestra lo indicado en la sección Sandbox. La comprobación de capas impide que un módulo dependa de la aplicación.
 - Archivos principales: `Apps/Sandbox`

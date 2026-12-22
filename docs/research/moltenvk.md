@@ -1,6 +1,6 @@
 # NVRHI sobre MoltenVK (Ticket 2.5)
 
-Fecha: 2026-12-22. Estado: análisis de código y documentación terminado; **falta el resultado del CI de macOS**, que llega al cerrar la Fase 2 (sección 8).
+Fecha: 2026-12-22. Estado: terminado, con el resultado del CI de macOS (sección 8).
 
 ## 1. Decisión
 
@@ -8,7 +8,7 @@ Se mantiene NVRHI sobre Vulkan 1.3 con MoltenVK 1.4.1. Sobre el papel, un Mac co
 
 El defecto propio que encontró el análisis (el motor habilitaba `VK_KHR_portability_subset` pero ninguna de sus características) está corregido en el Ticket 2.5b (sección 5.1). Falta probarlo en macOS.
 
-La decisión es provisional hasta que un Mac, o el runner de CI, cree el dispositivo.
+Confirmada en el CI: el dispositivo se crea y los tests de GPU pasan sobre la GPU paravirtual del runner (sección 8). Falta un Mac real (Ticket 21.3).
 
 ## 2. Qué versión de MoltenVK se usa
 
@@ -124,17 +124,16 @@ El resto no necesita tickets propios: son fallbacks de tickets ya planificados (
 
 [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html) es el driver Vulkan sobre Metal 4 de Mesa, incluido en el SDK de LunarG y [conforme con Vulkan 1.4](https://www.khronos.org/news/permalink/kosmickrisp-achieves-vulkan-1.4-conformance-on-apple-silicon). Exige Apple silicon y **macOS 26**. No se adopta: dejaría fuera macOS 13 a 15 y el runner actual es `macos-15`. El motor no depende de MoltenVK en su código, así que se puede evaluar más adelante cambiando `VK_DRIVER_FILES`.
 
-## 8. Prueba en CI (pendiente)
+## 8. Resultado en CI
 
-El job de macOS tiene un paso **"GPU tests on MoltenVK (macOS, non-blocking)"** que fija `DYLD_LIBRARY_PATH`, `VK_DRIVER_FILES` y `VK_LAYER_PATH` (con `copy_only=1` el loader no encontraba nada y el test se saltaba siempre), y muestra la versión de macOS, `vulkaninfo` completo y la salida de `RealityRHI.Gpu`: capacidades, o motivo del salto o del fallo.
+El job de macOS tiene un paso **"GPU tests on MoltenVK (macOS, non-blocking)"** que fija `DYLD_LIBRARY_PATH`, `VK_DRIVER_FILES` y `VK_LAYER_PATH` (con `copy_only=1` el loader no encontraba nada y el test se saltaba siempre), y muestra la versión de macOS, `vulkaninfo` completo y la salida de `RealityRHI.Gpu`.
 
-No bloquea el job porque la GPU del runner es paravirtual ("Apple Paravirtual device"). Informes de terceros indican que MoltenVK 1.4.2 la enumera en `macos-26` y que [se comporta distinto del hardware real](https://github.com/Oblikovati/Martensite/issues/672); para `macos-15` con 1.4.1 no hay datos. Si falla, deja un aviso en el resumen del workflow.
+Resultado del 2026-12-22 (macOS 15.8.3, "Apple Paravirtual device", MoltenVK 1.4.1, Vulkan 1.3):
 
-Al revisar el resultado:
+- El dispositivo se crea. `RealityRHI.Gpu` pasa sus 24 casos con synchronization validation: subida y lectura de vuelta, 1000 texturas bindless y swapchain.
+- El nivel 3 (GPU-AV) arranca sin errores.
+- Límites bindless: 1.000.000 de texturas y de buffers.
+- Sin colas dedicadas de cómputo ni copia, y sin las capacidades opcionales de la sección 4.3.
+- Portability subset: faltan `pointPolygons`, `samplerMipLodBias`, `tessellationIsolines` y `tessellationPointMode`. `samplerMipLodBias` no estaba previsto en la sección 5.1: `SamplerCache` deja `mipBias` a 0 y el sesgo debe aplicarse en el shader (relevante para los upscalers).
 
-1. ¿Qué dice "Device probe" o "SKIPPED"? Si es `no compatible GPU`, anotar las características que faltan.
-2. ¿Hay errores de validación en los niveles 1 a 3 (GPU-AV incluido)?
-3. ¿Funcionan los tests de swapchain en el runner?
-4. Si todo pasa de forma estable, quitar `continue-on-error`.
-
-Un resultado en la GPU paravirtual no sustituye a la verificación en un Mac real (Ticket 21.3).
+El paso sigue sin bloquear el job: hay una sola ejecución completa en verde y la GPU es paravirtual. Conviene quitar `continue-on-error` cuando se mantenga estable durante la Fase 3. Un resultado en esta GPU no sustituye a la verificación en un Mac real (Ticket 21.3). `Sandbox.Smoke` no se ejecuta en el CI de macOS.
