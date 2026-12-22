@@ -4,6 +4,8 @@ reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE cs_6_6 ENTRY WriteCS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE cs_6_6 ENTRY IncrementCS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE vs_6_6 ENTRY FullscreenVS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY CompositePS)
+reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SolidPS)
+reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SamplePS)
 reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE ps_6_6 ENTRY mainPS)
 

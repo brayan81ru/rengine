@@ -3,6 +3,7 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RdgCompileOptions.cpp
     Private/RDG/RdgCompiler.cpp
     Private/RDG/RdgExecutor.cpp
+    Private/RDG/RdgGpuTimer.cpp
     Private/RDG/RdgPassBuilder.cpp
     Private/RDG/RdgPassContext.cpp
     Private/RDG/RenderGraph.cpp

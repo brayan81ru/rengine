@@ -25,6 +25,8 @@ void Declare(RenderGraph& graph, nvrhi::ITexture& screenTexture)
         .Read(lit)
         .Color({.texture = screen, .load = RdgLoad::Discard})
         .Execute([lit](const RdgPassContext&) { static_cast<void>(lit); });
+    // Merged with the previous one.
+    graph.AddPass("DrawMore", RdgPassKind::Raster).Color({.texture = screen});
 }
 
 } // namespace
@@ -43,5 +45,6 @@ TEST_CASE("Repeating a graph allocates nothing")
     Declare(test.graph, screen);
     test.Compile();
     CHECK(AllocationCounter::GetCount() == before);
-    CHECK(test.result.passes.size() == 3);
+    CHECK(test.result.passes.size() == 4);
+    CHECK(test.result.groups.size() == 3);
 }

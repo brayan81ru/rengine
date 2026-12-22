@@ -9,6 +9,7 @@
 #include <RealityRenderCore/RDG/RenderGraph.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <vector>
@@ -52,6 +53,11 @@ struct Subresource
     // Culling and validation.
     bool isNeeded = false;
     bool hasContents = false;
+    // Merging: what the passes of the group being formed do with it. Only of the group openGroup.
+    std::uint32_t openGroup = kNone;
+    ResourceStates openStates = ResourceStates::Unknown;
+    bool isOpenWrite = false;
+    bool isOpenAttachment = false; // Written as an attachment.
 };
 
 struct Reader
@@ -65,6 +71,58 @@ bool Has(ResourceStates states, ResourceStates flags) noexcept
     return (states & flags) == flags;
 }
 
+bool IsAttachmentWrite(RdgAccess access) noexcept
+{
+    return access == RdgAccess::ColorWrite || access == RdgAccess::DepthWrite;
+}
+
+ResourceStates StatesOf(const RdgResource& resource, RdgAccess access) noexcept
+{
+    return RdgAccessRules::ToStates(
+        access, resource.type == RdgResourceType::Texture ? resource.texture.format : nvrhi::Format::UNKNOWN);
+}
+
+// Whether a pass may share its render pass with others.
+bool IsMergeable(const RdgPass& pass) noexcept
+{
+    return pass.kind == RdgPassKind::Raster && !HasFlag(pass.flags, RdgPassFlags::NeverMerge) &&
+           !HasFlag(pass.flags, RdgPassFlags::AutomaticBarriers) &&
+           (pass.colorCount > 0 || pass.depth.texture != RdgTextureId::Invalid);
+}
+
+bool HaveSameAttachments(const RenderGraph& graph, const RdgPass& a, const RdgPass& b) noexcept
+{
+    const auto formatOf = [&graph](const RdgColorAttachment& color) {
+        return color.format != nvrhi::Format::UNKNOWN ? color.format
+                                                      : graph.GetResources()[ToIndex(color.texture)].texture.format;
+    };
+    const auto colorsOfA = graph.GetColorAttachments(a);
+    const auto colorsOfB = graph.GetColorAttachments(b);
+    if (!std::equal(colorsOfA.begin(), colorsOfA.end(), colorsOfB.begin(), colorsOfB.end(),
+                    [&](const RdgColorAttachment& x, const RdgColorAttachment& y) {
+                        return x.texture == y.texture && x.mipLevel == y.mipLevel && x.firstSlice == y.firstSlice &&
+                               x.sliceCount == y.sliceCount && formatOf(x) == formatOf(y);
+                    }))
+    {
+        return false;
+    }
+    if (a.depth.texture != b.depth.texture)
+    {
+        return false;
+    }
+    return a.depth.texture == RdgTextureId::Invalid ||
+           (a.depth.mipLevel == b.depth.mipLevel && a.depth.firstSlice == b.depth.firstSlice &&
+            a.depth.sliceCount == b.depth.sliceCount && a.depth.isReadOnly == b.depth.isReadOnly);
+}
+
+bool ClearsAnything(const RenderGraph& graph, const RdgPass& pass) noexcept
+{
+    const auto colors = graph.GetColorAttachments(pass);
+    return std::any_of(colors.begin(), colors.end(),
+                       [](const RdgColorAttachment& color) { return color.load == RdgLoad::Clear; }) ||
+           (pass.depth.texture != RdgTextureId::Invalid && pass.depth.load == RdgLoad::Clear);
+}
+
 } // namespace
 
 struct RdgCompiler::Impl
@@ -75,11 +133,18 @@ struct RdgCompiler::Impl
     std::vector<Reader> readers;
     std::vector<Use> uses; // Grouped by group.
     std::vector<RdgTransition> pending;
+    // Ordering.
+    std::vector<std::uint32_t> waiting;     // Of each pass: dependencies that have not been ordered yet.
+    std::vector<RdgDependency> successors;  // The dependencies, sorted by before.
+    std::vector<std::uint32_t> ready;       // Passes that can go next, in declaration order.
 
     void Initialize(const RenderGraph& graph);
     void CheckContents(const RenderGraph& graph);
     void Cull(const RenderGraph& graph, const RdgCompileOptions& options);
     void AddDependencies(const RenderGraph& graph, RdgCompiledGraph& result);
+    void Order(const RenderGraph& graph, const RdgCompileOptions& options, RdgCompiledGraph& result);
+    bool CanJoin(const RenderGraph& graph, std::uint32_t pass, std::uint32_t first, std::uint32_t group);
+    void AddToGroup(const RenderGraph& graph, std::uint32_t pass, std::uint32_t group);
     void CollectUses(const RenderGraph& graph, RdgCompiledGraph& result);
     void AddTransitions(const RenderGraph& graph, RdgCompiledGraph& result);
     void FlushTransitions(RdgCompiledGraph& result, std::uint32_t group);
@@ -184,9 +249,14 @@ void RdgCompiler::Impl::AddDependencies(const RenderGraph& graph, RdgCompiledGra
 {
     readers.clear();
     const std::span<const RdgPass> passes = graph.GetPasses();
-    for (const RdgPassId id : result.passes)
+    // In declaration order, which respects all of them.
+    for (std::uint32_t pass = 0; pass < passes.size(); ++pass)
     {
-        const std::uint32_t pass = ToIndex(id);
+        if (isAlive[pass] == 0)
+        {
+            continue;
+        }
+        const RdgPassId id = static_cast<RdgPassId>(pass);
         const auto depend = [&](std::uint32_t before) {
             if (before != kNone && before != pass)
             {
@@ -222,6 +292,134 @@ void RdgCompiler::Impl::AddDependencies(const RenderGraph& graph, RdgCompiledGra
                               result.dependencies.end());
 }
 
+// Topological sort that prefers the passes that can be merged with the current group.
+void RdgCompiler::Impl::Order(const RenderGraph& graph, const RdgCompileOptions& options, RdgCompiledGraph& result)
+{
+    const std::size_t passCount = graph.GetPasses().size();
+    waiting.assign(passCount, 0);
+    for (const RdgDependency& dependency : result.dependencies)
+    {
+        ++waiting[ToIndex(dependency.after)];
+    }
+    successors.assign(result.dependencies.begin(), result.dependencies.end());
+    std::sort(successors.begin(), successors.end(),
+              [](const RdgDependency& a, const RdgDependency& b) { return a.before < b.before; });
+
+    ready.clear();
+    for (std::uint32_t pass = 0; pass < passCount; ++pass)
+    {
+        if (isAlive[pass] != 0 && waiting[pass] == 0)
+        {
+            ready.push_back(pass);
+        }
+    }
+
+    while (!ready.empty())
+    {
+        std::size_t chosen = 0;
+        bool joins = false;
+        if (options.mergePasses && !result.groups.empty())
+        {
+            const std::uint32_t first = ToIndex(result.passes[result.groups.back().firstPass]);
+            const auto group = static_cast<std::uint32_t>(result.groups.size() - 1);
+            for (std::size_t i = 0; i < ready.size() && !joins; ++i)
+            {
+                if (CanJoin(graph, ready[i], first, group))
+                {
+                    chosen = i;
+                    joins = true;
+                }
+            }
+        }
+
+        const std::uint32_t pass = ready[chosen];
+        ready.erase(ready.begin() + static_cast<std::ptrdiff_t>(chosen));
+        if (joins)
+        {
+            ++result.groups.back().passCount;
+        }
+        else
+        {
+            RdgPassGroup group;
+            group.firstPass = static_cast<std::uint32_t>(result.passes.size());
+            group.passCount = 1;
+            group.needsFullBarrier = result.groups.empty();
+            result.groups.push_back(group);
+        }
+        result.passes.push_back(static_cast<RdgPassId>(pass));
+        AddToGroup(graph, pass, static_cast<std::uint32_t>(result.groups.size() - 1));
+
+        const RdgPassId id = static_cast<RdgPassId>(pass);
+        for (auto next = std::lower_bound(successors.begin(), successors.end(), id,
+                                          [](const RdgDependency& d, RdgPassId value) { return d.before < value; });
+             next != successors.end() && next->before == id; ++next)
+        {
+            const std::uint32_t after = ToIndex(next->after);
+            if (--waiting[after] == 0)
+            {
+                ready.insert(std::lower_bound(ready.begin(), ready.end(), after), after);
+            }
+        }
+    }
+}
+
+// The rules of RdgPassGroup. first: the first pass of the group.
+bool RdgCompiler::Impl::CanJoin(const RenderGraph& graph, std::uint32_t pass, std::uint32_t first,
+                                std::uint32_t group)
+{
+    const RdgPass& leader = graph.GetPasses()[first];
+    const RdgPass& candidate = graph.GetPasses()[pass];
+    if (!IsMergeable(leader) || !IsMergeable(candidate) || !HaveSameAttachments(graph, leader, candidate) ||
+        ClearsAnything(graph, candidate))
+    {
+        return false;
+    }
+
+    bool canJoin = true;
+    for (const RdgResourceAccess& access : graph.GetAccesses(candidate))
+    {
+        const RdgResource& resource = graph.GetResources()[access.resource];
+        const ResourceStates states = StatesOf(resource, access.access);
+        ForEach(graph, access,
+                [&](const Subresource& subresource, std::uint32_t, std::uint32_t, std::uint32_t) {
+                    // Attachments written by both are covered by rasterization order.
+                    if (subresource.openGroup != group ||
+                        (IsAttachmentWrite(access.access) && subresource.isOpenAttachment))
+                    {
+                        return;
+                    }
+                    // Reads that can be combined share the transition at the start of the group.
+                    canJoin = canJoin && !IsWrite(access.access) && !subresource.isOpenWrite &&
+                              RdgAccessRules::CanCombine(subresource.openStates, states,
+                                                         resource.type == RdgResourceType::Texture);
+                });
+    }
+    return canJoin;
+}
+
+void RdgCompiler::Impl::AddToGroup(const RenderGraph& graph, std::uint32_t pass, std::uint32_t group)
+{
+    for (const RdgResourceAccess& access : graph.GetAccesses(graph.GetPasses()[pass]))
+    {
+        const ResourceStates states = StatesOf(graph.GetResources()[access.resource], access.access);
+        const bool isWrite = IsWrite(access.access);
+        ForEach(graph, access,
+                [&](Subresource& subresource, std::uint32_t, std::uint32_t, std::uint32_t) {
+                    if (subresource.openGroup != group)
+                    {
+                        subresource.openGroup = group;
+                        subresource.openStates = states;
+                        subresource.isOpenWrite = isWrite;
+                        subresource.isOpenAttachment = IsAttachmentWrite(access.access);
+                    }
+                    else if (!subresource.isOpenWrite)
+                    {
+                        subresource.openStates = subresource.openStates | states;
+                    }
+                });
+    }
+}
+
 void RdgCompiler::Impl::CollectUses(const RenderGraph& graph, RdgCompiledGraph& result)
 {
     uses.clear();
@@ -236,8 +434,7 @@ void RdgCompiler::Impl::CollectUses(const RenderGraph& graph, RdgCompiledGraph& 
             {
                 const RdgResource& resource = resources[access.resource];
                 const bool isTexture = resource.type == RdgResourceType::Texture;
-                const ResourceStates states = RdgAccessRules::ToStates(
-                    access.access, isTexture ? resource.texture.format : nvrhi::Format::UNKNOWN);
+                const ResourceStates states = StatesOf(resource, access.access);
                 const bool isWrite = IsWrite(access.access);
                 const bool isClear = isWrite && access.load == RdgLoad::Clear;
 
@@ -255,7 +452,8 @@ void RdgCompiler::Impl::CollectUses(const RenderGraph& graph, RdgCompiledGraph& 
                                 {
                                     use.states = states;
                                     use.isWrite = true;
-                                    use.isClear = isClear;
+                                    // Kept from the first pass of a merged group: only it may clear.
+                                    use.isClear = use.isClear || isClear;
                                 }
                                 else if (!use.isWrite &&
                                          RdgAccessRules::CanCombine(use.states, states, isTexture))
@@ -432,22 +630,10 @@ void RdgCompiler::Compile(const RenderGraph& graph, const RdgCompileOptions& opt
     m_impl->CheckContents(graph);
     m_impl->Cull(graph, options);
 
-    // The declaration order respects every dependency. One pass in each group.
-    for (std::uint32_t pass = 0; pass < graph.GetPasses().size(); ++pass)
-    {
-        if (m_impl->isAlive[pass] != 0)
-        {
-            RdgPassGroup group;
-            group.firstPass = static_cast<std::uint32_t>(result.passes.size());
-            group.passCount = 1;
-            group.needsFullBarrier = result.groups.empty();
-            result.groups.push_back(group);
-            result.passes.push_back(static_cast<RdgPassId>(pass));
-        }
-    }
+    m_impl->AddDependencies(graph, result);
+    m_impl->Order(graph, options, result);
     result.culledPassCount = static_cast<std::uint32_t>(graph.GetPasses().size() - result.passes.size());
 
-    m_impl->AddDependencies(graph, result);
     m_impl->CollectUses(graph, result);
     m_impl->AddTransitions(graph, result);
 }

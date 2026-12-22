@@ -9,6 +9,7 @@
 #include <RealityRHI/Resources/FullBarrier.h>
 #include <RealityRenderCore/RDG/RdgAccessRules.h>
 #include <RealityRenderCore/RDG/RdgCompiledGraph.h>
+#include <RealityRenderCore/RDG/RdgGpuTimer.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Transient/TransientRequest.h>
@@ -97,14 +98,16 @@ void SetTextureState(nvrhi::ICommandList& commandList, nvrhi::ITexture& texture,
 
 struct RdgExecutor::Impl
 {
-    Impl(rhi::Device& usedDevice, TransientResourcePool& usedPool)
+    Impl(rhi::Device& usedDevice, TransientResourcePool& usedPool, RdgGpuTimer* usedTimer)
         : device(usedDevice)
         , pool(usedPool)
+        , timer(usedTimer)
     {
     }
 
     rhi::Device& device;
     TransientResourcePool& pool;
+    RdgGpuTimer* timer; // Optional.
     std::uint64_t graphCount = 0;
     std::vector<CachedFramebuffer> framebuffers;
     // Working memory of the graph in execution.
@@ -160,19 +163,21 @@ bool RdgExecutor::Impl::Prepare(const RenderGraph& graph, const RdgCompiledGraph
     }
 
     passFramebuffers.assign(compiled.passes.size(), nullptr);
-    for (std::size_t i = 0; i < compiled.passes.size(); ++i)
+    for (const RdgPassGroup& group : compiled.groups)
     {
-        const RdgPass& pass = graph.GetPasses()[ToIndex(compiled.passes[i])];
+        const RdgPass& pass = graph.GetPasses()[ToIndex(compiled.passes[group.firstPass])];
         if (pass.kind != RdgPassKind::Raster || (pass.colorCount == 0 && pass.depth.texture == RdgTextureId::Invalid))
         {
             continue;
         }
-        passFramebuffers[i] = GetFramebuffer(graph, pass);
-        if (passFramebuffers[i] == nullptr)
+        nvrhi::IFramebuffer* const framebuffer = GetFramebuffer(graph, pass);
+        if (framebuffer == nullptr)
         {
             REALITY_LOG(LogRenderCore, Error, "RDG: no framebuffer for pass '{}'", pass.name);
             return false;
         }
+        // Merged passes have the same attachments, and NVRHI ends the render pass if the framebuffer changes.
+        std::fill_n(passFramebuffers.begin() + group.firstPass, group.passCount, framebuffer);
     }
     return true;
 }
@@ -275,6 +280,11 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
 {
     const RdgPassGroup& passGroup = compiled.groups[group];
     const std::span<const RdgResource> resources = graph.GetResources();
+    if (timer != nullptr)
+    {
+        const RdgPass& first = graph.GetPasses()[ToIndex(compiled.passes[passGroup.firstPass])];
+        timer->BeginGroup(commandList, first.name, passGroup.passCount);
+    }
 
     bool needsFullBarrier = passGroup.needsFullBarrier;
     for (std::size_t i = 0; i < resources.size(); ++i)
@@ -353,6 +363,10 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
         commandList.setEnableAutomaticBarriers(false);
         commandList.endMarker();
     }
+    if (timer != nullptr)
+    {
+        timer->EndGroup(commandList);
+    }
     if (isRaster)
     {
         // Ends the render pass: the next group may dispatch or copy without any barrier that would do it.
@@ -395,10 +409,9 @@ void RdgExecutor::Impl::RecordFinalStates(const RenderGraph& graph, const RdgCom
     commandList.commitBarriers();
 }
 
-RdgExecutor::RdgExecutor(rhi::Device& device, TransientResourcePool& pool, [[maybe_unused]] RdgGpuTimer* timer)
-    : m_impl(std::make_unique<Impl>(device, pool))
+RdgExecutor::RdgExecutor(rhi::Device& device, TransientResourcePool& pool, RdgGpuTimer* timer)
+    : m_impl(std::make_unique<Impl>(device, pool, timer))
 {
-    // RdgGpuTimer is not implemented yet (ticket 3.4), so there is none to give.
 }
 
 RdgExecutor::~RdgExecutor() = default;
@@ -412,6 +425,10 @@ bool RdgExecutor::Execute(const RenderGraph& graph, const RdgCompiledGraph& comp
     if (isPrepared)
     {
         const BarrierRestorer restorer(commandList);
+        if (impl.timer != nullptr)
+        {
+            impl.timer->BeginGraph();
+        }
         for (std::uint32_t group = 0; group < compiled.groups.size(); ++group)
         {
             impl.RecordGroup(graph, compiled, group, commandList);

@@ -32,6 +32,9 @@ namespace reality::rendercore
 //
 // CVar r.RDG.GpuTimings, read by every BeginGraph: whether to measure. Defaults to false.
 //
+// The command list of a graph must be executed before the next BeginGraph: a reused query keeps its old
+// result until the GPU resets it. So two graphs with timings do not share a command list.
+//
 // Ownership: whoever renders. Give it to a single RdgExecutor.
 // Lifetime: the Device must outlive it.
 // Threads: the one that executes the graph.

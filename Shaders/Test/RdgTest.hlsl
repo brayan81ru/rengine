@@ -31,3 +31,20 @@ float4 CompositePS(float4 position : SV_Position) : SV_Target0
     const float4 color = g_Color.Load(texel);
     return float4(color.r, color.g, g_Depth.Load(texel) + color.b, 1.0);
 }
+
+struct SolidConstants
+{
+    float4 color;
+};
+[[vk::push_constant]] SolidConstants g_Solid;
+
+float4 SolidPS() : SV_Target0
+{
+    return g_Solid.color;
+}
+
+// The green of the source in blue, to add to what is already there.
+float4 SamplePS(float4 position : SV_Position) : SV_Target0
+{
+    return float4(0.0, 0.0, g_Color.Load(int3(position.xy, 0)).g, 0.0);
+}

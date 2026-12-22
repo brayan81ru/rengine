@@ -5,6 +5,7 @@ reality_add_test(RealityRenderCore
     RdgCullingTest.cpp
     RdgDeclarationTest.cpp
     RdgDependencyTest.cpp
+    RdgMergeTest.cpp
     RdgTransitionTest.cpp
     TransientAllocatorTest.cpp
     TransientPlacerTest.cpp
@@ -20,6 +21,7 @@ target_include_directories(RealityRenderCoreTests PRIVATE "${PROJECT_SOURCE_DIR}
 add_executable(RealityRenderCoreGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
     Gpu/RdgExecutorGpuTest.cpp
+    Gpu/RdgMergeGpuTest.cpp
     Gpu/TransientAliasingGpuTest.cpp
 )
 target_compile_features(RealityRenderCoreGpuTests PRIVATE cxx_std_20)

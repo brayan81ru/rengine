@@ -15,9 +15,9 @@ struct CompiledTestGraph
     reality::rendercore::RdgCompiler compiler;
     reality::rendercore::RdgCompiledGraph result;
 
-    void Compile(bool cullPasses = true)
+    void Compile(bool cullPasses = true, bool mergePasses = true)
     {
-        compiler.Compile(graph, {cullPasses, true}, result);
+        compiler.Compile(graph, {cullPasses, mergePasses}, result);
     }
 
     static reality::rendercore::RdgTextureDesc Color(std::uint32_t mipLevels = 1)
