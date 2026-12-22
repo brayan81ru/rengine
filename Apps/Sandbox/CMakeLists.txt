@@ -21,6 +21,7 @@ add_executable(Sandbox
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
     Private/SandboxScene.cpp
+    Private/SandboxSceneFile.cpp
     Private/SandboxShaders.cpp
     Private/SandboxTools.cpp
     Private/SceneBuilder.cpp

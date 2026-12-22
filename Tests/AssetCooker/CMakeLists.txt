@@ -14,6 +14,7 @@ reality_add_test(AssetCooker
     LodTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
+    SceneCookTest.cpp
     ShaderCookerTest.cpp
     TestImages.cpp
     TestModels.cpp

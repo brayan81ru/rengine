@@ -7,8 +7,10 @@
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityEngine/Stats/StatsOverlay.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace reality::core
 {
@@ -36,7 +38,8 @@ namespace reality::sandbox
 // The tools of the demo, on Dear ImGui: the console, the statistics and the debug text. Without it, when
 // sys.ImGui.Enabled is false, it does nothing.
 //
-// CVar sys.Sandbox.Console.Open, read once: opens the console at the start, for unattended runs.
+// CVars, read once, for unattended runs: sys.Sandbox.Console.Open opens the console at the start, and
+// sys.Sandbox.Console.Exec is run as lines of the console, separated by ';', one every 30 frames.
 //
 // Lifetime: the source and the clipboard must outlive it, and it must outlive the InputSystem that uses
 // GetInputSource.
@@ -52,6 +55,9 @@ public:
 
     // For the InputSystem of the game.
     core::IInputSource& GetInputSource() noexcept;
+
+    // To add those of the application, which must be valid while BeginFrame is called.
+    engine::ConsoleCommands& GetCommands() noexcept { return m_console.GetCommands(); }
 
     bool IsConsoleOpen() const noexcept { return m_consoleView.IsOpen(); }
 
@@ -69,6 +75,8 @@ private:
     engine::ConsoleView m_consoleView{m_console};
     engine::StatsOverlay m_overlay;
     engine::FrameStats m_stats; // Kept to reuse its memory.
+    std::string m_pending; // What is left of sys.Sandbox.Console.Exec.
+    std::uint32_t m_frames = 0; // Until the next one of them.
 };
 
 } // namespace reality::sandbox

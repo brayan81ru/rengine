@@ -8,11 +8,12 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 | `.rmat` | Material | [rmat.md](rmat.md) |
 | `.dds` | Textura | [dds.md](dds.md) |
 | `.rfont` | Fuente MSDF | [rfont.md](rfont.md) |
+| `.rscene`, `.rprefab` | Escena y prefab | [rscene.md](rscene.md) |
 | `Assets.rmanifest` | Lista de todos los assets cocinados | Este |
 
 ## Contenedor
 
-`.rmesh`, `.rmat`, `.rfont` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
+`.rmesh`, `.rmat`, `.rfont`, `.rscene`, `.rprefab` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
 
 ```
 0     AssetFileHeader                 32 bytes
@@ -29,7 +30,7 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 
 ### Versionado
 
-El runtime solo acepta la versión actual de cada formato. No hay conversión: los assets se vuelven a cocinar desde sus fuentes.
+El runtime solo acepta la versión actual de cada formato. No hay conversión: los assets se vuelven a cocinar desde sus fuentes. `.rscene` y `.rprefab` no tienen otra fuente: sus cambios de contenido los absorbe la reflexión ([rscene.md](rscene.md)).
 
 | Cambio | Qué se hace |
 |---|---|

@@ -19,6 +19,19 @@ add_library(RealityEngine STATIC
     Private/Scene/SceneLog.cpp
     Private/Scene/SystemSchedule.cpp
     Private/Scene/World.cpp
+    Private/Serialization/ComponentRegistry.cpp
+    Private/Serialization/OverrideBuilder.cpp
+    Private/Serialization/PrefabLibrary.cpp
+    Private/Serialization/PrefabLinks.cpp
+    Private/Serialization/ReflectedValues.cpp
+    Private/Serialization/SceneCapture.cpp
+    Private/Serialization/SceneDataValidator.cpp
+    Private/Serialization/SceneEntityId.cpp
+    Private/Serialization/SceneEntityIds.cpp
+    Private/Serialization/SceneExpander.cpp
+    Private/Serialization/SceneLoader.cpp
+    Private/Serialization/SceneSaver.cpp
+    Private/Serialization/SceneSerializer.cpp
     Private/Stats/StatsOverlay.cpp
     Private/Transform/LayerRegistry.cpp
     Private/Transform/TagComponent.cpp

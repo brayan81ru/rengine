@@ -22,6 +22,7 @@ class ThreadPool;
 
 namespace reality::engine
 {
+class ConsoleCommands;
 class FreeCameraSystem;
 class GameLoop;
 class SceneExtractor;
@@ -36,6 +37,7 @@ namespace reality::sandbox
 {
 
 class SandboxHud;
+class SandboxSceneFile;
 
 // The 3D scene on the Game Thread: its world and systems, the loads of its assets and the extraction of its
 // proxy, with the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
@@ -52,6 +54,9 @@ public:
 
     SandboxScene(const SandboxScene&) = delete;
     SandboxScene& operator=(const SandboxScene&) = delete;
+
+    // "scene.save" and "scene.load". The scene must outlive the calls.
+    void RegisterCommands(engine::ConsoleCommands& commands);
 
     // Whether the free camera obeys the input.
     void SetCameraControl(bool isEnabled) noexcept;
@@ -73,12 +78,17 @@ private:
     SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core::ThreadPool& workers,
                  core::InputSystem& input);
 
+    void LoadScene(const std::filesystem::path& file);
+    // Finds again the entities that change, after a load.
+    void FindEntities();
+
     // Declaration order: each one is destroyed before what it uses.
     std::unique_ptr<core::LooseAssetSource> m_source;
     std::unique_ptr<core::AssetLoader> m_loader;
     std::unique_ptr<engine::GameLoop> m_loop;
     std::unique_ptr<engine::SceneExtractor> m_extractor;
     engine::FreeCameraSystem* m_freeCamera = nullptr; // Owned by the schedule of the loop.
+    std::unique_ptr<SandboxSceneFile> m_file; // It uses the loader and the world of the loop.
     SceneEntities m_entities;
     std::unique_ptr<SandboxHud> m_hud; // It uses the loader.
     SandboxGizmos m_gizmos;

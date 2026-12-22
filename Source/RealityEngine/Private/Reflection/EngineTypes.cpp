@@ -8,6 +8,10 @@
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Serialization/ComponentRegistry.h>
+#include <RealityEngine/Serialization/EntityReference.h>
+#include <RealityEngine/Serialization/SceneEntityId.h>
+#include <RealityEngine/Serialization/SceneSerializer.h>
 #include <RealityEngine/Transform/Mobility.h>
 #include <RealityEngine/Transform/Tag.h>
 #include <RealityEngine/Transform/TagComponent.h>
@@ -29,6 +33,8 @@ void EngineTypes::Register(core::TypeRegistry& registry)
         .Value("Stationary", Mobility::Stationary)
         .Value("Movable", Mobility::Movable);
     core::TypeBuilder<Tag>(registry, "Tag").Property<&Tag::m_value>("Value");
+    core::TypeBuilder<SceneEntityId>(registry, "SceneEntityId").Property<&SceneEntityId::m_value>("Value");
+    core::TypeBuilder<EntityReference>(registry, "EntityReference").Property<&EntityReference::m_id>("Id");
 
     TagComponent::RegisterType(registry);
     TransformComponent::RegisterType(registry);
@@ -54,6 +60,17 @@ void EngineTypes::Register(core::TypeRegistry& registry)
         .Property<&MeshComponent::m_mesh>("Mesh")
         .Property<&MeshComponent::m_materials>("Materials")
         .Property<&MeshComponent::m_isVisible>("IsVisible");
+
+    SceneSerializer::RegisterTypes(registry);
+}
+
+void EngineTypes::RegisterComponents(ComponentRegistry& components, core::TypeRegistry& registry)
+{
+    components.Register<CameraComponent>(registry);
+    components.Register<DirectionalLightComponent>(registry);
+    components.Register<EnvironmentComponent>(registry);
+    components.Register<MeshComponent>(registry);
+    components.Register<TagComponent>(registry);
 }
 
 } // namespace reality::engine

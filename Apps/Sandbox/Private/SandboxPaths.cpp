@@ -34,4 +34,10 @@ std::filesystem::path SandboxPaths::GetPipelineCache()
     return data ? *data / "RealityEngine" / "Sandbox.pipelinecache" : std::filesystem::path();
 }
 
+std::filesystem::path SandboxPaths::GetSceneDirectory()
+{
+    const std::optional<std::filesystem::path> data = core::PlatformPaths::UserDataDirectory();
+    return data ? *data / "RealityEngine" / "Scenes" : std::filesystem::path();
+}
+
 } // namespace reality::sandbox

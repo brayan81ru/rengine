@@ -66,6 +66,7 @@ add_library(AssetCooker STATIC
     Private/Font/MsdfGenerator.cpp
     Private/Cook/MaterialTextureResolver.cpp
     Private/Cook/ModelCooker.cpp
+    Private/Cook/SceneFileCooker.cpp
     Private/Cook/SourceScanner.cpp
     Private/Import/GlbValidator.cpp
     Private/Import/MaterialImporter.cpp

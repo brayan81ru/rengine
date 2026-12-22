@@ -62,8 +62,10 @@ reality_add_test(RealityCore
     PlatformPathsTest.cpp
     PlatformProcessTest.cpp
     PoolAllocatorTest.cpp
+    PropertyPathTest.cpp
     PropertyAccessTest.cpp
     ScalabilityControllerTest.cpp
+    SceneFileViewTest.cpp
     ScopedAssertRecorder.cpp
     ScopedLogSink.cpp
     ScopedTempDirectory.cpp

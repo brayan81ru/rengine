@@ -28,6 +28,7 @@ add_library(RealityCore STATIC
     Private/Assets/ManifestView.cpp
     Private/Assets/MaterialView.cpp
     Private/Assets/MeshView.cpp
+    Private/Assets/SceneFileView.cpp
     Private/Assets/TextureView.cpp
     Private/Config/ConfigSession.cpp
     Private/Config/CVarCommandLine.cpp
@@ -85,7 +86,9 @@ add_library(RealityCore STATIC
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp
     Private/Reflection/BuiltInTypes.cpp
+    Private/Reflection/PropertyPath.cpp
     Private/Reflection/TypeRegistry.cpp
+    Private/Reflection/ValueComparer.cpp
     Private/Serialization/ArchiveDataReader.cpp
     Private/Serialization/ArchiveDataWriter.cpp
     Private/Serialization/ArchiveSchema.cpp

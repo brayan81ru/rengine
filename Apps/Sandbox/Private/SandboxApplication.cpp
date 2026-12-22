@@ -99,6 +99,10 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     m_tools = std::make_unique<SandboxTools>(m_registry, windows.GetInputSource(), windows.GetClipboard());
     m_input = std::make_unique<core::InputSystem>(m_tools->GetInputSource());
     m_scene = SandboxScene::Create(paths.GetAssetDirectory(), *m_workers, *m_input);
+    if (m_scene)
+    {
+        m_scene->RegisterCommands(m_tools->GetCommands());
+    }
     const bool is2D = !m_scene || CVarView.Get() == static_cast<std::int32_t>(SandboxView::Overlay2D);
     m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount(),
                                                        is2D ? SandboxView::Overlay2D : SandboxView::Scene);

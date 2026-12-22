@@ -2,13 +2,22 @@
 
 #include "SandboxHud.h"
 #include "SandboxLog.h"
+#include "SandboxPaths.h"
+#include "SandboxSceneFile.h"
 #include "SceneBuilder.h"
 #include "SceneSettings.h"
 
 #include <RealityCore/Assets/AssetLoader.h>
 #include <RealityCore/Assets/LooseAssetSource.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/Paths.h>
+#include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Camera/FreeCameraSystem.h>
+#include <RealityEngine/Console/ConsoleArguments.h>
+#include <RealityEngine/Console/ConsoleCommands.h>
+#include <RealityEngine/Environment/EnvironmentComponent.h>
+#include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/GameLoop.h>
@@ -20,6 +29,31 @@
 
 namespace reality::sandbox
 {
+
+namespace
+{
+
+// The meshes that can be selected, by the name that is shown.
+constexpr std::string_view kPropMeshes[] = {"Props/MaterialGrid.rmesh", "Props/Crate.rmesh", "Props/Ball.rmesh"};
+
+// Where a name without directory goes. Empty if the system has no data folder, or the name is not valid.
+std::filesystem::path GetSceneFile(const engine::ConsoleArguments& arguments)
+{
+    const std::string name = arguments.rest.empty() ? "Sandbox" : arguments.rest;
+    std::optional<std::filesystem::path> file = core::Paths::FromUtf8(name);
+    if (!file || file->is_absolute())
+    {
+        return file.value_or(std::filesystem::path());
+    }
+    if (!file->has_extension())
+    {
+        *file += ".rscene";
+    }
+    const std::filesystem::path directory = SandboxPaths::GetSceneDirectory();
+    return directory.empty() ? directory : directory / *file;
+}
+
+} // namespace
 
 std::unique_ptr<SandboxScene> SandboxScene::Create(const std::filesystem::path& assetDirectory,
                                                    core::ThreadPool& workers, core::InputSystem& input)
@@ -43,6 +77,9 @@ SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core:
     , m_hud(std::make_unique<SandboxHud>(*m_loader))
 {
     m_entities = SceneBuilder::Build(m_loop->GetWorld());
+    m_file = std::make_unique<SandboxSceneFile>(m_loop->GetWorld(), *m_loader);
+    m_file->CreatePrefabInstances();
+    FindEntities();
     // One of the balls, so that the outline is seen from the start.
     m_selected = m_entities.props.size();
     for (std::size_t i = 0; i <= std::min<std::size_t>(5, m_entities.props.size() - 1); ++i)
@@ -56,6 +93,57 @@ SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core:
 }
 
 SandboxScene::~SandboxScene() = default;
+
+void SandboxScene::RegisterCommands(engine::ConsoleCommands& commands)
+{
+    commands.Add({"scene.save", "[file] saves the scene, by default as Sandbox.rscene in the user folder",
+                  [this](const engine::ConsoleArguments& arguments, engine::ConsoleOutput&)
+                  { static_cast<void>(m_file->Save(GetSceneFile(arguments))); }});
+    commands.Add({"scene.load", "[file] loads a scene in place of the current one",
+                  [this](const engine::ConsoleArguments& arguments, engine::ConsoleOutput&)
+                  { LoadScene(GetSceneFile(arguments)); }});
+}
+
+void SandboxScene::LoadScene(const std::filesystem::path& file)
+{
+    // The entity that was selected is found again by its id.
+    const engine::SceneEntityId selected = m_selected < m_entities.props.size()
+        ? m_file->GetIds().Get(m_entities.props[m_selected].entity)
+        : engine::SceneEntityId{};
+    if (!m_file->Load(file))
+    {
+        return;
+    }
+    FindEntities();
+    const engine::Entity entity = m_file->GetIds().Find(selected);
+    const auto found = std::ranges::find(m_entities.props, entity, &SceneProp::entity);
+    m_selected = static_cast<std::size_t>(found - m_entities.props.begin());
+    if (found != m_entities.props.end())
+    {
+        m_loop->GetWorld().GetRegistry().emplace<engine::SelectedComponent>(entity);
+    }
+}
+
+void SandboxScene::FindEntities()
+{
+    engine::Registry& registry = m_loop->GetWorld().GetRegistry();
+    m_entities = {};
+    m_entities.camera = registry.view<engine::CameraComponent>().front();
+    m_entities.sun = registry.view<engine::DirectionalLightComponent>().front();
+    m_entities.sky = registry.view<engine::EnvironmentComponent>().front();
+    for (const auto [entity, mesh] : registry.view<engine::MeshComponent>().each())
+    {
+        for (const std::string_view path : kPropMeshes)
+        {
+            if (mesh.m_mesh == core::AssetId::FromPath(path))
+            {
+                m_entities.props.push_back({entity, path});
+            }
+        }
+    }
+    // Views go backwards.
+    std::ranges::reverse(m_entities.props);
+}
 
 void SandboxScene::SetCameraControl(bool isEnabled) noexcept
 {
@@ -98,6 +186,7 @@ std::optional<SelectionLabel> SandboxScene::GetSelection() const
 
 void SandboxScene::Update(std::chrono::steady_clock::time_point now, float seconds)
 {
+    m_file->Update();
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
     m_loop->Tick(now);
     m_seconds = seconds;

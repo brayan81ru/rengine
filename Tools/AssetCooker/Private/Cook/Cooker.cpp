@@ -2,6 +2,7 @@
 
 #include <Cook/FontCooker.h>
 #include <Cook/ModelCooker.h>
+#include <Cook/SceneFileCooker.h>
 #include <Cook/SourceScanner.h>
 #include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
@@ -15,9 +16,12 @@
 #include <RealityCore/Threading/ThreadPool.h>
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <exception>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -90,16 +94,10 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
 
     const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
-    if (sources.models.empty() && sources.images.empty() && sources.fonts.empty())
+    if (sources.models.empty() && sources.images.empty() && sources.fonts.empty() && sources.scenes.empty())
     {
-        report.AddError("there is no model nor image under the source directory, nor any font");
+        report.AddError("there is no model nor image under the source directory, nor any font, scene or prefab");
     }
-    for (const std::string& scene : sources.scenes)
-    {
-        report.SetContext(scene);
-        report.AddWarning("not cooked: this cooker does not support scenes nor prefabs yet (Ticket 6.10)");
-    }
-    report.SetContext({});
 
     TextureLibrary textures(sourceRoot, sources.images, settings);
     std::vector<CookedAsset> assets;
@@ -153,11 +151,42 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     {
         assets.push_back(WriteMaterial(material, textures));
     }
+    std::vector<std::size_t> scenes; // Positions in assets.
+    for (const std::string& scene : sources.scenes)
+    {
+        report.SetContext(scene);
+        if (std::optional<CookedAsset> asset = SceneFileCooker::Cook(sourceRoot, scene, settings, report))
+        {
+            scenes.push_back(assets.size());
+            assets.push_back(std::move(*asset));
+        }
+    }
+    report.SetContext({});
     AssetPathRegistry paths;
     for (const CookedAsset& asset : assets)
     {
         paths.Add(asset.path, report);
     }
+    // A scene or a prefab that names what is not there could not be loaded.
+    std::set<core::AssetId> ids;
+    for (const CookedAsset& asset : assets)
+    {
+        ids.insert(core::AssetId::FromPath(asset.path));
+    }
+    for (const std::size_t index : scenes)
+    {
+        report.SetContext(assets[index].path);
+        for (const core::AssetId dependency : assets[index].dependencies)
+        {
+            if (!ids.contains(dependency))
+            {
+                std::array<char, 17> text{};
+                std::to_chars(text.data(), text.data() + 16, dependency.m_value, 16);
+                report.AddError(std::string("it depends on an asset that is not cooked, with id ") + text.data());
+            }
+        }
+    }
+    report.SetContext({});
     if (report.HasErrors())
     {
         return false;

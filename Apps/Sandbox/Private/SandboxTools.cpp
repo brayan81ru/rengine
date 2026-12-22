@@ -17,6 +17,10 @@ namespace
 {
 
 core::CVar<bool> CVarConsoleOpen("sys.Sandbox.Console.Open", false, "Opens the console at the start.");
+core::CVar<std::string> CVarConsoleExec("sys.Sandbox.Console.Exec", "",
+                                        "Lines of the console to run after the start, separated by ';'.");
+
+constexpr std::uint32_t kFramesPerLine = 30;
 
 } // namespace
 
@@ -26,6 +30,7 @@ SandboxTools::SandboxTools(core::CVarRegistry& registry, core::IInputSource& sou
     , m_console(registry)
 {
     m_consoleView.SetOpen(CVarConsoleOpen.Get());
+    m_pending = CVarConsoleExec.Get();
 }
 
 SandboxTools::~SandboxTools() = default;
@@ -37,6 +42,14 @@ core::IInputSource& SandboxTools::GetInputSource() noexcept
 
 void SandboxTools::BeginFrame(const engine::ImGuiFrameDesc& desc)
 {
+    if (!m_pending.empty() && ++m_frames >= kFramesPerLine)
+    {
+        m_frames = 0;
+        const std::size_t end = m_pending.find(';');
+        const std::string line = m_pending.substr(0, end);
+        m_pending.erase(0, end == std::string::npos ? end : end + 1);
+        m_console.Execute(line);
+    }
     if (m_imgui)
     {
         m_imgui->BeginFrame(desc);

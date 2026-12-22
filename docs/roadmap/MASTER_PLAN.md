@@ -538,7 +538,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: cambiar una CVar en ejecución tiene efecto inmediato.
 
 ### Ticket 6.10 — Escenas y prefabs
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.2, 1.8 | Spec: §3, §10 (R3.7, R3.8, R10.18, R10.19)
 - Alcance: .rscene y .rprefab con referencias y overrides.
 - Archivos principales: `RealityEngine/Serialization`

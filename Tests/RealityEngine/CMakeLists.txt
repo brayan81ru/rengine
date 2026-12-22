@@ -7,8 +7,10 @@ reality_add_test(RealityEngine
     ImGuiSessionTest.cpp
     LayerTagTest.cpp
     MobilityTest.cpp
+    PrefabTest.cpp
     RecordingSystem.cpp
     RenderAssetsTest.cpp
+    SceneFileTest.cpp
     SceneExtractorTest.cpp
     SceneStressTest.cpp
     SerializationTest.cpp

@@ -24,6 +24,8 @@ public:
     static std::filesystem::path GetUserConfig();
     // For rhi::PipelineCacheFile, in the same folder. Empty if the system has none.
     static std::filesystem::path GetPipelineCache();
+    // Where the scenes of the console are saved. Empty if the system has no data folder.
+    static std::filesystem::path GetSceneDirectory();
 
 private:
     explicit SandboxPaths(std::filesystem::path root);
