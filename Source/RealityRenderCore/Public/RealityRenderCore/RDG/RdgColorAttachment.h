@@ -15,7 +15,7 @@ struct RdgColorAttachment
 {
     RdgTextureId texture = RdgTextureId::Invalid;
     RdgLoad load = RdgLoad::Keep;
-    nvrhi::Color clearColor; // For Clear. Integer formats use only r, converted to an unsigned integer.
+    nvrhi::Color clearColor{}; // For Clear. Integer formats use only r, converted to an unsigned integer.
     std::uint32_t mipLevel = 0;
     std::uint32_t firstSlice = 0;
     std::uint32_t sliceCount = 1;

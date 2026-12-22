@@ -1,6 +1,9 @@
 #pragma once
 
 #include "SandboxExitCode.h"
+#include "SandboxProxy.h"
+
+#include <RealityRenderCore/RenderThread/ProxyBuffer.h>
 
 #include <chrono>
 #include <cstdint>
@@ -14,6 +17,11 @@ class InputSystem;
 class ThreadPool;
 } // namespace reality::core
 
+namespace reality::rendercore
+{
+class RenderThread;
+}
+
 namespace reality::rhi
 {
 class PipelineCacheFile;
@@ -25,10 +33,12 @@ namespace reality::sandbox
 
 class GraphicsContext;
 class SandboxController;
+class SandboxFrameRenderer;
 class SandboxPaths;
 class SandboxRenderer;
 
-// The demo: initialization and frame loop.
+// The demo: initialization and frame loop. The main thread is the Game Thread: it reads the input and copies
+// what it decides into a proxy; a RenderThread draws it.
 //
 // CVars:
 // - sys.Sandbox.ExitAfterFrames: quits after that many frames, for unattended runs. 0: never.
@@ -54,10 +64,11 @@ private:
 
     SandboxExitCode Initialize(const SandboxPaths& paths);
     SandboxExitCode RunLoop();
-    // One frame between FramesInFlight::Begin and End. false to stop, with the reason in m_exitCode.
-    bool RunFrame();
+    // Acts on what the Render Thread says of its last frame. false to stop, with the reason in m_exitCode.
+    bool HandleRenderStatus();
+    // Between BeginFrame and EndFrame: the input and the proxy of the frame. false to quit.
+    bool UpdateFrame(const rendercore::RenderFrame& frame);
     bool ProcessInput(float seconds);
-    bool Render();
     void CycleVSync();
     void UpdateTitle();
     std::int32_t GetVSync() const;
@@ -71,13 +82,16 @@ private:
     // Null if the user has no data folder. Saved after the start and when closing.
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
+    std::unique_ptr<SandboxFrameRenderer> m_frameRenderer;
+    rendercore::ProxyBuffer<SandboxProxy> m_proxies;
     std::unique_ptr<core::InputSystem> m_input;
     std::unique_ptr<SandboxController> m_controller;
     SandboxExitCode m_exitCode = SandboxExitCode::Success;
     Clock::time_point m_previousFrame;
     Clock::time_point m_nextTitle;
     std::string m_title;
-    std::uint64_t m_presentedFrames = 0;
+    // The last one: it is destroyed first, and its thread uses the members above.
+    std::unique_ptr<rendercore::RenderThread> m_renderThread;
 };
 
 } // namespace reality::sandbox

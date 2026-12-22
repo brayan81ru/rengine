@@ -9,6 +9,7 @@ add_executable(Sandbox
     Private/QuadRenderer.cpp
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
+    Private/SandboxFrameRenderer.cpp
     Private/SandboxLayout.cpp
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp

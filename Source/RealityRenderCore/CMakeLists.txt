@@ -8,6 +8,7 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RdgPassContext.cpp
     Private/RDG/RenderGraph.cpp
     Private/RenderCoreLogCategories.cpp
+    Private/RenderThread/RenderThread.cpp
     Private/Shaders/PipelineBuilder.cpp
     Private/Shaders/PipelineLibrary.cpp
     Private/Shaders/PipelineRequestEquality.cpp

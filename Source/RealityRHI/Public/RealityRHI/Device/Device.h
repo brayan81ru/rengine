@@ -34,7 +34,7 @@ struct DeviceDesc;
 // Threads: created and destroyed on the main thread. The const functions are safe from any thread.
 // GetNvrhi has the rules of NVRHI: creating resources and recording different command lists are safe
 // from any thread; submitting, presenting, WaitIdle and collecting garbage belong to one thread at a
-// time, the Render Thread once it exists.
+// time: the Render Thread, where there is one.
 class Device
 {
 public:

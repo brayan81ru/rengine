@@ -54,8 +54,8 @@ namespace reality::rendercore
 // nothing is allocated.
 // Lifetime: imported resources must live until the graph has been executed, and what the functions of the
 // passes capture, until then or the next Reset.
-// Threads: one at a time. The one that records the frame: the main thread now, the Render Thread once it
-// exists.
+// Threads: one at a time. The one that records the frame: the Render Thread, where there is one (see
+// RenderThread).
 class RenderGraph
 {
 public:

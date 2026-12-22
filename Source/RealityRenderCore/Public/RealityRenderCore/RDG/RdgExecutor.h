@@ -40,7 +40,7 @@ struct RdgCompiledGraph;
 //
 // Ownership: whoever renders.
 // Lifetime: the Device, the pool and the timer must outlive it.
-// Threads: the one that records the frame: the main thread now, the Render Thread once it exists.
+// Threads: the one that records the frame: the Render Thread, where there is one (see RenderThread).
 class RdgExecutor
 {
 public:

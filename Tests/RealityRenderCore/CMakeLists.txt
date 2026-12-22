@@ -9,6 +9,7 @@ reality_add_test(RealityRenderCore
     RdgDependencyTest.cpp
     RdgMergeTest.cpp
     RdgTransitionTest.cpp
+    RenderThreadTest.cpp
     ShaderKeyTest.cpp
     ShaderLayoutCheckTest.cpp
     SpirvReflectorTest.cpp

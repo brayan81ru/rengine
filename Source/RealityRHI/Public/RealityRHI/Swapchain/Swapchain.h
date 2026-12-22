@@ -37,8 +37,8 @@ class Window;
 // Ownership: whoever created it. At most one for each window.
 // Lifetime: the Device and the Window must outlive it.
 // Threads: Create and the destructor on the main thread. The rest on the thread that submits to the
-// Device, see its rules: the main thread now, the Render Thread once it exists. It must have finished
-// with the object before it is destroyed.
+// Device, see its rules: the Render Thread, where there is one. It must have finished with the object
+// before it is destroyed.
 class Swapchain
 {
 public:

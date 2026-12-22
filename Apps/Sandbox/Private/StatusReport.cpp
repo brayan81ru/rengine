@@ -70,7 +70,8 @@ void StatusReport::LogSettings(const core::CVarRegistry& registry)
     {
         const std::string_view name = cvar->GetName();
         if (!name.starts_with("sys.Sandbox.") && name != "r.Swapchain.VSync" && name != "r.FramesInFlight" &&
-            name != "r.Device.Validation" && name != "sys.Scalability.Profile")
+            name != "r.Device.Validation" && name != "r.RenderThread.BufferCount" &&
+            name != "sys.Scalability.Profile")
         {
             continue;
         }

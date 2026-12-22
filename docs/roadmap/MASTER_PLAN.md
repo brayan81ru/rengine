@@ -77,6 +77,7 @@ Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
 - `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
+- `r.RenderThread.BufferCount=3`: triple buffer de proxies entre el Game Thread y el Render Thread (2 por defecto); absorbe fotogramas irregulares a cambio de un fotograma más de latencia.
 - `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`, `sys.Sandbox.Background.Hue=120`, `sys.Sandbox.Texture.Count=32`.
 
 Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 sin sistema de ventanas o GPU compatible.
@@ -360,7 +361,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: sin tirones al aparecer un material nuevo; Shipping no enlaza DXC.
 
 ### Ticket 3.7 — Render Thread y proxies
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.2, 1.4, 1.12 | Spec: §3 (R3.2)
 - Alcance: hilo dedicado, colas de comandos y doble/triple buffer de proxies por CVar.
 - Archivos principales: `RealityRenderCore/RenderThread`

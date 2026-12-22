@@ -3,6 +3,7 @@
 #include "ControlsHelp.h"
 #include "GraphicsContext.h"
 #include "SandboxController.h"
+#include "SandboxFrameRenderer.h"
 #include "SandboxLog.h"
 #include "SandboxPaths.h"
 #include "SandboxRenderer.h"
@@ -17,8 +18,8 @@
 #include <RealityRHI/Device/PipelineCacheFile.h>
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
-#include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
+#include <RealityRenderCore/RenderThread/RenderThread.h>
 
 #include <algorithm>
 #include <thread>
@@ -90,42 +91,79 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     StatusReport::LogCapabilities(device.GetCaps());
     StatusReport::LogSettings(m_registry);
     ControlsHelp::Log();
+    // Last: from here on, what submits to the device belongs to its thread.
+    m_frameRenderer = std::make_unique<SandboxFrameRenderer>(*m_graphics, *m_renderer);
+    m_renderThread = std::make_unique<rendercore::RenderThread>();
     return SandboxExitCode::Success;
 }
 
 SandboxExitCode SandboxApplication::RunLoop()
 {
-    rhi::FramesInFlight& frames = m_graphics->GetFrames();
     m_previousFrame = Clock::now();
     m_nextTitle = m_previousFrame;
     std::uint64_t frameCount = 0;
     bool isRunning = true;
-    while (isRunning)
+    while (isRunning && HandleRenderStatus())
     {
-        // Waits for the GPU: the input is read after it, for lower latency.
-        if (!frames.Begin())
+        // Waits for the Render Thread: the input is read after it, for lower latency.
+        const rendercore::RenderFrame frame = m_renderThread->BeginFrame();
+        isRunning = UpdateFrame(frame);
+        if (isRunning)
         {
-            m_exitCode = SandboxExitCode::Failure;
-            break;
+            m_renderThread->EndFrame([this, frame] { m_frameRenderer->Render(m_proxies.Read(frame)); });
         }
-        m_renderer->BeginFrame(frames);
-        isRunning = RunFrame();
-        frames.End();
+        else
+        {
+            m_renderThread->EndFrame([] {});
+        }
 
         ++frameCount;
         const std::int32_t limit = CVarExitAfterFrames.Get();
         isRunning = isRunning && (limit <= 0 || frameCount < static_cast<std::uint64_t>(limit));
+    }
+    m_renderThread->Flush();
+    // The last frames may have failed after the last check.
+    if (m_frameRenderer->GetStatus() == rhi::SwapchainStatus::DeviceLost)
+    {
+        m_exitCode = SandboxExitCode::Failure;
     }
     m_graphics->GetDevice().WaitIdle();
     if (m_pipelineCache)
     {
         m_pipelineCache->Save();
     }
-    REALITY_LOG(LogSandbox, Info, "Closing after {} frames, {} presented", frameCount, m_presentedFrames);
+    REALITY_LOG(LogSandbox, Info, "Closing after {} frames, {} presented", frameCount,
+                m_frameRenderer->GetPresentedFrames());
     return m_exitCode;
 }
 
-bool SandboxApplication::RunFrame()
+bool SandboxApplication::HandleRenderStatus()
+{
+    switch (m_frameRenderer->GetStatus())
+    {
+    case rhi::SwapchainStatus::Ready:
+        return true;
+    case rhi::SwapchainStatus::Unavailable:
+        std::this_thread::sleep_for(std::chrono::milliseconds(std::max(CVarIdleSleep.Get(), 0)));
+        return true;
+    case rhi::SwapchainStatus::SurfaceLost:
+        // The swapchain is created and destroyed on the main thread, with the Render Thread idle.
+        m_renderThread->Flush();
+        m_renderer->ReleaseSwapchainResources();
+        if (m_graphics->RecreateSwapchain())
+        {
+            m_frameRenderer->ResetStatus();
+            return true;
+        }
+        break;
+    case rhi::SwapchainStatus::DeviceLost:
+        break;
+    }
+    m_exitCode = SandboxExitCode::Failure;
+    return false;
+}
+
+bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
 {
     rhi::Window& window = m_graphics->GetWindow();
     bool isCloseRequested = false;
@@ -147,7 +185,12 @@ bool SandboxApplication::RunFrame()
     }
     m_registry.DispatchChanges();
     UpdateTitle();
-    return Render();
+
+    SandboxProxy& proxy = m_proxies.Write(frame);
+    proxy.windowSize = window.GetSize();
+    proxy.framebufferSize = window.GetFramebufferSize();
+    proxy.state = m_controller->GetState();
+    return true;
 }
 
 bool SandboxApplication::ProcessInput(float seconds)
@@ -180,41 +223,6 @@ bool SandboxApplication::ProcessInput(float seconds)
         ControlsHelp::Log();
     }
     return !commands.quit;
-}
-
-bool SandboxApplication::Render()
-{
-    rhi::Window& window = m_graphics->GetWindow();
-    rhi::Swapchain& swapchain = m_graphics->GetSwapchain();
-    rhi::SwapchainStatus status = swapchain.BeginFrame(window.GetFramebufferSize());
-    if (status == rhi::SwapchainStatus::Ready)
-    {
-        m_renderer->Draw(swapchain, window.GetSize(), m_controller->GetState());
-        status = swapchain.Present();
-        if (status == rhi::SwapchainStatus::Ready)
-        {
-            ++m_presentedFrames;
-        }
-    }
-
-    switch (status)
-    {
-    case rhi::SwapchainStatus::Ready:
-        return true;
-    case rhi::SwapchainStatus::Unavailable:
-        std::this_thread::sleep_for(std::chrono::milliseconds(std::max(CVarIdleSleep.Get(), 0)));
-        return true;
-    case rhi::SwapchainStatus::SurfaceLost:
-        if (m_graphics->RecreateSwapchain())
-        {
-            return true;
-        }
-        break;
-    case rhi::SwapchainStatus::DeviceLost:
-        break;
-    }
-    m_exitCode = SandboxExitCode::Failure;
-    return false;
 }
 
 std::int32_t SandboxApplication::GetVSync() const

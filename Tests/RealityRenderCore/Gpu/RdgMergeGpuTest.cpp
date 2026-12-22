@@ -65,21 +65,6 @@ nvrhi::BindingLayoutHandle CreateLayout(nvrhi::IDevice& device, nvrhi::ShaderTyp
     return device.createBindingLayout(desc);
 }
 
-nvrhi::TextureHandle CreateTarget(nvrhi::IDevice& device, const char* name, std::uint32_t mipLevels,
-                                  bool keepInitialState)
-{
-    nvrhi::TextureDesc desc;
-    desc.width = kSize;
-    desc.height = kSize;
-    desc.mipLevels = mipLevels;
-    desc.format = nvrhi::Format::RGBA8_UNORM;
-    desc.isRenderTarget = true;
-    desc.initialState = nvrhi::ResourceStates::ShaderResource;
-    desc.keepInitialState = keepInitialState;
-    desc.debugName = name;
-    return device.createTexture(desc);
-}
-
 using Pixel = std::array<std::uint8_t, 4>;
 
 std::vector<std::byte> ReadBack(rhi::TextureReadback& readback)

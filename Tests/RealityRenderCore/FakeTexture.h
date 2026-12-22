@@ -2,6 +2,8 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <optional>
+
 // A texture without a GPU, to import into graphs that are only compiled.
 class FakeTexture final : public nvrhi::ITexture
 {
