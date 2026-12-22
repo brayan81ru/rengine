@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Cook/FontSettings.h>
 #include <Cook/TextureSettings.h>
 
 #include <cstdint>
@@ -17,6 +18,7 @@ struct CookSettings
     float lodMaxRelativeError = 0.05f; // Of the largest side of the bounds of the mesh.
     float overdrawThreshold = 1.05f; // Vertex cache efficiency that the overdraw pass may lose.
     TextureSettings texture;
+    FontSettings font;
 };
 
 } // namespace reality::cooker

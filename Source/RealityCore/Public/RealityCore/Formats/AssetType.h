@@ -12,6 +12,9 @@ enum class AssetType : std::uint32_t
     Mesh = 1, // .rmesh, see MeshFormat.
     Texture = 2, // .dds, see DdsFileHeader.
     Material = 3, // .rmat, see MaterialFormat.
+    Font = 4, // .rfont, see FontFormat.
+    Scene = 5, // .rscene, see SceneFormat.
+    Prefab = 6, // .rprefab, see SceneFormat.
 };
 
 } // namespace reality::core

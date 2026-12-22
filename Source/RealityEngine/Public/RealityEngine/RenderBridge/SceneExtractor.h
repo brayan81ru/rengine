@@ -12,6 +12,7 @@ class AssetLoader;
 namespace reality::renderer
 {
 struct SceneProxy;
+struct UiProxy;
 }
 
 namespace reality::engine
@@ -47,7 +48,13 @@ public:
     // proxy has no environment: a sky of a single color would be a flash of light.
     //
     // Positions stay in double: renderer::RelativeScene makes them relative to the camera, on the Render Thread.
+    // Meshes with a SelectedComponent are marked as selected. The debug draw and the UI are left empty: they are added
+    // after this call, with core::DebugDrawQueue::CopyTo and ExtractUi.
     void Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
+
+    // Adds to the proxy the quads whose texture can be used, in their order, and starts the load of the others, which
+    // are left out until then. After Extract in the same frame; it may be called several times.
+    void ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy);
 
 private:
     RenderAssets m_assets;

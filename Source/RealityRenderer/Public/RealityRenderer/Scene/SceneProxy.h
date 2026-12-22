@@ -1,11 +1,13 @@
 #pragma once
 
+#include <RealityCore/DebugDraw/DebugDrawData.h>
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityRenderer/Scene/CameraProxy.h>
 #include <RealityRenderer/Scene/DirectionalLightProxy.h>
 #include <RealityRenderer/Scene/EnvironmentProxy.h>
 #include <RealityRenderer/Scene/MeshProxy.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
+#include <RealityRenderer/UI/UiProxy.h>
 
 #include <optional>
 #include <vector>
@@ -27,6 +29,9 @@ struct SceneProxy
     std::optional<EnvironmentProxy> environment; // Without it, the sky is black and gives no light.
     SceneAssetUpdates assets;
 
+    core::DebugDrawData debugDraw; // Gizmos and helpers. The application copies it, see core::DebugDrawQueue.
+    UiProxy ui; // It needs no camera: see SceneRenderer::AddUiPass.
+
     // Keeps the memory of the vectors, so that filling it again allocates nothing.
     void Clear() noexcept
     {
@@ -36,6 +41,8 @@ struct SceneProxy
         directionalLights.clear();
         environment.reset();
         assets.Clear();
+        debugDraw.Clear();
+        ui.Clear();
     }
 };
 

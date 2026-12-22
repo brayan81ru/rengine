@@ -24,6 +24,17 @@ target_sources(RealityEngine
         Public/RealityEngine/Camera/CameraComponent.h
         Public/RealityEngine/Camera/CameraOptics.h
         Public/RealityEngine/Camera/FreeCameraSystem.h
+        Public/RealityEngine/Console/Console.h
+        Public/RealityEngine/Console/ConsoleArguments.h
+        Public/RealityEngine/Console/ConsoleCommand.h
+        Public/RealityEngine/Console/ConsoleCommands.h
+        Public/RealityEngine/Console/ConsoleEditor.h
+        Public/RealityEngine/Console/ConsoleHistory.h
+        Public/RealityEngine/Console/ConsoleLine.h
+        Public/RealityEngine/Console/ConsoleLogSink.h
+        Public/RealityEngine/Console/ConsoleOutput.h
+        Public/RealityEngine/Console/ConsoleView.h
+        Public/RealityEngine/Console/KeyRepeater.h
         Public/RealityEngine/Environment/EnvironmentComponent.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
         Public/RealityEngine/Reflection/EngineTypes.h
@@ -31,6 +42,7 @@ target_sources(RealityEngine
         Public/RealityEngine/RenderBridge/RenderAssets.h
         Public/RealityEngine/RenderBridge/RenderMeshInfo.h
         Public/RealityEngine/RenderBridge/SceneExtractor.h
+        Public/RealityEngine/RenderBridge/SelectedComponent.h
         Public/RealityEngine/Scene/Entity.h
         Public/RealityEngine/Scene/FrameClock.h
         Public/RealityEngine/Scene/FrameTime.h
@@ -40,6 +52,28 @@ target_sources(RealityEngine
         Public/RealityEngine/Scene/SystemPhase.h
         Public/RealityEngine/Scene/SystemSchedule.h
         Public/RealityEngine/Scene/World.h
+        Public/RealityEngine/Serialization/ComponentRegistry.h
+        Public/RealityEngine/Serialization/ComponentTableData.h
+        Public/RealityEngine/Serialization/ComponentType.h
+        Public/RealityEngine/Serialization/EntityReference.h
+        Public/RealityEngine/Serialization/PrefabInstanceComponent.h
+        Public/RealityEngine/Serialization/PrefabInstanceData.h
+        Public/RealityEngine/Serialization/PrefabLibrary.h
+        Public/RealityEngine/Serialization/PrefabLinks.h
+        Public/RealityEngine/Serialization/PrefabMemberComponent.h
+        Public/RealityEngine/Serialization/PrefabOverrideData.h
+        Public/RealityEngine/Serialization/PrefabOverrideKind.h
+        Public/RealityEngine/Serialization/SceneContext.h
+        Public/RealityEngine/Serialization/SceneData.h
+        Public/RealityEngine/Serialization/SceneEntityData.h
+        Public/RealityEngine/Serialization/SceneEntityId.h
+        Public/RealityEngine/Serialization/SceneEntityIds.h
+        Public/RealityEngine/Serialization/SceneError.h
+        Public/RealityEngine/Serialization/SceneIdComponent.h
+        Public/RealityEngine/Serialization/SceneLoader.h
+        Public/RealityEngine/Serialization/SceneResult.h
+        Public/RealityEngine/Serialization/SceneSaver.h
+        Public/RealityEngine/Serialization/SceneSerializer.h
         Public/RealityEngine/Transform/HierarchyComponent.h
         Public/RealityEngine/Transform/LayerMask.h
         Public/RealityEngine/Transform/LayerRegistry.h

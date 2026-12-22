@@ -42,6 +42,14 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Scene/RelativeScene.h
         Public/RealityRenderer/Scene/SceneAssetUpdates.h
         Public/RealityRenderer/Scene/SceneProxy.h
+        Public/RealityRenderer/UI/TextLayout.h
+        Public/RealityRenderer/UI/TextMetrics.h
+        Public/RealityRenderer/UI/TextStyle.h
+        Public/RealityRenderer/UI/UiFilter.h
+        Public/RealityRenderer/UI/UiProxy.h
+        Public/RealityRenderer/UI/UiQuad.h
+        Public/RealityRenderer/UI/UiQuadKind.h
+        Public/RealityRenderer/UI/UiRect.h
 )
 set_target_properties(RealityRenderer PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

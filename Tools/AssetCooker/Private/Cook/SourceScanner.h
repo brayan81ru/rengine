@@ -12,8 +12,8 @@ namespace reality::cooker
 class SourceScanner
 {
 public:
-    // Every model (.glb, .obj) and image under the directory, sorted by the bytes of its relative path, so that the
-    // order of the file system does not matter. Directory links are not followed.
+    // Every model (.glb, .obj), image, font (.ttf, .otf), scene and prefab under the directory, sorted by the bytes of
+    // its relative path, so that the order of the file system does not matter. Directory links are not followed.
     static ScanResult Scan(const std::filesystem::path& directory, CookReport& report);
 };
 

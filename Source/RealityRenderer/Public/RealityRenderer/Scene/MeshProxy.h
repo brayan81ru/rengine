@@ -23,6 +23,8 @@ struct MeshProxy
     // The same in every frame and not shared with another object, to recognize it between frames: motion, selection.
     // Opaque, it leads nowhere.
     std::uint64_t objectId = 0;
+
+    bool isSelected = false; // Drawn with an outline, see r.Outline.* in SceneRenderer.
 };
 
 } // namespace reality::renderer

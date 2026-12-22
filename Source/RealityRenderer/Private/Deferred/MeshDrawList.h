@@ -37,6 +37,9 @@ public:
     std::span<const InstanceData> GetInstances() const noexcept { return m_instances; }
     std::span<const MeshDraw> GetDraws() const noexcept { return m_draws; }
 
+    // Those of GetDraws whose MeshProxy::isSelected, in the same order, for the outline.
+    std::span<const MeshDraw> GetSelectedDraws() const noexcept { return m_selectedDraws; }
+
     std::uint32_t GetCulledCount() const noexcept { return m_culledCount; }
 
 private:
@@ -50,6 +53,7 @@ private:
 
     std::vector<InstanceData> m_instances;
     std::vector<MeshDraw> m_draws;
+    std::vector<MeshDraw> m_selectedDraws;
     std::vector<SortedDraw> m_sorted; // Working memory of Build.
     std::uint32_t m_culledCount = 0;
 };

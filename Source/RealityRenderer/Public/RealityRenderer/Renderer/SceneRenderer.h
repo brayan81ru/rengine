@@ -25,6 +25,7 @@ namespace reality::renderer
 
 struct SceneAssetUpdates;
 struct SceneProxy;
+struct UiProxy;
 
 // Draws a scene with deferred shading: declares its passes in the graph of whoever owns the frame, which may have
 // others before and after.
@@ -36,12 +37,14 @@ struct SceneProxy;
 //       graph.Reset();
 //       const RdgTextureId screen = graph.ImportTexture("Screen", *swapchain.GetBackBuffer());
 //       if (!sceneRenderer.AddPasses(graph, proxy, screen)) { ... clear the screen in a pass ... }
+//       sceneRenderer.AddUiPass(graph, proxy.ui, screen);   // Last: on top of everything.
 //       ... compile, execute, present ...
 //   }
 //
-// Order: upload of the frame, depth prepass, G-buffer, lighting, sky, tone mapping. Depth is reversed and infinite,
-// see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that they fit
-// in 16-bit floats.
+// Order: upload of the frame, depth prepass, G-buffer, lighting, sky, tone mapping, outline of the selection and debug
+// draw. The last two write colors of the screen, so also over the views of r.Debug.View. Depth is reversed and
+// infinite, see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that
+// they fit in 16-bit floats.
 //
 // Only what is in the scene is drawn: opaque and masked materials. Those that blend are not drawn, and say so in the
 // log once, because they need a forward pass.
@@ -52,6 +55,14 @@ struct SceneProxy;
 // - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to 0.
 // - r.Culling.Frustum: does not draw what is outside of the view. Defaults to true.
 // - r.Environment.*: see EnvironmentMaps, in this module.
+// - r.Outline.Thickness: pixels of the outline of MeshProxy::isSelected, limited to [0, 64]; 0 disables it. Defaults
+//   to 3.
+// - r.Outline.Color, r.Outline.OccludedColor: where the selected object is visible and where something hides it. See
+//   core::ColorText; if it is not valid, the default one. Default to "#FFA000FF" and "#FFA00060".
+// - r.DebugDraw.Enabled: draws SceneProxy::debugDraw. Defaults to true.
+// - r.DebugDraw.OccludedOpacity: for core::DebugDepthMode::Dimmed, limited to [0, 1]. Defaults to 0.25.
+// - r.DebugDraw.DepthBias: how much further than its depth something must be to hide a debug primitive, as a fraction
+//   of its distance, so that those on a surface are visible. Limited to [0, 0.1]. Defaults to 0.002.
 //
 // Ownership: whoever renders, one for each view of a scene. It owns the GPU resources of the assets.
 // Lifetime: everything given to Create must outlive it. The passes use it and not the proxy, so it must live, without
@@ -89,6 +100,14 @@ public:
     //
     // false, and nothing is declared, if the scene has no camera: whoever calls must write output.
     bool AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, rendercore::RdgTextureId output);
+
+    // Declares the pass that draws in 2D over output, whose contents are kept: something must have written it before.
+    // After AddPasses, whatever it returned, or without it, because this needs no camera. At most once for each graph.
+    // Nothing is declared if there is nothing to draw.
+    //
+    // The textures are those of ApplyAssets. A quad whose texture is missing, or is not 2D, is not drawn. ui must live
+    // until the graph has been executed.
+    void AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui, rendercore::RdgTextureId output);
 
     const SceneRendererStats& GetStats() const noexcept;
 

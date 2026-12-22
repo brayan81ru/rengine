@@ -13,6 +13,8 @@ struct ScanResult
 {
     std::vector<SourceFile> models;
     std::vector<std::string> images; // Relative paths, as SourceFile::relativePath.
+    std::vector<std::string> fonts; // .ttf and .otf.
+    std::vector<std::string> scenes; // .rscene and .rprefab.
 };
 
 } // namespace reality::cooker

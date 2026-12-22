@@ -114,6 +114,7 @@ target_sources(RealityCore
     FILES
         Public/RealityCore/Assets/AssetBuffer.h
         Public/RealityCore/Assets/AssetContainer.h
+        Public/RealityCore/Assets/AssetContainerWriter.h
         Public/RealityCore/Assets/AssetHandle.h
         Public/RealityCore/Assets/AssetInfo.h
         Public/RealityCore/Assets/AssetLoadError.h
@@ -125,12 +126,14 @@ target_sources(RealityCore
         Public/RealityCore/Assets/AssetStrings.h
         Public/RealityCore/Assets/AssetView.h
         Public/RealityCore/Assets/DxgiFormatInfo.h
+        Public/RealityCore/Assets/FontView.h
         Public/RealityCore/Assets/IAssetSource.h
         Public/RealityCore/Assets/LooseAssetSource.h
         Public/RealityCore/Assets/ManifestView.h
         Public/RealityCore/Assets/MaterialView.h
         Public/RealityCore/Assets/MeshLodStreams.h
         Public/RealityCore/Assets/MeshView.h
+        Public/RealityCore/Assets/SceneFileView.h
         Public/RealityCore/Assets/TextureSubresource.h
         Public/RealityCore/Assets/TextureView.h
         Public/RealityCore/Assets/TypedAssetLoadState.h
@@ -149,6 +152,14 @@ target_sources(RealityCore
         Public/RealityCore/Curves/CurvePoint.h
         Public/RealityCore/Curves/Spline.h
         Public/RealityCore/Curves/SplineSampler.h
+        Public/RealityCore/DebugDraw/DebugDepthMode.h
+        Public/RealityCore/DebugDraw/DebugDrawData.h
+        Public/RealityCore/DebugDraw/DebugDrawQueue.h
+        Public/RealityCore/DebugDraw/DebugLine.h
+        Public/RealityCore/DebugDraw/DebugShapes.h
+        Public/RealityCore/DebugDraw/DebugStyle.h
+        Public/RealityCore/DebugDraw/DebugTriangle.h
+        Public/RealityCore/DebugDraw/IDebugDraw.h
         Public/RealityCore/Formats/AssetFileHeader.h
         Public/RealityCore/Formats/AssetId.h
         Public/RealityCore/Formats/AssetReadResult.h
@@ -161,6 +172,11 @@ target_sources(RealityCore
         Public/RealityCore/Formats/DdsPixelFormat.h
         Public/RealityCore/Formats/DxgiFormat.h
         Public/RealityCore/Formats/FileString.h
+        Public/RealityCore/Formats/FontFormat.h
+        Public/RealityCore/Formats/FontGlyph.h
+        Public/RealityCore/Formats/FontInfo.h
+        Public/RealityCore/Formats/FontKerning.h
+        Public/RealityCore/Formats/FontSection.h
         Public/RealityCore/Formats/ManifestEntry.h
         Public/RealityCore/Formats/ManifestFormat.h
         Public/RealityCore/Formats/ManifestSection.h
@@ -183,6 +199,9 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MeshVertexColor.h
         Public/RealityCore/Formats/MeshVertexPosition.h
         Public/RealityCore/Formats/MeshVertexTexCoord.h
+        Public/RealityCore/Formats/SceneFormat.h
+        Public/RealityCore/Formats/SceneSection.h
+        Public/RealityCore/Math/ColorText.h
         Public/RealityCore/Math/Exposure.h
         Public/RealityCore/NodeGraph/CodeNumber.h
         Public/RealityCore/NodeGraph/ConnectionData.h
@@ -223,6 +242,9 @@ target_sources(RealityCore
         Public/RealityCore/NodeGraph/PinKind.h
         Public/RealityCore/NodeGraph/PinType.h
         Public/RealityCore/NodeGraph/PinTypeId.h
+        Public/RealityCore/Reflection/PropertyPath.h
+        Public/RealityCore/Reflection/PropertyTarget.h
+        Public/RealityCore/Reflection/ValueComparer.h
         Public/RealityCore/Tween/Easing.h
         Public/RealityCore/Tween/EasingFunctions.h
         Public/RealityCore/Tween/ITweenTrack.h
