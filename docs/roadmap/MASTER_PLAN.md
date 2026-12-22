@@ -262,14 +262,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de CPU con un perfil simulado de portability, completo y parcial; sin la extensión no se encadena la estructura; en Windows, `RealityRHI.Gpu` sigue sin errores de validación.
 
 ### Ticket 2.6 — Recursos, barreras y subida de datos
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.4 | Spec: §2 (R2.7, R2.8)
 - Alcance: buffers, texturas, samplers, staging y seguimiento de estados.
 - Archivos principales: `RealityRHI/Resources`
 - Aceptación: subida y lectura de vuelta verificadas; synchronization validation limpia.
 
 ### Ticket 2.7 — Bindless descriptors
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.6, 0.5 | Spec: §6 (R6.2)
 - Alcance: tablas globales de texturas y buffers con índices estables.
 - Archivos principales: `RealityRHI/Bindless`

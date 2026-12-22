@@ -23,6 +23,13 @@ add_library(RealityRHI STATIC
     Private/Platform/Glfw/WindowImpl.cpp
     Private/Platform/Glfw/WindowSystem.cpp
     Private/Platform/Glfw/WindowSystemImpl.cpp
+    Private/Resources/BufferReadback.cpp
+    Private/Resources/HostReadBarrier.cpp
+    Private/Resources/ReadbackTracker.cpp
+    Private/Resources/ResourceUploader.cpp
+    Private/Resources/SamplerCache.cpp
+    Private/Resources/TextureReadback.cpp
+    Private/Resources/TextureSubresourceLayout.cpp
     Private/RhiLogCategories.cpp
     Private/Swapchain/AcquireSemaphorePool.cpp
     Private/Swapchain/FramesInFlight.cpp

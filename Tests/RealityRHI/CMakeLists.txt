@@ -17,6 +17,8 @@ reality_add_test(RealityRHI
     Platform/NativeWindowTest.cpp
     Platform/WindowLeakTest.cpp
     Platform/WindowTest.cpp
+    Resources/SamplerCacheTest.cpp
+    Resources/TextureSubresourceLayoutTest.cpp
     Swapchain/SurfaceFormatTest.cpp
     Swapchain/SwapchainPlanTest.cpp
     Swapchain/SwapchainRebuildTrackerTest.cpp
@@ -38,6 +40,8 @@ add_executable(RealityRHIGpuTests
     Gpu/GpuTestMain.cpp
     Gpu/DeviceGpuTest.cpp
     Gpu/FramesInFlightGpuTest.cpp
+    Gpu/ResourceUploadGpuTest.cpp
+    Gpu/SamplerCacheGpuTest.cpp
     Gpu/SwapchainGpuTest.cpp
 )
 target_compile_features(RealityRHIGpuTests PRIVATE cxx_std_20)

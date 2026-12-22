@@ -374,6 +374,23 @@ bool Device::Impl::WaitIdle()
     {
         if (nvrhiDevice->waitForIdle())
         {
+            // Some drivers (seen on AMD for Windows) update the timeline semaphores, which is what
+            // NVRHI event queries read, a little after vkDeviceWaitIdle returns. Wait for them too.
+            const nvrhi::EventQueryHandle query = nvrhiDevice->createEventQuery();
+            const auto waitFor = [this, &query](nvrhi::CommandQueue queue) {
+                nvrhiDevice->resetEventQuery(query);
+                nvrhiDevice->setEventQuery(query, queue);
+                nvrhiDevice->waitEventQuery(query);
+            };
+            waitFor(nvrhi::CommandQueue::Graphics);
+            if (queues.compute)
+            {
+                waitFor(nvrhi::CommandQueue::Compute);
+            }
+            if (queues.copy)
+            {
+                waitFor(nvrhi::CommandQueue::Copy);
+            }
             return true;
         }
         REALITY_LOG(LogRHI, Error, "The GPU device was lost");

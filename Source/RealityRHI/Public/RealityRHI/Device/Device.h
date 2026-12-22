@@ -71,7 +71,8 @@ public:
     ValidationLevel GetValidationLevel() const noexcept;
 
     // Blocks until every queue has finished. Not for every frame. false, with the reason logged, if
-    // the device was lost: it must then be destroyed and created again.
+    // the device was lost: it must then be destroyed and created again. On success, the event queries of
+    // the work already submitted are complete.
     bool WaitIdle();
 
     Impl& GetImpl() noexcept { return *m_impl; }
