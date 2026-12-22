@@ -461,7 +461,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 6 — Sistemas core reutilizables
 
 ### Ticket 6.1 — Core Node Graph: modelo
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.8 | Spec: §3 (R3.13)
 - Alcance: grafo, nodos, pines tipados, conexiones y serialización.
 - Archivos principales: `RealityCore/NodeGraph`

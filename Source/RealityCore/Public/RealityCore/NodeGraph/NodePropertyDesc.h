@@ -1,0 +1,17 @@
+#pragma once
+
+#include <RealityCore/NodeGraph/GraphValue.h>
+
+#include <string>
+
+namespace reality::core
+{
+
+// A setting of a node that cannot be connected: the path of a texture, the name of a parameter, a curve.
+struct NodePropertyDesc
+{
+    std::string m_name; // Stored in files. Unique in the node.
+    GraphValue m_defaultValue; // It also fixes the value type of the property.
+};
+
+} // namespace reality::core

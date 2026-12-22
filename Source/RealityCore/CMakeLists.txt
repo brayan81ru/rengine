@@ -109,6 +109,21 @@ target_sources(RealityCore
         Public/RealityCore/Assets/TextureSubresource.h
         Public/RealityCore/Assets/TextureView.h
         Public/RealityCore/Assets/TypedAssetLoadState.h
+        Public/RealityCore/CurveParams/ColorGradient.h
+        Public/RealityCore/CurveParams/CurveExtrapolation.h
+        Public/RealityCore/CurveParams/CurveInterpolation.h
+        Public/RealityCore/CurveParams/CurveKey.h
+        Public/RealityCore/CurveParams/CurveLut.h
+        Public/RealityCore/CurveParams/CurveLutDesc.h
+        Public/RealityCore/CurveParams/CurveLutInfo.h
+        Public/RealityCore/CurveParams/CurveParamTypes.h
+        Public/RealityCore/CurveParams/CurveTangents.h
+        Public/RealityCore/CurveParams/ParameterCurve.h
+        Public/RealityCore/Curves/ArcLengthSpline.h
+        Public/RealityCore/Curves/CubicBezier.h
+        Public/RealityCore/Curves/CurvePoint.h
+        Public/RealityCore/Curves/Spline.h
+        Public/RealityCore/Curves/SplineSampler.h
         Public/RealityCore/Formats/AssetFileHeader.h
         Public/RealityCore/Formats/AssetId.h
         Public/RealityCore/Formats/AssetReadResult.h
@@ -144,6 +159,56 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MeshVertexPosition.h
         Public/RealityCore/Formats/MeshVertexTexCoord.h
         Public/RealityCore/Math/Exposure.h
+        Public/RealityCore/NodeGraph/CodeNumber.h
+        Public/RealityCore/NodeGraph/ConnectionData.h
+        Public/RealityCore/NodeGraph/GeneratedCode.h
+        Public/RealityCore/NodeGraph/GeneratedLine.h
+        Public/RealityCore/NodeGraph/GraphCodeSession.h
+        Public/RealityCore/NodeGraph/GraphCompileError.h
+        Public/RealityCore/NodeGraph/GraphCompileResult.h
+        Public/RealityCore/NodeGraph/GraphConnection.h
+        Public/RealityCore/NodeGraph/GraphEditResult.h
+        Public/RealityCore/NodeGraph/GraphLoadError.h
+        Public/RealityCore/NodeGraph/GraphLoadResult.h
+        Public/RealityCore/NodeGraph/GraphNode.h
+        Public/RealityCore/NodeGraph/GraphObject.h
+        Public/RealityCore/NodeGraph/GraphProgram.h
+        Public/RealityCore/NodeGraph/GraphProgramState.h
+        Public/RealityCore/NodeGraph/GraphTopology.h
+        Public/RealityCore/NodeGraph/GraphValue.h
+        Public/RealityCore/NodeGraph/GraphValueType.h
+        Public/RealityCore/NodeGraph/ICodeLanguage.h
+        Public/RealityCore/NodeGraph/INodeEmitter.h
+        Public/RealityCore/NodeGraph/INodeEvaluator.h
+        Public/RealityCore/NodeGraph/NodeData.h
+        Public/RealityCore/NodeGraph/NodeEmitContext.h
+        Public/RealityCore/NodeGraph/NodeEvaluationContext.h
+        Public/RealityCore/NodeGraph/NodeGraph.h
+        Public/RealityCore/NodeGraph/NodeGraphData.h
+        Public/RealityCore/NodeGraph/NodeGraphSchema.h
+        Public/RealityCore/NodeGraph/NodeGraphSerializer.h
+        Public/RealityCore/NodeGraph/NodeId.h
+        Public/RealityCore/NodeGraph/NodeImplementationRegistry.h
+        Public/RealityCore/NodeGraph/NodePropertyDesc.h
+        Public/RealityCore/NodeGraph/NodeType.h
+        Public/RealityCore/NodeGraph/NodeValueData.h
+        Public/RealityCore/NodeGraph/PinCapacity.h
+        Public/RealityCore/NodeGraph/PinConversion.h
+        Public/RealityCore/NodeGraph/PinDesc.h
+        Public/RealityCore/NodeGraph/PinKind.h
+        Public/RealityCore/NodeGraph/PinType.h
+        Public/RealityCore/NodeGraph/PinTypeId.h
+        Public/RealityCore/Tween/Easing.h
+        Public/RealityCore/Tween/EasingFunctions.h
+        Public/RealityCore/Tween/ITweenTrack.h
+        Public/RealityCore/Tween/TweenHandle.h
+        Public/RealityCore/Tween/TweenInterpolator.h
+        Public/RealityCore/Tween/TweenLoopMode.h
+        Public/RealityCore/Tween/TweenPlayback.h
+        Public/RealityCore/Tween/TweenPlayer.h
+        Public/RealityCore/Tween/TweenSequence.h
+        Public/RealityCore/Tween/ValueTween.h
+        Public/RealityCore/Tween/ValueTweenDesc.h
 )
 set_target_properties(RealityCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 
@@ -163,6 +228,12 @@ target_compile_definitions(RealityCore PUBLIC
     GLM_FORCE_DEPTH_ZERO_TO_ONE
     GLM_FORCE_EXPLICIT_CTOR
 )
+# The curves promise the same bits on every platform. GCC and Clang may join a product and a sum in one instruction,
+# with other rounding, on processors that have it (macOS ARM64); MSVC does not. PUBLIC because GLM is made of
+# inline functions, and the linker keeps the copy of any translation unit.
+if(NOT MSVC)
+    target_compile_options(RealityCore PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>)
+endif()
 # Header only: the compiled GLM library is built without the GLM_FORCE_* macros above, so linking it
 # would mix two configurations of the same symbols.
 target_link_libraries(RealityCore PUBLIC Threads::Threads glm::glm-header-only)
