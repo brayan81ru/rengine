@@ -5,6 +5,8 @@ add_library(RealityRenderer STATIC
     Private/Deferred/GeometryPasses.cpp
     Private/Deferred/MeshBindings.cpp
     Private/Deferred/MeshDrawList.cpp
+    Private/Environment/DfgLut.cpp
+    Private/Lighting/LightingPass.cpp
     Private/Renderer/SceneRenderer.cpp
     Private/RendererLogCategories.cpp
     Private/Resources/GpuFactory.cpp
@@ -15,6 +17,7 @@ add_library(RealityRenderer STATIC
     Private/Resources/TextureFormat.cpp
     Private/Resources/TextureResources.cpp
     Private/Scene/RelativeScene.cpp
+    Private/Tonemap/TonemapPass.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:

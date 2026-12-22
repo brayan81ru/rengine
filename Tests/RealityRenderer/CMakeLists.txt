@@ -1,5 +1,6 @@
 reality_add_test(RealityRenderer
     FakeMeshResources.cpp
+    LightingConstantsTest.cpp
     MaterialBuilder.cpp
     MaterialResourcesTest.cpp
     MeshDrawListTest.cpp
@@ -16,8 +17,12 @@ reality_add_test(RealityRenderer
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRendererGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
+    FilamentReference.cpp
+    Gpu/CorePbrGpuTest.cpp
+    Gpu/DfgLutGpuTest.cpp
     Gpu/GBufferGpuTest.cpp
     Gpu/GeometryPassesGpuTest.cpp
+    Gpu/LightingGpuTest.cpp
     Gpu/MeshSource.cpp
     Gpu/SceneFixture.cpp
     Gpu/SceneResourcesGpuTest.cpp
@@ -30,6 +35,8 @@ add_executable(RealityRendererGpuTests
 target_compile_features(RealityRendererGpuTests PRIVATE cxx_std_20)
 reality_target_defaults(RealityRendererGpuTests)
 target_link_libraries(RealityRendererGpuTests PRIVATE RealityRenderer doctest::doctest)
+# The layouts of the structs of the test shaders.
+target_link_libraries(RealityRendererGpuTests PRIVATE RealityShaderLayouts)
 add_dependencies(RealityRendererGpuTests RealityShaders)
 target_compile_definitions(RealityRendererGpuTests PRIVATE REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}")
 add_test(NAME RealityRenderer.Gpu COMMAND RealityRendererGpuTests)

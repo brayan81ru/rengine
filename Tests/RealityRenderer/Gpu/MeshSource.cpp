@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 using namespace reality::core;
 
@@ -131,6 +132,41 @@ MeshSource MeshSource::Waves(std::uint32_t size)
             const std::uint32_t corner = row * (size + 1) + column;
             for (const std::uint32_t index :
                  {corner, corner + 1, corner + size + 2, corner, corner + size + 2, corner + size + 1})
+            {
+                mesh.indices.push_back(index);
+            }
+        }
+    }
+    return mesh;
+}
+
+MeshSource MeshSource::Sphere(std::uint32_t rows)
+{
+    MeshSource mesh;
+    const std::uint32_t columns = rows * 2;
+    for (std::uint32_t row = 0; row <= rows; ++row)
+    {
+        for (std::uint32_t column = 0; column <= columns; ++column)
+        {
+            const double u = static_cast<double>(column) / columns;
+            const double v = static_cast<double>(row) / rows;
+            const double theta = v * std::numbers::pi;
+            const double phi = u * 2.0 * std::numbers::pi;
+            Vertex& vertex = mesh.vertices.emplace_back();
+            vertex.normal = glm::vec3(glm::dvec3(std::sin(theta) * std::sin(phi), std::cos(theta),
+                                                 std::sin(theta) * std::cos(phi)));
+            vertex.position = vertex.normal;
+            vertex.tangent = glm::vec4(glm::vec3(glm::dvec3(std::cos(phi), 0.0, -std::sin(phi))), 1.0f);
+            vertex.texCoord = {static_cast<float>(u), static_cast<float>(v)};
+        }
+    }
+    for (std::uint32_t row = 0; row < rows; ++row)
+    {
+        for (std::uint32_t column = 0; column < columns; ++column)
+        {
+            const std::uint32_t corner = row * (columns + 1) + column;
+            const std::uint32_t below = corner + columns + 1;
+            for (const std::uint32_t index : {corner, below, below + 1, corner, below + 1, corner + 1})
             {
                 mesh.indices.push_back(index);
             }

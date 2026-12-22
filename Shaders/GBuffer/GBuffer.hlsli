@@ -30,7 +30,9 @@ struct GBufferTargets
     float4 sceneColor : SV_Target3;
 };
 
-static const float GBUFFER_MAX_HALF = 65504.0; // The largest finite 16-bit float.
+// Of each of the two that write sceneColor: the emission and what lighting adds. Their sum is at most the largest
+// finite 16-bit float, 65504: an infinity would become NaN when it is filtered.
+static const float GBUFFER_MAX_LUMINANCE = 32752.0;
 
 // luminance: emitted, with the exposure. The formats limit the rest to [0, 1].
 GBufferTargets EncodeGBuffer(Surface surface, float3 luminance)
@@ -39,7 +41,7 @@ GBufferTargets EncodeGBuffer(Surface surface, float3 luminance)
     targets.baseColor = float4(surface.baseColor, surface.occlusion);
     targets.normal = EncodeOctahedral(surface.normal) * 0.5 + 0.5;
     targets.surface = float4(surface.roughness, surface.metallic, surface.reflectance, 0.0);
-    targets.sceneColor = float4(min(luminance, GBUFFER_MAX_HALF), 1.0);
+    targets.sceneColor = float4(min(luminance, GBUFFER_MAX_LUMINANCE), 1.0);
     return targets;
 }
 

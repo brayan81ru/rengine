@@ -1,10 +1,9 @@
 // The whole SceneRenderer: what its debug views show, with synchronization validation.
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
-#include "SceneFixture.h"
+#include "RendererFixture.h"
 
 #include <RealityCore/Math/Exposure.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
-#include <RealityRenderer/Renderer/SceneRenderer.h>
 
 #include <doctest/doctest.h>
 
@@ -12,47 +11,15 @@
 
 #include <algorithm>
 #include <cmath>
-#include <memory>
 #include <optional>
 
 using namespace reality;
 using core::AssetId;
 using renderer::SceneDebugView;
-using renderer::SceneRenderer;
 using Texel = std::array<std::uint8_t, 4>;
 
 namespace
 {
-
-// The frames of a SceneRenderer, read back.
-struct RendererFixture : SceneFixture
-{
-    explicit RendererFixture(rhi::Device& usedDevice, nvrhi::Format format = nvrhi::Format::SRGBA8_UNORM,
-                             std::uint32_t outputSize = 64)
-        : SceneFixture(usedDevice)
-        , target(CreateTarget({outputSize, outputSize}, format))
-        , sceneRenderer(SceneRenderer::Create(usedDevice, pipelines, *tables, samplers, format))
-    {
-        REQUIRE(target);
-        REQUIRE(sceneRenderer);
-    }
-
-    Image Render(SceneDebugView view)
-    {
-        const ScopedCVar debugView("r.Debug.View", static_cast<std::int32_t>(view));
-        std::vector<std::vector<std::byte>> readbacks;
-        RunFrame([&] { CHECK(sceneRenderer->ApplyAssets(scene.assets)); },
-                 [&](rendercore::RenderGraph& frame) {
-                     CHECK(sceneRenderer->AddPasses(frame, scene, frame.ImportTexture("Output", *target)));
-                 },
-                 std::span(std::addressof(target), 1), readbacks);
-        scene.assets.Clear();
-        return {target->getDesc().width, target->getDesc().height, std::move(readbacks[0])};
-    }
-
-    nvrhi::TextureHandle target;
-    std::unique_ptr<SceneRenderer> sceneRenderer;
-};
 
 int ToCode(float value)
 {
@@ -145,8 +112,6 @@ void CheckKnownScene(RendererFixture& f)
     check(SceneDebugView::Occlusion, Gray(0.5f + 0.5f * 51.0f / 255.0f));
     check(SceneDebugView::Emissive, Color(glm::vec3(500.0f, 100.0f, 1.0e9f) * exposure));
     check(SceneDebugView::Depth, Gray(SceneFixture::kNear / 1.0f));
-    // Until there is lighting.
-    check(SceneDebugView::None, Color(baseColor));
 }
 
 } // namespace

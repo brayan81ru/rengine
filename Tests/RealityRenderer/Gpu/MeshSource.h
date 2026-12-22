@@ -28,4 +28,6 @@ struct MeshSource
     static MeshSource Quad();
     // A wavy surface of size x size quads from -1 to 1 in X and Y, facing +Z.
     static MeshSource Waves(std::uint32_t size);
+    // Of radius 1, with twice as many columns as rows. Its normals are exact, also when they are interpolated.
+    static MeshSource Sphere(std::uint32_t rows);
 };

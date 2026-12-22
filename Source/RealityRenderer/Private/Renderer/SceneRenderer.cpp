@@ -6,13 +6,18 @@
 #include "Deferred/GeometryPasses.h"
 #include "Deferred/MeshBindings.h"
 #include "Deferred/MeshDrawList.h"
+#include "Environment/DfgLut.h"
+#include "Lighting/LightingInputs.h"
+#include "Lighting/LightingPass.h"
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
+#include "Tonemap/TonemapPass.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
+#include <RealityRenderer/Renderer/TonemapMode.h>
 #include <RealityRenderer/Scene/RelativeScene.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
@@ -31,16 +36,18 @@ core::CVar<std::int32_t> CVarDebugView(
     "Shows a channel instead of the image: 0 none, 1 base color, 2 normal, 3 roughness, 4 metallic, 5 reflectance, "
     "6 occlusion, 7 emissive, 8 depth.",
     core::CVarFlags::DevelopmentOnly);
+core::CVar<std::int32_t> CVarTonemapMode(
+    "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
+    "How the light becomes a color of the screen: 0 linear, only clamped, 1 Khronos PBR Neutral.");
 core::CVar<std::int32_t> CVarMeshLod("r.Mesh.Lod", 0,
                                      "Level of detail of every mesh, 0 is the most detailed. Limited to those it has.");
 core::CVar<bool> CVarFrustumCulling("r.Culling.Frustum", true, "Does not draw what is outside of the view.");
 
-SceneDebugView GetDebugView()
+// The value of a CVar whose enum has Count.
+template <class Enum>
+Enum GetEnum(const core::CVar<std::int32_t>& variable)
 {
-    const auto view = static_cast<SceneDebugView>(
-        std::clamp(CVarDebugView.Get(), 0, static_cast<std::int32_t>(SceneDebugView::Count) - 1));
-    // Until there is lighting (Ticket 5.6), the final image is the base color.
-    return view == SceneDebugView::None ? SceneDebugView::BaseColor : view;
+    return static_cast<Enum>(std::clamp(variable.Get(), 0, static_cast<std::int32_t>(Enum::Count) - 1));
 }
 
 } // namespace
@@ -62,6 +69,9 @@ struct SceneRenderer::Impl
     std::unique_ptr<MeshBindings> meshBindings;
     std::unique_ptr<GeometryPasses> geometry;
     std::unique_ptr<DebugViewPass> debugView;
+    std::unique_ptr<DfgLut> dfg;
+    std::unique_ptr<LightingPass> lighting;
+    std::unique_ptr<TonemapPass> tonemap;
 
     RelativeScene relative;
     MeshDrawList draws;
@@ -95,7 +105,10 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     }
     impl->geometry = GeometryPasses::Create(context, *impl->meshBindings);
     impl->debugView = DebugViewPass::Create(context, outputFormat);
-    if (!impl->geometry || !impl->debugView)
+    impl->dfg = DfgLut::Create(context);
+    impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer());
+    impl->tonemap = TonemapPass::Create(context, outputFormat);
+    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->lighting || !impl->tonemap)
     {
         return nullptr;
     }
@@ -137,7 +150,21 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
 
     const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
     impl.geometry->AddPasses(graph, gbuffer, instances, draws);
-    impl.debugView->AddPass(graph, gbuffer, GetDebugView(), output);
+    // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
+    const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
+    if (debugView != SceneDebugView::None)
+    {
+        impl.debugView->AddPass(graph, gbuffer, debugView, output);
+    }
+    else
+    {
+        LightingInputs inputs;
+        inputs.directionalLights = scene.directionalLights;
+        inputs.exposure = impl.relative.GetCamera().exposure;
+        inputs.dfg = impl.dfg->AddToGraph(graph);
+        impl.lighting->AddPass(graph, gbuffer, inputs);
+        impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
+    }
 
     impl.stats.meshes = static_cast<std::uint32_t>(scene.meshes.size());
     impl.stats.culledMeshes = impl.draws.GetCulledCount();

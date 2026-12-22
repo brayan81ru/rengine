@@ -444,14 +444,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: canales del G-Buffer visualizables; validación limpia.
 
 ### Ticket 5.6 — Core_PBR y lighting deferred
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.5 | Spec: §1, §5, §6, §7 (R6.12, R5.1, R1.15, R7.1)
 - Alcance: exposición manual EV100, tonemap provisional, BRDF de Filament con compensación de energía (incluye la DFG LUT) y luz direccional física.
 - Archivos principales: `Shaders/Core_PBR, Shaders/Lighting`
 - Aceptación: hito: malla cocinada iluminada; rejilla rugosidad/metal comparada con Filament.
 
 ### Ticket 5.7 — IBL y cielo HDR inicial
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §1, §8 (R8.7, R1.15)
 - Alcance: prefiltrado, irradiancia y skybox.
 - Archivos principales: `RealityRenderer/Environment`
