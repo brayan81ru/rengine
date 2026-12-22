@@ -23,7 +23,7 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 8 | .NET | .NET 10 LTS. Hay que instalar el SDK 10 antes de la Fase 17. |
 | 9 | Ray Reconstruction | En Vulkan solo con DLSS (Ray Regeneration de AMD es solo DX12 en SDK 2.4); denoiser propio como respaldo. |
 | 10 | Hardware | El equipo local tiene una AMD RX 7900 XTX: lo específico de NVIDIA queda pendiente de verificar. |
-| 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. Soporte de NVRHI sobre MoltenVK sin confirmar (Ticket 2.5). |
+| 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. NVRHI sobre MoltenVK viable según el código y la documentación, sin confirmar en ejecución (Ticket 2.5, `docs/research/moltenvk.md`). |
 | 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
 | 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
 | 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Confirmado por el autor. |
@@ -54,7 +54,7 @@ A partir de la Fase 3, ampliar Sandbox forma parte del último ticket de cada fa
 |---|---|---|---|
 | 0 | Fundaciones de build | 5 | — |
 | 1 | Core mínimo | 13 | 0 |
-| 2 | Ventana, RHI y dispositivo | 8 | 0, 1 |
+| 2 | Ventana, RHI y dispositivo | 9 | 0, 1 |
 | 3 | RenderCore | 7 | 1, 2 |
 | 4 | Cooker mínimo | 5 | 0, 1 |
 | 5 | Vertical: primera malla PBR | 7 | 1, 2, 3, 4 |
@@ -248,11 +248,18 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: limpia a color durante 10 min con redimensionados, sin errores.
 
 ### Ticket 2.5 — Investigación de NVRHI sobre MoltenVK
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.4 | Spec: §1 (R1.6, R1.8)
 - Alcance: comprobar extensiones que exige NVRHI frente a MoltenVK, probar arranque en CI macOS y documentar fallbacks.
 - Archivos principales: `docs/research/moltenvk.md`
 - Aceptación: informe con carencias, decisión y tickets nuevos si hacen falta.
+
+### Ticket 2.5b — Portability subset
+- Estado: Pendiente | Agente: `reality-architect` (headers), `rhi-render-core-eng` | Módulo: RealityRHI
+- Depende de: 2.5 | Spec: §1 (R1.6, R1.8)
+- Alcance: consultar `VkPhysicalDevicePortabilitySubsetFeaturesKHR` y la alineación mínima de zancada de vértice, habilitar al crear el dispositivo las características que se ofrezcan y exponer en las capacidades lo que falte. Hoy se habilita la extensión sin ninguna de ellas (`docs/research/moltenvk.md`, §5.1).
+- Archivos principales: `RealityRHI/Device`
+- Aceptación: tests de CPU con un perfil simulado de portability, completo y parcial; sin la extensión no se encadena la estructura; en Windows, `RealityRHI.Gpu` sigue sin errores de validación.
 
 ### Ticket 2.6 — Recursos, barreras y subida de datos
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI

@@ -13,6 +13,23 @@ namespace
 
 constexpr int kSkipCode = 77;
 
+const char* ToText(reality::rhi::DeviceCreateStatus status)
+{
+    using reality::rhi::DeviceCreateStatus;
+    switch (status)
+    {
+    case DeviceCreateStatus::Success:
+        return "success";
+    case DeviceCreateStatus::VulkanUnavailable:
+        return "Vulkan is not available";
+    case DeviceCreateStatus::NoCompatibleGpu:
+        return "no compatible GPU";
+    case DeviceCreateStatus::Failed:
+        break;
+    }
+    return "failed";
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -23,9 +40,12 @@ int main(int argc, char** argv)
     if (!Device::Create({}, &status) && (status == DeviceCreateStatus::VulkanUnavailable ||
                                          status == DeviceCreateStatus::NoCompatibleGpu))
     {
-        std::puts("SKIPPED: this machine has no usable GPU");
+        std::printf("SKIPPED: %s. The log above says why.\n", ToText(status));
         return kSkipCode;
     }
+    // The log of the device above has its capabilities.
+    std::printf("Device probe: %s\n", ToText(status));
+    std::fflush(stdout);
 
     doctest::Context context(argc, argv);
     return context.run();

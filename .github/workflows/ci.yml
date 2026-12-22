@@ -44,6 +44,8 @@ jobs:
             runner: macos-15
             preset: macos
             sdk-sha256: 7acc181b8fd9b4781bf51ed086222ec95d22004b85b3d0a6683a7e48ca5a1679
+            # The GPU tests run apart, in the MoltenVK diagnostics step.
+            test-args: -E "^RealityRHI[.]Gpu$"
 
     steps:
       - name: Checkout
@@ -156,10 +158,37 @@ jobs:
           key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
       - name: Build (Debug)
+        id: build-debug
         run: cmake --build --preset ${{ matrix.preset }}-debug --parallel
 
       - name: Test (Debug)
-        run: ctest --preset ${{ matrix.preset }}-debug --no-tests=error
+        run: ctest --preset ${{ matrix.preset }}-debug --no-tests=error ${{ matrix.test-args }}
+
+      # Ticket 2.5: the runner GPU is a paravirtual one, so this step informs and does not block. The log
+      # has vulkaninfo and, from the test, the capabilities or why the device was skipped or failed.
+      - name: GPU tests on MoltenVK (macOS, non-blocking)
+        id: moltenvk
+        if: runner.os == 'macOS' && !cancelled() && steps.build-debug.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          # Set here: macOS drops DYLD_ variables when a protected binary, such as the shell, starts.
+          export DYLD_LIBRARY_PATH="$VULKAN_SDK/lib"
+          export VK_DRIVER_FILES="$VULKAN_SDK/share/vulkan/icd.d/MoltenVK_icd.json"
+          export VK_LAYER_PATH="$VULKAN_SDK/share/vulkan/explicit_layer.d"
+          sw_vers
+          system_profiler SPDisplaysDataType || true
+          ls -l "$VULKAN_SDK/lib" "$VULKAN_SDK/share/vulkan/icd.d" || true
+          cat "$VK_DRIVER_FILES" || true
+          echo "::group::vulkaninfo"
+          "$VULKAN_SDK/bin/vulkaninfo" || echo "vulkaninfo failed with $?"
+          echo "::endgroup::"
+          ctest --preset ${{ matrix.preset }}-debug -R '^RealityRHI[.]Gpu$' --verbose --timeout 300 --no-tests=error
+
+      - name: Report GPU test failure (macOS)
+        if: steps.moltenvk.outcome == 'failure'
+        run: echo "::warning title=MoltenVK::RealityRHI.Gpu failed on macOS. See the GPU tests on MoltenVK step."
 
       - name: Build (Shipping)
         run: cmake --build --preset ${{ matrix.preset }}-shipping --parallel
