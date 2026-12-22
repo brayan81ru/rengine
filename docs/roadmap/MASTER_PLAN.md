@@ -25,10 +25,13 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 10 | Hardware | El equipo local tiene una AMD RX 7900 XTX: lo específico de NVIDIA queda pendiente de verificar. |
 | 11 | macOS | Fallback obligatorio para RT, mesh shaders y upscalers. NVRHI sobre MoltenVK confirmado en el CI sobre la GPU paravirtual, sin probar en un Mac real (Ticket 2.5, `docs/research/moltenvk.md`). |
 | 12 | Formatos añadidos | `.rsound` (audio) y `.rnavmesh` (navegación), no definidos en la spec. |
-| 13 | UI | Solo render de sprites y texto; un framework de widgets no está en la spec. |
+| 13 | UI de juego | Solo render de sprites y texto; un framework de widgets para juegos no está en la spec. Los widgets del editor son otra cosa (decisión 17). |
 | 14 | Convención espacial | Mano derecha, +Y arriba, cámara hacia -Z, metros, radianes, profundidad de clip [0, 1]. Coincide con glTF. Confirmado por el autor. |
 | 15 | CVars | Un valor por capa: Default < Project < Scalability < User < CommandLine < Runtime. Lectura inmediata desde cualquier hilo; callbacks solo en el Game Thread. |
 | 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. Sin conversión automática entre tipos: propiedad obsoleta más función de actualización. |
+| 17 | Editor | Fase E en paralelo al renderer, en `RealityEditorUI`, `RealityEditor` y `Apps/Editor`, fuera de Shipping. Confirmado por el autor. Análisis en `docs/roadmap/EDITOR_PROPOSAL.md`. |
+| 18 | Aspecto del editor | Mismo layout, skin, iconos y gráficos que el editor anterior del autor. Docking de Dear ImGui dentro de una sola ventana del sistema, como en aquel. Confirmado por el autor. |
+| 19 | Datos del editor | Un único modelo de propiedades para componentes, scripts, assets, CVars y nodos; inspectores y undo pasan por él. |
 
 ## Sandbox (demo incremental)
 
@@ -110,8 +113,9 @@ Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 s
 | 19 | Partículas, terreno, agua y vegetación | 10 | 6, 7, 8, 9, 11, 12, 13, 15 |
 | 20 | Paquetes, datos y streaming | 7 | 1, 2, 4, 6, 16, 17, 18, 19 |
 | 21 | Integración y cierre | 4 | 2, 14, 19, 20 |
+| E | Editor (en paralelo desde la Fase 7) | 31 | 6; los últimos tickets, también 8, 9, 17 y 20 |
 
-Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de otro posterior.
+Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de otro posterior. La Fase E no sigue el orden numérico: avanza junto a las demás y cada ticket espera a los que indica.
 
 ## Fase 0 — Fundaciones de build
 
@@ -1400,6 +1404,235 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `docs/audit.md`
 - Aceptación: cada requisito con evidencia o ticket de seguimiento.
 
+## Fase E — Editor
+
+Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se reproduce y la lista de recursos están en `docs/roadmap/EDITOR_PROPOSAL.md`. El editor antiguo (`C:\dev\ReallityEngineC++`, del autor) se porta por piezas.
+
+**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18) y H4 «Autoría» (E.19 a E.26). Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+
+**Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
+
+**Regla de entrega, desde que E.11b esté `Hecho`:** todo ticket que añada o cambie un componente, un asset editable o una CVar entrega sus metadatos de editor (nombre, ayuda, categoría, unidad y límites). Si el inspector automático no basta, entrega también su personalización en `RealityEditor`. Un test sin GPU comprueba los metadatos y que editar, deshacer y rehacer restauran el valor.
+
+### Ticket E.1 — Módulos del editor y docking
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Depende de: 6.8b | Spec: §2 (R2.12)
+- Alcance: `RealityEditorUI`, `RealityEditor` y `Apps/Editor` mínimos, reglas de capas con sus casos de prueba, `REALITY_BUILD_EDITOR` y feature `docking-experimental` de ImGui.
+- Archivos principales: `cmake/RealityLayers.cmake, vcpkg.json, CMakeLists.txt, CMakePresets.json`
+- Aceptación: compila en los tres sistemas; los headers de la Fase E pasan `verify_interface_header_sets`; Shipping no construye el editor; un include del editor desde el runtime hace fallar la comprobación de capas; Sandbox se ve igual.
+
+### Ticket E.2a — Cursor y escala de pantalla
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
+- Depende de: 2.2 | Spec: §1 (R1.9, R1.11)
+- Alcance: `core::ICursor` sobre los cursores estándar de GLFW y `Window::GetContentScale`.
+- Archivos principales: `RealityCore/Input, RealityRHI/Platform`
+- Aceptación: una forma que el sistema no tiene se muestra como flecha; la forma se conserva tras capturar y soltar el ratón; el modo headless la acepta sin efecto.
+
+### Ticket E.2b — Tema, fuentes e iconos
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, RealityEngine
+- Depende de: E.1, E.2a | Spec: §3 (R3.19)
+- Alcance: tokens y dos skins con los valores del editor antiguo, Roboto y Phosphor incrustadas, y personalización de estilo, fuentes, escala y cursor en `ImGuiSession`.
+- Archivos principales: `RealityEditorUI/Theme, RealityEditorUI/Icons, RealityEngine/ImGui`
+- Aceptación: cambiar skin y escala en caliente, sin fuentes borrosas; colores y medidas idénticos a los del editor antiguo (test); todos los iconos existen en la fuente (test); licencias en `NOTICES.md`; Sandbox conserva su aspecto.
+
+### Ticket E.3a — Widgets: campos
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
+- Depende de: E.2b | Spec: §3 (R3.19)
+- Alcance: booleano, enteros, float y double, vectores, color, texto, lista y búsqueda. Cada campo admite «distintos» e informa del inicio, fin y cancelación de la edición.
+- Archivos principales: `RealityEditorUI/Widgets`
+- Aceptación: tests sin GPU de inicio, cambio, fin y cancelación de cada campo, y de pasar de un eje a otro con Tab; un texto de 100 KB no se trunca; dibujar un campo sin tocarlo no cambia ni un bit del valor; enteros de 64 bits exactos.
+
+### Ticket E.3b — Widgets: contenedores, diálogos, avisos y galería
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
+- Depende de: E.3a | Spec: §3 (R3.19)
+- Alcance: botones, secciones, elementos de barra, menús, splitter, diálogos, avisos y galería.
+- Archivos principales: `RealityEditorUI/Widgets, RealityEditorUI/Dialogs, RealityEditorUI/Toasts, RealityEditorUI/Gallery`
+- Aceptación: un diálogo abierto desde el callback de otro funciona y cada callback se llama una vez (test); la galería muestra todos los widgets e iconos en ambos skins.
+
+### Ticket E.4 — Imágenes externas en ImGui
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Depende de: 7.1, 6.8b | Spec: §3 (R3.19)
+- Alcance: ids reservados para texturas del RDG y de assets, con dependencia de lectura declarada.
+- Archivos principales: `RealityRenderer/ImGui, RealityEngine/ImGui`
+- Aceptación: una textura del RDG se ve en una ventana de ImGui con el color correcto (test de píxeles); un id no registrado no se dibuja y se avisa una vez; sin errores de validación.
+
+### Ticket E.5a — Aplicación, paneles y comandos
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, Apps
+- Depende de: E.3b | Spec: §3 (R3.19)
+- Alcance: arranque, `PanelHost` con docking y la disposición por defecto del editor antiguo (zona central, columna derecha y panel inferior), menús, barra de estado, y registro de comandos y atajos.
+- Archivos principales: `RealityEditorUI/Panels, RealityEditor/Application, Apps/Editor`
+- Aceptación: la disposición por defecto coincide con el esquema de la propuesta (2.9); añadir un panel conserva la disposición guardada; los paneles no salen de la ventana; ningún atajo actúa mientras se escribe en un campo.
+
+### Ticket E.5b — Viewport de escena
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.4, E.5a | Spec: §3 (R3.19)
+- Alcance: escena como textura en la zona central, con pestañas y barras encima; cámara de edición (volar, orbitar, desplazar y zoom) y reparto de la entrada.
+- Archivos principales: `RealityEditor/Viewport`
+- Aceptación: abre una escena por línea de comandos y navega por ella; redimensionar no da errores de validación; escribir en un campo no mueve la cámara; `--screenshot` guarda una captura.
+
+### Ticket E.5c — Logotipos, icono y splash
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.5b, 4.3 | Spec: §3 (R3.19)
+- Alcance: gráficos de marca del editor antiguo cocinados a DDS, icono de la aplicación, «Acerca de» y splash de carga en la propia ventana del editor.
+- Archivos principales: `Apps/Editor, RealityEditor/Application`
+- Aceptación: logotipo en la barra de menús; el splash muestra el progreso real y pasa al editor sin parpadeo ni segunda ventana; el editor no enlaza `stb`.
+
+### Ticket E.6 — Consola y CVars acopladas
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.5b, 6.9 | Spec: §1 (R1.23)
+- Alcance: vista de `Console` con filtros y autocompletado, y panel de CVars con búsqueda, categorías, capa activa y restablecer. El panel lee `CVarRegistry` directamente; E.9 lo pasa al modelo de propiedades común.
+- Archivos principales: `RealityEditor/Console`
+- Aceptación: cambiar una CVar se ve en el viewport; las de solo arranque aparecen bloqueadas y lo explican; la lógica de `Console` no se duplica. **Cierra H1** (con E.5c).
+
+### Ticket E.7 — Metadatos de editor
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityEngine
+- Depende de: 1.10, 5.3 | Spec: §3 (R3.6)
+- Alcance: claves normalizadas (presentación, números, semántica y condiciones), rango opcional en CVars y anotación de los componentes existentes.
+- Archivos principales: `RealityCore/Reflection, RealityCore/CVar, RealityEngine/Reflection`
+- Aceptación: un test falla si falta un metadato obligatorio, hay una clave desconocida o el valor por defecto está fuera de rango; los archivos de escena no cambian.
+
+### Ticket E.8 — Nombres de entidades y tags
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 6.10 | Spec: §3 (R3.8, R3.11)
+- Alcance: `NameComponent` serializable y tabla de nombres de tags para herramientas.
+- Archivos principales: `RealityEngine/Scene, RealityEngine/Transform`
+- Aceptación: round trip de nombres en escena y prefab; las escenas anteriores cargan; un tag sin nombre conocido muestra su hash.
+
+### Ticket E.9 — Modelo de propiedades
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.1, E.7 | Spec: §3 (R3.20)
+- Alcance: `PropertyHandle`, orígenes de reflexión, transform y CVars, valores distintos y valor por defecto. Si E.6 ya está hecho, su panel de CVars pasa a este modelo.
+- Archivos principales: `RealityEditor/Properties`
+- Aceptación: tests sin GPU de lectura y escritura sobre varias entidades; ningún handle guarda punteros entre frames (test que recoloca el componente); el transform solo se escribe con `TransformHierarchy`.
+
+### Ticket E.10 — Fragmentos de escena sin pérdida
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Depende de: 6.10 | Spec: §3 (R3.7, R3.8)
+- Alcance: capturar y restaurar un subárbol con los mismos ids o con ids nuevos, conservar los componentes no registrados y ordenar hermanos.
+- Archivos principales: `RealityEngine/Serialization, RealityEngine/Transform`
+- Aceptación: borrar y restaurar un subárbol deja la escena guardada idéntica; una escena con un componente desconocido se abre y guarda sin perderlo; duplicar corrige las referencias internas.
+
+### Ticket E.11a — Selección y undo
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.9, E.10 | Spec: §3 (R3.20)
+- Alcance: selección con entidad activa, transacciones e historial por documento con límite de memoria por CVar.
+- Archivos principales: `RealityEditor/Commands, RealityEditor/Selection`
+- Aceptación: editar diez entidades se deshace de una vez; una edición cuyo campo deja de dibujarse se cierra sola; 1 000 operaciones aleatorias deshechas dejan la escena inicial (test).
+
+### Ticket E.11b — Inspectores
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.3a, E.5a, E.11a | Spec: §3 (R3.21)
+- Alcance: `InspectorRegistry`, inspector automático, drawers por tipo o metadato, personalizaciones, y añadir y quitar componentes.
+- Archivos principales: `RealityEditor/Inspector`
+- Aceptación: todos los componentes registrados se editan sin código propio; un arrastre es un paso de undo; Escape restaura. Activa la regla de entrega: añadirla a `CLAUDE.md` (autorizado).
+
+### Ticket E.12 — Jerarquía y picking
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.5b, E.8, E.11b | Spec: §3 (R3.10, R3.19)
+- Alcance: árbol con búsqueda, selección múltiple, arrastrar para emparentar u ordenar, crear, duplicar, borrar y renombrar; picking en CPU y enfocar la selección.
+- Archivos principales: `RealityEditor/Hierarchy, RealityEditor/Viewport`
+- Aceptación: cada operación tiene undo; un clic selecciona el objeto más cercano y muestra su outline; 10 000 entidades sin dibujar las filas ocultas.
+
+### Ticket E.13 — Documento de escena
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.12 | Spec: §3 (R3.8)
+- Alcance: nueva, abrir, guardar y guardar como, aviso de cambios y copia de recuperación.
+- Archivos principales: `RealityEditor/Documents`
+- Aceptación: editar, guardar y reabrir conserva todo; un fallo al escribir no daña el archivo anterior; tras un cierre brusco se ofrece la copia de recuperación; deshacer hasta lo guardado quita la marca de modificado. **Cierra H2.**
+
+### Ticket E.14 — Gizmo de transformación
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.12, 6.6 | Spec: §3 (R3.17)
+- Alcance: mover, rotar y escalar, espacio local y mundial, pivotes, snapping y selección múltiple.
+- Archivos principales: `RealityEditor/Gizmos`
+- Aceptación: preciso a 100 km del origen; un arrastre es un paso de undo; Escape restaura; tests de la matemática sin GPU.
+
+### Ticket E.15 — Edit y Play
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine
+- Depende de: E.13 | Spec: §3 (R3.19)
+- Alcance: mundo de juego separado, Play, Pausa, avanzar un frame y Stop, y control de entrada.
+- Archivos principales: `RealityEditor/Play`
+- Aceptación: tras Play y Stop la escena guardada es idéntica byte a byte y conserva el undo; 50 ciclos no aumentan la memoria.
+
+### Ticket E.16 — Catálogo y navegador de assets
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, AssetCooker
+- Depende de: E.5b, E.11b, 4.5 | Spec: §3 (R3.19)
+- Alcance: índice que relaciona `AssetId`, ruta, tipo y fuente, generado por el cooker; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector.
+- Archivos principales: `RealityEditor/Assets, Tools/AssetCooker`
+- Aceptación: 10 000 assets sin bloquear la UI; asignar una malla desde el navegador se ve y se deshace; un asset ausente muestra su id sin borrarlo.
+
+### Ticket E.17 — Importar con AssetCooker
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
+- Depende de: E.16, 4.2, 4.3 | Spec: §10 (R10.32, R10.35)
+- Alcance: lanzar el cooker como proceso, progreso y errores legibles, cola y recarga del asset.
+- Archivos principales: `RealityEditor/Import, Tools/AssetCooker`
+- Aceptación: importar glTF y PNG sin cerrar el editor; un fallo del cooker no afecta al editor ni sustituye el asset válido; el editor no enlaza Assimp, DXC ni `stb`.
+
+### Ticket E.18 — Prefabs en el editor
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
+- Depende de: E.13, E.16 | Spec: §3 (R3.7)
+- Alcance: API pública para consultar, revertir y aplicar overrides; marcas en inspector y jerarquía; crear, instanciar y desempaquetar.
+- Archivos principales: `RealityEngine/Serialization, RealityEditor/Prefabs`
+- Aceptación: revertir una propiedad elimina su override; aplicar actualiza las demás instancias; todo tiene undo. **Cierra H3.**
+
+### Ticket E.19 — Editor de instancias de material
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityEditor
+- Depende de: E.11b, E.16, 8.2 | Spec: §6 (R6.1, R6.2)
+- Alcance: interfaz de documento de asset, abierto como pestaña de la zona central, y edición de parámetros con el inspector común, con resultado inmediato en el viewport.
+- Archivos principales: `RealityEditor/Documents, RealityEditor/Material`
+- Aceptación: metálico y rugosidad se editan de forma continua entre 0 y 1; se ve sin recompilar shaders; guardar y volver a cocinar da la misma imagen.
+
+### Ticket E.20 — Editor de nodos genérico
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore
+- Depende de: E.11b, 6.2 | Spec: §3 (R3.13)
+- Alcance: lienzo sobre `core::NodeGraph` con conexiones, búsqueda, copiar y pegar, minimapa, auto layout y undo; metadatos de propiedades, grupos y comentarios en Core. Al abrirlo, dividir en E.20a (datos y lienzo), E.20b (edición) y E.20c (organización).
+- Archivos principales: `RealityEditor/NodeGraph, RealityCore/NodeGraph`
+- Aceptación: funciona con un esquema de prueba sin conocer materiales; las conexiones inválidas explican el motivo; 500 nodos fluidos; grupos y comentarios no cambian el resultado del grafo.
+
+### Ticket E.21 — Editor de Material Graph
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityEditor
+- Depende de: E.17, E.19, E.20, 8.3 | Spec: §6, §10 (R6.1, R10.22)
+- Alcance: esquema de materiales, elección del shader base, parámetros y errores del cooker sobre su nodo.
+- Archivos principales: `RealityEditor/Material`
+- Aceptación: el editor no genera shaders completos: guarda el `.rmatgraph` y lo compila el cooker; un error conserva el último material válido y señala el nodo.
+
+### Ticket E.22 — Varios viewports y recursos GPU compartidos
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEditor
+- Depende de: E.5b, 9.7 | Spec: §7 (R7.14)
+- Alcance: varias vistas que comparten los recursos GPU de los assets, y vista dividida dentro de la zona central.
+- Archivos principales: `RealityRenderer/View, RealityEditor/Viewport`
+- Aceptación: cuatro vistas no multiplican la memoria de mallas y texturas; un viewport oculto no se dibuja.
+
+### Ticket E.23 — Miniaturas y previsualizaciones
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityEditor
+- Depende de: E.16, E.19, E.22 | Spec: §3 (R3.19)
+- Alcance: escena de previsualización, caché de miniaturas y vista previa en documentos.
+- Archivos principales: `RealityEditor/Preview`
+- Aceptación: presupuesto por frame configurable; una miniatura se actualiza al cambiar su asset; memoria limitada.
+
+### Ticket E.24 — Datos de scripts C#
+- Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting, RealityEngine, RealityEditor
+- Depende de: E.10, E.11b, 17.4 | Spec: §3, §4 (R3.20, R4.2, R4.4)
+- Alcance: esquema de propiedades publicado por C#, datos que guardan solo lo distinto del valor por defecto y origen dinámico en el modelo de propiedades.
+- Archivos principales: `RealityScripting/Schema, RealityEngine/Scripting, RealityEditor/Properties`
+- Aceptación: un campo público de C# aparece con rango y ayuda; el hot-reload conserva los valores por nombre; quitar y reponer un campo no pierde su dato; sin el ensamblado, los datos se conservan.
+
+### Ticket E.25 — Proyecto y Project Hub
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.13, E.17, 20.5 | Spec: §3 (R3.19)
+- Alcance: archivo de proyecto, recientes, crear y abrir, ajustes de proyecto con el inspector común y paneles Project y Deploy.
+- Archivos principales: `RealityEditor/Project, Apps/Editor`
+- Aceptación: crear un proyecto, reabrirlo y empaquetarlo; cambiar de proyecto sin recrear el dispositivo gráfico. **Cierra H4.**
+
+### Ticket E.26 — Identidad permanente de los assets
+- Estado: Pendiente | Agente: `reality-architect` (headers), `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker, RealityEditor
+- Depende de: E.16 | Spec: §10 (R10.18, R10.22)
+- Alcance: id permanente en un archivo junto al fuente, en lugar del hash de la ruta; conversión de los assets existentes; mover y renombrar desde el navegador. Conviene hacerlo nada más cerrar E.16, antes de tener mucho contenido.
+- Archivos principales: `RealityCore/Assets, Tools/AssetCooker, RealityEditor/Assets`
+- Aceptación: mover y renombrar un asset conserva todas sus referencias; un fuente copiado con su id se detecta y se avisa; las escenas anteriores cargan.
+
+Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20.
+
 ## Matriz de trazabilidad
 
 | ID | Requisito | Tickets |
@@ -1438,6 +1671,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | R2.9 | Capas CMake unidireccionales (10 módulos) | 0.1, 1.1, 15.1 |
 | R2.10 | AssetCooker offline independiente con Assimp, DXC/Slang, MikkTSpace, meshoptimizer | 4.2, 4.4 |
 | R2.11 | El runtime jamás enlaza ni incluye Assimp | 0.2, 0.3, 4.5 |
+| R2.12 | Módulos del editor, sin dependencias desde el runtime y fuera de Shipping | E.1 |
 | R3.1 | Main/Game Thread: lógica, ECS y scripts | 5.1, 17.3 |
 | R3.2 | Render Thread dedicado con proxies y doble/triple buffer | 3.7, 5.4 |
 | R3.3 | Physics Thread a paso fijo con barreras e interpolación | 15.2, 15.3 |
@@ -1456,6 +1690,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
 | R3.17 | Core Gizmos (líneas, círculos, arcos, cajas, esferas, flechas) | 6.6 |
 | R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
+| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.23, E.25 |
+| R3.20 | Editor: modelo de datos común (componentes del motor y de scripts), undo y selección múltiple | E.9, E.11a, E.24 |
+| R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19 |
 | R4.1 | CoreCLR embebido multiplataforma | 17.1 |
 | R4.2 | Hot-reload de ensamblados | 17.4 |
 | R4.3 | Interop zero-allocation con punteros de función | 17.2 |
@@ -1644,4 +1881,6 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 | «Cero ruido y ghosting» es cualitativo | Ticket 13.8 fija métricas antes de implementar GI |
 | Alcance muy grande | Cada fase termina en un estado ejecutable |
 | Cambios de API en SDKs externos | Versiones fijadas y verificación en documentación oficial |
+| El editor y el renderer se estorban | Pista paralela por hitos; worktree propio; E.4 y E.22 entre tickets de renderer |
+| Un bloqueo de la GPU o del driver pierde trabajo sin guardar | Copia de recuperación (E.13), cooker en otro proceso (E.17) y validación en Debug |
 | Renombrar un tipo reflejado invalida los archivos que lo contienen | No renombrar tipos; decidir si se añaden alias de nombre antes del Ticket 6.10 |

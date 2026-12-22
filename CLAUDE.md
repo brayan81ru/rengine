@@ -19,8 +19,12 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 | `RealityAI` | Core | Recast/Detour, máquinas de estado |
 | `RealityScripting` | Core | host CoreCLR, interop, Visual Scripting → C# |
 | `RealityEngine` | todos los anteriores | ECS, escena, cámaras, luces, animación, streaming, puentes con los demás módulos |
-| `Apps/` (`Sandbox`) | la API pública de cualquier módulo | ejecutables de demostración; ningún módulo depende de ellos |
+| `RealityEditorUI` | Core | tema, fuentes, iconos, widgets, diálogos y paneles del editor sobre Dear ImGui |
+| `RealityEditor` | RealityEditorUI y todos los del runtime | propiedades, selección, undo, inspectores, viewport y documentos del editor |
+| `Apps/` (`Sandbox`, `Editor`) | la API pública de cualquier módulo | ejecutables de demostración y el del editor; ningún módulo depende de ellos |
 | `Tools/AssetCooker` | Core | Assimp, DXC/Slang, MikkTSpace, meshoptimizer, empaquetado |
+
+El editor (`RealityEditorUI`, `RealityEditor`, `Apps/Editor`) no se construye en Shipping y ningún módulo del runtime depende de él. Dear ImGui solo lo incluyen `RealityEngine`, los módulos del editor y las aplicaciones.
 
 ## Reglas inviolables
 

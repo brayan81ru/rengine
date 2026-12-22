@@ -47,6 +47,8 @@ El proyecto se estructura en librerías con flujo de dependencias estrictamente 
 8. `RealityScripting`: Host embebido de **.NET (CoreCLR)** para scripts en C# y transpilador **Visual Scripting → C# (Roslyn)**.
 9. `RealityEngine`: ECS (**EnTT**), Escena, `TransformComponent` (LWC 64-bit, Layers, Tags, Movilidad), Cámaras físicas, Luces físicas, Animación (GPU Skinning, AnimGraph, Ragdolls, Keyframes) y *On-Demand Async World Streaming*.
 10. `Tools/AssetCooker`: Herramienta **offline** independiente que integra **Assimp**, **DXC/Slang**, **MikkTSpace** y **meshoptimizer** para importar formatos externos a los formatos binarios propietarios de Reality Engine y empaquetarlos en `.pak`. **El Runtime jamás enlaza ni incluye Assimp.**
+11. `RealityEditorUI`: Núcleo unificado de interfaz del editor sobre **Dear ImGui** (tema, fuentes, iconos, widgets, diálogos y paneles). Solo depende de `RealityCore`.
+12. `RealityEditor`: Editor del motor (modelo de propiedades, selección, *undo*, inspectores, *viewport* y documentos) sobre `RealityEditorUI` y los módulos de runtime. Su ejecutable es `Apps/Editor`. **Ningún módulo de runtime depende del editor y Shipping no lo incluye.**
 
 ---
 
@@ -58,7 +60,7 @@ El proyecto se estructura en librerías con flujo de dependencias estrictamente 
   * **Worker / Async Streaming Pool:** Pool de hilos con *Work Stealing* para compilación de shaders en paralelo, *culling*, descompresión de paquetes y streaming de mundo abierto.
 * **ECS (`EnTT`), Reflexión y Serialización:**
   * Gestión íntegra de la escena y sus elementos basada en **EnTT**.
-  * Sistema de **Reflexión C++20** y serialización automática para componentes, prefabs, escenas y futura integración con Editor.
+  * Sistema de **Reflexión C++20** y serialización automática para componentes, prefabs, escenas e integración con el Editor.
   * **Componente Base `TransformComponent`:**
     * Precisión de **64 bits (`double`)** en coordenadas de mundo (*Large World Coordinates*) convertidas a espacio relativo a cámara (`float` 32 bits) en el *Render Thread*.
     * Jerarquía padre-hijo.
@@ -77,6 +79,10 @@ El proyecto se estructura en librerías con flujo de dependencias estrictamente 
   * **Core Tweening System:** Sistema de interpolación temporal (*easing functions*, secuencias, *callbacks*) para propiedades y transformaciones.
   * **Core Gizmos System:** Sistema de dibujado y shaders dedicados de líneas, círculos, arcos, cajas, esferas y flechas para visualizar *gizmos*, *helpers* y volúmenes de depuración.
   * **Core Outline Selection System:** Shader y pase dedicado (*Stencil + Jump Flood Algorithm*) para seleccionar y resaltar objetos en escena.
+* **Editor (`RealityEditorUI`, `RealityEditor`):** se desarrolla en paralelo al renderizador, con el mismo layout, skin y gráficos del editor anterior del autor.
+  * **Núcleo unificado de widgets** con un único skin.
+  * **Modelo de datos y comportamiento** común para componentes del motor y componentes de scripts, con *undo* y selección múltiple.
+  * **Núcleo centralizado de inspectores** para distintos escenarios (entidades, assets, materiales, `CVars`, grafos).
 
 ---
 

@@ -1,6 +1,6 @@
 # Propuesta: introducción del editor
 
-Estado: propuesta para decisión del autor. No modifica la SPEC, `CLAUDE.md` ni `MASTER_PLAN.md`.
+Estado: **aprobada por el autor el 2026-12-23**. Las decisiones están en 5.4 y los tickets vigentes en la Fase E de `MASTER_PLAN.md`; si algo difiere, manda el plan. Este documento queda como análisis y justificación.
 
 ## Resumen
 
@@ -67,7 +67,8 @@ Es la pieza más valiosa: campos numéricos con texto a la izquierda, ejes de co
 
 - Los iconos son un atlas PNG con caché estática ligada al renderer (`src/UI/Icons.cpp:24-37`), que hay que vaciar a mano al cambiar de ventana (`:174-184`).
 - El orden del atlas y el del enum se sincronizan a mano (`:46-47`).
-- **Propuesta:** cargar `Phosphor.ttf` como fuente de ImGui combinada con la de texto. Desaparecen el atlas, `stb_image` y la textura ajena, y los iconos escalan bien.
+- **Decisión:** cargar `Phosphor.ttf`, la misma fuente de la que salió el atlas, como fuente aparte de ImGui. Los dibujos son idénticos. Desaparecen el atlas, `stb_image` y la textura ajena, y los iconos escalan bien.
+- No se combina con Roboto: el editor antiguo centra cada icono por lo que dibuja y le da el 88 % de su hueco (`:75-86`). Para conservar ese aspecto hay que dibujarlo por separado (`DrawIcon`).
 
 ### 1.4 Property panel — portar el dibujo, reescribir los datos
 
@@ -108,7 +109,7 @@ El `engine::ComponentRegistry` actual ya cubre obtener, añadir, asignar, notifi
 
 - Guardar la disposición incluye la lista de paneles, y al cargar debe coincidir exactamente (`src/UI/PanelHost.cpp:123-133`, `:145-149`). Añadir un panel descarta la disposición del usuario. En un editor que crece con cada ticket ocurriría a menudo, así que hay que cambiarlo.
 - Usa `imgui_internal.h`; ese uso debe quedar encerrado en este módulo.
-- El viewport era el hueco central de la ventana (`:262`, `:297-300`), no una textura. Eso impide varios viewports y acoplarlo libremente.
+- El viewport era el hueco central de la ventana (`:262`, `:297-300`), no una textura. La zona central se conserva como parte del layout, pero dentro se dibuja una textura (2.6 y 2.9).
 
 ### 1.10 `EditorLayer` — descartar como clase
 
@@ -270,6 +271,7 @@ El mismo núcleo sirve para entidad, asset, material, CVars, ajustes de proyecto
 - **Contrato propuesto:** un rango reservado de `ImGuiTextureId` para imágenes externas. Al añadir el pase se indica a qué textura del RDG corresponde cada una, y el pase declara su lectura para que las barreras sean correctas. Después se amplía a texturas de assets.
 - **Tamaño:** el panel fija la extensión del frame siguiente. Se evita crear texturas en cada píxel del arrastre.
 - **Color:** la escena llega ya mapeada a pantalla. Hay que verificar que no se aplica dos veces la conversión sRGB y que el alfa es opaco.
+- **Posición:** ocupa la zona central fija del layout (2.9), debajo de las pestañas y las barras; no es un panel acoplable.
 - **Entrada:** el viewport es una ventana de ImGui, por lo que ImGui querría siempre el ratón. El editor concede la entrada a la cámara, al gizmo o al juego según hover, foco y captura.
 - **Picking:** primero rayo contra AABB en CPU, y contra triángulos si hiciera falta. Un buffer de ids en GPU puede llegar tras la Fase 7, cuando la escena en GPU sea estable.
 - **Varios viewports:** tras 9.7. Cada `SceneRenderer` posee los recursos GPU de sus assets, así que duplicarlo duplicaría la memoria.
@@ -300,7 +302,62 @@ El mismo núcleo sirve para entidad, asset, material, CVars, ajustes de proyecto
 Dos merecen atención especial:
 
 - **Componentes desconocidos.** Abrir y guardar una escena sin un plugin o script disponible destruye datos. Debe resolverse antes de permitir guardar.
-- **Identidad de assets.** Al ser un hash de la ruta, renombrar o mover un asset rompe sus referencias. Hasta decidirlo, el editor no ofrecerá mover ni renombrar.
+- **Identidad de assets.** Al ser un hash de la ruta, renombrar o mover un asset rompe sus referencias. Hasta el Ticket E.26, el editor no ofrecerá mover ni renombrar.
+
+### 2.9 Layout, skin y gráficos: los del editor antiguo
+
+Por decisión del autor se reproducen, no se rediseñan. Comprobado en el código y en `docs/EditorFramework.md` del proyecto antiguo.
+
+**Docking y ventanas**
+
+- Usa docking de ImGui (`src/Reallity/Renderer/ImGuiRenderer.cpp:528`). Los paneles se arrastran, se agrupan en pestañas y se dividen.
+- **No tiene ventanas fuera de la principal:** no activa `ImGuiConfigFlags_ViewportsEnable`. Un panel suelto flota solo dentro de la ventana del editor. Aquí es igual: no hacen falta varios swapchains.
+- El Project Hub usa una ventana del sistema propia, pero antes de abrir el editor, nunca a la vez (`editor/main.cpp:78-160`). El splash de carga es la misma ventana del editor sin bordes, que luego se maximiza (`:183-185`, `:296-318`).
+- Las ventanas de galería y preferencias también son internas.
+
+**Disposición por defecto** (medidas sin escala, `EditorTheme.h:91-101` y `PanelHost.cpp:166-205`)
+
+```
++----------------------------------------------------------------------+
+| Logo | File Edit Create Window Playback Help                  64 px  |
++-----------------------------------------------+----------------------+
+| Escena | pestañas de assets                   | Scene Explorer       |
+| guardar y Play                                |                45 %  |
+| herramientas, espacio, snap  | vista, cámara  +----------------------+
+|                                               | Inspector            |
+|                 viewport                      | Environment          |
+|                                               | Project              |
++-----------------------------------------------+ Deploy         55 %  |
+| Assets | Console                       260 px |               440 px |
++-----------------------------------------------+----------------------+
+| Barra de estado: FPS, entidades, ms, guardado                 22 px  |
++----------------------------------------------------------------------+
+```
+
+- No hay panel izquierdo. La columna derecha ocupa toda la altura y el panel inferior queda solo bajo el viewport.
+- El viewport es la zona central: no se puede acoplar un panel encima, y los editores de assets se abren como pestañas suyas. La pestaña de la escena no se cierra.
+- Avisos arriba a la izquierda del viewport; progreso de importación abajo a la derecha.
+- Cada panel aparece cuando su ticket lo implementa, en el sitio de este esquema.
+- **Única mejora:** añadir un panel ya no descarta la disposición guardada (1.9).
+
+**Skin**
+
+- Los valores de color, medidas y tamaños de letra se copian tal cual. Los comunes están en `EditorPalette` y `EditorMetrics`; los de un solo panel (rejilla de nodos, tarjetas de assets, splash) se llevan con ese panel, con los mismos valores.
+- Roboto: 15 px normal y negrita media, 13 px pequeña, 18 px título. La escala sigue a la del sistema, como antes.
+- «Reallity Dark» y «Reallity High Contrast» pasan a llamarse «Reality Dark» y «Reality High Contrast», por el nombre del motor.
+
+**Gráficos**
+
+| Recurso | Uso | Cuándo | Cómo llega |
+|---|---|---|---|
+| `Fonts/Roboto-{Regular,Medium,Bold}.ttf` | Texto | E.2 | Incrustado en el ejecutable |
+| `Icons/Phosphor.ttf` | Iconos | E.2 | Incrustado en el ejecutable |
+| `Branding/Final/LogoHorizontal.png` | Barra de menús | E.5 | Cocinado a DDS; el editor no decodifica PNG |
+| `Branding/Final/LogoVertical.png` | «Acerca de» | E.5 | Cocinado a DDS |
+| `Branding/Final/SplashImage.png` | Splash de carga | E.5 | Cocinado a DDS |
+| `Branding/Final/Icon.ico` | Icono de la ventana y del `.exe` | E.5 | Recurso de Windows `GLFW_ICON` |
+
+El splash y los logotipos ya dicen «Reality Engine», así que sirven sin cambios.
 
 ---
 
@@ -360,7 +417,7 @@ E.7 anota los componentes que ya existen, para que la regla empiece sin deuda. L
 
 ## 4. Tickets propuestos
 
-Módulos y agentes sujetos a las decisiones de la sección 5.4. Los contratos nuevos los escribe antes `reality-architect` (solo `.h`), según el flujo de `CLAUDE.md`. Los tickets sin mención de GPU se prueban en CI.
+**Texto original de la propuesta. La versión vigente, con las decisiones aplicadas, es la Fase E de `MASTER_PLAN.md`.** Los contratos nuevos los escribe antes `reality-architect` (solo `.h`), según el flujo de `CLAUDE.md`. Los tickets sin mención de GPU se prueban en CI.
 
 **Hitos:**
 
@@ -558,7 +615,7 @@ Módulos y agentes sujetos a las decisiones de la sección 5.4. Los contratos nu
 | El editor frena al renderer | Hitos cortos; inspector automático como norma |
 | Colisiones entre agentes | E.4 entre tickets de renderer; worktree propio |
 | Pérdida de datos al guardar | E.10 antes de E.13; escritura atómica; copia de recuperación |
-| Referencias rotas al mover assets | No ofrecer mover ni renombrar hasta resolver la identidad (pregunta 8) |
+| Referencias rotas al mover assets | No ofrecer mover ni renombrar hasta el Ticket E.26 |
 | Docking marcado como experimental | Es la misma versión, 1.92.8; `imgui_internal.h` queda encerrado en `PanelHost` |
 | Los metadatos se olvidan | Test que falla en CI |
 | Bloqueo de GPU o driver con contenido en edición | Validación en Debug, límites de recursos, copia de recuperación y cooker en otro proceso |
@@ -568,46 +625,67 @@ Módulos y agentes sujetos a las decisiones de la sección 5.4. Los contratos nu
 
 | Elemento | Licencia | Acción |
 |---|---|---|
-| Código del editor antiguo | MIT, «Reallity Engine contributors» | Confirmar que todo es del autor (pregunta 7) |
+| Código del editor antiguo | Del autor (confirmado, 5.4) | Vía libre; no necesita aviso |
+| Logotipos, splash e icono (`Branding/Final`) | Del autor (confirmado, 5.4) | Se copian al llegar E.5 |
 | Dear ImGui con docking | MIT | Ya registrada |
 | Roboto | Apache-2.0 | Registrar y conservar la licencia |
 | Phosphor Icons | MIT | Registrar; incluir el aviso del archivo TTF usado |
 | ImGuizmo | MIT | No se necesita |
 | Dear ImGui Test Engine | Licencia propia, no MIT | No usar sin permiso |
 
-No se copia nada más de `Resources/`. En particular, `Resources/Clouds/UDS/reference` podría ser material de terceros y no tiene relación con el editor. El logotipo solo se usa si el autor lo confirma.
+No se copia nada más de `Resources/`. En particular, `Resources/Clouds/UDS/reference` podría ser material de terceros y no tiene relación con el editor. Tampoco hacen falta las fuentes de marca (`Space_Grotesk`, OFL; `Syne`, sin licencia junto al archivo): el editor antiguo no las usa en ejecución, solo están dibujadas en los logotipos.
 
-### 5.3 Cambios que requieren permiso del autor
+**Archivos de terceros que se copian en E.2.** Destino: `Source/RealityEditorUI/Resources/`.
+
+| Origen (`C:\dev\ReallityEngineC++\Resources\`) | Destino | Licencia |
+|---|---|---|
+| `Fonts/Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf` | `Fonts/` | Apache-2.0 |
+| `Fonts/LICENSE` | `Fonts/LICENSE` | Texto de Apache-2.0 |
+| `Icons/Phosphor.ttf` | `Icons/` | MIT (Phosphor Icons) y MIT o Apache-2.0 (egui-phosphor) |
+| `Icons/PHOSPHOR_ICONS_LICENSE.md` | `Icons/` | Los dos avisos MIT |
+
+**Filas para `third_party/NOTICES.md`**, sección «Assets incluidos en el repositorio». Se añaden en el mismo commit que los archivos, con el blob git de cada uno:
+
+```
+| Roboto 2.138 (`Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`, sin modificar; Google) | blobs git `...` | Apache-2.0, texto en el `LICENSE` que las acompaña | https://github.com/googlefonts/roboto | `Source/RealityEditorUI/Resources/Fonts` |
+| Phosphor Icons (`Phosphor.ttf`, peso regular, sin modificar; Copyright (c) 2020 Phosphor Icons) | blob git `...`, de egui-phosphor 0.14.0 | MIT, texto en el `PHOSPHOR_ICONS_LICENSE.md` que la acompaña | https://github.com/phosphor-icons/core, vía https://github.com/amPerl/egui-phosphor (MIT OR Apache-2.0, Copyright (c) 2023 Romet Tagobert) | `Source/RealityEditorUI/Resources/Icons` |
+```
+
+Después de la tabla: «El editor las incrusta en su ejecutable: toda distribución binaria del editor debe acompañarlas de esos dos textos». La versión y el origen son los que declara el proyecto antiguo; hay que comprobar el aviso de copyright dentro de cada TTF al copiarlas.
+
+### 5.3 Cambios en otros documentos
+
+Autorizados por el autor (decisión 3) y hechos, salvo lo indicado.
 
 | Documento | Cambio |
 |---|---|
-| `REALITY_ENGINE_SPEC.md` §2 | Añadir los módulos del editor a los diez actuales |
-| `REALITY_ENGINE_SPEC.md` §3 | Pasar el editor de «futuro» a requisito |
-| `REALITY_ENGINE_SPEC.md` §11 | Solo si se crea un octavo agente (hoy exige exactamente siete) |
-| `CLAUDE.md` | Tabla de módulos y regla de entrega 3.5 |
-| `MASTER_PLAN.md` | Fase E, trazabilidad y decisión 13 («un framework de widgets no está en la spec»), que seguiría vigente para la UI de juego |
+| `REALITY_ENGINE_SPEC.md` §2 | Añadidos los módulos del editor |
+| `REALITY_ENGINE_SPEC.md` §3 | El editor pasa de «futuro» a requisito |
+| `REALITY_ENGINE_SPEC.md` §11 | Sin cambios: no se crea un octavo agente |
+| `CLAUDE.md` | Tabla de módulos, Shipping sin editor y uso de ImGui |
+| `CLAUDE.md` | **Pendiente:** la regla de entrega 3.5, al cerrar E.11, que es cuando entra en vigor |
+| `MASTER_PLAN.md` | Fase E, trazabilidad y decisiones; la 13 sigue vigente para la UI de juego |
 
 ### 5.4 Decisiones del autor
 
-1. **¿Empezamos la Fase E en paralelo a la Fase 7?**
-   Recomendación: sí, hasta H2; después se revisa el ritmo.
-2. **¿Aceptas los dos módulos (`RealityEditorUI` y `RealityEditor`) y la aplicación `Apps/Editor`?**
-   Recomendación: sí. Uno solo sería más simple, pero mezclaría los widgets con el motor, como en el proyecto anterior.
-3. **¿Autorizas los cambios de 5.3 en la SPEC y en `CLAUDE.md`?**
-   Recomendación: sí. E.1 no puede empezar sin ellos.
-4. **¿Activamos `docking-experimental` de ImGui?**
-   Recomendación: sí, sin ventanas flotantes fuera de la principal por ahora: exigen varios swapchains y conviene esperar a 9.7.
-5. **¿Mantenemos el skin oscuro del editor anterior, con Roboto y Phosphor?**
-   Recomendación: sí, con alto contraste como segundo skin.
-6. **¿Creamos un agente dedicado al editor?**
-   Recomendación: no de momento. Empezar con `engine-ecs-anim-eng` y decidir al cerrar H2, porque concentra la mayoría de los tickets.
-7. **¿Es tuyo todo el código del repositorio anterior y puede incorporarse a este?**
-   Recomendación: confirmarlo antes de portar la primera línea.
-8. **¿Qué identifica a un asset: su ruta o un id permanente?**
-   Recomendación: un id permanente en un archivo junto al fuente. Permite mover y renombrar, pero cambia un contrato ya hecho (`AssetId`), así que merece un ticket propio antes de tener mucho contenido.
-9. **¿La regla «cada feature entrega su inspector» será obligatoria?**
-   Recomendación: sí, a partir de E.11.
-10. **¿Aplazamos el Project Hub al final?**
-    Recomendación: sí. Hasta entonces se abre una carpeta o escena por línea de comandos.
+**Respondidas por el autor (2026-12-23)**
 
-**Siguiente paso:** con respuesta a las preguntas 1, 2, 3, 4 y 7, se incorporan los tickets al plan y `reality-architect` escribe los contratos de E.1 a E.3.
+| Tema | Respuesta literal | Decisión |
+|---|---|---|
+| Momento | «1 Si» | La Fase E avanza en paralelo a la Fase 7, al menos hasta H2 |
+| Módulos | «2 Si» | `RealityEditorUI`, `RealityEditor` y `Apps/Editor` |
+| SPEC y `CLAUDE.md` | «3 Si» | Autorizados los cambios de 5.3 |
+| Aspecto | «4 Usa el mismo layout de mi editor y skin y graficos» | Mismo layout, skin, iconos y recursos gráficos (2.9). Como aquel editor usa docking, se activa `docking-experimental`; como no saca ventanas de la principal, aquí tampoco |
+| Propiedad | «5 Si el editor es 100% mio tienes via libre» | El código y la marca se incorporan sin restricciones. Las fuentes Roboto y Phosphor son de terceros y se registran (5.2) |
+
+**Sin respuesta: se adopta la recomendación.** El autor puede cambiarlas cuando quiera.
+
+| Tema | Recomendación adoptada |
+|---|---|
+| Agente dedicado al editor | No de momento: `engine-ecs-anim-eng`. Se revisa al cerrar H2 |
+| Identidad de los assets | Id permanente en un archivo junto al fuente. Cambia `AssetId`, así que tiene ticket propio: E.26 |
+| Cada feature entrega su inspector (3.5) | Obligatorio desde que E.11 esté `Hecho` |
+| Project Hub | Al final (E.25). Hasta entonces, la escena se abre por línea de comandos |
+| Alto contraste | Se conserva como segundo skin |
+
+**Siguiente paso:** implementar E.1; los contratos de E.1 a E.3 ya están escritos.
