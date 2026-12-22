@@ -26,7 +26,8 @@ class ParameterCurve;
 class CurveLut
 {
 public:
-    // Uses the lowest power of two of texels that fulfils the error, or the maximum if none does. The curve must be
+    // Uses the lowest power of two of texels that fulfils the error, or the maximum if none does or if the curve has
+    // jumps, so that their ramps are as narrow as possible. The curve must be
     // valid. Without keys, or with one, all the texels are its value.
     // Channels that T does not have are 0, and 1 for the fourth one.
     template <CurveParamValue T>

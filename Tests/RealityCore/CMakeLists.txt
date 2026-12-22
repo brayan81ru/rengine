@@ -70,6 +70,16 @@ reality_add_test(RealityCore
     TypeRegistryTest.cpp
     WorldOriginTest.cpp
     WorldTransformTest.cpp
+    ArcLengthSplineTest.cpp
+    CubicBezierTest.cpp
+    CurveDeterminismTest.cpp
+    CurveLutTest.cpp
+    EasingFunctionsTest.cpp
+    ParameterCurveTest.cpp
+    SplineSamplerTest.cpp
+    SplineTest.cpp
+    TweenInterpolatorTest.cpp
+    TweenPlayerTest.cpp
 )
 
 # Pure functions behind the public interface are tested directly.

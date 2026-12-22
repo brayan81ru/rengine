@@ -34,6 +34,15 @@ add_library(RealityCore STATIC
     Private/Config/IniLine.cpp
     Private/Config/LogCategoryCVars.cpp
     Private/Config/ScalabilityController.cpp
+    Private/CurveParams/ColorGradient.cpp
+    Private/CurveParams/CurveLut.cpp
+    Private/CurveParams/CurveParamTypes.cpp
+    Private/CurveParams/CurveTangents.cpp
+    Private/CurveParams/ParameterCurve.cpp
+    Private/Curves/ArcLengthSpline.cpp
+    Private/Curves/CubicBezier.cpp
+    Private/Curves/Spline.cpp
+    Private/Curves/SplineSampler.cpp
     Private/CVar/CVar.cpp
     Private/CVar/CVarEntry.cpp
     Private/CVar/CVarRegistry.cpp
@@ -83,6 +92,11 @@ add_library(RealityCore STATIC
     Private/Threading/TaskQueue.cpp
     Private/Threading/TaskSignal.cpp
     Private/Threading/ThreadPool.cpp
+    Private/Tween/EasingFunctions.cpp
+    Private/Tween/TweenInterpolator.cpp
+    Private/Tween/TweenPlayer.cpp
+    Private/Tween/TweenPlayerImpl.cpp
+    Private/Tween/TweenSequence.cpp
     Private/Platform/${platform_dir}/PlatformCommandLine.cpp
     Private/Platform/${platform_dir}/PlatformConsole.cpp
     Private/Platform/${platform_dir}/PlatformDebug.cpp

@@ -475,28 +475,28 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: un grafo de prueba se evalúa y genera salida determinista.
 
 ### Ticket 6.3 — Cálculo de curvas
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 1.3 | Spec: §3 (R3.15)
 - Alcance: Bezier, Hermite, Catmull-Rom, splines, longitud de arco y muestreo.
 - Archivos principales: `RealityCore/Curves`
 - Aceptación: comparación numérica con valores analíticos.
 
 ### Ticket 6.4 — Curvas de parámetros
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 6.3, 1.8 | Spec: §3 (R3.14)
 - Alcance: pistas float, vector y gradiente serializables, con LUT para GPU.
 - Archivos principales: `RealityCore/CurveParams`
 - Aceptación: evaluación CPU y LUT coinciden dentro de tolerancia.
 
 ### Ticket 6.5 — Tweening
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 6.3 | Spec: §3 (R3.16)
 - Alcance: easings, secuencias, paralelos y callbacks.
 - Archivos principales: `RealityCore/Tween`
 - Aceptación: valores finales exactos; callbacks una sola vez.
 
 ### Ticket 6.6 — Gizmos y debug draw
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6, 1.3 | Spec: §3 (R3.17)
 - Alcance: interfaz en Core y pase de líneas, arcos, cajas, esferas y flechas.
 - Archivos principales: `RealityCore/DebugDraw, RealityRenderer/Gizmos`
