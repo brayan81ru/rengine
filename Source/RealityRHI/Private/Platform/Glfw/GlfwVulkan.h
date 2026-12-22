@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <span>
 
+struct GLFWwindow;
+
 namespace reality::rhi
 {
 
@@ -20,6 +22,10 @@ struct GlfwVulkan
 
     // instance must have those extensions enabled.
     static bool CanPresent(VkInstance instance, VkPhysicalDevice gpu, std::uint32_t queueFamily) noexcept;
+
+    // Same condition. On success the caller owns the surface, which must be destroyed before the window
+    // and the instance; otherwise it is VK_NULL_HANDLE. On macOS it modifies the view of the window.
+    static VkResult CreateSurface(VkInstance instance, GLFWwindow* window, VkSurfaceKHR& surface) noexcept;
 };
 
 } // namespace reality::rhi

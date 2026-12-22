@@ -24,4 +24,14 @@ bool GlfwVulkan::CanPresent(VkInstance instance, VkPhysicalDevice gpu, std::uint
     return glfwGetPhysicalDevicePresentationSupport(instance, gpu, queueFamily) == GLFW_TRUE;
 }
 
+VkResult GlfwVulkan::CreateSurface(VkInstance instance, GLFWwindow* window, VkSurfaceKHR& surface) noexcept
+{
+    const VkResult result = glfwCreateWindowSurface(instance, window, nullptr, &surface);
+    if (result != VK_SUCCESS)
+    {
+        surface = VK_NULL_HANDLE;
+    }
+    return result;
+}
+
 } // namespace reality::rhi

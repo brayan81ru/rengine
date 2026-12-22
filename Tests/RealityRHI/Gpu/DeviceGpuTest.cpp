@@ -1,4 +1,5 @@
-#include <RealityCore/CVar/CVarRegistry.h>
+#include "ScopedCVar.h"
+
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Device/DeviceDesc.h>
@@ -17,25 +18,6 @@ using namespace reality::rhi;
 
 namespace
 {
-
-// Sets a CVar as the command line would, for the duration of a test.
-class ScopedCVar
-{
-public:
-    ScopedCVar(const char* name, const core::CVarValue& value)
-        : m_name(name)
-    {
-        REQUIRE(core::CVarRegistry::Get().Set(name, value, core::CVarLayer::CommandLine) ==
-                core::CVarSetResult::Applied);
-    }
-    ~ScopedCVar() { core::CVarRegistry::Get().Clear(m_name, core::CVarLayer::CommandLine); }
-
-    ScopedCVar(const ScopedCVar&) = delete;
-    ScopedCVar& operator=(const ScopedCVar&) = delete;
-
-private:
-    const char* m_name;
-};
 
 // Submits an upload to every queue the device has.
 void SubmitWork(Device& device)

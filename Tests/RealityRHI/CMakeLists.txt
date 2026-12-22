@@ -17,6 +17,9 @@ reality_add_test(RealityRHI
     Platform/NativeWindowTest.cpp
     Platform/WindowLeakTest.cpp
     Platform/WindowTest.cpp
+    Swapchain/SurfaceFormatTest.cpp
+    Swapchain/SwapchainPlanTest.cpp
+    Swapchain/SwapchainRebuildTrackerTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/ScopedAssertRecorder.cpp
 )
@@ -31,10 +34,18 @@ if(WIN32)
 endif()
 
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
-add_executable(RealityRHIGpuTests Gpu/GpuTestMain.cpp Gpu/DeviceGpuTest.cpp)
+add_executable(RealityRHIGpuTests
+    Gpu/GpuTestMain.cpp
+    Gpu/DeviceGpuTest.cpp
+    Gpu/FramesInFlightGpuTest.cpp
+    Gpu/SwapchainGpuTest.cpp
+)
 target_compile_features(RealityRHIGpuTests PRIVATE cxx_std_20)
 reality_target_defaults(RealityRHIGpuTests)
-target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI doctest::doctest)
+target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI doctest::doctest glfw)
+# The swapchain test reaches the native window to minimize and hide it.
+target_include_directories(RealityRHIGpuTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityRHI/Private")
+target_compile_definitions(RealityRHIGpuTests PRIVATE GLFW_INCLUDE_NONE)
 add_test(NAME RealityRHI.Gpu COMMAND RealityRHIGpuTests)
 set_tests_properties(RealityRHI.Gpu PROPERTIES SKIP_RETURN_CODE 77)
 

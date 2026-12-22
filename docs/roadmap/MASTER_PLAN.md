@@ -241,7 +241,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: arranca en la GPU local y registra capacidades sin errores de validación.
 
 ### Ticket 2.4 — Swapchain y presentación
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.3 | Spec: §1 (R1.7)
 - Alcance: swapchain, frames en vuelo, vsync y recreación.
 - Archivos principales: `RealityRHI/Swapchain`

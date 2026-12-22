@@ -24,6 +24,15 @@ add_library(RealityRHI STATIC
     Private/Platform/Glfw/WindowSystem.cpp
     Private/Platform/Glfw/WindowSystemImpl.cpp
     Private/RhiLogCategories.cpp
+    Private/Swapchain/AcquireSemaphorePool.cpp
+    Private/Swapchain/FramesInFlight.cpp
+    Private/Swapchain/SurfaceFormat.cpp
+    Private/Swapchain/SurfaceSupport.cpp
+    Private/Swapchain/Swapchain.cpp
+    Private/Swapchain/SwapchainImpl.cpp
+    Private/Swapchain/SwapchainPlan.cpp
+    Private/Swapchain/SwapchainRebuildTracker.cpp
+    Private/Swapchain/VulkanSwapchain.cpp
 )
 
 target_include_directories(RealityRHI
