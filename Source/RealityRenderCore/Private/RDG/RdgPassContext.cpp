@@ -13,7 +13,8 @@ namespace reality::rendercore
 namespace
 {
 
-bool IsDeclared(const RenderGraph& graph, RdgPassId pass, std::uint32_t resource)
+// Only used by asserts, which Shipping compiles out.
+[[maybe_unused]] bool IsDeclared(const RenderGraph& graph, RdgPassId pass, std::uint32_t resource)
 {
     const auto accesses = graph.GetAccesses(graph.GetPasses()[ToIndex(pass)]);
     return std::any_of(accesses.begin(), accesses.end(),
