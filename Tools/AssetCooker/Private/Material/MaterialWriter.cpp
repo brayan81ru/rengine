@@ -1,8 +1,8 @@
 #include <Material/MaterialWriter.h>
 
-#include <Output/AssetContainerWriter.h>
 #include <Output/StringTable.h>
 
+#include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
 #include <RealityCore/Formats/CorePbrMaterial.h>
 #include <RealityCore/Formats/MaterialFormat.h>
@@ -77,7 +77,7 @@ std::vector<std::byte> MaterialWriter::Write(const ImportedMaterial& material, s
     }
 
     constexpr std::uint32_t kRequired = core::AssetSectionRecord::kFlagRequired;
-    AssetContainerWriter container;
+    core::AssetContainerWriter container;
     container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Info), 0, kRequired,
                        std::vector<core::MaterialInfo>{info});
     container.AddArray(static_cast<std::uint32_t>(core::MaterialSection::Parameters), 0, kRequired, parameters);

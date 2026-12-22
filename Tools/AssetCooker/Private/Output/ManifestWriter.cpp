@@ -1,8 +1,8 @@
 #include <Output/ManifestWriter.h>
 
-#include <Output/AssetContainerWriter.h>
 #include <Output/StringTable.h>
 
+#include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
 #include <RealityCore/Formats/ManifestEntry.h>
 #include <RealityCore/Formats/ManifestFormat.h>
@@ -47,7 +47,7 @@ std::vector<std::byte> ManifestWriter::Write(const std::vector<CookedAsset>& ass
     }
 
     constexpr std::uint32_t kRequired = core::AssetSectionRecord::kFlagRequired;
-    AssetContainerWriter container;
+    core::AssetContainerWriter container;
     container.AddArray(static_cast<std::uint32_t>(core::ManifestSection::Entries), 0, kRequired, entries);
     container.AddArray(static_cast<std::uint32_t>(core::ManifestSection::Dependencies), 0, kRequired, dependencies);
     container.AddArray(static_cast<std::uint32_t>(core::ManifestSection::Strings), 0, kRequired, stringBytes);

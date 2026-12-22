@@ -70,8 +70,11 @@ void AssetShowcase::Request(core::AssetId id)
     case core::AssetType::Texture:
         m_textures.push_back(m_loader->Load<core::TextureView>(id));
         break;
+    case core::AssetType::Font:
+    case core::AssetType::Scene:
+    case core::AssetType::Prefab:
     case core::AssetType::Unknown:
-        break;
+        break; // Not part of the showcase.
     }
 }
 

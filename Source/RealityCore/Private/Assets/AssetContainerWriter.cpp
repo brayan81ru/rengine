@@ -1,5 +1,6 @@
-#include <Output/AssetContainerWriter.h>
+#include <RealityCore/Assets/AssetContainerWriter.h>
 
+#include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Formats/AssetFileHeader.h>
 #include <RealityCore/Hash/Fnv1a64.h>
 
@@ -7,7 +8,7 @@
 #include <cstring>
 #include <utility>
 
-namespace reality::cooker
+namespace reality::core
 {
 
 namespace
@@ -15,7 +16,7 @@ namespace
 
 std::uint64_t Align(std::uint64_t offset) noexcept
 {
-    constexpr std::uint64_t kAlignment = core::AssetFileHeader::kSectionAlignment;
+    constexpr std::uint64_t kAlignment = AssetFileHeader::kSectionAlignment;
     return (offset + kAlignment - 1) / kAlignment * kAlignment;
 }
 
@@ -28,13 +29,17 @@ void AssetContainerWriter::AddSection(std::uint32_t type, std::uint32_t index, s
     {
         return;
     }
+    for (const Section& existing : m_sections)
+    {
+        REALITY_ASSERT(existing.record.m_type != type || existing.record.m_index != index);
+    }
     Section section;
     section.record.m_type = type;
     section.record.m_index = index;
     section.record.m_stride = stride;
     section.record.m_flags = flags;
     section.record.m_size = data.size();
-    section.record.m_hash = core::Fnv1a64::Hash(data);
+    section.record.m_hash = Fnv1a64::Hash(data);
     section.data.assign(data.begin(), data.end());
     m_sections.push_back(std::move(section));
 }
@@ -51,26 +56,26 @@ std::vector<std::byte> AssetContainerWriter::Build(std::uint32_t magic, std::uin
                                                     : a->record.m_index < b->record.m_index;
     });
 
-    std::vector<core::AssetSectionRecord> table;
-    std::uint64_t end = sizeof(core::AssetFileHeader) + sorted.size() * sizeof(core::AssetSectionRecord);
+    std::vector<AssetSectionRecord> table;
+    std::uint64_t end = sizeof(AssetFileHeader) + sorted.size() * sizeof(AssetSectionRecord);
     for (const Section* section : sorted)
     {
-        core::AssetSectionRecord record = section->record;
+        AssetSectionRecord record = section->record;
         record.m_offset = Align(end);
         end = record.m_offset + record.m_size;
         table.push_back(record);
     }
 
-    core::AssetFileHeader header;
+    AssetFileHeader header;
     header.m_magic = magic;
     header.m_formatVersion = version;
     header.m_fileSize = end;
     header.m_sectionCount = static_cast<std::uint32_t>(table.size());
-    header.m_tableHash = core::Fnv1a64::Hash(std::as_bytes(std::span(table)));
+    header.m_tableHash = Fnv1a64::Hash(std::as_bytes(std::span(table)));
 
     std::vector<std::byte> file(static_cast<std::size_t>(end)); // Padding stays zero.
     std::memcpy(file.data(), &header, sizeof(header));
-    std::memcpy(file.data() + sizeof(header), table.data(), table.size() * sizeof(core::AssetSectionRecord));
+    std::memcpy(file.data() + sizeof(header), table.data(), table.size() * sizeof(AssetSectionRecord));
     for (std::size_t i = 0; i < table.size(); ++i)
     {
         std::memcpy(file.data() + table[i].m_offset, sorted[i]->data.data(), sorted[i]->data.size());
@@ -78,4 +83,4 @@ std::vector<std::byte> AssetContainerWriter::Build(std::uint32_t magic, std::uin
     return file;
 }
 
-} // namespace reality::cooker
+} // namespace reality::core

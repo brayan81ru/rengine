@@ -4,6 +4,7 @@
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
+#include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
@@ -324,4 +325,35 @@ TEST_CASE("SceneExtractor: a steady scene allocates nothing")
         f.extractor.Extract(f.world, f.camera, {1600, 900}, f.proxy);
     }
     CHECK(AllocationCounter::GetCount() == before);
+}
+
+TEST_CASE("SceneExtractor: the selection marks its mesh, not those of its children")
+{
+    ExtractorFixture f;
+    const Entity parent = f.AddMesh(f.mesh);
+    const Entity child = f.AddMesh(f.mesh);
+    REQUIRE(f.world.GetTransforms().SetParent(child, parent) == TransformResult::Success);
+    f.Load();
+    const auto isSelected = [&f](Entity entity) {
+        for (const reality::renderer::MeshProxy& mesh : f.proxy.meshes)
+        {
+            if (mesh.objectId == static_cast<std::uint64_t>(entity))
+            {
+                return mesh.isSelected;
+            }
+        }
+        FAIL("The mesh is not in the proxy");
+        return false;
+    };
+    CHECK_FALSE(isSelected(parent));
+    CHECK_FALSE(isSelected(child));
+
+    f.world.GetRegistry().emplace<SelectedComponent>(parent);
+    f.Extract();
+    CHECK(isSelected(parent));
+    CHECK_FALSE(isSelected(child));
+
+    f.world.GetRegistry().remove<SelectedComponent>(parent);
+    f.Extract();
+    CHECK_FALSE(isSelected(parent));
 }

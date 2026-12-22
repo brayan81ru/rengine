@@ -1,8 +1,8 @@
 #include <Mesh/MeshWriter.h>
 
-#include <Output/AssetContainerWriter.h>
 #include <Output/StringTable.h>
 
+#include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
 #include <RealityCore/Formats/MeshFormat.h>
 #include <RealityCore/Formats/MeshInfo.h>
@@ -56,7 +56,7 @@ std::vector<std::byte> MeshWriter::Write(const MeshData& mesh, const std::vector
         materialSlots.push_back({slot.material, strings.Find(slot.name)});
     }
 
-    AssetContainerWriter container;
+    core::AssetContainerWriter container;
     core::MeshInfo info;
     std::fill(std::begin(info.m_boundsMin), std::end(info.m_boundsMin), kLargest);
     std::fill(std::begin(info.m_boundsMax), std::end(info.m_boundsMax), -kLargest);

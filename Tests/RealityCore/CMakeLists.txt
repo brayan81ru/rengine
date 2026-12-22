@@ -8,6 +8,10 @@ reality_add_test(RealityCore
     ArchiveVersioningTest.cpp
     ArrayAccessTest.cpp
     AssetContainerTest.cpp
+    AssetContainerWriterTest.cpp
+    ColorTextTest.cpp
+    DebugDrawQueueTest.cpp
+    DebugShapesTest.cpp
     AssetImage.cpp
     AssetLoaderTest.cpp
     FakeAssetSource.cpp

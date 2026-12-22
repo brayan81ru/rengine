@@ -16,6 +16,7 @@ add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
     Private/Assets/AssetBuffer.cpp
     Private/Assets/AssetContainer.cpp
+    Private/Assets/AssetContainerWriter.cpp
     Private/Assets/AssetLoader.cpp
     Private/Assets/AssetLoadState.cpp
     Private/Assets/AssetPath.cpp
@@ -48,6 +49,8 @@ add_library(RealityCore STATIC
     Private/CVar/CVarRegistry.cpp
     Private/CVar/CVarSubscription.cpp
     Private/CVar/CVarText.cpp
+    Private/DebugDraw/DebugDrawQueue.cpp
+    Private/DebugDraw/DebugShapes.cpp
     Private/Input/GamepadDeadZone.cpp
     Private/Input/InputSystem.cpp
     Private/Log/ConsoleLogSink.cpp
@@ -57,6 +60,7 @@ add_library(RealityCore STATIC
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
     Private/Math/Aabb.cpp
+    Private/Math/ColorText.cpp
     Private/Math/Exposure.cpp
     Private/Math/Frustum.cpp
     Private/Math/WorldOrigin.cpp

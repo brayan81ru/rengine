@@ -72,7 +72,6 @@ add_library(AssetCooker STATIC
     Private/Mesh/MeshWriter.cpp
     Private/Mesh/TangentGenerator.cpp
     Private/Mesh/VertexEncoder.cpp
-    Private/Output/AssetContainerWriter.cpp
     Private/Output/AssetPathRegistry.cpp
     Private/Output/LogicalPath.cpp
     Private/Output/ManifestWriter.cpp

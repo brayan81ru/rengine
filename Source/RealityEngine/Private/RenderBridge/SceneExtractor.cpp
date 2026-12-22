@@ -6,6 +6,7 @@
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Transform/WorldTransformComponent.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
@@ -90,6 +91,7 @@ void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProx
         result.firstMaterial = static_cast<std::uint32_t>(firstMaterial);
         result.materialCount = static_cast<std::uint32_t>(info->materials.size());
         result.objectId = static_cast<std::uint64_t>(entity);
+        result.isSelected = world.GetRegistry().all_of<SelectedComponent>(entity);
     }
 }
 
