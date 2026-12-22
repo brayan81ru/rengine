@@ -318,14 +318,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 3 — RenderCore
 
 ### Ticket 3.1 — Contrato del RDG
-- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `reality-architect` | Módulo: RealityRenderCore
 - Depende de: 2.6 | Spec: §5 (R5.2, R5.3, R5.4)
 - Alcance: headers de pases, recursos virtuales, accesos y compilación del grafo.
 - Archivos principales: `RealityRenderCore/RDG`
 - Aceptación: headers compilan; el diseño cubre aliasing, fusión y culling.
 
 ### Ticket 3.2 — RDG: compilación y ejecución
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.1 | Spec: §5 (R5.4)
 - Alcance: orden de pases, barreras automáticas y culling de pases sin uso.
 - Archivos principales: `RealityRenderCore/RDG`

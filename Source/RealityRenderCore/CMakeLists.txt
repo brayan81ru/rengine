@@ -2,6 +2,50 @@ add_library(RealityRenderCore STATIC
     Private/RealityRenderCoreModule.cpp
 )
 
+# As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
+#   cmake --build --preset <preset> --target RealityRenderCore_verify_interface_header_sets
+target_sources(RealityRenderCore
+    PUBLIC FILE_SET HEADERS
+    BASE_DIRS Public
+    FILES
+        Public/RealityRenderCore/RDG/RdgAccess.h
+        Public/RealityRenderCore/RDG/RdgAccessRules.h
+        Public/RealityRenderCore/RDG/RdgBufferDesc.h
+        Public/RealityRenderCore/RDG/RdgBufferId.h
+        Public/RealityRenderCore/RDG/RdgColorAttachment.h
+        Public/RealityRenderCore/RDG/RdgCompiledGraph.h
+        Public/RealityRenderCore/RDG/RdgCompileOptions.h
+        Public/RealityRenderCore/RDG/RdgCompiler.h
+        Public/RealityRenderCore/RDG/RdgDependency.h
+        Public/RealityRenderCore/RDG/RdgDepthAttachment.h
+        Public/RealityRenderCore/RDG/RdgExecutor.h
+        Public/RealityRenderCore/RDG/RdgExternalStates.h
+        Public/RealityRenderCore/RDG/RdgGpuTimer.h
+        Public/RealityRenderCore/RDG/RdgGroupTiming.h
+        Public/RealityRenderCore/RDG/RdgLifetime.h
+        Public/RealityRenderCore/RDG/RdgLoad.h
+        Public/RealityRenderCore/RDG/RdgPass.h
+        Public/RealityRenderCore/RDG/RdgPassBuilder.h
+        Public/RealityRenderCore/RDG/RdgPassContext.h
+        Public/RealityRenderCore/RDG/RdgPassFlags.h
+        Public/RealityRenderCore/RDG/RdgPassFunction.h
+        Public/RealityRenderCore/RDG/RdgPassGroup.h
+        Public/RealityRenderCore/RDG/RdgPassId.h
+        Public/RealityRenderCore/RDG/RdgPassKind.h
+        Public/RealityRenderCore/RDG/RdgResource.h
+        Public/RealityRenderCore/RDG/RdgResourceAccess.h
+        Public/RealityRenderCore/RDG/RdgResourceType.h
+        Public/RealityRenderCore/RDG/RdgTextureDesc.h
+        Public/RealityRenderCore/RDG/RdgTextureId.h
+        Public/RealityRenderCore/RDG/RdgTransition.h
+        Public/RealityRenderCore/RDG/RenderGraph.h
+        Public/RealityRenderCore/Transient/TransientMemoryStats.h
+        Public/RealityRenderCore/Transient/TransientRequest.h
+        Public/RealityRenderCore/Transient/TransientResource.h
+        Public/RealityRenderCore/Transient/TransientResourcePool.h
+)
+set_target_properties(RealityRenderCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+
 target_include_directories(RealityRenderCore
     PUBLIC Public
     PRIVATE Private
