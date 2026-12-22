@@ -15,6 +15,7 @@ namespace reality::rendercore
 class ShaderLibrary;
 struct ComputePipelineRequest;
 struct GraphicsPipelineRequest;
+struct MeshletPipelineRequest;
 
 // One attempt at creating a pipeline.
 template <typename Handle>
@@ -36,6 +37,8 @@ public:
 
     PipelineBuildResult<nvrhi::GraphicsPipelineHandle> Build(const GraphicsPipelineRequest& request) const noexcept;
     PipelineBuildResult<nvrhi::ComputePipelineHandle> Build(const ComputePipelineRequest& request) const noexcept;
+    // Without rhi::DeviceFeature::MeshShader it fails before loading any shader.
+    PipelineBuildResult<nvrhi::MeshletPipelineHandle> Build(const MeshletPipelineRequest& request) const noexcept;
 
 private:
     // The reason why it could not be created, or empty.
@@ -43,6 +46,8 @@ private:
                        PipelineBuildResult<nvrhi::GraphicsPipelineHandle>& result) const;
     std::string Create(const ComputePipelineRequest& request,
                        PipelineBuildResult<nvrhi::ComputePipelineHandle>& result) const;
+    std::string Create(const MeshletPipelineRequest& request,
+                       PipelineBuildResult<nvrhi::MeshletPipelineHandle>& result) const;
 
     rhi::Device& m_device;
     ShaderLibrary& m_shaders;

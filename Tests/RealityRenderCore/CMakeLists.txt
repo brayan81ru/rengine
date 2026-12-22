@@ -35,6 +35,7 @@ find_package(VulkanHeaders CONFIG REQUIRED)
 add_executable(RealityRenderCoreGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
     Gpu/BindingSetCacheGpuTest.cpp
+    Gpu/MeshletPipelineGpuTest.cpp
     Gpu/PipelineBackgroundGpuTest.cpp
     Gpu/PipelineLibraryGpuTest.cpp
     Gpu/RdgExecutorGpuTest.cpp

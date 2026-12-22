@@ -62,6 +62,13 @@ std::uint32_t OffsetOf(const nvrhi::VulkanBindingOffsets& offsets, nvrhi::Resour
 
 bool IsVisible(nvrhi::ShaderType visibility, nvrhi::ShaderType stage) noexcept
 {
+    // AllGraphics has the bits of the task and mesh stages, but NVRHI turns it into
+    // VK_SHADER_STAGE_ALL_GRAPHICS, which does not include them.
+    if (visibility == nvrhi::ShaderType::AllGraphics &&
+        (stage == nvrhi::ShaderType::Amplification || stage == nvrhi::ShaderType::Mesh))
+    {
+        return false;
+    }
     return (visibility & stage) != nvrhi::ShaderType::None;
 }
 

@@ -7,11 +7,13 @@
 
 #include <doctest/doctest.h>
 #include <nvrhi/nvrhi.h>
+#include <nvrhi/utils.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -472,5 +474,75 @@ TEST_CASE("Resources: the uploader submits on destruction and can release its me
             CHECK(ReadBuffer(device, *other) == Pattern(kSize, seed + 10));
             device.GetNvrhi().runGarbageCollection();
         }
+    });
+}
+
+TEST_CASE("Resources: a buffer is copied on the GPU, also with writes of its source pending")
+{
+    RunValidated([](Device& device) {
+        ResourceUploader uploader(device);
+        constexpr std::uint64_t kSize = 256 * 1024;
+        const nvrhi::BufferHandle source = CreateBuffer(device, kSize);
+        const Bytes data = Pattern(kSize, 5);
+
+        // Written and copied twice in one submission: a small write, which goes another way, and a large one.
+        const nvrhi::BufferHandle first = CreateBuffer(device, 2 * kSize, nvrhi::ResourceStates::UnorderedAccess);
+        const nvrhi::BufferHandle second = CreateBuffer(device, kSize);
+        const Bytes tail = Pattern(16, 6);
+        Bytes expected = data;
+        std::copy(tail.begin(), tail.end(), expected.end() - 16);
+        REQUIRE(uploader.UploadBuffer(*source, std::span(data).first(kSize - 16)));
+        REQUIRE(uploader.UploadBuffer(*source, tail, kSize - 16));
+        CHECK(uploader.CopyBuffer(*first, *source, kSize));
+        CHECK(uploader.CopyBuffer(*second, *first, 1024));
+        // Past the copied bytes.
+        REQUIRE(uploader.UploadBuffer(*first, data, kSize));
+        CHECK(uploader.GetPendingBytes() == 2 * kSize);
+        REQUIRE(uploader.Submit());
+
+        const Bytes read = ReadBuffer(device, *first);
+        CHECK(Bytes(read.begin(), read.begin() + kSize) == expected);
+        CHECK(Bytes(read.begin() + kSize, read.end()) == data);
+        CHECK(ReadBuffer(device, *second, nvrhi::BufferRange(0, 1024)) == Bytes(data.begin(), data.begin() + 1024));
+
+        // Alone in its submission, with nothing staged: how a buffer grows.
+        const nvrhi::BufferHandle grown = CreateBuffer(device, 2 * kSize);
+        CHECK(uploader.CopyBuffer(*grown, *first, 2 * kSize));
+        CHECK(uploader.GetPendingBytes() == 0);
+        REQUIRE(uploader.Submit());
+        CHECK(ReadBuffer(device, *grown) == read);
+    });
+}
+
+TEST_CASE("Resources: copies that do not fit or with invalid buffers are rejected")
+{
+    RunValidated([](Device& device) {
+        ResourceUploader uploader(device);
+        const nvrhi::BufferHandle large = CreateBuffer(device, 64);
+        const nvrhi::BufferHandle small = CreateBuffer(device, 32);
+        const nvrhi::BufferHandle untracked =
+            device.GetNvrhi().createBuffer(nvrhi::BufferDesc().setByteSize(64).setDebugName("Untracked"));
+        const nvrhi::BufferHandle volatileBuffer = device.GetNvrhi().createBuffer(
+            nvrhi::utils::CreateVolatileConstantBufferDesc(64, "Volatile", 4));
+        const nvrhi::BufferHandle onCpu = device.GetNvrhi().createBuffer(
+            nvrhi::BufferDesc()
+                .setByteSize(64)
+                .setCpuAccess(nvrhi::CpuAccessMode::Read)
+                .setDebugName("On the CPU")
+                .enableAutomaticStateTracking(nvrhi::ResourceStates::CopyDest));
+
+        CHECK_FALSE(uploader.CopyBuffer(*large, *large, 4));
+        CHECK_FALSE(uploader.CopyBuffer(*small, *large, 36));
+        CHECK_FALSE(uploader.CopyBuffer(*large, *small, 36));
+        CHECK_FALSE(uploader.CopyBuffer(*large, *small, 6));
+        for (nvrhi::IBuffer* invalid : {untracked.Get(), volatileBuffer.Get(), onCpu.Get()})
+        {
+            REQUIRE(invalid != nullptr);
+            CHECK_FALSE(uploader.CopyBuffer(*large, *invalid, 4));
+            CHECK_FALSE(uploader.CopyBuffer(*invalid, *large, 4));
+        }
+        CHECK(uploader.CopyBuffer(*large, *small, 0));
+        CHECK(uploader.CopyBuffer(*large, *small, 32));
+        CHECK(uploader.Submit());
     });
 }

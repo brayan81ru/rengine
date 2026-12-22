@@ -10,6 +10,7 @@
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineCreationMode.h>
 #include <RealityRenderCore/Shaders/ShaderKey.h>
 
@@ -48,6 +49,11 @@ bool Uses(const ComputePipelineRequest& request, const ShaderKey& key)
     return request.shader == key;
 }
 
+bool Uses(const MeshletPipelineRequest& request, const ShaderKey& key)
+{
+    return request.amplificationShader == key || request.meshShader == key || request.pixelShader == key;
+}
+
 std::string Describe(const GraphicsPipelineRequest& request)
 {
     return "graphics pipeline of " + request.vertexShader.ToString() + " and " +
@@ -57,6 +63,14 @@ std::string Describe(const GraphicsPipelineRequest& request)
 std::string Describe(const ComputePipelineRequest& request)
 {
     return "compute pipeline of " + request.shader.ToString();
+}
+
+std::string Describe(const MeshletPipelineRequest& request)
+{
+    const std::string amplification =
+        request.amplificationShader ? request.amplificationShader->ToString() + ", " : std::string();
+    return "meshlet pipeline of " + amplification + request.meshShader.ToString() + " and " +
+           (request.pixelShader ? request.pixelShader->ToString() : std::string("no pixel shader"));
 }
 
 // What makes it possible to draw with one pipeline in the place of another without changing the state.
@@ -97,6 +111,7 @@ struct PipelineLibrary::Impl
 
     using Graphics = Pipeline<GraphicsPipelineRequest, nvrhi::GraphicsPipelineHandle>;
     using Compute = Pipeline<ComputePipelineRequest, nvrhi::ComputePipelineHandle>;
+    using Meshlet = Pipeline<MeshletPipelineRequest, nvrhi::MeshletPipelineHandle>;
 
     Impl(rhi::Device& device, ShaderLibrary& shaders, core::ThreadPool* usedWorkers)
         : builder(device, shaders)
@@ -128,11 +143,30 @@ struct PipelineLibrary::Impl
     template <typename Entry>
     void Recreate(Entry& pipeline, std::span<const ShaderKey> shaders);
 
+    // Calls function with every pipeline, of all the kinds.
+    template <typename Function>
+    void ForEach(Function&& function)
+    {
+        for (const auto& pipeline : graphics)
+        {
+            function(*pipeline);
+        }
+        for (const auto& pipeline : compute)
+        {
+            function(*pipeline);
+        }
+        for (const auto& pipeline : meshlet)
+        {
+            function(*pipeline);
+        }
+    }
+
     PipelineBuilder builder;
     core::ThreadPool* workers;
     std::atomic<bool> isStopping{false};
     Pipelines<GraphicsPipelineRequest, nvrhi::GraphicsPipelineHandle> graphics;
     Pipelines<ComputePipelineRequest, nvrhi::ComputePipelineHandle> compute;
+    Pipelines<MeshletPipelineRequest, nvrhi::MeshletPipelineHandle> meshlet;
     PipelineLibraryStats stats;
 };
 
@@ -290,18 +324,14 @@ PipelineLibrary::~PipelineLibrary()
 {
     // Tasks that have not started yet do nothing.
     m_impl->isStopping.store(true, std::memory_order_relaxed);
-    const auto wait = [this](const auto& pipelines)
-    {
-        for (const auto& pipeline : pipelines)
+    m_impl->ForEach(
+        [this](const auto& pipeline)
         {
-            if (pipeline->job != nullptr && !pipeline->job->isDone)
+            if (pipeline.job != nullptr && !pipeline.job->isDone)
             {
-                m_impl->workers->Wait(pipeline->job->task);
+                m_impl->workers->Wait(pipeline.job->task);
             }
-        }
-    };
-    wait(m_impl->graphics);
-    wait(m_impl->compute);
+        });
 }
 
 GraphicsPipelineId PipelineLibrary::Request(const GraphicsPipelineRequest& request)
@@ -324,20 +354,36 @@ ComputePipelineId PipelineLibrary::RequestNow(const ComputePipelineRequest& requ
     return static_cast<ComputePipelineId>(m_impl->Find(m_impl->compute, request, true));
 }
 
+MeshletPipelineId PipelineLibrary::Request(const MeshletPipelineRequest& request)
+{
+    return static_cast<MeshletPipelineId>(m_impl->Find(m_impl->meshlet, request, false));
+}
+
+MeshletPipelineId PipelineLibrary::RequestNow(const MeshletPipelineRequest& request)
+{
+    return static_cast<MeshletPipelineId>(m_impl->Find(m_impl->meshlet, request, true));
+}
+
+PipelineStatus PipelineLibrary::GetStatus(MeshletPipelineId id) const noexcept
+{
+    REALITY_ASSERT(ToIndex(id) < m_impl->meshlet.size());
+    return m_impl->meshlet[ToIndex(id)]->status;
+}
+
+nvrhi::IMeshletPipeline* PipelineLibrary::Get(MeshletPipelineId id) const noexcept
+{
+    REALITY_ASSERT(ToIndex(id) < m_impl->meshlet.size());
+    const Impl::Meshlet& pipeline = *m_impl->meshlet[ToIndex(id)];
+    return pipeline.status == PipelineStatus::Ready ? pipeline.handle.Get() : nullptr;
+}
+
 void PipelineLibrary::Update()
 {
     if (m_impl->stats.pendingCount == 0)
     {
         return;
     }
-    for (const auto& pipeline : m_impl->graphics)
-    {
-        m_impl->Advance(*pipeline);
-    }
-    for (const auto& pipeline : m_impl->compute)
-    {
-        m_impl->Advance(*pipeline);
-    }
+    m_impl->ForEach([this](auto& pipeline) { m_impl->Advance(pipeline); });
 }
 
 void PipelineLibrary::WaitAll()
@@ -345,32 +391,21 @@ void PipelineLibrary::WaitAll()
     // Advance may start a creation again.
     while (m_impl->stats.pendingCount != 0)
     {
-        const auto wait = [this](const auto& pipelines)
-        {
-            for (const auto& pipeline : pipelines)
+        m_impl->ForEach(
+            [this](auto& pipeline)
             {
-                if (pipeline->job != nullptr && !pipeline->job->isDone)
+                if (pipeline.job != nullptr && !pipeline.job->isDone)
                 {
-                    m_impl->workers->Wait(pipeline->job->task);
+                    m_impl->workers->Wait(pipeline.job->task);
                 }
-                m_impl->Advance(*pipeline);
-            }
-        };
-        wait(m_impl->graphics);
-        wait(m_impl->compute);
+                m_impl->Advance(pipeline);
+            });
     }
 }
 
 void PipelineLibrary::Recreate(std::span<const ShaderKey> shaders)
 {
-    for (const auto& pipeline : m_impl->graphics)
-    {
-        m_impl->Recreate(*pipeline, shaders);
-    }
-    for (const auto& pipeline : m_impl->compute)
-    {
-        m_impl->Recreate(*pipeline, shaders);
-    }
+    m_impl->ForEach([&](auto& pipeline) { m_impl->Recreate(pipeline, shaders); });
 }
 
 PipelineStatus PipelineLibrary::GetStatus(GraphicsPipelineId id) const noexcept

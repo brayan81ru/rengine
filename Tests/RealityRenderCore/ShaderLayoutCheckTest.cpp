@@ -115,3 +115,18 @@ TEST_CASE("A bindless table is checked by the position of its register spaces")
     shader.bindings.resize(1);
     CHECK_FALSE(ShaderLayoutCheck::Check(shader, Layouts(Desc({Item::Texture_SRV(0)}))).empty());
 }
+
+TEST_CASE("AllGraphics does not reach the task and mesh stages")
+{
+    const nvrhi::BindingLayoutDesc desc =
+        Desc({Item::StructuredBuffer_SRV(0)}, nvrhi::ShaderType::AllGraphics);
+    ShaderReflection shader;
+    shader.bindings = {{0, 0, 1, ShaderBindingType::Buffer, "g_Data"}};
+    for (const nvrhi::ShaderType stage : {nvrhi::ShaderType::Amplification, nvrhi::ShaderType::Mesh})
+    {
+        shader.stage = stage;
+        CHECK_FALSE(ShaderLayoutCheck::Check(shader, Layouts(desc)).empty());
+    }
+    shader.stage = nvrhi::ShaderType::Vertex;
+    CHECK(ShaderLayoutCheck::Check(shader, Layouts(desc)).empty());
+}

@@ -7,6 +7,11 @@ reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY CompositePS
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SolidPS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SamplePS)
 # Core_PBR against Filament, in the tests of the renderer.
+reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE as_6_6 ENTRY mainAS)
+reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ms_6_6 ENTRY mainMS)
+reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ms_6_6 ENTRY PayloadMS)
+reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE cs_6_6 ENTRY FillCS)
 reality_compile_shader(SOURCE Test/CorePbrTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 # For the tests of the shader library: vertex inputs and two permutations.
 reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS

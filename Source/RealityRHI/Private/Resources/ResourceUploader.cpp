@@ -30,6 +30,12 @@ bool HasUploadState(const Desc& desc) noexcept
            desc.initialState != nvrhi::ResourceStates::Unknown;
 }
 
+// What a buffer needs so that a ResourceUploader writes or copies it.
+bool IsUploadBuffer(const nvrhi::BufferDesc& desc) noexcept
+{
+    return !desc.isVolatile && desc.cpuAccess == nvrhi::CpuAccessMode::None && HasUploadState(desc);
+}
+
 } // namespace
 
 ResourceUploader::ResourceUploader(Device& device)
@@ -52,8 +58,7 @@ bool ResourceUploader::UploadBuffer(nvrhi::IBuffer& buffer, std::span<const std:
 
     const nvrhi::BufferDesc& desc = buffer.getDesc();
     const bool isInRange = offset <= desc.byteSize && data.size() <= desc.byteSize - offset;
-    if (offset % 4 != 0 || data.size() % 4 != 0 || !isInRange || desc.isVolatile ||
-        desc.cpuAccess != nvrhi::CpuAccessMode::None || !HasUploadState(desc))
+    if (offset % 4 != 0 || data.size() % 4 != 0 || !isInRange || !IsUploadBuffer(desc))
     {
         REALITY_LOG(LogRHI, Error,
                     "Cannot upload {} bytes at {} to buffer '{}' of {} bytes: offset and size must be "
@@ -136,6 +141,44 @@ bool ResourceUploader::UploadTexture(nvrhi::ITexture& texture, const TextureSubr
         return false;
     }
     m_pendingBytes += layout.GetByteSize();
+    return true;
+}
+
+bool ResourceUploader::CopyBuffer(nvrhi::IBuffer& destination, nvrhi::IBuffer& source, std::uint64_t size)
+{
+    if (size == 0)
+    {
+        return true;
+    }
+
+    const nvrhi::BufferDesc& to = destination.getDesc();
+    const nvrhi::BufferDesc& from = source.getDesc();
+    if (&destination == &source || size % 4 != 0 || size > to.byteSize || size > from.byteSize ||
+        !IsUploadBuffer(to) || !IsUploadBuffer(from))
+    {
+        REALITY_LOG(LogRHI, Error,
+                    "Cannot copy {} bytes from buffer '{}' of {} bytes to buffer '{}' of {} bytes: they must be "
+                    "two, the size a multiple of 4 inside both, and both need state tracking with a state other "
+                    "than Common, no CPU access and not be volatile",
+                    size, from.debugName, from.byteSize, to.debugName, to.byteSize);
+        return false;
+    }
+
+    try
+    {
+        if (!EnsureOpen())
+        {
+            return false;
+        }
+        // The automatic barriers of NVRHI order it after the writes to the source, also the ones in this list.
+        m_commandList->copyBuffer(&destination, 0, &source, 0, size);
+    }
+    catch (const std::exception& error)
+    {
+        REALITY_LOG(LogRHI, Error, "Copying buffer '{}' to '{}' failed: {}", from.debugName, to.debugName,
+                    error.what());
+        return false;
+    }
     return true;
 }
 

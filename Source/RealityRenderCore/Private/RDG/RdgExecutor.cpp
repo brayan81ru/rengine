@@ -341,12 +341,10 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
     commandList.commitBarriers();
     commandList.setEnableAutomaticBarriers(false);
 
-    bool isRaster = false;
     for (std::uint32_t i = passGroup.firstPass; i < passGroup.firstPass + passGroup.passCount; ++i)
     {
         const RdgPassId id = compiled.passes[i];
         const RdgPass& pass = graph.GetPasses()[ToIndex(id)];
-        isRaster = isRaster || pass.kind == RdgPassKind::Raster;
         const bool isAutomatic = HasFlag(pass.flags, RdgPassFlags::AutomaticBarriers);
         commandList.beginMarker(pass.name);
         if (isAutomatic)
@@ -367,11 +365,10 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
     {
         timer->EndGroup(commandList);
     }
-    if (isRaster)
-    {
-        // Ends the render pass: the next group may dispatch or copy without any barrier that would do it.
-        commandList.clearState();
-    }
+    // Ends the render pass: the next group may dispatch or copy without any barrier that would do it. Also after a
+    // compute group: NVRHI compares the bindings of a meshlet draw with those of the last dispatch and, if they are
+    // the same, binds none, which hangs the GPU (vulkan-meshlets.cpp, setMeshletState).
+    commandList.clearState();
 }
 
 void RdgExecutor::Impl::RecordFinalStates(const RenderGraph& graph, const RdgCompiledGraph& compiled,

@@ -8,7 +8,7 @@ namespace reality::rendercore
 // What a PipelineLibrary has done since it was created.
 struct PipelineLibraryStats
 {
-    std::uint32_t readyCount = 0; // Different pipelines, of both kinds, with that status now.
+    std::uint32_t readyCount = 0; // Different pipelines, of all kinds, with that status now.
     std::uint32_t failedCount = 0;
 
     // Sum of the time spent in the driver creating them, without loading the shaders. Comparing it between

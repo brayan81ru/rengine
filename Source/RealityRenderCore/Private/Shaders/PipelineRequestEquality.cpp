@@ -2,6 +2,7 @@
 
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineRequest.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -48,6 +49,12 @@ bool AreEqual(const nvrhi::DepthStencilState& a, const nvrhi::DepthStencilState&
            AreEqual(a.frontFaceStencil, b.frontFaceStencil) && AreEqual(a.backFaceStencil, b.backFaceStencil);
 }
 
+bool AreEqual(const nvrhi::RenderState& a, const nvrhi::RenderState& b) noexcept
+{
+    return a.blendState == b.blendState && AreEqual(a.depthStencilState, b.depthStencilState) &&
+           AreEqual(a.rasterState, b.rasterState) && a.singlePassStereo == b.singlePassStereo;
+}
+
 // The same layout objects, in the same order.
 bool AreEqual(const nvrhi::BindingLayoutVector& a, const nvrhi::BindingLayoutVector& b) noexcept
 {
@@ -72,10 +79,7 @@ bool PipelineRequestEquality::AreEqual(const GraphicsPipelineRequest& a,
 {
     return a.vertexShader == b.vertexShader && a.pixelShader == b.pixelShader &&
            a.inputLayout == b.inputLayout && a.primitiveType == b.primitiveType &&
-           a.renderState.blendState == b.renderState.blendState &&
-           rendercore::AreEqual(a.renderState.depthStencilState, b.renderState.depthStencilState) &&
-           rendercore::AreEqual(a.renderState.rasterState, b.renderState.rasterState) &&
-           a.renderState.singlePassStereo == b.renderState.singlePassStereo &&
+           rendercore::AreEqual(a.renderState, b.renderState) &&
            rendercore::AreEqual(a.bindingLayouts, b.bindingLayouts) && a.framebufferInfo == b.framebufferInfo;
 }
 
@@ -83,6 +87,15 @@ bool PipelineRequestEquality::AreEqual(const ComputePipelineRequest& a,
                                        const ComputePipelineRequest& b) noexcept
 {
     return a.shader == b.shader && rendercore::AreEqual(a.bindingLayouts, b.bindingLayouts);
+}
+
+bool PipelineRequestEquality::AreEqual(const MeshletPipelineRequest& a,
+                                       const MeshletPipelineRequest& b) noexcept
+{
+    return a.amplificationShader == b.amplificationShader && a.meshShader == b.meshShader &&
+           a.pixelShader == b.pixelShader && a.primitiveType == b.primitiveType &&
+           rendercore::AreEqual(a.renderState, b.renderState) &&
+           rendercore::AreEqual(a.bindingLayouts, b.bindingLayouts) && a.framebufferInfo == b.framebufferInfo;
 }
 
 } // namespace reality::rendercore

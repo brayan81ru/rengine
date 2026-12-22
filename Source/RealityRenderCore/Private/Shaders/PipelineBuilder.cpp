@@ -6,6 +6,7 @@
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineRequest.h>
 #include <RealityRenderCore/Shaders/Shader.h>
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
@@ -117,6 +118,13 @@ PipelineBuilder::Build(const ComputePipelineRequest& request) const noexcept
     return Guarded<Result>([&](Result& result) { return Create(request, result); });
 }
 
+PipelineBuildResult<nvrhi::MeshletPipelineHandle>
+PipelineBuilder::Build(const MeshletPipelineRequest& request) const noexcept
+{
+    using Result = PipelineBuildResult<nvrhi::MeshletPipelineHandle>;
+    return Guarded<Result>([&](Result& result) { return Create(request, result); });
+}
+
 std::string PipelineBuilder::Create(const GraphicsPipelineRequest& request,
                                     PipelineBuildResult<nvrhi::GraphicsPipelineHandle>& result) const
 {
@@ -198,6 +206,78 @@ std::string PipelineBuilder::Create(const ComputePipelineRequest& request,
     desc.bindingLayouts = request.bindingLayouts;
     result.handle =
         Timed(result.milliseconds, [&] { return m_device.GetNvrhi().createComputePipeline(desc); });
+    return result.handle ? std::string() : "NVRHI or the driver could not create it";
+}
+
+std::string PipelineBuilder::Create(const MeshletPipelineRequest& request,
+                                    PipelineBuildResult<nvrhi::MeshletPipelineHandle>& result) const
+{
+    // Before loading anything: without the feature, not even the shader modules may be created.
+    const rhi::DeviceCaps& caps = m_device.GetCaps();
+    if (!caps.Has(rhi::DeviceFeature::MeshShader))
+    {
+        return "the device does not have mesh shaders";
+    }
+    if (request.meshShader.stage != nvrhi::ShaderType::Mesh ||
+        (request.amplificationShader && request.amplificationShader->stage != nvrhi::ShaderType::Amplification) ||
+        (request.pixelShader && request.pixelShader->stage != nvrhi::ShaderType::Pixel))
+    {
+        return "the amplification, mesh or pixel shader is of another stage";
+    }
+    if (request.primitiveType != nvrhi::PrimitiveType::TriangleList &&
+        request.primitiveType != nvrhi::PrimitiveType::LineList &&
+        request.primitiveType != nvrhi::PrimitiveType::PointList)
+    {
+        return "the primitive type is not a list of triangles, lines or points";
+    }
+    if (!request.renderState.rasterState.depthClipEnable)
+    {
+        return "depth clip cannot be turned off in a pipeline with a mesh shader";
+    }
+
+    std::string problems;
+    // Loads a shader, if there is one, and adds what the layouts lack for it.
+    const auto load = [&](const ShaderKey* key, std::shared_ptr<const Shader>& shader)
+    {
+        if (key == nullptr)
+        {
+            return true;
+        }
+        shader = m_shaders.Get(*key);
+        if (!shader)
+        {
+            return false;
+        }
+        const std::string found =
+            Prefixed(*key, ShaderLayoutCheck::Check(shader->reflection, request.bindingLayouts));
+        problems += (problems.empty() || found.empty() ? "" : "\n") + found;
+        return true;
+    };
+
+    std::shared_ptr<const Shader> amplification;
+    std::shared_ptr<const Shader> mesh;
+    std::shared_ptr<const Shader> pixel;
+    const bool isLoaded =
+        load(request.amplificationShader ? &*request.amplificationShader : nullptr, amplification) &&
+        load(&request.meshShader, mesh) && load(request.pixelShader ? &*request.pixelShader : nullptr, pixel);
+    if (!isLoaded)
+    {
+        return "a shader is not available";
+    }
+    if (!problems.empty())
+    {
+        return problems;
+    }
+
+    nvrhi::MeshletPipelineDesc desc;
+    desc.AS = amplification ? amplification->handle : nullptr;
+    desc.MS = mesh->handle;
+    desc.PS = pixel ? pixel->handle : nullptr;
+    desc.primType = request.primitiveType;
+    desc.renderState = request.renderState;
+    desc.bindingLayouts = request.bindingLayouts;
+    result.handle = Timed(result.milliseconds,
+                          [&] { return m_device.GetNvrhi().createMeshletPipeline(desc, request.framebufferInfo); });
     return result.handle ? std::string() : "NVRHI or the driver could not create it";
 }
 

@@ -547,7 +547,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 7 — Render GPU-driven
 
 ### Ticket 7.1 — Escena en GPU y dibujo indirecto
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §5 (R5.6)
 - Alcance: buffers persistentes de instancias y DrawIndexedIndirect.
 - Archivos principales: `RealityRenderer/GpuScene`
