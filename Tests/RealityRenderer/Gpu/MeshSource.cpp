@@ -1,0 +1,140 @@
+#include "MeshSource.h"
+
+#include "../../RealityCore/TestAssets.h"
+
+#include <RealityCore/Formats/MeshInfo.h>
+#include <RealityCore/Formats/MeshSection.h>
+#include <RealityCore/Formats/MeshVertexAttributes.h>
+#include <RealityCore/Formats/MeshVertexColor.h>
+#include <RealityCore/Formats/MeshVertexPosition.h>
+#include <RealityCore/Formats/MeshVertexTexCoord.h>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace reality::core;
+
+namespace
+{
+
+// The encoding of docs/formats/rmesh.md, apart from the one of the cooker.
+glm::vec2 EncodeOctahedral(const glm::vec3& v)
+{
+    const glm::vec2 p = glm::vec2(v) / (std::abs(v.x) + std::abs(v.y) + std::abs(v.z));
+    if (v.z >= 0.0f)
+    {
+        return p;
+    }
+    return {(1.0f - std::abs(p.y)) * (p.x >= 0.0f ? 1.0f : -1.0f), (1.0f - std::abs(p.x)) * (p.y >= 0.0f ? 1.0f : -1.0f)};
+}
+
+} // namespace
+
+std::vector<std::byte> MeshSource::Build() const
+{
+    TestMesh mesh;
+    mesh.strings.clear();
+    mesh.slots = {MeshMaterialSlot{}};
+    mesh.lods = {MeshLod{static_cast<std::uint32_t>(vertices.size()), static_cast<std::uint32_t>(indices.size()), 0, 1,
+                         0.0f}};
+    mesh.submeshes = {MeshSubmesh{}};
+    mesh.submeshes[0].m_indexCount = static_cast<std::uint32_t>(indices.size());
+
+    std::vector<MeshVertexPosition> positions;
+    std::vector<MeshVertexAttributes> attributes;
+    for (const Vertex& vertex : vertices)
+    {
+        positions.push_back({{vertex.position.x, vertex.position.y, vertex.position.z}});
+        MeshVertexAttributes& attribute = attributes.emplace_back();
+        const glm::vec2 normal = EncodeOctahedral(vertex.normal);
+        const glm::vec2 tangent = EncodeOctahedral(glm::vec3(vertex.tangent));
+        attribute.m_normal[0] = static_cast<std::int16_t>(std::lround(normal.x * 32767.0f));
+        attribute.m_normal[1] = static_cast<std::int16_t>(std::lround(normal.y * 32767.0f));
+        attribute.m_tangent[0] = static_cast<std::int16_t>(std::lround(tangent.x * 32767.0f));
+        attribute.m_tangent[1] = static_cast<std::int16_t>((vertex.tangent.w < 0.0f ? -1 : 1)
+                                                           * (1 + std::lround((tangent.y * 0.5f + 0.5f) * 32766.0f)));
+        attribute.m_texCoord[0] = vertex.texCoord.x;
+        attribute.m_texCoord[1] = vertex.texCoord.y;
+    }
+
+    AssetImage image = mesh.MakeImage();
+    image.SetArray(MeshSection::Positions, positions);
+    image.SetArray(MeshSection::Attributes, attributes);
+    image.Remove(static_cast<std::uint32_t>(MeshSection::TexCoords1));
+    image.Remove(static_cast<std::uint32_t>(MeshSection::Colors));
+    if (!texCoords1.empty())
+    {
+        std::vector<MeshVertexTexCoord> values;
+        for (const glm::vec2& texCoord : texCoords1)
+        {
+            values.push_back({{texCoord.x, texCoord.y}});
+        }
+        image.SetArray(MeshSection::TexCoords1, values);
+    }
+    if (!colors.empty())
+    {
+        std::vector<MeshVertexColor> values;
+        for (const glm::u8vec4& color : colors)
+        {
+            values.push_back({{color.r, color.g, color.b, color.a}});
+        }
+        image.SetArray(MeshSection::Colors, values);
+    }
+    if (vertices.size() > 65535)
+    {
+        image.SetArray(MeshSection::Indices, indices);
+    }
+    else
+    {
+        std::vector<std::uint16_t> narrow;
+        for (const std::uint32_t index : indices)
+        {
+            narrow.push_back(static_cast<std::uint16_t>(index));
+        }
+        image.SetArray(MeshSection::Indices, narrow);
+    }
+    return TestMesh::Build(image);
+}
+
+MeshSource MeshSource::Quad()
+{
+    MeshSource mesh;
+    for (const glm::vec2 corner : {glm::vec2(-1.0f, -1.0f), glm::vec2(1.0f, -1.0f), glm::vec2(1.0f, 1.0f),
+                                   glm::vec2(-1.0f, 1.0f)})
+    {
+        Vertex& vertex = mesh.vertices.emplace_back();
+        vertex.position = glm::vec3(corner, 0.0f);
+        vertex.texCoord = glm::vec2(corner.x * 0.5f + 0.5f, 0.5f - corner.y * 0.5f);
+    }
+    mesh.indices = {0, 1, 2, 0, 2, 3};
+    return mesh;
+}
+
+MeshSource MeshSource::Waves(std::uint32_t size)
+{
+    MeshSource mesh;
+    for (std::uint32_t row = 0; row <= size; ++row)
+    {
+        for (std::uint32_t column = 0; column <= size; ++column)
+        {
+            const float u = static_cast<float>(column) / static_cast<float>(size);
+            const float v = static_cast<float>(row) / static_cast<float>(size);
+            Vertex& vertex = mesh.vertices.emplace_back();
+            vertex.position = {u * 2.0f - 1.0f, v * 2.0f - 1.0f, 0.2f * std::sin(17.0f * u) * std::cos(13.0f * v)};
+            vertex.texCoord = {u, 1.0f - v};
+        }
+    }
+    for (std::uint32_t row = 0; row < size; ++row)
+    {
+        for (std::uint32_t column = 0; column < size; ++column)
+        {
+            const std::uint32_t corner = row * (size + 1) + column;
+            for (const std::uint32_t index :
+                 {corner, corner + 1, corner + size + 2, corner, corner + size + 2, corner + size + 1})
+            {
+                mesh.indices.push_back(index);
+            }
+        }
+    }
+    return mesh;
+}

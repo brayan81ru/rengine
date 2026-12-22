@@ -31,9 +31,9 @@ struct RendererContext;
 // Draws the meshes twice: only their depth, and then the G-buffer, where each pixel is shaded once.
 //
 // Both passes use the same vertex shader, whose position is precise. The first one clears the depth to 0, tests with
-// Greater and writes; it only has a pixel shader for masked materials, which discards. The second one tests with
-// GreaterOrEqual, does not write the depth nor discards, clears sceneColor to 0, and discards the previous contents of
-// the other targets.
+// Greater and writes; it only has a pixel shader for masked materials, which discards. The second one does not write
+// the depth nor discards: it tests with Equal in the masked variants, so that their holes stay empty, and with
+// GreaterOrEqual in the others. It clears sceneColor to 0 and discards the previous contents of the other targets.
 //
 // Front faces are counterclockwise, as in glTF, or clockwise in mirrored instances. Depth clip is on.
 //

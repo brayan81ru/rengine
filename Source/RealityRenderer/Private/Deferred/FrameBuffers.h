@@ -62,6 +62,7 @@ private:
     nvrhi::BufferHandle m_viewBuffer;
     nvrhi::BufferHandle m_instanceBuffer;
     std::uint32_t m_instanceCapacity = 0;
+    ViewConstants m_view; // Until the graph is executed.
 };
 
 } // namespace reality::renderer

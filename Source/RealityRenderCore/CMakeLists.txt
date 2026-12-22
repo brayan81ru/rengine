@@ -1,4 +1,5 @@
 add_library(RealityRenderCore STATIC
+    Private/Bindings/BindingSetCache.cpp
     Private/RDG/RdgAccessRules.cpp
     Private/RDG/RdgCompileOptions.cpp
     Private/RDG/RdgCompiler.cpp

@@ -34,6 +34,7 @@ find_package(VulkanHeaders CONFIG REQUIRED)
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRenderCoreGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
+    Gpu/BindingSetCacheGpuTest.cpp
     Gpu/PipelineBackgroundGpuTest.cpp
     Gpu/PipelineLibraryGpuTest.cpp
     Gpu/RdgExecutorGpuTest.cpp

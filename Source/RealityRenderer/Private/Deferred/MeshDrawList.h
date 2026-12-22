@@ -40,8 +40,17 @@ public:
     std::uint32_t GetCulledCount() const noexcept { return m_culledCount; }
 
 private:
+    // A draw with what orders it.
+    struct SortedDraw
+    {
+        MeshDraw draw;
+        std::uint32_t order = 0; // Place in the scene.
+        std::uint32_t bufferOrder = 0; // The order of the first draw with its index buffer.
+    };
+
     std::vector<InstanceData> m_instances;
     std::vector<MeshDraw> m_draws;
+    std::vector<SortedDraw> m_sorted; // Working memory of Build.
     std::uint32_t m_culledCount = 0;
 };
 

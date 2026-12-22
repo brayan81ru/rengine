@@ -1,0 +1,59 @@
+// How the surface of a pixel is stored in the G-buffer. The table of formats is in renderer::GBuffer:
+//
+//   baseColor   SRGBA8_UNORM    base color, linear here                  occlusion
+//   normal      RG16_UNORM      octahedral normal * 0.5 + 0.5
+//   surface     RGBA8_UNORM     roughness    metallic     reflectance   0, free: the kind of shading
+//   depth       D32             reversed and infinite: 0 where there is no geometry, and there the rest is undefined
+//   sceneColor  RGBA16_FLOAT    luminance with the exposure              1
+//
+// Sources: Pesce, "The Compact G-Buffer"; Lagarde and de Rousiers, "Moving Frostbite to PBR", SIGGRAPH 2014.
+#ifndef REALITY_GBUFFER_GBUFFER_HLSLI
+#define REALITY_GBUFFER_GBUFFER_HLSLI
+
+#include "Common/Octahedral.hlsli"
+
+struct Surface
+{
+    float3 baseColor; // Linear.
+    float occlusion;
+    float3 normal; // Of shading, world space, normalized.
+    float roughness; // Perceptual, without a minimum.
+    float metallic;
+    float reflectance;
+};
+
+struct GBufferTargets
+{
+    float4 baseColor : SV_Target0;
+    float2 normal : SV_Target1;
+    float4 surface : SV_Target2;
+    float4 sceneColor : SV_Target3;
+};
+
+static const float GBUFFER_MAX_HALF = 65504.0; // The largest finite 16-bit float.
+
+// luminance: emitted, with the exposure. The formats limit the rest to [0, 1].
+GBufferTargets EncodeGBuffer(Surface surface, float3 luminance)
+{
+    GBufferTargets targets;
+    targets.baseColor = float4(surface.baseColor, surface.occlusion);
+    targets.normal = EncodeOctahedral(surface.normal) * 0.5 + 0.5;
+    targets.surface = float4(surface.roughness, surface.metallic, surface.reflectance, 0.0);
+    targets.sceneColor = float4(min(luminance, GBUFFER_MAX_HALF), 1.0);
+    return targets;
+}
+
+// What is read from the textures, where the depth is not 0.
+Surface DecodeGBuffer(float4 baseColor, float2 normal, float4 surface)
+{
+    Surface result;
+    result.baseColor = baseColor.rgb;
+    result.occlusion = baseColor.a;
+    result.normal = DecodeOctahedral(normal * 2.0 - 1.0);
+    result.roughness = surface.r;
+    result.metallic = surface.g;
+    result.reflectance = surface.b;
+    return result;
+}
+
+#endif // REALITY_GBUFFER_GBUFFER_HLSLI

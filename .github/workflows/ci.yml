@@ -40,7 +40,7 @@ jobs:
             preset: macos
             sdk-sha256: 7acc181b8fd9b4781bf51ed086222ec95d22004b85b3d0a6683a7e48ca5a1679
             # The GPU tests run apart, in the MoltenVK diagnostics step.
-            test-args: -E "^(RealityRHI[.]Gpu|RealityRenderCore[.]Gpu|Sandbox[.]Smoke)$"
+            test-args: -E "^(RealityRHI[.]Gpu|RealityRenderCore[.]Gpu|RealityRenderer[.]Gpu|Sandbox[.]Smoke)$"
 
     steps:
       - name: Checkout
@@ -160,11 +160,11 @@ jobs:
           echo "::group::vulkaninfo"
           "$VULKAN_SDK/bin/vulkaninfo" || echo "vulkaninfo failed with $?"
           echo "::endgroup::"
-          ctest --preset ${{ matrix.preset }}-debug -R '^Reality(RHI|RenderCore)[.]Gpu$' --verbose --timeout 300 --no-tests=error
+          ctest --preset ${{ matrix.preset }}-debug -R '^Reality(RHI|RenderCore|Renderer)[.]Gpu$' --verbose --timeout 300 --no-tests=error
 
       - name: Report GPU test failure (macOS)
         if: steps.moltenvk.outcome == 'failure'
-        run: echo "::warning title=MoltenVK::RealityRHI.Gpu or RealityRenderCore.Gpu failed on macOS. See the GPU tests on MoltenVK step."
+        run: echo "::warning title=MoltenVK::RealityRHI.Gpu, RealityRenderCore.Gpu or RealityRenderer.Gpu failed on macOS. See the GPU tests on MoltenVK step."
 
       - name: Build (Shipping)
         run: cmake --build --preset ${{ matrix.preset }}-shipping --parallel -- -k 0

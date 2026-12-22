@@ -1,5 +1,42 @@
 reality_add_test(RealityRenderer
+    FakeMeshResources.cpp
+    MaterialBuilder.cpp
+    MaterialResourcesTest.cpp
+    MeshDrawListTest.cpp
     RelativeSceneTest.cpp
+    ResourceValuesTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
+    ../RealityCore/AssetImage.cpp
+    ../RealityCore/MemoryLogSink.cpp
+    ../RealityCore/ScopedLogSink.cpp
+    ../RealityCore/TestAssets.cpp
 )
+
+# Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
+add_executable(RealityRendererGpuTests
+    ../RealityRHI/Gpu/GpuTestMain.cpp
+    Gpu/GBufferGpuTest.cpp
+    Gpu/GeometryPassesGpuTest.cpp
+    Gpu/MeshSource.cpp
+    Gpu/SceneFixture.cpp
+    Gpu/SceneResourcesGpuTest.cpp
+    MaterialBuilder.cpp
+    # Shared with the RealityCore tests.
+    ../RealityCore/AssetImage.cpp
+    ../RealityCore/FakeAssetSource.cpp
+    ../RealityCore/TestAssets.cpp
+)
+target_compile_features(RealityRendererGpuTests PRIVATE cxx_std_20)
+reality_target_defaults(RealityRendererGpuTests)
+target_link_libraries(RealityRendererGpuTests PRIVATE RealityRenderer doctest::doctest)
+add_dependencies(RealityRendererGpuTests RealityShaders)
+target_compile_definitions(RealityRendererGpuTests PRIVATE REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}")
+add_test(NAME RealityRenderer.Gpu COMMAND RealityRendererGpuTests)
+set_tests_properties(RealityRenderer.Gpu PROPERTIES SKIP_RETURN_CODE 77)
+
+# The passes and the resources are only reachable through private headers.
+foreach(target IN ITEMS RealityRendererTests RealityRendererGpuTests)
+    target_include_directories(${target} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/Source/RealityRenderer/Private")
+endforeach()

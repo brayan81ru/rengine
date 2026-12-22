@@ -1,4 +1,19 @@
 add_library(RealityRenderer STATIC
+    Private/Deferred/DebugViewPass.cpp
+    Private/Deferred/FrameBuffers.cpp
+    Private/Deferred/GBuffer.cpp
+    Private/Deferred/GeometryPasses.cpp
+    Private/Deferred/MeshBindings.cpp
+    Private/Deferred/MeshDrawList.cpp
+    Private/Renderer/SceneRenderer.cpp
+    Private/RendererLogCategories.cpp
+    Private/Resources/GpuFactory.cpp
+    Private/Resources/MaterialResources.cpp
+    Private/Resources/MaterialSamplers.cpp
+    Private/Resources/MeshResources.cpp
+    Private/Resources/SceneResources.cpp
+    Private/Resources/TextureFormat.cpp
+    Private/Resources/TextureResources.cpp
     Private/Scene/RelativeScene.cpp
 )
 
@@ -32,3 +47,6 @@ target_compile_features(RealityRenderer PUBLIC cxx_std_20)
 reality_target_defaults(RealityRenderer)
 
 reality_link_layers(RealityRenderer)
+
+# The layouts of the structs that the shaders share with ShaderTypes/, checked where each one is filled.
+target_link_libraries(RealityRenderer PRIVATE RealityShaderLayouts)

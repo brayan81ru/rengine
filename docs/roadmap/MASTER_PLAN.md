@@ -437,7 +437,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: sin temblor a 1000 km; Renderer no incluye EnTT.
 
 ### Ticket 5.5 — G-Buffer y pase base
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.4, 3.5, 2.7 | Spec: §1, §5 (R5.1, R1.14)
 - Alcance: depth prepass, G-Buffer compacto y materiales bindless.
 - Archivos principales: `RealityRenderer/Deferred, Shaders/GBuffer`
