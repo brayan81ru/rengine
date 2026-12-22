@@ -516,10 +516,17 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `Shaders/Core_UI, RealityRenderer/UI`
 - Aceptación: texto nítido de 8 a 200 px; sprites con alpha correctos.
 
+### Ticket 6.8a — Integración de Dear ImGui
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: 6.8 | Spec: sin requisito propio (petición del autor)
+- Alcance: Dear ImGui (MIT) para overlays, estadísticas, texto de depuración, la consola y el futuro editor: dibujo sobre NVRHI y entrada desde GLFW. No sustituye a los sprites ni al texto MSDF de 6.8. El arquitecto decide antes en qué capas vive cada parte y si entra en Shipping.
+- Archivos principales: `RealityRenderer/ImGui`, `vcpkg.json`, `third_party/NOTICES.md`
+- Aceptación: overlay de estadísticas visible e interactivo en Sandbox, sin errores de Vulkan Validation Layers; cuando tiene el foco, la entrada no llega a la escena.
+
 ### Ticket 6.9 — Consola en runtime
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
-- Depende de: 6.6, 1.6, 6.8 | Spec: §1 (R1.23)
-- Alcance: consola con historial, autocompletado y comandos sobre CVars.
+- Depende de: 6.6, 1.6, 6.8a | Spec: §1 (R1.23)
+- Alcance: consola sobre Dear ImGui con historial, autocompletado y comandos sobre CVars.
 - Archivos principales: `RealityEngine/Console`
 - Aceptación: cambiar una CVar en ejecución tiene efecto inmediato.
 
