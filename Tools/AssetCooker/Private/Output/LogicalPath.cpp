@@ -1,5 +1,7 @@
 #include <Output/LogicalPath.h>
 
+#include <RealityCore/Assets/AssetPath.h>
+
 #include <algorithm>
 
 namespace reality::cooker
@@ -15,38 +17,11 @@ bool IsAllowed(char c) noexcept
     return c >= 0x20 && c <= 0x7E && std::string_view("\\:*?\"<>|").find(c) == std::string_view::npos;
 }
 
-// Names that Windows treats as devices whatever their extension.
-bool IsDeviceName(const std::string& lower)
-{
-    const std::string base = lower.substr(0, lower.find('.'));
-    if (base == "con" || base == "prn" || base == "aux" || base == "nul")
-    {
-        return true;
-    }
-    return base.size() == 4 && (base.starts_with("com") || base.starts_with("lpt")) && base[3] >= '1' && base[3] <= '9';
-}
-
 } // namespace
 
 bool LogicalPath::IsValid(std::string_view path) noexcept
 {
-    std::size_t start = 0;
-    while (true)
-    {
-        const std::size_t end = std::min(path.find('/', start), path.size());
-        const std::string_view component = path.substr(start, end - start);
-        // Also rejects "." and "..", which end with a dot.
-        if (component.empty() || component.back() == '.' || component.back() == ' ' ||
-            !std::all_of(component.begin(), component.end(), IsAllowed))
-        {
-            return false;
-        }
-        if (end == path.size())
-        {
-            return true;
-        }
-        start = end + 1;
-    }
+    return core::AssetPath::IsValid(path);
 }
 
 std::string LogicalPath::ToLower(std::string_view text)
@@ -83,7 +58,7 @@ std::string LogicalPath::UniqueFileName(std::string_view name, std::size_t index
     {
         base = "Material" + std::to_string(index);
     }
-    if (IsDeviceName(ToLower(base)))
+    if (core::AssetPath::IsReservedName(base))
     {
         base.insert(0, "_");
     }

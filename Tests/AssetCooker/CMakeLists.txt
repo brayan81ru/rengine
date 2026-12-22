@@ -1,5 +1,6 @@
 reality_add_test(AssetCooker
     AssetFile.cpp
+    AssetLoadTest.cpp
     BlockDecoder.cpp
     CliTest.cpp
     CookFixture.cpp

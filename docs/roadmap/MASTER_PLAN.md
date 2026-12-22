@@ -56,9 +56,11 @@ cmake --build --preset windows-debug
 build\windows-debug\Apps\Sandbox\Debug\Sandbox.exe
 ```
 
-En Linux y macOS el ejecutable queda en `build/<preset>/Apps/Sandbox/Sandbox`. Los shaders y los `.ini` se copian junto al ejecutable (`Shaders/`, `Config/`); los ajustes del usuario se leen de `RealityEngine/Sandbox.ini` en su carpeta de datos (`%LOCALAPPDATA%` en Windows).
+En Linux y macOS el ejecutable queda en `build/<preset>/Apps/Sandbox/Sandbox`. Los shaders, los `.ini` y los assets cocinados quedan junto al ejecutable (`Shaders/`, `Config/`, `Assets/`); los ajustes del usuario se leen de `RealityEngine/Sandbox.ini` en su carpeta de datos (`%LOCALAPPDATA%` en Windows).
 
-Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa que decide cada uno y la lista de controles. El título de la ventana muestra la GPU y el estado.
+Los fuentes de los assets están en `Apps/Sandbox/Assets/` (propios). El build los cocina con `AssetCooker`, también en Shipping: los presets `*-shipping` construyen el cooker como herramienta de build y Sandbox no lo enlaza. Solo se vuelven a cocinar si cambia un fuente, su lista o el cooker. Con `REALITY_BUILD_COOKER=OFF`, Sandbox arranca sin assets y lo avisa en el log.
+
+Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa que decide cada uno y la lista de controles. Después carga todos los assets en segundo plano, siguiendo las dependencias, y escribe los datos de cada uno: LODs de las mallas, parámetros y texturas de los materiales, y formato, tamaño y mips de las texturas. Termina con `Assets: N loaded, M failed`. El título de la ventana muestra la GPU y el estado.
 
 | Acción | Teclado | Ratón | Gamepad |
 |---|---|---|---|
@@ -398,7 +400,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: SPIR-V pasa spirv-val; un layout incoherente rompe el build.
 
 ### Ticket 4.5 — Carga de assets en runtime
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
 - Depende de: 4.3, 1.4, 1.12 | Spec: §2 (R2.11)
 - Alcance: proveedor de archivos sueltos y carga asíncrona de .rmesh, DDS y .rmat.
 - Archivos principales: `RealityCore/Assets`

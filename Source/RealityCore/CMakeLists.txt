@@ -14,6 +14,19 @@ find_package(glm CONFIG REQUIRED)
 
 add_library(RealityCore STATIC
     Private/Assert/Assert.cpp
+    Private/Assets/AssetBuffer.cpp
+    Private/Assets/AssetContainer.cpp
+    Private/Assets/AssetLoader.cpp
+    Private/Assets/AssetLoadState.cpp
+    Private/Assets/AssetPath.cpp
+    Private/Assets/AssetSizeLimit.cpp
+    Private/Assets/AssetStrings.cpp
+    Private/Assets/DxgiFormatInfo.cpp
+    Private/Assets/LooseAssetSource.cpp
+    Private/Assets/ManifestView.cpp
+    Private/Assets/MaterialView.cpp
+    Private/Assets/MeshView.cpp
+    Private/Assets/TextureView.cpp
     Private/Config/ConfigSession.cpp
     Private/Config/CVarCommandLine.cpp
     Private/Config/CVarIniFile.cpp
@@ -66,13 +79,35 @@ add_library(RealityCore STATIC
     Private/Platform/${platform_dir}/PlatformProcess.cpp
 )
 
-# Only the binary formats, so that CMake can check that each header compiles on its own and that its layout
-# assertions hold. Not part of the default build:
+# Only the binary formats and their readers, so that CMake can check that each header compiles on its own and
+# that its layout assertions hold. Not part of the default build:
 #   cmake --build --preset <preset> --target RealityCore_verify_interface_header_sets
 target_sources(RealityCore
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityCore/Assets/AssetBuffer.h
+        Public/RealityCore/Assets/AssetContainer.h
+        Public/RealityCore/Assets/AssetHandle.h
+        Public/RealityCore/Assets/AssetInfo.h
+        Public/RealityCore/Assets/AssetLoadError.h
+        Public/RealityCore/Assets/AssetLoadState.h
+        Public/RealityCore/Assets/AssetLoadStatus.h
+        Public/RealityCore/Assets/AssetLoader.h
+        Public/RealityCore/Assets/AssetPath.h
+        Public/RealityCore/Assets/AssetSectionRule.h
+        Public/RealityCore/Assets/AssetStrings.h
+        Public/RealityCore/Assets/AssetView.h
+        Public/RealityCore/Assets/DxgiFormatInfo.h
+        Public/RealityCore/Assets/IAssetSource.h
+        Public/RealityCore/Assets/LooseAssetSource.h
+        Public/RealityCore/Assets/ManifestView.h
+        Public/RealityCore/Assets/MaterialView.h
+        Public/RealityCore/Assets/MeshLodStreams.h
+        Public/RealityCore/Assets/MeshView.h
+        Public/RealityCore/Assets/TextureSubresource.h
+        Public/RealityCore/Assets/TextureView.h
+        Public/RealityCore/Assets/TypedAssetLoadState.h
         Public/RealityCore/Formats/AssetFileHeader.h
         Public/RealityCore/Formats/AssetId.h
         Public/RealityCore/Formats/AssetReadResult.h

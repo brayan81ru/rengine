@@ -77,7 +77,7 @@
       "cacheVariables": {
         "CMAKE_CONFIGURATION_TYPES": "Release",
         "REALITY_SHIPPING": "ON",
-        "REALITY_BUILD_COOKER": "OFF",
+        "REALITY_BUILD_COOKER": "ON",
         "REALITY_BUILD_TESTS": "OFF"
       }
     },
@@ -101,7 +101,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "REALITY_SHIPPING": "ON",
-        "REALITY_BUILD_COOKER": "OFF",
+        "REALITY_BUILD_COOKER": "ON",
         "REALITY_BUILD_TESTS": "OFF"
       }
     },
@@ -125,7 +125,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "REALITY_SHIPPING": "ON",
-        "REALITY_BUILD_COOKER": "OFF",
+        "REALITY_BUILD_COOKER": "ON",
         "REALITY_BUILD_TESTS": "OFF"
       }
     }

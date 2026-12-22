@@ -104,6 +104,23 @@ std::optional<std::string> FileSystem::ReadText(const std::filesystem::path& pat
     return ReadWhole<std::string>(path);
 }
 
+bool FileSystem::ReadExact(const std::filesystem::path& path, std::span<std::byte> output)
+{
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error))
+    {
+        return false;
+    }
+
+    std::ifstream stream(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = stream ? static_cast<std::streamoff>(stream.tellg()) : -1;
+    if (size < 0 || static_cast<std::uint64_t>(size) != output.size() || !stream.seekg(0))
+    {
+        return false;
+    }
+    return size == 0 || static_cast<bool>(stream.read(reinterpret_cast<char*>(output.data()), size));
+}
+
 bool FileSystem::CreateDirectories(const std::filesystem::path& path)
 {
     std::error_code error;

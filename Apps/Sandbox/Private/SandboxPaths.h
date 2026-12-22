@@ -10,10 +10,12 @@ namespace reality::sandbox
 class SandboxPaths
 {
 public:
-    // Folder of the executable, with Config/ and Shaders/ next to it. Nothing if the system does not
+    // Folder of the executable, with Assets/, Config/ and Shaders/ next to it. Nothing if the system does not
     // tell where the executable is.
     static std::optional<SandboxPaths> Find();
 
+    // Cooked assets and their manifest.
+    std::filesystem::path GetAssetDirectory() const { return m_root / "Assets"; }
     std::filesystem::path GetProjectConfig() const { return m_root / "Config" / "Engine.ini"; }
     std::filesystem::path GetScalabilityConfig() const { return m_root / "Config" / "Scalability.ini"; }
     std::filesystem::path GetShaderDirectory() const { return m_root / "Shaders"; }

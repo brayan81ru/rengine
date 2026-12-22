@@ -1,5 +1,6 @@
 #include "SandboxApplication.h"
 
+#include "AssetShowcase.h"
 #include "ControlsHelp.h"
 #include "GraphicsContext.h"
 #include "SandboxController.h"
@@ -91,6 +92,8 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     StatusReport::LogCapabilities(device.GetCaps());
     StatusReport::LogSettings(m_registry);
     ControlsHelp::Log();
+    // In the background: each asset is logged by the frame that finds it loaded. Without them the demo goes on.
+    m_assets = AssetShowcase::Create(paths.GetAssetDirectory(), *m_workers);
     // Last: from here on, what submits to the device belongs to its thread.
     m_frameRenderer = std::make_unique<SandboxFrameRenderer>(*m_graphics, *m_renderer);
     m_renderThread = std::make_unique<rendercore::RenderThread>();
@@ -185,6 +188,10 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     }
     m_registry.DispatchChanges();
     UpdateTitle();
+    if (m_assets)
+    {
+        m_assets->Update();
+    }
 
     SandboxProxy& proxy = m_proxies.Write(frame);
     proxy.windowSize = window.GetSize();

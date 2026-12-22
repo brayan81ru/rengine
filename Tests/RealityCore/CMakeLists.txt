@@ -7,6 +7,16 @@ reality_add_test(RealityCore
     ArchiveSerializerTest.cpp
     ArchiveVersioningTest.cpp
     ArrayAccessTest.cpp
+    AssetContainerTest.cpp
+    AssetImage.cpp
+    AssetLoaderTest.cpp
+    FakeAssetSource.cpp
+    LooseAssetSourceTest.cpp
+    ManifestViewTest.cpp
+    MaterialViewTest.cpp
+    MeshViewTest.cpp
+    TestAssets.cpp
+    TextureViewTest.cpp
     AssertTest.cpp
     BinaryStreamTest.cpp
     BuildConfigTest.cpp

@@ -29,6 +29,17 @@ TEST_CASE("Logical paths follow the rules of the format")
         CAPTURE(path);
         CHECK_FALSE(LogicalPath::IsValid(path));
     }
+    // Names that Windows opens as devices, on every platform.
+    for (const char* path : {"aux.png", "Props/CON", "nul.tar.gz", "com1/a.rmesh", "Lpt9.dds", "con .dds", "a/PRN.x"})
+    {
+        CAPTURE(path);
+        CHECK_FALSE(LogicalPath::IsValid(path));
+    }
+    for (const char* path : {"com0.dds", "com10.dds", "auxiliary.png", "console/a.rmesh", "a.aux", "_con"})
+    {
+        CAPTURE(path);
+        CHECK(LogicalPath::IsValid(path));
+    }
 }
 
 TEST_CASE("Repeated paths and paths that differ only in case are refused")
@@ -54,6 +65,9 @@ TEST_CASE("Material names become valid and distinct file names")
     CHECK(LogicalPath::UniqueFileName("", 3, used) == "Material3");
     CHECK(LogicalPath::UniqueFileName("a/b:\xC3\xB1.. ", 4, used) == "a_b__");
     CHECK(LogicalPath::UniqueFileName("Aux", 5, used) == "_Aux");
+    CHECK(LogicalPath::UniqueFileName("con .old", 6, used) == "_con .old");
+    CHECK(LogicalPath::UniqueFileName("COM1", 7, used) == "_COM1");
+    CHECK(LogicalPath::UniqueFileName("COM0", 8, used) == "COM0");
 }
 
 TEST_CASE("Two sources that would write the same asset fail and nothing is written")

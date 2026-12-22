@@ -1,6 +1,8 @@
 # Incremental demo of the engine (docs/roadmap/MASTER_PLAN.md). Uses only the public API of the modules,
 # and no module may depend on it (cmake/RealityLayers.cmake).
 add_executable(Sandbox
+    Private/AssetReport.cpp
+    Private/AssetShowcase.cpp
     Private/BackgroundColor.cpp
     Private/ControlsHelp.cpp
     Private/GraphicsContext.cpp
@@ -41,4 +43,32 @@ add_custom_target(SandboxData
     VERBATIM
 )
 add_dependencies(SandboxData RealityShaders)
+
+# The source assets of Sandbox, cooked into Assets/ next to the executable. They are cooked again when one of
+# them, the list of them or the cooker changes. The cooker only runs at build time, also in Shipping: Sandbox
+# does not link it. Without it (REALITY_BUILD_COOKER=OFF) Sandbox runs without assets and says so.
+if(TARGET AssetCookerCli)
+    set(source_dir "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
+    set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedAssets")
+    set(manifest "${cooked_dir}/Assets.rmanifest")
+    file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${source_dir}/*")
+    # Only rewritten when the list changes, so that removing a source cooks again too.
+    set(asset_list "${CMAKE_CURRENT_BINARY_DIR}/SandboxAssets.txt")
+    file(CONFIGURE OUTPUT "${asset_list}" CONTENT "${assets}\n")
+    add_custom_command(
+        OUTPUT "${manifest}"
+        # The cooker leaves the files of previous runs.
+        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}"
+        COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}"
+        DEPENDS ${assets} "${asset_list}" AssetCookerCli
+        COMMENT "Cooking the assets of Sandbox"
+        VERBATIM
+    )
+    add_custom_target(SandboxAssets
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Sandbox>/Assets"
+        DEPENDS "${manifest}"
+        VERBATIM
+    )
+    add_dependencies(SandboxData SandboxAssets)
+endif()
 add_dependencies(Sandbox SandboxData)

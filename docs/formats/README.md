@@ -48,11 +48,37 @@ Una ruta lógica válida:
 - usa solo ASCII imprimible (0x20 a 0x7E), sin `\ : * ? " < > |`;
 - separa con `/`, sin barra inicial, final ni doble;
 - no tiene componentes `.` ni `..`, ni componentes que acaben en punto o espacio;
+- no tiene componentes con un nombre reservado de Windows: `CON`, `PRN`, `AUX`, `NUL`, `COM1` a `COM9` y `LPT1` a `LPT9`, en mayúsculas o minúsculas, solos o seguidos de una extensión (`aux.dds`, `NUL.tar.gz`, `con .dds`). Windows abriría un dispositivo en lugar del archivo ([referencia](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)). Se rechazan en todas las plataformas;
 - distingue mayúsculas de minúsculas, pero dos rutas del mismo manifiesto no pueden diferir solo en eso, porque Windows y macOS no las distinguen en disco.
 
-ASCII evita que el mismo nombre dé dos ids según cómo normalice Unicode cada sistema. El cooker falla con un mensaje claro si una ruta no es válida, si dos rutas tienen el mismo id o si un id es cero.
+ASCII evita que el mismo nombre dé dos ids según cómo normalice Unicode cada sistema. El cooker falla con un mensaje claro si una ruta no es válida, si dos rutas tienen el mismo id o si un id es cero. El cooker y el runtime comparten la comprobación (`AssetPath`).
 
 Si un archivo fuente produce varios assets, los secundarios van en una carpeta con su nombre: `Characters/Hero.glb` da `Characters/Hero.rmesh` y `Characters/Hero/Body.rmat`.
+
+### Nombres de las texturas
+
+| Origen | Ruta sin sufijo |
+|---|---|
+| Archivo de imagen | La suya: `Props/Wood.png` da `Props/Wood.dds`, también si solo la usa un modelo de otra carpeta |
+| Imagen dentro de un `.glb` | La carpeta del modelo: `Characters/Hero.glb` da `Characters/Hero/Skin.dds` |
+
+El nombre de una imagen embebida es el que tiene en el modelo, sin extensión de imagen, o `Texture<n>` si no tiene. Como en los materiales, los caracteres no válidos pasan a `_`, un nombre reservado lleva `_` delante y uno repetido, un número (`Skin_2`). Solo se cocinan las que usa algún material, y no se comparten entre modelos.
+
+Una imagen da una textura por cada forma de usarla, porque cambian el formato y el filtrado de los mips. La primera de esta lista que se use se queda con el nombre sin sufijo y las demás lo llevan:
+
+| Uso | Sufijo si no es la primera |
+|---|---|
+| Color (sRGB, o lineal si la imagen es HDR) | Nunca lo lleva |
+| Datos lineales: metal, rugosidad, oclusión | `_linear` |
+| Normales | `_normal` |
+
+Así, `Wood.png` usada solo como normales da `Wood.dds`; usada además como color, `Wood.dds` es el color y las normales pasan a `Wood_normal.dds`. Consecuencias:
+
+- El nombre no dice el uso de la textura. El espacio de color está en el formato del `.dds`.
+- Un uso nuevo puede cambiar el significado de una ruta. Los `.rmat` se cocinan a la vez y siempre quedan bien; quien nombre una textura desde otro sitio debe comprobarlo.
+- Si ya existe una imagen `Wood_linear.png`, su textura choca con la generada y el cooker falla: hay que renombrarla.
+
+Un archivo de imagen que no usa ningún material también se cocina, sin sufijo: como datos lineales si es gris y no es HDR, y si no como color.
 
 ## Manifiesto
 

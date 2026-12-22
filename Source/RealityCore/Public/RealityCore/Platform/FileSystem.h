@@ -19,6 +19,10 @@ public:
     static std::optional<std::vector<std::byte>> ReadBinary(const std::filesystem::path& path);
     static std::optional<std::string> ReadText(const std::filesystem::path& path);
 
+    // Fills output with the whole file, into memory that the caller already has. false, with the contents of
+    // output undefined, if the path is not a readable regular file of exactly that size.
+    [[nodiscard]] static bool ReadExact(const std::filesystem::path& path, std::span<std::byte> output);
+
     // Creates the directory and its missing parents. true if it exists on return.
     static bool CreateDirectories(const std::filesystem::path& path);
 

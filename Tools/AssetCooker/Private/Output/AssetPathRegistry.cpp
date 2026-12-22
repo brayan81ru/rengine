@@ -13,7 +13,7 @@ bool AssetPathRegistry::Add(std::string_view path, CookReport& report)
     if (!LogicalPath::IsValid(path))
     {
         report.AddError("\"" + text + "\" is not a valid asset path: only printable ASCII without \\ : * ? \" < > |, "
-                        "and no component empty or ending in a dot or a space");
+                        "and no component empty, ending in a dot or a space, or named as a Windows device");
         return false;
     }
     const std::string lower = LogicalPath::ToLower(path);

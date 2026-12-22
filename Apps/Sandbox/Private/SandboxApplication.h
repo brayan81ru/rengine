@@ -31,6 +31,7 @@ struct DeviceMessageCounters;
 namespace reality::sandbox
 {
 
+class AssetShowcase;
 class GraphicsContext;
 class SandboxController;
 class SandboxFrameRenderer;
@@ -79,6 +80,8 @@ private:
     std::unique_ptr<GraphicsContext> m_graphics;
     // It runs tasks of the renderer, so it must outlive it.
     std::unique_ptr<core::ThreadPool> m_workers;
+    // Null if there are no cooked assets. It loads on the workers, so it is destroyed before them.
+    std::unique_ptr<AssetShowcase> m_assets;
     // Null if the user has no data folder. Saved after the start and when closing.
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
