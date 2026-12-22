@@ -8,6 +8,7 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RdgPassContext.cpp
     Private/RDG/RenderGraph.cpp
     Private/RenderCoreLogCategories.cpp
+    Private/Shaders/PipelineBuilder.cpp
     Private/Shaders/PipelineLibrary.cpp
     Private/Shaders/PipelineRequestEquality.cpp
     Private/Shaders/ShaderDirectory.cpp
@@ -62,11 +63,16 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/RDG/RdgTextureId.h
         Public/RealityRenderCore/RDG/RdgTransition.h
         Public/RealityRenderCore/RDG/RenderGraph.h
+        Public/RealityRenderCore/RenderThread/ProxyBuffer.h
+        Public/RealityRenderCore/RenderThread/RenderFrame.h
+        Public/RealityRenderCore/RenderThread/RenderThread.h
+        Public/RealityRenderCore/RenderThread/RenderThreadStats.h
         Public/RealityRenderCore/Shaders/ComputePipelineId.h
         Public/RealityRenderCore/Shaders/ComputePipelineRequest.h
         Public/RealityRenderCore/Shaders/GraphicsPipelineId.h
         Public/RealityRenderCore/Shaders/GraphicsPipelineRequest.h
         Public/RealityRenderCore/Shaders/IShaderSource.h
+        Public/RealityRenderCore/Shaders/PipelineCreationMode.h
         Public/RealityRenderCore/Shaders/PipelineLibrary.h
         Public/RealityRenderCore/Shaders/PipelineLibraryStats.h
         Public/RealityRenderCore/Shaders/PipelineStatus.h
@@ -84,6 +90,27 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/Transient/TransientResource.h
         Public/RealityRenderCore/Transient/TransientResourcePool.h
 )
+
+# Compilation of HLSL at run time. Shipping has none of it. It runs dxc as a process: nothing links it.
+if(NOT REALITY_SHIPPING)
+    target_sources(RealityRenderCore
+        PUBLIC FILE_SET HEADERS
+        FILES
+            Public/RealityRenderCore/Development/HlslCompiler.h
+            Public/RealityRenderCore/Development/HlslCompilerDesc.h
+            Public/RealityRenderCore/Development/HlslShaderSource.h
+            Public/RealityRenderCore/Development/ShaderReloader.h
+    )
+    target_sources(RealityRenderCore PRIVATE
+        Private/Development/HlslCompiler.cpp
+        Private/Development/HlslFileScanner.cpp
+        Private/Development/HlslShaderSource.cpp
+        Private/Development/ShaderReloader.cpp
+    )
+    # The dxc and the sources of this build, only for the file that runs the compiler.
+    set_source_files_properties(Private/Development/HlslCompiler.cpp PROPERTIES COMPILE_DEFINITIONS
+        "REALITY_DXC=\"${REALITY_DXC}\";REALITY_SHADER_SOURCE_DIR=\"${REALITY_SHADER_SOURCE_DIR}\";REALITY_SHADER_TARGET_ENV=\"${REALITY_SHADER_TARGET_ENV}\"")
+endif()
 set_target_properties(RealityRenderCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 
 target_include_directories(RealityRenderCore

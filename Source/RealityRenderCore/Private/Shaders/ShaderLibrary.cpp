@@ -9,6 +9,7 @@
 #include <RealityRenderCore/Shaders/Shader.h>
 #include <RealityRenderCore/Shaders/ShaderKey.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <optional>
@@ -56,6 +57,27 @@ std::shared_ptr<const Shader> Load(nvrhi::IDevice& device, const IShaderSource& 
     return std::make_shared<const Shader>(Shader{handle, std::move(*reflection)});
 }
 
+// The stage is not in the text of the key, but a request with a wrong one must not hide the right one.
+std::string CacheKey(const ShaderKey& key)
+{
+    return key.ToString() + '#' + std::to_string(static_cast<unsigned>(key.stage));
+}
+
+// Load without exceptions.
+std::shared_ptr<const Shader> TryLoad(rhi::Device& device, const IShaderSource& source, const ShaderKey& key,
+                                      std::string& error)
+{
+    try
+    {
+        return Load(device.GetNvrhi(), source, key, error);
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return nullptr;
+    }
+}
+
 } // namespace
 
 ShaderLibrary::ShaderLibrary(rhi::Device& device, const IShaderSource& source)
@@ -66,26 +88,22 @@ ShaderLibrary::ShaderLibrary(rhi::Device& device, const IShaderSource& source)
 
 std::shared_ptr<const Shader> ShaderLibrary::Get(const ShaderKey& key)
 {
-    // The stage is not in the text of the key, but a request with a wrong one must not hide the right one.
-    const std::string cacheKey = key.ToString() + '#' + std::to_string(static_cast<unsigned>(key.stage));
+    const std::string cacheKey = CacheKey(key);
     {
         const std::scoped_lock lock(m_mutex);
         if (const auto found = m_shaders.find(cacheKey); found != m_shaders.end())
         {
             return found->second;
         }
+        // Before reading the source, see GetKeys.
+        if (std::find(m_keys.begin(), m_keys.end(), key) == m_keys.end())
+        {
+            m_keys.push_back(key);
+        }
     }
 
     std::string error;
-    std::shared_ptr<const Shader> shader;
-    try
-    {
-        shader = Load(m_device.GetNvrhi(), m_source, key, error);
-    }
-    catch (const std::exception& exception)
-    {
-        error = exception.what();
-    }
+    const std::shared_ptr<const Shader> shader = TryLoad(m_device, m_source, key, error);
 
     const std::scoped_lock lock(m_mutex);
     // Another thread may have loaded it meanwhile: the first one wins, and only it logs.
@@ -95,6 +113,35 @@ std::shared_ptr<const Shader> ShaderLibrary::Get(const ShaderKey& key)
         REALITY_LOG(LogRenderCore, Error, "The shader {} cannot be used: {}", key.ToString(), error);
     }
     return entry->second;
+}
+
+bool ShaderLibrary::Reload(const ShaderKey& key)
+{
+    const std::string cacheKey = CacheKey(key);
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (std::find(m_keys.begin(), m_keys.end(), key) == m_keys.end())
+        {
+            m_keys.push_back(key);
+        }
+    }
+
+    std::string error;
+    const std::shared_ptr<const Shader> shader = TryLoad(m_device, m_source, key, error);
+    if (!shader)
+    {
+        REALITY_LOG(LogRenderCore, Error, "The shader {} cannot be reloaded: {}", key.ToString(), error);
+        return false;
+    }
+    const std::scoped_lock lock(m_mutex);
+    m_shaders.insert_or_assign(cacheKey, shader);
+    return true;
+}
+
+std::vector<ShaderKey> ShaderLibrary::GetKeys() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_keys;
 }
 
 } // namespace reality::rendercore

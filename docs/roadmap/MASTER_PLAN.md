@@ -353,14 +353,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: segundo arranque usa la caché; fallo claro si falta un shader.
 
 ### Ticket 3.6 — Pipelines en background con fallback
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.5, 1.4, 1.12 | Spec: §5 (R5.13)
 - Alcance: creación en workers, shader de respaldo y CVar de modo; recompilación HLSL solo en build de desarrollo.
 - Archivos principales: `RealityRenderCore/Shaders`
 - Aceptación: sin tirones al aparecer un material nuevo; Shipping no enlaza DXC.
 
 ### Ticket 3.7 — Render Thread y proxies
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.2, 1.4, 1.12 | Spec: §3 (R3.2)
 - Alcance: hilo dedicado, colas de comandos y doble/triple buffer de proxies por CVar.
 - Archivos principales: `RealityRenderCore/RenderThread`

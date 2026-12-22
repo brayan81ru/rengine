@@ -11,6 +11,7 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Threading/ThreadPool.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Device/PipelineCacheFile.h>
@@ -71,8 +72,9 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
         m_pipelineCache = std::make_unique<rhi::PipelineCacheFile>(device, file);
         m_pipelineCache->Load();
     }
+    m_workers = std::make_unique<core::ThreadPool>(core::ThreadPool::GetDefaultWorkerCount());
     m_renderer = SandboxRenderer::Create(device, m_graphics->GetSwapchain().GetFormat(),
-                                         paths.GetShaderDirectory());
+                                         paths.GetShaderDirectory(), *m_workers);
     if (!m_renderer)
     {
         return SandboxExitCode::Failure;

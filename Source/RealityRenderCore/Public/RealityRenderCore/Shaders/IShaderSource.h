@@ -10,8 +10,7 @@ namespace reality::rendercore
 struct ShaderKey;
 
 // Where ShaderLibrary gets SPIR-V from. ShaderDirectory reads the loose files of the build. This is also the
-// place for packages and, only in development builds, for a module that compiles HLSL: RealityRenderCore
-// neither links nor knows a compiler.
+// place for packages. Only in development builds, HlslShaderSource compiles the HLSL that changed.
 //
 // Ownership: the application, which passes it to the ShaderLibrary and keeps it alive as long as it.
 // Threads: Load is called from any thread, several at once.

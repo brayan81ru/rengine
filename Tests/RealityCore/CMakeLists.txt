@@ -33,6 +33,7 @@ reality_add_test(RealityCore
     PathsTest.cpp
     PlatformCommandLineTest.cpp
     PlatformPathsTest.cpp
+    PlatformProcessTest.cpp
     PoolAllocatorTest.cpp
     PropertyAccessTest.cpp
     ScalabilityControllerTest.cpp
@@ -54,6 +55,14 @@ target_include_directories(RealityCoreTests PRIVATE "${PROJECT_SOURCE_DIR}/Sourc
 
 # The .ini files shipped with the engine are tested too.
 target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config")
+
+# The program that the tests of PlatformProcess run.
+add_executable(RealityCoreProcessProbe ProcessProbe.cpp)
+target_compile_features(RealityCoreProcessProbe PRIVATE cxx_std_20)
+reality_target_defaults(RealityCoreProcessProbe)
+target_link_libraries(RealityCoreProcessProbe PRIVATE RealityCore)
+add_dependencies(RealityCoreTests RealityCoreProcessProbe)
+target_compile_definitions(RealityCoreTests PRIVATE REALITY_PROCESS_PROBE="$<TARGET_FILE:RealityCoreProcessProbe>")
 
 if(WIN32)
     target_sources(RealityCoreTests PRIVATE FileSystemWindowsTest.cpp PlatformCommandLineWindowsTest.cpp)

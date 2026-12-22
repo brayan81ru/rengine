@@ -75,7 +75,8 @@ std::unique_ptr<QuadRenderer> QuadRenderer::Create(rhi::Device& device, renderco
     tables.AddLayouts(request.bindingLayouts);
     request.bindingLayouts.push_back(layout);
     request.framebufferInfo.addColorFormat(colorFormat);
-    renderer->m_pipeline = pipelines.Request(request);
+    // The first frame needs it, and there is nothing to draw in its place.
+    renderer->m_pipeline = pipelines.RequestNow(request);
 
     if (!renderer->m_bindings ||
         pipelines.GetStatus(renderer->m_pipeline) != rendercore::PipelineStatus::Ready)

@@ -63,7 +63,13 @@ add_library(RealityCore STATIC
     Private/Platform/${platform_dir}/PlatformDebug.cpp
     Private/Platform/${platform_dir}/PlatformFile.cpp
     Private/Platform/${platform_dir}/PlatformPaths.cpp
+    Private/Platform/${platform_dir}/PlatformProcess.cpp
 )
+
+# What Linux and macOS share of running processes.
+if(NOT WIN32)
+    target_sources(RealityCore PRIVATE Private/Platform/Posix/PosixChildProcess.cpp)
+endif()
 
 target_include_directories(RealityCore
     PUBLIC Public

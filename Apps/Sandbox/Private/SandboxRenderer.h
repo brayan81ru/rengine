@@ -11,6 +11,11 @@
 #include <memory>
 #include <unordered_map>
 
+namespace reality::core
+{
+class ThreadPool;
+}
+
 namespace reality::rhi
 {
 class BindlessTables;
@@ -20,17 +25,11 @@ class SamplerCache;
 class Swapchain;
 } // namespace reality::rhi
 
-namespace reality::rendercore
-{
-class PipelineLibrary;
-class ShaderDirectory;
-class ShaderLibrary;
-} // namespace reality::rendercore
-
 namespace reality::sandbox
 {
 
 class QuadRenderer;
+class SandboxShaders;
 class TextureGallery;
 
 // Draws a frame of the demo into the back buffer: the background color, the selected texture and the
@@ -38,14 +37,15 @@ class TextureGallery;
 //
 // CVar sys.Sandbox.Thumbnail.Border: white frame of the selected thumbnail, as a fraction of it.
 //
-// Lifetime: the Device must outlive it.
+// Lifetime: the Device and the ThreadPool must outlive it.
 // Threads: the thread that submits to the Device.
 class SandboxRenderer
 {
 public:
     // nullptr, with the reason logged, if something could not be created.
     static std::unique_ptr<SandboxRenderer> Create(rhi::Device& device, nvrhi::Format colorFormat,
-                                                   const std::filesystem::path& shaderDirectory);
+                                                   const std::filesystem::path& shaderDirectory,
+                                                   core::ThreadPool& workers);
     ~SandboxRenderer();
 
     SandboxRenderer(const SandboxRenderer&) = delete;
@@ -71,9 +71,7 @@ private:
     std::unique_ptr<rhi::SamplerCache> m_samplers;
     std::unique_ptr<rhi::BindlessTables> m_tables;
     std::unique_ptr<TextureGallery> m_gallery;
-    std::unique_ptr<rendercore::ShaderDirectory> m_shaderSource;
-    std::unique_ptr<rendercore::ShaderLibrary> m_shaders;
-    std::unique_ptr<rendercore::PipelineLibrary> m_pipelines;
+    std::unique_ptr<SandboxShaders> m_shaders;
     std::unique_ptr<QuadRenderer> m_quads;
     nvrhi::CommandListHandle m_commands;
     // Of the back buffers of the generation m_generation of the swapchain.

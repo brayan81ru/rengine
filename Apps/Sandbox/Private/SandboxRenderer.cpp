@@ -3,6 +3,7 @@
 #include "BackgroundColor.h"
 #include "QuadRenderer.h"
 #include "SandboxLayout.h"
+#include "SandboxShaders.h"
 #include "TextureGallery.h"
 
 #include <RealityCore/CVar/CVar.h>
@@ -10,9 +11,6 @@
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
-#include <RealityRenderCore/Shaders/PipelineLibrary.h>
-#include <RealityRenderCore/Shaders/ShaderDirectory.h>
-#include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
 namespace reality::sandbox
 {
@@ -33,7 +31,8 @@ SandboxRenderer::SandboxRenderer(rhi::Device& device) noexcept
 SandboxRenderer::~SandboxRenderer() = default;
 
 std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nvrhi::Format colorFormat,
-                                                         const std::filesystem::path& shaderDirectory)
+                                                         const std::filesystem::path& shaderDirectory,
+                                                         core::ThreadPool& workers)
 {
     std::unique_ptr<SandboxRenderer> renderer(new SandboxRenderer(device));
     renderer->m_samplers = std::make_unique<rhi::SamplerCache>(device);
@@ -43,10 +42,8 @@ std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nv
         return nullptr;
     }
     renderer->m_gallery = TextureGallery::Create(device, *renderer->m_tables);
-    renderer->m_shaderSource = std::make_unique<rendercore::ShaderDirectory>(shaderDirectory);
-    renderer->m_shaders = std::make_unique<rendercore::ShaderLibrary>(device, *renderer->m_shaderSource);
-    renderer->m_pipelines = std::make_unique<rendercore::PipelineLibrary>(device, *renderer->m_shaders);
-    renderer->m_quads = QuadRenderer::Create(device, *renderer->m_pipelines, *renderer->m_tables,
+    renderer->m_shaders = std::make_unique<SandboxShaders>(device, shaderDirectory, workers);
+    renderer->m_quads = QuadRenderer::Create(device, renderer->m_shaders->GetPipelines(), *renderer->m_tables,
                                              *renderer->m_samplers, colorFormat);
     renderer->m_commands = device.GetNvrhi().createCommandList();
     if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_commands)
@@ -69,6 +66,7 @@ std::uint32_t SandboxRenderer::GetTextureIndex(std::uint32_t number) const
 void SandboxRenderer::BeginFrame(const rhi::FramesInFlight& frames)
 {
     m_tables->BeginFrame(frames);
+    m_shaders->Update();
 }
 
 nvrhi::IFramebuffer* SandboxRenderer::GetFramebuffer(const rhi::Swapchain& swapchain)

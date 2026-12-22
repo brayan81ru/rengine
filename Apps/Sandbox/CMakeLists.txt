@@ -13,6 +13,7 @@ add_executable(Sandbox
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
+    Private/SandboxShaders.cpp
     Private/StatusReport.cpp
     Private/TextureGallery.cpp
 )

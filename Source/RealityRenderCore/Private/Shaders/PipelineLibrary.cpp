@@ -1,22 +1,22 @@
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 
 #include "RenderCoreLogCategories.h"
+#include "Shaders/PipelineBuilder.h"
 #include "Shaders/PipelineRequestEquality.h"
-#include "Shaders/ShaderLayoutCheck.h"
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
-#include <RealityRHI/Device/Device.h>
-#include <RealityRHI/Device/DeviceCaps.h>
+#include <RealityCore/Threading/ThreadPool.h>
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
-#include <RealityRenderCore/Shaders/Shader.h>
-#include <RealityRenderCore/Shaders/ShaderLibrary.h>
+#include <RealityRenderCore/Shaders/PipelineCreationMode.h>
+#include <RealityRenderCore/Shaders/ShaderKey.h>
 
 #include <algorithm>
-#include <chrono>
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,275 +27,387 @@ namespace reality::rendercore
 namespace
 {
 
-// On any platform, so that what works on one works on all. MoltenVK needs it.
-constexpr std::uint32_t kStrideAlignment = 4;
+core::CVar<std::int32_t> CVarCreationMode("r.Pipelines.CreationMode",
+                                          static_cast<std::int32_t>(PipelineCreationMode::Background),
+                                          "0: pipelines are created when requested. 1: in workers.");
 
-std::string Prefixed(const ShaderKey& key, const std::string& problems)
+PipelineCreationMode GetCreationMode()
 {
-    return problems.empty() ? std::string() : key.ToString() + ":\n" + problems;
+    return static_cast<PipelineCreationMode>(
+        std::clamp(CVarCreationMode.Get(), static_cast<std::int32_t>(PipelineCreationMode::Immediate),
+                   static_cast<std::int32_t>(PipelineCreationMode::Background)));
 }
 
-// Empty if the input layout has what the vertex shader reads.
-std::string CheckInputLayout(const ShaderReflection& shader, nvrhi::IInputLayout* layout,
-                             std::uint32_t deviceAlignment)
+bool Uses(const GraphicsPipelineRequest& request, const ShaderKey& key)
 {
-    std::uint32_t locationCount = 0;
-    const std::uint32_t attributeCount = layout != nullptr ? layout->getNumAttributes() : 0;
-    const std::uint32_t alignment = std::max(kStrideAlignment, deviceAlignment);
-    for (std::uint32_t i = 0; i < attributeCount; ++i)
-    {
-        const nvrhi::VertexAttributeDesc& attribute = *layout->getAttributeDesc(i);
-        locationCount += attribute.arraySize;
-        if (attribute.elementStride == 0 || attribute.elementStride % alignment != 0)
-        {
-            return "the input layout has the attribute \"" + attribute.name + "\" with a stride of " +
-                   std::to_string(attribute.elementStride) + ", which is zero or not a multiple of " +
-                   std::to_string(alignment);
-        }
-    }
-    if (!shader.vertexInputLocations.empty() && shader.vertexInputLocations.back() >= locationCount)
-    {
-        return "the input layout has " + std::to_string(locationCount) +
-               " locations and the vertex shader reads the location " +
-               std::to_string(shader.vertexInputLocations.back());
-    }
-    return {};
+    return request.vertexShader == key || request.pixelShader == key;
+}
+
+bool Uses(const ComputePipelineRequest& request, const ShaderKey& key)
+{
+    return request.shader == key;
+}
+
+std::string Describe(const GraphicsPipelineRequest& request)
+{
+    return "graphics pipeline of " + request.vertexShader.ToString() + " and " +
+           (request.pixelShader ? request.pixelShader->ToString() : std::string("no pixel shader"));
+}
+
+std::string Describe(const ComputePipelineRequest& request)
+{
+    return "compute pipeline of " + request.shader.ToString();
+}
+
+// What makes it possible to draw with one pipeline in the place of another without changing the state.
+[[maybe_unused]] bool CanReplace(const GraphicsPipelineRequest& fallback, const GraphicsPipelineRequest& request)
+{
+    return std::equal(fallback.bindingLayouts.begin(), fallback.bindingLayouts.end(),
+                      request.bindingLayouts.begin(), request.bindingLayouts.end()) &&
+           fallback.inputLayout == request.inputLayout && fallback.primitiveType == request.primitiveType &&
+           fallback.framebufferInfo == request.framebufferInfo;
 }
 
 } // namespace
 
 struct PipelineLibrary::Impl
 {
-    struct Graphics
+    // One creation. The worker writes result, and Update takes it once the task has completed.
+    template <typename Handle>
+    struct Job
     {
-        GraphicsPipelineRequest request;
-        nvrhi::GraphicsPipelineHandle handle;
-        PipelineStatus status = PipelineStatus::Failed;
+        PipelineBuildResult<Handle> result;
+        core::TaskHandle task; // Not used if it was done by the calling thread.
+        bool isDone = false;   // Done by the calling thread, without a task.
     };
 
-    struct Compute
+    template <typename Desc, typename Handle>
+    struct Pipeline
     {
-        ComputePipelineRequest request;
-        nvrhi::ComputePipelineHandle handle;
-        PipelineStatus status = PipelineStatus::Failed;
+        Desc request; // Never changes: workers read it.
+        Handle handle;
+        PipelineStatus status = PipelineStatus::Pending;
+        std::unique_ptr<Job<Handle>> job; // Null if nothing is being created.
+        bool isStale = false;             // A shader changed after the job may have loaded it.
     };
 
-    Impl(rhi::Device& usedDevice, ShaderLibrary& usedShaders)
-        : device(usedDevice)
-        , shaders(usedShaders)
+    // By id. Each one apart, so that workers keep their address while more are added.
+    template <typename Desc, typename Handle>
+    using Pipelines = std::vector<std::unique_ptr<Pipeline<Desc, Handle>>>;
+
+    using Graphics = Pipeline<GraphicsPipelineRequest, nvrhi::GraphicsPipelineHandle>;
+    using Compute = Pipeline<ComputePipelineRequest, nvrhi::ComputePipelineHandle>;
+
+    Impl(rhi::Device& device, ShaderLibrary& shaders, core::ThreadPool* usedWorkers)
+        : builder(device, shaders)
+        , workers(usedWorkers)
     {
     }
 
-    // The reason why it could not be created, or empty.
-    std::string Create(Graphics& pipeline);
-    std::string Create(Compute& pipeline);
+    bool IsBackground() const { return workers != nullptr && GetCreationMode() == PipelineCreationMode::Background; }
 
-    void Count(PipelineStatus status) noexcept
-    {
-        ++(status == PipelineStatus::Ready ? stats.readyCount : stats.failedCount);
-    }
+    // By a worker, or right away if it is not in background. pipeline must have no job.
+    template <typename Entry>
+    void Start(Entry& pipeline, bool isBackground);
 
-    // Runs create, and adds the time it takes.
-    template <typename Function>
-    auto Timed(Function&& create)
-    {
-        const auto start = std::chrono::steady_clock::now();
-        auto handle = create();
-        stats.creationMilliseconds +=
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-        return handle;
-    }
+    // Takes the result of a job that has ended.
+    template <typename Entry>
+    void Adopt(Entry& pipeline);
 
-    rhi::Device& device;
-    ShaderLibrary& shaders;
-    std::vector<Graphics> graphics; // By id.
-    std::vector<Compute> compute;   // By id.
+    // Adopts it if it has ended. Starts the creation again if it is stale.
+    template <typename Entry>
+    void Advance(Entry& pipeline);
+
+    // Blocks until a pipeline that was never created has been.
+    template <typename Entry>
+    void Complete(Entry& pipeline);
+
+    template <typename Entry, typename Desc>
+    std::size_t Find(std::vector<std::unique_ptr<Entry>>& pipelines, const Desc& request, bool isNow);
+
+    template <typename Entry>
+    void Recreate(Entry& pipeline, std::span<const ShaderKey> shaders);
+
+    PipelineBuilder builder;
+    core::ThreadPool* workers;
+    std::atomic<bool> isStopping{false};
+    Pipelines<GraphicsPipelineRequest, nvrhi::GraphicsPipelineHandle> graphics;
+    Pipelines<ComputePipelineRequest, nvrhi::ComputePipelineHandle> compute;
     PipelineLibraryStats stats;
 };
 
-std::string PipelineLibrary::Impl::Create(Graphics& pipeline)
+template <typename Entry>
+void PipelineLibrary::Impl::Start(Entry& pipeline, bool isBackground)
 {
-    const GraphicsPipelineRequest& request = pipeline.request;
-    if (request.vertexShader.stage != nvrhi::ShaderType::Vertex ||
-        (request.pixelShader && request.pixelShader->stage != nvrhi::ShaderType::Pixel))
+    using Handle = decltype(Entry::handle);
+    REALITY_ASSERT(pipeline.job == nullptr);
+    auto job = std::make_unique<Job<Handle>>();
+    if (isBackground)
     {
-        return "the vertex or pixel shader is of another stage";
-    }
-    const std::shared_ptr<const Shader> vertex = shaders.Get(request.vertexShader);
-    const std::shared_ptr<const Shader> pixel =
-        request.pixelShader ? shaders.Get(*request.pixelShader) : nullptr;
-    if (!vertex || (request.pixelShader && !pixel))
-    {
-        return "a shader is not available";
-    }
-
-    std::string problems = Prefixed(request.vertexShader,
-                                    ShaderLayoutCheck::Check(vertex->reflection, request.bindingLayouts));
-    if (pixel)
-    {
-        const std::string ofPixel = Prefixed(*request.pixelShader,
-                                             ShaderLayoutCheck::Check(pixel->reflection, request.bindingLayouts));
-        problems += (problems.empty() || ofPixel.empty() ? "" : "\n") + ofPixel;
-    }
-    if (!problems.empty())
-    {
-        return problems;
-    }
-
-    const rhi::DeviceCaps& caps = device.GetCaps();
-    problems = CheckInputLayout(vertex->reflection, request.inputLayout,
-                                caps.portability.minVertexStrideAlignment);
-    if (!problems.empty())
-    {
-        return problems;
-    }
-    if (request.primitiveType == nvrhi::PrimitiveType::TriangleFan && !caps.portability.triangleFans)
-    {
-        return "the device does not have triangle fans";
-    }
-    if (!request.renderState.rasterState.depthClipEnable && !caps.Has(rhi::DeviceFeature::DepthClipDisable))
-    {
-        return "the device cannot turn depth clip off";
-    }
-
-    nvrhi::GraphicsPipelineDesc desc;
-    desc.VS = vertex->handle;
-    desc.PS = pixel ? pixel->handle : nullptr;
-    desc.inputLayout = request.inputLayout;
-    desc.primType = request.primitiveType;
-    desc.renderState = request.renderState;
-    desc.bindingLayouts = request.bindingLayouts;
-    pipeline.handle = Timed(
-        [&] { return device.GetNvrhi().createGraphicsPipeline(desc, request.framebufferInfo); });
-    return pipeline.handle ? std::string() : "NVRHI or the driver could not create it";
-}
-
-std::string PipelineLibrary::Impl::Create(Compute& pipeline)
-{
-    const ComputePipelineRequest& request = pipeline.request;
-    if (request.shader.stage != nvrhi::ShaderType::Compute)
-    {
-        return "the shader is of another stage";
-    }
-    const std::shared_ptr<const Shader> shader = shaders.Get(request.shader);
-    if (!shader)
-    {
-        return "a shader is not available";
-    }
-    std::string problems = Prefixed(request.shader,
-                                    ShaderLayoutCheck::Check(shader->reflection, request.bindingLayouts));
-    if (!problems.empty())
-    {
-        return problems;
-    }
-
-    nvrhi::ComputePipelineDesc desc;
-    desc.CS = shader->handle;
-    desc.bindingLayouts = request.bindingLayouts;
-    pipeline.handle = Timed([&] { return device.GetNvrhi().createComputePipeline(desc); });
-    return pipeline.handle ? std::string() : "NVRHI or the driver could not create it";
-}
-
-PipelineLibrary::PipelineLibrary(rhi::Device& device, ShaderLibrary& shaders)
-    : m_impl(std::make_unique<Impl>(device, shaders))
-{
-}
-
-PipelineLibrary::~PipelineLibrary() = default;
-
-GraphicsPipelineId PipelineLibrary::Request(const GraphicsPipelineRequest& request)
-{
-    for (std::size_t i = 0; i < m_impl->graphics.size(); ++i)
-    {
-        if (PipelineRequestEquality::AreEqual(m_impl->graphics[i].request, request))
-        {
-            return static_cast<GraphicsPipelineId>(i);
-        }
-    }
-
-    Impl::Graphics pipeline{request, nullptr, PipelineStatus::Failed};
-    std::string reason;
-    try
-    {
-        reason = m_impl->Create(pipeline);
-    }
-    catch (const std::exception& error)
-    {
-        reason = error.what();
-    }
-    if (reason.empty())
-    {
-        pipeline.status = PipelineStatus::Ready;
+        // The request and the job stay where they are until the task has completed.
+        job->task = workers->Submit(
+            [this, request = &pipeline.request, result = &job->result]
+            {
+                if (!isStopping.load(std::memory_order_relaxed))
+                {
+                    *result = builder.Build(*request);
+                }
+            },
+            core::TaskPriority::Background);
     }
     else
     {
-        REALITY_LOG(LogRenderCore, Error, "The graphics pipeline of {} and {} cannot be created: {}",
-                    request.vertexShader.ToString(),
-                    request.pixelShader ? request.pixelShader->ToString() : "no pixel shader", reason);
+        job->result = builder.Build(pipeline.request);
+        job->isDone = true;
     }
-    m_impl->Count(pipeline.status);
-    m_impl->graphics.push_back(std::move(pipeline));
-    return static_cast<GraphicsPipelineId>(m_impl->graphics.size() - 1);
+    pipeline.job = std::move(job);
+    ++stats.pendingCount;
+}
+
+template <typename Entry>
+void PipelineLibrary::Impl::Adopt(Entry& pipeline)
+{
+    PipelineBuildResult<decltype(Entry::handle)>& result = pipeline.job->result;
+    stats.creationMilliseconds += result.milliseconds;
+    --stats.pendingCount;
+    if (result.reason.empty())
+    {
+        if (pipeline.status == PipelineStatus::Failed)
+        {
+            --stats.failedCount;
+        }
+        if (pipeline.status != PipelineStatus::Ready)
+        {
+            ++stats.readyCount;
+        }
+        pipeline.status = PipelineStatus::Ready;
+        pipeline.handle = std::move(result.handle);
+    }
+    else if (pipeline.status == PipelineStatus::Ready)
+    {
+        REALITY_LOG(LogRenderCore, Error, "The {} cannot be recreated, the previous one stays: {}",
+                    Describe(pipeline.request), result.reason);
+    }
+    else
+    {
+        if (pipeline.status == PipelineStatus::Pending)
+        {
+            ++stats.failedCount;
+        }
+        pipeline.status = PipelineStatus::Failed;
+        REALITY_LOG(LogRenderCore, Error, "The {} cannot be created: {}", Describe(pipeline.request),
+                    result.reason);
+    }
+    pipeline.job.reset();
+}
+
+template <typename Entry>
+void PipelineLibrary::Impl::Advance(Entry& pipeline)
+{
+    if (pipeline.job == nullptr || !(pipeline.job->isDone || workers->IsComplete(pipeline.job->task)))
+    {
+        return;
+    }
+    Adopt(pipeline);
+    if (std::exchange(pipeline.isStale, false))
+    {
+        Start(pipeline, workers != nullptr);
+    }
+}
+
+template <typename Entry>
+void PipelineLibrary::Impl::Complete(Entry& pipeline)
+{
+    while (pipeline.status == PipelineStatus::Pending)
+    {
+        REALITY_ASSERT(pipeline.job != nullptr);
+        if (!pipeline.job->isDone)
+        {
+            workers->Wait(pipeline.job->task);
+        }
+        Advance(pipeline);
+    }
+}
+
+template <typename Entry, typename Desc>
+std::size_t PipelineLibrary::Impl::Find(std::vector<std::unique_ptr<Entry>>& pipelines, const Desc& request,
+                                        bool isNow)
+{
+    std::size_t index = 0;
+    while (index < pipelines.size() && !PipelineRequestEquality::AreEqual(pipelines[index]->request, request))
+    {
+        ++index;
+    }
+    if (index == pipelines.size())
+    {
+        pipelines.push_back(std::make_unique<Entry>());
+        Entry& pipeline = *pipelines.back();
+        pipeline.request = request;
+        const bool isBackground = !isNow && IsBackground();
+        Start(pipeline, isBackground);
+        if (!isBackground)
+        {
+            Adopt(pipeline);
+        }
+    }
+    else if (isNow)
+    {
+        Complete(*pipelines[index]);
+    }
+    return index;
+}
+
+template <typename Entry>
+void PipelineLibrary::Impl::Recreate(Entry& pipeline, std::span<const ShaderKey> shaders)
+{
+    if (std::none_of(shaders.begin(), shaders.end(),
+                     [&](const ShaderKey& key) { return Uses(pipeline.request, key); }))
+    {
+        return;
+    }
+    if (pipeline.job != nullptr)
+    {
+        pipeline.isStale = true;
+    }
+    else
+    {
+        // Without workers it is done now, and Update adopts it as any other.
+        Start(pipeline, workers != nullptr);
+    }
+}
+
+PipelineLibrary::PipelineLibrary(rhi::Device& device, ShaderLibrary& shaders)
+    : m_impl(std::make_unique<Impl>(device, shaders, nullptr))
+{
+}
+
+PipelineLibrary::PipelineLibrary(rhi::Device& device, ShaderLibrary& shaders, core::ThreadPool& workers)
+    : m_impl(std::make_unique<Impl>(device, shaders, &workers))
+{
+}
+
+PipelineLibrary::~PipelineLibrary()
+{
+    // Tasks that have not started yet do nothing.
+    m_impl->isStopping.store(true, std::memory_order_relaxed);
+    const auto wait = [this](const auto& pipelines)
+    {
+        for (const auto& pipeline : pipelines)
+        {
+            if (pipeline->job != nullptr && !pipeline->job->isDone)
+            {
+                m_impl->workers->Wait(pipeline->job->task);
+            }
+        }
+    };
+    wait(m_impl->graphics);
+    wait(m_impl->compute);
+}
+
+GraphicsPipelineId PipelineLibrary::Request(const GraphicsPipelineRequest& request)
+{
+    return static_cast<GraphicsPipelineId>(m_impl->Find(m_impl->graphics, request, false));
 }
 
 ComputePipelineId PipelineLibrary::Request(const ComputePipelineRequest& request)
 {
-    for (std::size_t i = 0; i < m_impl->compute.size(); ++i)
-    {
-        if (PipelineRequestEquality::AreEqual(m_impl->compute[i].request, request))
-        {
-            return static_cast<ComputePipelineId>(i);
-        }
-    }
+    return static_cast<ComputePipelineId>(m_impl->Find(m_impl->compute, request, false));
+}
 
-    Impl::Compute pipeline{request, nullptr, PipelineStatus::Failed};
-    std::string reason;
-    try
+GraphicsPipelineId PipelineLibrary::RequestNow(const GraphicsPipelineRequest& request)
+{
+    return static_cast<GraphicsPipelineId>(m_impl->Find(m_impl->graphics, request, true));
+}
+
+ComputePipelineId PipelineLibrary::RequestNow(const ComputePipelineRequest& request)
+{
+    return static_cast<ComputePipelineId>(m_impl->Find(m_impl->compute, request, true));
+}
+
+void PipelineLibrary::Update()
+{
+    if (m_impl->stats.pendingCount == 0)
     {
-        reason = m_impl->Create(pipeline);
+        return;
     }
-    catch (const std::exception& error)
+    for (const auto& pipeline : m_impl->graphics)
     {
-        reason = error.what();
+        m_impl->Advance(*pipeline);
     }
-    if (reason.empty())
+    for (const auto& pipeline : m_impl->compute)
     {
-        pipeline.status = PipelineStatus::Ready;
+        m_impl->Advance(*pipeline);
     }
-    else
+}
+
+void PipelineLibrary::WaitAll()
+{
+    // Advance may start a creation again.
+    while (m_impl->stats.pendingCount != 0)
     {
-        REALITY_LOG(LogRenderCore, Error, "The compute pipeline of {} cannot be created: {}",
-                    request.shader.ToString(), reason);
+        const auto wait = [this](const auto& pipelines)
+        {
+            for (const auto& pipeline : pipelines)
+            {
+                if (pipeline->job != nullptr && !pipeline->job->isDone)
+                {
+                    m_impl->workers->Wait(pipeline->job->task);
+                }
+                m_impl->Advance(*pipeline);
+            }
+        };
+        wait(m_impl->graphics);
+        wait(m_impl->compute);
     }
-    m_impl->Count(pipeline.status);
-    m_impl->compute.push_back(std::move(pipeline));
-    return static_cast<ComputePipelineId>(m_impl->compute.size() - 1);
+}
+
+void PipelineLibrary::Recreate(std::span<const ShaderKey> shaders)
+{
+    for (const auto& pipeline : m_impl->graphics)
+    {
+        m_impl->Recreate(*pipeline, shaders);
+    }
+    for (const auto& pipeline : m_impl->compute)
+    {
+        m_impl->Recreate(*pipeline, shaders);
+    }
 }
 
 PipelineStatus PipelineLibrary::GetStatus(GraphicsPipelineId id) const noexcept
 {
     REALITY_ASSERT(ToIndex(id) < m_impl->graphics.size());
-    return m_impl->graphics[ToIndex(id)].status;
+    return m_impl->graphics[ToIndex(id)]->status;
 }
 
 PipelineStatus PipelineLibrary::GetStatus(ComputePipelineId id) const noexcept
 {
     REALITY_ASSERT(ToIndex(id) < m_impl->compute.size());
-    return m_impl->compute[ToIndex(id)].status;
+    return m_impl->compute[ToIndex(id)]->status;
 }
 
 nvrhi::IGraphicsPipeline* PipelineLibrary::Get(GraphicsPipelineId id) const noexcept
 {
     REALITY_ASSERT(ToIndex(id) < m_impl->graphics.size());
-    const Impl::Graphics& pipeline = m_impl->graphics[ToIndex(id)];
+    const Impl::Graphics& pipeline = *m_impl->graphics[ToIndex(id)];
     return pipeline.status == PipelineStatus::Ready ? pipeline.handle.Get() : nullptr;
 }
 
 nvrhi::IComputePipeline* PipelineLibrary::Get(ComputePipelineId id) const noexcept
 {
     REALITY_ASSERT(ToIndex(id) < m_impl->compute.size());
-    const Impl::Compute& pipeline = m_impl->compute[ToIndex(id)];
+    const Impl::Compute& pipeline = *m_impl->compute[ToIndex(id)];
     return pipeline.status == PipelineStatus::Ready ? pipeline.handle.Get() : nullptr;
+}
+
+nvrhi::IGraphicsPipeline* PipelineLibrary::Get(GraphicsPipelineId id, GraphicsPipelineId fallback) const noexcept
+{
+    if (nvrhi::IGraphicsPipeline* const pipeline = Get(id))
+    {
+        return pipeline;
+    }
+    REALITY_ASSERT(ToIndex(fallback) < m_impl->graphics.size());
+    REALITY_ASSERT(CanReplace(m_impl->graphics[ToIndex(fallback)]->request, m_impl->graphics[ToIndex(id)]->request));
+    return Get(fallback);
 }
 
 PipelineLibraryStats PipelineLibrary::GetStats() const noexcept

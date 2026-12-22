@@ -1,5 +1,7 @@
 # The render graph on the CPU: no device needed.
 reality_add_test(RealityRenderCore
+    HlslCompilerTest.cpp
+    HlslFileScannerTest.cpp
     RdgAccessRulesTest.cpp
     RdgAllocationTest.cpp
     RdgCullingTest.cpp
@@ -15,6 +17,7 @@ reality_add_test(RealityRenderCore
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
     ../RealityCore/ScopedAssertRecorder.cpp
+    ../RealityCore/ScopedTempDirectory.cpp
 )
 
 # The transient allocator and the reflection are only reachable through private headers.
@@ -30,6 +33,7 @@ find_package(VulkanHeaders CONFIG REQUIRED)
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRenderCoreGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
+    Gpu/PipelineBackgroundGpuTest.cpp
     Gpu/PipelineLibraryGpuTest.cpp
     Gpu/RdgExecutorGpuTest.cpp
     Gpu/RdgMergeGpuTest.cpp

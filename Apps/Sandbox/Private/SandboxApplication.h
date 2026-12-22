@@ -11,6 +11,7 @@ namespace reality::core
 {
 class CVarRegistry;
 class InputSystem;
+class ThreadPool;
 } // namespace reality::core
 
 namespace reality::rhi
@@ -65,6 +66,8 @@ private:
     rhi::DeviceMessageCounters& m_counters;
     // Declaration order matters: they are destroyed in reverse order.
     std::unique_ptr<GraphicsContext> m_graphics;
+    // It runs tasks of the renderer, so it must outlive it.
+    std::unique_ptr<core::ThreadPool> m_workers;
     // Null if the user has no data folder. Saved after the start and when closing.
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
