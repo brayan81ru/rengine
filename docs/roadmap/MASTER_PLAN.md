@@ -377,14 +377,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: static_assert de tamaños; especificación en docs/formats.
 
 ### Ticket 4.2 — Cooker CLI e importación de mallas
-- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.1, 0.2 | Spec: §2, §10 (R2.10, R10.32, R10.34, R10.24)
 - Alcance: CLI, Assimp para GLB y OBJ, MikkTSpace, meshoptimizer y escritura de .rmesh y .rmat.
 - Archivos principales: `Tools/AssetCooker/Mesh`
 - Aceptación: cocinar modelos de referencia; salida idéntica byte a byte entre ejecuciones.
 
 ### Ticket 4.3 — Cooker de texturas a DDS
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.2 | Spec: §10 (R10.20, R10.35, R10.36)
 - Alcance: PNG, JPG, TGA, TIFF, HDR y EXR a DDS con mips y BC1-BC7/BC6H.
 - Archivos principales: `Tools/AssetCooker/Texture`

@@ -116,7 +116,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-${{ matrix.preset }}-${{ env.IMAGE_ID }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg-ports/**') }}
+          key: vcpkg-${{ matrix.preset }}-${{ env.IMAGE_ID }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'third_party/vcpkg-ports/**', 'third_party/vcpkg-triplets/**') }}
           restore-keys: vcpkg-${{ matrix.preset }}-
 
       - name: Configure (Debug)

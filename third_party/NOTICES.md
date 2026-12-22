@@ -7,6 +7,7 @@ Registro del código y las librerías de terceros que usa Reality Engine. Se act
 | Componente | Versión fijada | Licencia | Origen | Ubicación |
 |---|---|---|---|---|
 | NVRHI | commit `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | https://github.com/NVIDIA-RTX/NVRHI | `third_party/nvrhi` (submódulo) |
+| Triplets de vcpkg `x64-linux` y `arm64-osx` (con `-ffp-contract=off` para el cooker) | `microsoft/vcpkg` en la baseline | MIT | https://github.com/microsoft/vcpkg/tree/master/triplets | `third_party/vcpkg-triplets` |
 | Port de vcpkg para kubazip | 0.3.16, `microsoft/vcpkg` en `0cd8f102740ded67d1f23db399054666f3b95c90` | MIT | https://github.com/microsoft/vcpkg/tree/master/ports/kubazip | `third_party/vcpkg-ports/kubazip` |
 
 El overlay de kubazip existe porque, con la baseline fijada, los archivos descargados de kubazip 0.3.7 y 0.3.6 no
@@ -24,12 +25,14 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 | spirv-reflect | 1.4.350.0 | Apache-2.0 (incluye `spirv.h` de SPIRV-Headers, con licencia Khronos de tipo MIT) | runtime (RealityRenderCore) |
 | vulkan-headers | 1.4.350.0 | Apache-2.0 OR MIT | runtime (NVRHI) |
 | assimp | 6.0.4#2 | BSD-3-Clause | solo AssetCooker |
+| meshoptimizer | 1.1.1 | MIT | solo AssetCooker |
+| mikktspace | 2020-10-06#3 | Licencia permisiva de tipo Zlib (cabecera de `mikktspace.h`, © 2011 Morten S. Mikkelsen) | solo AssetCooker |
 | jhasse-poly2tri | 2023-12-27#2 | BSD-3-Clause | solo AssetCooker (vía assimp) |
 | kubazip | 0.3.16 (overlay) | MIT | solo AssetCooker (vía assimp) |
 | minizip | 1.3.1#1 | Zlib | solo AssetCooker (vía assimp) |
 | polyclipping | 6.4.2#13 | BSL-1.0 | solo AssetCooker (vía assimp) |
 | pugixml | 1.15#1 | MIT | solo AssetCooker (vía assimp) |
-| rapidjson | 2025-02-26 | MIT | solo AssetCooker (vía assimp) |
+| rapidjson | 2025-02-26 | MIT | solo AssetCooker (directo y vía assimp) |
 | stb | 2024-07-29#1 | MIT OR CC-PDDC | solo AssetCooker (vía assimp) |
 | utfcpp | 4.1.1 | BSL-1.0 | solo AssetCooker (vía assimp) |
 | zlib | 1.3.2 | Zlib | solo AssetCooker (vía assimp) |
@@ -60,7 +63,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### microsoft/vcpkg (port de kubazip)
+### microsoft/vcpkg (port de kubazip y triplets)
 
 ```
 MIT License

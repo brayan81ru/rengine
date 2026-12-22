@@ -13,7 +13,10 @@
     "cooker": {
       "description": "Offline AssetCooker tool. Never used by the runtime.",
       "dependencies": [
-        "assimp"
+        "assimp",
+        "meshoptimizer",
+        "mikktspace",
+        "rapidjson"
       ]
     },
     "tests": {
