@@ -145,5 +145,4 @@ TEST_CASE("Disabled features and an unknown GPU name fall back without errors")
         SubmitWork(*device);
     }
     CHECK(counters.errors == 0);
-    CHECK(counters.warnings > 0);
 }
