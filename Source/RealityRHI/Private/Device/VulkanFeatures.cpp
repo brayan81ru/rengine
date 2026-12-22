@@ -14,9 +14,11 @@ VulkanFeatures::VulkanFeatures() noexcept
     accelerationStructure.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
     rayQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
     rayTracingPipeline.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
+    portability.sType = kPortabilitySubsetFeaturesType;
 }
 
-VkPhysicalDeviceFeatures2& VulkanFeatures::Link(DeviceFeatureSet extensions) noexcept
+VkPhysicalDeviceFeatures2& VulkanFeatures::Link(DeviceFeatureSet extensions,
+                                                bool hasPortabilitySubset) noexcept
 {
     void** next = &core.pNext;
     const auto append = [&next](auto& structure)
@@ -47,6 +49,10 @@ VkPhysicalDeviceFeatures2& VulkanFeatures::Link(DeviceFeatureSet extensions) noe
     if (extensions.Has(DeviceFeature::RayTracingPipeline))
     {
         append(rayTracingPipeline);
+    }
+    if (hasPortabilitySubset)
+    {
+        append(portability);
     }
     *next = nullptr;
     return core;

@@ -6,7 +6,7 @@ Fecha: 2026-12-22. Estado: análisis de código y documentación terminado; **fa
 
 Se mantiene NVRHI sobre Vulkan 1.3 con MoltenVK 1.4.1. Sobre el papel, un Mac con Apple silicon cumple todas las características que hoy exige `DeviceConfig`: no hay ningún bloqueo conocido y no hace falta un backend Metal ni parchear NVRHI. Las carencias afectan a capacidades opcionales y a técnicas de fases posteriores.
 
-Hay un defecto propio que corregir: el motor habilita `VK_KHR_portability_subset` pero ninguna de sus características (Ticket 2.5b).
+El defecto propio que encontró el análisis (el motor habilitaba `VK_KHR_portability_subset` pero ninguna de sus características) está corregido en el Ticket 2.5b (sección 5.1). Falta probarlo en macOS.
 
 La decisión es provisional hasta que un Mac, o el runner de CI, cree el dispositivo.
 
@@ -91,18 +91,22 @@ Con argument buffers Tier 2, MoltenVK anuncia 1.000.000 en los límites `UpdateA
 
 ## 5. Problemas encontrados en nuestro lado
 
-### 5.1 Portability subset sin características
+### 5.1 Portability subset sin características (corregido, sin probar en macOS)
 
-`DeviceConfig` añade la extensión `VK_KHR_portability_subset`, pero no consulta ni encadena `VkPhysicalDevicePortabilitySubsetFeaturesKHR`, así que todas quedan deshabilitadas. MoltenVK ofrece, entre otras:
+`DeviceConfig` añadía la extensión `VK_KHR_portability_subset`, pero no consultaba ni encadenaba `VkPhysicalDevicePortabilitySubsetFeaturesKHR`, así que todas quedaban deshabilitadas. MoltenVK ofrece, entre otras:
 
 - `mutableComparisonSamplers`: samplers de comparación en descriptores. NVRHI crea samplers con `compareEnable` para las sombras.
 - `imageViewFormatSwizzle`: el `ComponentMapping` de las vistas de NVRHI.
 - `samplerMipLodBias`: `SamplerDesc::mipBias`, necesario con upscalers.
 - `imageViewFormatReinterpretation`, `imageView2DOn3DImage`, `multisampleArrayImage`, `constantAlphaColorBlendFactors`, `triangleFans`, `events`.
 
-Usarlas sin habilitarlas es uso inválido de Vulkan aunque MoltenVK lo ejecute. En el código actual de [Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers) (rama `main`, 2026-12-21) no se encontraron comprobaciones de portability subset, así que **no se puede contar con que validation lo detecte**. Los tests actuales no usan ninguna.
-
 No disponibles en MoltenVK: `pointPolygons`, `tessellationIsolines`, `tessellationPointMode`.
+
+Desde el Ticket 2.5b, con la extensión el motor consulta las características y `minVertexInputBindingStrideAlignment`, habilita todas las que se ofrezcan y publica lo que falte en `DeviceCaps::portability` (y en el log). Sin la extensión no encadena ninguna de las dos estructuras. Quien use una de estas características comprueba su campo.
+
+Usarlas sin habilitarlas es uso inválido de Vulkan aunque MoltenVK lo ejecute. En el código de [Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers) (rama `main`, 2026-12-21) no se encontraron comprobaciones de portability subset, así que **no se puede contar con que validation lo detecte**. Los tests de GPU actuales no usan ninguna.
+
+Verificación: tests de CPU con perfiles simulados y, en Windows, `RealityRHI.Gpu` con la capa `VK_LAYER_KHRONOS_profiles` del SDK 1.4.350.0 emulando la extensión (`VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_profiles`). La emulación ejercita la consulta, la creación del dispositivo y el log, pero informa todas las características como ausentes (también según `vulkaninfo`), así que no prueba el caso parcial de MoltenVK.
 
 ### 5.2 Depth clip distinto según la plataforma
 
@@ -112,7 +116,7 @@ Regla propuesta: los pipelines del motor fijan `depthClipEnable = true` salvo ne
 
 ## 6. Ticket nuevo
 
-**2.5b — Portability subset**: consultar y habilitar las características que ofrezca el dispositivo y exponer lo que falte. Añadido a `MASTER_PLAN.md`. Probablemente necesite un campo nuevo en `DeviceCaps`, que es contrato del arquitecto.
+**2.5b — Portability subset**: consultar y habilitar las características que ofrezca el dispositivo y exponer lo que falte. Añadido a `MASTER_PLAN.md` e implementado (sección 5.1), con un campo nuevo en `DeviceCaps` (`portability`, de tipo `PortabilityCaps`).
 
 El resto no necesita tickets propios: son fallbacks de tickets ya planificados (sección 4.3). El empaquetado del loader y MoltenVK dentro de la aplicación de macOS no está cubierto por ningún ticket de forma explícita; conviene tratarlo en el 21.3.
 

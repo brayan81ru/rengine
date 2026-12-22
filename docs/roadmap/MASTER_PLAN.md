@@ -255,14 +255,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: informe con carencias, decisión y tickets nuevos si hacen falta.
 
 ### Ticket 2.5b — Portability subset
-- Estado: Pendiente | Agente: `reality-architect` (headers), `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `reality-architect` (headers), `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.5 | Spec: §1 (R1.6, R1.8)
 - Alcance: consultar `VkPhysicalDevicePortabilitySubsetFeaturesKHR` y la alineación mínima de zancada de vértice, habilitar al crear el dispositivo las características que se ofrezcan y exponer en las capacidades lo que falte. Hoy se habilita la extensión sin ninguna de ellas (`docs/research/moltenvk.md`, §5.1).
 - Archivos principales: `RealityRHI/Device`
 - Aceptación: tests de CPU con un perfil simulado de portability, completo y parcial; sin la extensión no se encadena la estructura; en Windows, `RealityRHI.Gpu` sigue sin errores de validación.
 
 ### Ticket 2.6 — Recursos, barreras y subida de datos
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.4 | Spec: §2 (R2.7, R2.8)
 - Alcance: buffers, texturas, samplers, staging y seguimiento de estados.
 - Archivos principales: `RealityRHI/Resources`

@@ -31,6 +31,9 @@ struct GpuProfile
     std::vector<QueueFamily> queueFamilies;
     VulkanFeatures features; // Supported, not enabled.
 
+    // Of VK_KHR_portability_subset. 1 without the extension.
+    std::uint32_t minVertexStrideAlignment = 1;
+
     // Same meaning as in DeviceCaps.
     std::uint32_t maxTextureSize2D = 0;
     float maxSamplerAnisotropy = 1.0f;

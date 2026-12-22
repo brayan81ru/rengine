@@ -2,6 +2,7 @@
 
 #include <RealityRHI/Device/DeviceFeatureSet.h>
 #include <RealityRHI/Device/GpuInfo.h>
+#include <RealityRHI/Device/PortabilityCaps.h>
 
 #include <cstdint>
 
@@ -25,7 +26,11 @@ struct DeviceCaps
     std::uint32_t maxBindlessBuffers = 0; // Structured and raw buffers.
 
     // Vulkan runs on top of another API that does not cover all of it, such as MoltenVK on Metal.
+    // Only informative: what to check before using something is portability.
     bool isPortabilitySubset = false;
+
+    // What such an implementation lacks, after enabling all it offers. Nothing on the others.
+    PortabilityCaps portability;
 
     bool Has(DeviceFeature feature) const noexcept { return features.Has(feature); }
 };

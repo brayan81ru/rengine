@@ -30,6 +30,10 @@ struct DeviceConfig
     //
     // features only has what the engine uses: it is never a copy of what the GPU supports, since some
     // features need others or cost performance.
+    //
+    // The exception is the portability subset: with that extension, everything it offers is enabled,
+    // because each feature is something a full implementation always has, and caps.portability tells
+    // what is missing. disabled does not affect it.
     static std::optional<DeviceConfig> Build(const GpuProfile& gpu, DeviceFeatureSet disabled,
                                              bool needsPresentation, std::vector<std::string>& missing);
 

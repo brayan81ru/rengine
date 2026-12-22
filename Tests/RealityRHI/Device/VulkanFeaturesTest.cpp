@@ -24,7 +24,7 @@ std::vector<VkStructureType> Chain(const VkPhysicalDeviceFeatures2& first)
 TEST_CASE("Only the core structures are chained without extensions")
 {
     VulkanFeatures features;
-    CHECK(Chain(features.Link({})) ==
+    CHECK(Chain(features.Link({}, false)) ==
           std::vector<VkStructureType>{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
                                        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
                                        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
@@ -39,11 +39,12 @@ TEST_CASE("Extension structures follow the set, and linking again drops them")
     {
         all.Add(static_cast<DeviceFeature>(index));
     }
-    CHECK(Chain(features.Link(all)).size() == 9);
+    CHECK(Chain(features.Link(all, false)).size() == 9);
+    CHECK(Chain(features.Link(all, true)).size() == 10);
 
     DeviceFeatureSet mesh;
     mesh.Add(DeviceFeature::MeshShader);
-    const auto chain = Chain(features.Link(mesh));
+    const auto chain = Chain(features.Link(mesh, false));
     REQUIRE(chain.size() == 5);
     CHECK(chain.back() == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT);
 }
@@ -51,7 +52,16 @@ TEST_CASE("Extension structures follow the set, and linking again drops them")
 TEST_CASE("A copy can be linked on its own")
 {
     VulkanFeatures original;
-    original.Link({});
+    original.Link({}, false);
     VulkanFeatures copy = original;
-    CHECK(copy.Link({}).pNext == &copy.vulkan11);
+    CHECK(copy.Link({}, false).pNext == &copy.vulkan11);
+}
+
+TEST_CASE("The portability structure is chained only when asked for")
+{
+    VulkanFeatures features;
+    const auto chain = Chain(features.Link({}, true));
+    REQUIRE(chain.size() == 5);
+    CHECK(chain.back() == kPortabilitySubsetFeaturesType);
+    CHECK(Chain(features.Link({}, false)).size() == 4);
 }

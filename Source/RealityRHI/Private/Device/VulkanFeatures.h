@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Device/PortabilitySubsetTypes.h"
+
 #include <RealityRHI/Device/DeviceFeatureSet.h>
 
 #include <vulkan/vulkan.h>
@@ -18,9 +20,9 @@ struct VulkanFeatures
 
     // Chains the structures and returns the first one, for vkGetPhysicalDeviceFeatures2 or for the
     // pNext of VkDeviceCreateInfo, with pEnabledFeatures null. The structures of an extension are
-    // only included if extensions has its feature. Valid until this object is moved or destroyed, or
-    // Link is called again.
-    VkPhysicalDeviceFeatures2& Link(DeviceFeatureSet extensions) noexcept;
+    // only included if extensions has its feature, and portability only if hasPortabilitySubset.
+    // Valid until this object is moved or destroyed, or Link is called again.
+    VkPhysicalDeviceFeatures2& Link(DeviceFeatureSet extensions, bool hasPortabilitySubset) noexcept;
 
     VkPhysicalDeviceFeatures2 core{};
     VkPhysicalDeviceVulkan11Features vulkan11{};
@@ -33,6 +35,7 @@ struct VulkanFeatures
     VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructure{};
     VkPhysicalDeviceRayQueryFeaturesKHR rayQuery{};
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipeline{};
+    VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{};
 };
 
 } // namespace reality::rhi

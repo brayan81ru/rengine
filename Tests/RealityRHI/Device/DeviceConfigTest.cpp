@@ -94,6 +94,60 @@ bool Mentions(const std::vector<std::string>& missing, std::string_view text)
         missing, [&](const std::string& lack) { return lack.find(text) != std::string::npos; });
 }
 
+using PortabilityFeatures = VkPhysicalDevicePortabilitySubsetFeaturesKHR;
+
+struct PortabilityField
+{
+    const char* name;
+    VkBool32 PortabilityFeatures::* feature;
+    bool PortabilityCaps::* capability;
+};
+
+#define REALITY_FIELD(field) {#field, &PortabilityFeatures::field, &PortabilityCaps::field}
+
+constexpr PortabilityField kPortabilityFields[] = {
+    REALITY_FIELD(constantAlphaColorBlendFactors),
+    REALITY_FIELD(events),
+    REALITY_FIELD(imageViewFormatReinterpretation),
+    REALITY_FIELD(imageViewFormatSwizzle),
+    REALITY_FIELD(imageView2DOn3DImage),
+    REALITY_FIELD(multisampleArrayImage),
+    REALITY_FIELD(mutableComparisonSamplers),
+    REALITY_FIELD(pointPolygons),
+    REALITY_FIELD(samplerMipLodBias),
+    REALITY_FIELD(separateStencilMaskRef),
+    REALITY_FIELD(shaderSampleRateInterpolationFunctions),
+    REALITY_FIELD(tessellationIsolines),
+    REALITY_FIELD(tessellationPointMode),
+    REALITY_FIELD(triangleFans),
+    REALITY_FIELD(vertexAttributeAccessBeyondStride),
+};
+
+#undef REALITY_FIELD
+
+// A GPU with the portability subset that offers all of it.
+GpuProfile CompletePortabilityGpu()
+{
+    GpuProfile gpu = CompleteGpu();
+    gpu.extensions.emplace_back(kPortability);
+    EnableAll(gpu.features.portability, offsetof(PortabilityFeatures, constantAlphaColorBlendFactors));
+    return gpu;
+}
+
+bool ChainsPortability(DeviceConfig& config)
+{
+    const VkPhysicalDeviceFeatures2& first =
+        config.features.Link(config.caps.features, config.caps.isPortabilitySubset);
+    for (auto node = reinterpret_cast<const VkBaseInStructure*>(&first); node != nullptr; node = node->pNext)
+    {
+        if (node->sType == kPortabilitySubsetFeaturesType)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 TEST_CASE("A complete GPU gets every optional feature")
@@ -197,12 +251,104 @@ TEST_CASE("Disabled features are not enabled, nor the ones that imply them")
     CHECK(config->caps.Has(DeviceFeature::MeshShader));
 }
 
-TEST_CASE("The portability subset is enabled when the GPU has it")
+TEST_CASE("A complete portability subset is enabled and lacks nothing")
 {
-    GpuProfile gpu = CompleteGpu();
-    gpu.extensions.emplace_back(kPortability);
-    const auto config = Build(gpu);
+    GpuProfile gpu = CompletePortabilityGpu();
+    // Must not travel to the structure to enable.
+    VkBaseOutStructure other{};
+    gpu.features.portability.pNext = &other;
+
+    auto config = Build(gpu);
     REQUIRE(config);
     CHECK(config->caps.isPortabilitySubset);
     CHECK(Enables(*config, kPortability));
+    CHECK(config->caps.portability == PortabilityCaps{});
+    CHECK(config->features.portability.sType == kPortabilitySubsetFeaturesType);
+    CHECK(config->features.portability.pNext == nullptr);
+    for (const PortabilityField& field : kPortabilityFields)
+    {
+        CAPTURE(field.name);
+        CHECK(config->features.portability.*field.feature == VK_TRUE);
+    }
+    CHECK(ChainsPortability(*config));
+}
+
+TEST_CASE("What a partial portability subset lacks is reported, and the rest is enabled")
+{
+    // Like MoltenVK on Apple silicon.
+    GpuProfile gpu = CompletePortabilityGpu();
+    gpu.features.portability.pointPolygons = VK_FALSE;
+    gpu.features.portability.tessellationIsolines = VK_FALSE;
+    gpu.features.portability.tessellationPointMode = VK_FALSE;
+    gpu.minVertexStrideAlignment = 4;
+
+    const auto config = Build(gpu);
+    REQUIRE(config);
+    PortabilityCaps expected;
+    expected.pointPolygons = false;
+    expected.tessellationIsolines = false;
+    expected.tessellationPointMode = false;
+    expected.minVertexStrideAlignment = 4;
+    CHECK(config->caps.portability == expected);
+    CHECK(config->features.portability.pointPolygons == VK_FALSE);
+    CHECK(config->features.portability.tessellationIsolines == VK_FALSE);
+    CHECK(config->features.portability.tessellationPointMode == VK_FALSE);
+    CHECK(config->features.portability.mutableComparisonSamplers == VK_TRUE);
+    CHECK(config->features.portability.imageViewFormatSwizzle == VK_TRUE);
+}
+
+TEST_CASE("Each portability feature is independent of the others")
+{
+    for (const PortabilityField& missing : kPortabilityFields)
+    {
+        CAPTURE(missing.name);
+        GpuProfile gpu = CompletePortabilityGpu();
+        gpu.features.portability.*missing.feature = VK_FALSE;
+        const auto config = Build(gpu);
+        REQUIRE(config);
+
+        PortabilityCaps expected;
+        expected.*missing.capability = false;
+        CHECK(config->caps.portability == expected);
+        for (const PortabilityField& field : kPortabilityFields)
+        {
+            CAPTURE(field.name);
+            CHECK(config->features.portability.*field.feature ==
+                  (field.feature == missing.feature ? VK_FALSE : VK_TRUE));
+        }
+    }
+}
+
+TEST_CASE("Disabled features do not affect the portability subset")
+{
+    DeviceFeatureSet disabled;
+    for (std::size_t index = 0; index < kDeviceFeatureCount; ++index)
+    {
+        disabled.Add(static_cast<DeviceFeature>(index));
+    }
+    const auto config = Build(CompletePortabilityGpu(), disabled);
+    REQUIRE(config);
+    CHECK(config->caps.portability == PortabilityCaps{});
+    CHECK(config->features.portability.mutableComparisonSamplers == VK_TRUE);
+}
+
+TEST_CASE("Without the extension nothing of the portability subset is enabled or chained")
+{
+    // Even with data that only the extension would give.
+    GpuProfile gpu = CompletePortabilityGpu();
+    std::erase(gpu.extensions, std::string(kPortability));
+    gpu.features.portability.pointPolygons = VK_FALSE;
+    gpu.minVertexStrideAlignment = 4;
+
+    auto config = Build(gpu);
+    REQUIRE(config);
+    CHECK_FALSE(config->caps.isPortabilitySubset);
+    CHECK_FALSE(Enables(*config, kPortability));
+    CHECK(config->caps.portability == PortabilityCaps{});
+    for (const PortabilityField& field : kPortabilityFields)
+    {
+        CAPTURE(field.name);
+        CHECK(config->features.portability.*field.feature == VK_FALSE);
+    }
+    CHECK_FALSE(ChainsPortability(*config));
 }

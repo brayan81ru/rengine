@@ -114,11 +114,22 @@ GpuProfile GpuProfile::Read(VkInstance instance, VkPhysicalDevice gpu, bool need
     VkPhysicalDeviceVulkan12Properties limits{};
     limits.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES;
     limits.pNext = &driver;
+    const bool isPortability = profile.HasExtension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
+    VkPhysicalDevicePortabilitySubsetPropertiesKHR portability{};
+    portability.sType = kPortabilitySubsetPropertiesType;
+    if (isPortability)
+    {
+        driver.pNext = &portability;
+    }
     VkPhysicalDeviceProperties2 properties2{};
     properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = &limits;
     api.vkGetPhysicalDeviceProperties2(gpu, &properties2);
 
+    if (isPortability)
+    {
+        profile.minVertexStrideAlignment = portability.minVertexInputBindingStrideAlignment;
+    }
     profile.info.driverName = driver.driverName;
     profile.info.driverInfo = driver.driverInfo;
     profile.maxBindlessTextures = std::min({limits.maxPerStageDescriptorUpdateAfterBindSampledImages,
@@ -128,7 +139,8 @@ GpuProfile GpuProfile::Read(VkInstance instance, VkPhysicalDevice gpu, bool need
                                            limits.maxDescriptorSetUpdateAfterBindStorageBuffers,
                                            limits.maxPerStageUpdateAfterBindResources});
 
-    api.vkGetPhysicalDeviceFeatures2(gpu, &profile.features.Link(ExtensionStructures(profile)));
+    api.vkGetPhysicalDeviceFeatures2(
+        gpu, &profile.features.Link(ExtensionStructures(profile), isPortability));
     return profile;
 }
 

@@ -75,6 +75,40 @@ struct Candidate
     DeviceConfig config;
 };
 
+// What the portability subset lacks, if anything.
+void LogPortability(const PortabilityCaps& caps)
+{
+    const auto check = [](bool isSupported, const char* name)
+    {
+        if (!isSupported)
+        {
+            REALITY_LOG(LogRHI, Info, "Portability subset lacks: {}", name);
+        }
+    };
+
+#define REALITY_CHECK(feature) check(caps.feature, #feature)
+
+    REALITY_CHECK(constantAlphaColorBlendFactors);
+    REALITY_CHECK(events);
+    REALITY_CHECK(imageViewFormatReinterpretation);
+    REALITY_CHECK(imageViewFormatSwizzle);
+    REALITY_CHECK(imageView2DOn3DImage);
+    REALITY_CHECK(multisampleArrayImage);
+    REALITY_CHECK(mutableComparisonSamplers);
+    REALITY_CHECK(pointPolygons);
+    REALITY_CHECK(samplerMipLodBias);
+    REALITY_CHECK(separateStencilMaskRef);
+    REALITY_CHECK(shaderSampleRateInterpolationFunctions);
+    REALITY_CHECK(tessellationIsolines);
+    REALITY_CHECK(tessellationPointMode);
+    REALITY_CHECK(triangleFans);
+    REALITY_CHECK(vertexAttributeAccessBeyondStride);
+
+#undef REALITY_CHECK
+
+    REALITY_LOG(LogRHI, Info, "Min vertex stride alignment: {}", caps.minVertexStrideAlignment);
+}
+
 void LogCaps(const DeviceCaps& caps, const QueueFamilySelection& queues, ValidationLevel validation,
              bool canPresent)
 {
@@ -98,6 +132,10 @@ void LogCaps(const DeviceCaps& caps, const QueueFamilySelection& queues, Validat
     REALITY_LOG(LogRHI, Info, "Max bindless textures: {}; max bindless buffers: {}",
                 caps.maxBindlessTextures, caps.maxBindlessBuffers);
     REALITY_LOG(LogRHI, Info, "Portability subset: {}", caps.isPortabilitySubset ? "yes" : "no");
+    if (caps.isPortabilitySubset)
+    {
+        LogPortability(caps.portability);
+    }
 }
 
 } // namespace
@@ -259,7 +297,7 @@ bool Device::Impl::CreateDevice(DeviceConfig& config)
 
     VkDeviceCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    info.pNext = &config.features.Link(config.caps.features);
+    info.pNext = &config.features.Link(config.caps.features, config.caps.isPortabilitySubset);
     info.queueCreateInfoCount = static_cast<std::uint32_t>(queueInfos.size());
     info.pQueueCreateInfos = queueInfos.data();
     info.enabledExtensionCount = static_cast<std::uint32_t>(config.extensions.size());

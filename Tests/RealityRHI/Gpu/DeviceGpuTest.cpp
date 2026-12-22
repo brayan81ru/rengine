@@ -75,6 +75,10 @@ TEST_CASE("Every validation level starts, works and ends without errors")
             CHECK_FALSE(device->GetCaps().gpu.name.empty());
             CHECK(device->GetCaps().maxBindlessTextures > 0);
             CHECK(device->GetCaps().maxBindlessBuffers > 0);
+            if (!device->GetCaps().isPortabilitySubset)
+            {
+                CHECK(device->GetCaps().portability == PortabilityCaps{});
+            }
             SubmitWork(*device);
         }
         CHECK(counters.errors == 0);

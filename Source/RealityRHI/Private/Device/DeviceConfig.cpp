@@ -78,6 +78,42 @@ void RequireFeatures(const VulkanFeatures& supported, VulkanFeatures& enabled,
 
 #undef REALITY_REQUIRE
 
+// Enables everything the portability subset offers and notes what it does not. Field by field: the
+// structure of supported also has a pNext.
+void EnablePortability(const GpuProfile& gpu, VulkanFeatures& enabled, PortabilityCaps& caps)
+{
+    const auto enable = [&](VkBool32 VkPhysicalDevicePortabilitySubsetFeaturesKHR::* feature,
+                            bool PortabilityCaps::* capability)
+    {
+        const bool isSupported = gpu.features.portability.*feature == VK_TRUE;
+        enabled.portability.*feature = isSupported ? VK_TRUE : VK_FALSE;
+        caps.*capability = isSupported;
+    };
+
+#define REALITY_PORTABILITY(feature) \
+    enable(&VkPhysicalDevicePortabilitySubsetFeaturesKHR::feature, &PortabilityCaps::feature)
+
+    REALITY_PORTABILITY(constantAlphaColorBlendFactors);
+    REALITY_PORTABILITY(events);
+    REALITY_PORTABILITY(imageViewFormatReinterpretation);
+    REALITY_PORTABILITY(imageViewFormatSwizzle);
+    REALITY_PORTABILITY(imageView2DOn3DImage);
+    REALITY_PORTABILITY(multisampleArrayImage);
+    REALITY_PORTABILITY(mutableComparisonSamplers);
+    REALITY_PORTABILITY(pointPolygons);
+    REALITY_PORTABILITY(samplerMipLodBias);
+    REALITY_PORTABILITY(separateStencilMaskRef);
+    REALITY_PORTABILITY(shaderSampleRateInterpolationFunctions);
+    REALITY_PORTABILITY(tessellationIsolines);
+    REALITY_PORTABILITY(tessellationPointMode);
+    REALITY_PORTABILITY(triangleFans);
+    REALITY_PORTABILITY(vertexAttributeAccessBeyondStride);
+
+#undef REALITY_PORTABILITY
+
+    caps.minVertexStrideAlignment = gpu.minVertexStrideAlignment;
+}
+
 } // namespace
 
 std::optional<DeviceConfig> DeviceConfig::Build(const GpuProfile& gpu, DeviceFeatureSet disabled,
@@ -124,12 +160,11 @@ std::optional<DeviceConfig> DeviceConfig::Build(const GpuProfile& gpu, DeviceFea
     }
     config.queues = *selection;
 
-    // Its name macro is only in the beta headers.
-    constexpr const char* kPortabilitySubset = "VK_KHR_portability_subset";
-    const bool isPortability = gpu.HasExtension(kPortabilitySubset);
+    const bool isPortability = gpu.HasExtension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
     if (isPortability)
     {
-        config.extensions.push_back(kPortabilitySubset);
+        config.extensions.push_back(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
+        EnablePortability(gpu, enabled, config.caps.portability);
     }
 
     DeviceFeatureSet& offered = config.caps.features;
