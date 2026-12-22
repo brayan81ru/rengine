@@ -48,6 +48,7 @@ struct SceneFixture
 
     // Announce the asset in the next frame. The name gives the id.
     reality::core::AssetId AddMesh(const std::string& name, const MeshSource& mesh);
+    reality::core::AssetId AddMesh(const std::string& name, const std::vector<std::byte>& file);
     reality::core::AssetId AddMaterial(const std::string& name, const MaterialBuilder& material);
     reality::core::AssetId AddTexture(const std::string& name, const std::vector<std::byte>& file);
     // RGBA8, not sRGB.
@@ -80,6 +81,7 @@ struct SceneFixture
     reality::rendercore::RdgCompiledGraph compiled;
     reality::rendercore::TransientResourcePool pool;
     reality::rendercore::RdgExecutor executor;
+    reality::rendercore::RdgExecutor* usedExecutor = &executor; // A test may give another one, such as with a timer.
     nvrhi::CommandListHandle commands;
 
     FakeAssetSource source;

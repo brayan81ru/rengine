@@ -13,6 +13,9 @@ constexpr float kMinErrorPixels = 0.1f;
 constexpr float kMaxErrorPixels = 100.0f;
 
 core::CVar<bool> CVarFrustumCulling("r.Culling.Frustum", true, "Does not draw what is outside of the view.");
+core::CVar<bool> CVarOnCpu("r.Culling.OnCpu", false,
+                           "Chooses what is drawn in the CPU and not in compute shaders, to compare.",
+                           core::CVarFlags::DevelopmentOnly);
 core::CVar<std::int32_t> CVarMeshLod("r.Mesh.Lod", -1,
                                      "Level of detail of every mesh, 0 is the most detailed, limited to those it has. "
                                      "Negative: the one that r.Mesh.MaxErrorPixels gives.");
@@ -26,9 +29,8 @@ CullingSettings CullingSettings::FromCVars()
 {
     CullingSettings settings;
     settings.isFrustumCulling = CVarFrustumCulling.Get();
-    // The compute shaders are of the Ticket 7.2, and the HZB of the 7.3. Their CVars come with them.
-    settings.isOcclusionCulling = false;
-    settings.isOnCpu = true;
+    settings.isOcclusionCulling = false; // Its CVar comes with the HZB, in the Ticket 7.3.
+    settings.isOnCpu = CVarOnCpu.Get();
     settings.forcedLod = std::max(CVarMeshLod.Get(), -1);
     // In this order, NaN is the minimum.
     settings.maxErrorPixels = std::min(std::max(kMinErrorPixels, CVarMaxErrorPixels.Get()), kMaxErrorPixels);

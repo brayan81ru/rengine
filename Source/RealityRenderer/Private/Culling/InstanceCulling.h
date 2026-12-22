@@ -65,7 +65,7 @@ private:
     nvrhi::BufferHandle m_constantsBuffer; // Volatile, CullingConstants: with versions for several views in each frame.
     nvrhi::BindingLayoutHandle m_layout; // Its sets come from the BindingSetCache: the lists are transient.
     rendercore::ComputePipelineId m_allPipeline = rendercore::ComputePipelineId::Invalid;
-    rendercore::ComputePipelineId m_deferredPipeline = rendercore::ComputePipelineId::Invalid;
+    // The one of the deferred instances: Ticket 7.3.
 };
 
 } // namespace reality::renderer

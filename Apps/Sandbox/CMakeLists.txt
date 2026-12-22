@@ -48,6 +48,8 @@ add_custom_target(SandboxData
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Core_UI" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Core_UI"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Culling" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Culling"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Environment" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Environment"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/GBuffer" "$<TARGET_FILE_DIR:Sandbox>/Shaders/GBuffer"

@@ -11,18 +11,19 @@ namespace reality::renderer
 struct SceneRendererStats
 {
     std::uint32_t meshes = 0; // Of SceneProxy::meshes.
-    std::uint32_t culledMeshes = 0; // Outside of the view.
+    std::uint32_t culledMeshes = 0; // Outside of the view. Of an older frame, as culling.
     // Commands of drawIndexedIndirect in each geometry pass: one for each submesh, level of detail and pipeline that the
-    // scene uses, whatever the number of meshes. 0 if nothing is visible.
+    // scene uses, whatever the number of meshes, and also if none is visible, which only the GPU knows. 0 if there is
+    // nothing that these passes can draw.
     std::uint32_t draws = 0;
-    std::uint64_t triangles = 0; // In each geometry pass.
+    std::uint64_t triangles = 0; // In each geometry pass. Of an older frame, as culling.
 
     // On the GPU.
     std::uint32_t loadedMeshes = 0;
     std::uint32_t loadedMaterials = 0;
     std::uint32_t loadedTextures = 0;
 
-    // Ticket 7.2. Until then, zeros. From it on, culledMeshes and triangles come from here.
+    // With r.Culling.OnCpu, what the CPU chose in this frame.
     GpuCullingStats culling{};
 
     bool operator==(const SceneRendererStats&) const = default;

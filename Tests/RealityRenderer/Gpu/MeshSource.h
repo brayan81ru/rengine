@@ -4,9 +4,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
-// A mesh of one LOD and one submesh, to make its .rmesh.
+class AssetImage;
+
+// A LOD of one submesh, to make the .rmesh of a mesh with it, or with several ones.
 struct MeshSource
 {
     struct Vertex
@@ -23,6 +26,8 @@ struct MeshSource
     std::vector<std::uint32_t> indices;
 
     std::vector<std::byte> Build() const;
+    // One file with several LODs, each one with its error in meters. All with the same optional streams.
+    static std::vector<std::byte> Build(std::span<const MeshSource> lods, std::span<const float> errors);
 
     // From -1 to 1 in X and Y, facing +Z, with +Y of the texture upwards.
     static MeshSource Quad();
@@ -30,4 +35,7 @@ struct MeshSource
     static MeshSource Waves(std::uint32_t size);
     // Of radius 1, with twice as many columns as rows. Its normals are exact, also when they are interpolated.
     static MeshSource Sphere(std::uint32_t rows);
+
+private:
+    void SetStreams(AssetImage& image, std::uint32_t lod) const;
 };

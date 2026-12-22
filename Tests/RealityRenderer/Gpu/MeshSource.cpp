@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <numbers>
 
 using namespace reality::core;
@@ -33,14 +34,35 @@ glm::vec2 EncodeOctahedral(const glm::vec3& v)
 
 std::vector<std::byte> MeshSource::Build() const
 {
+    const float error = 0.0f;
+    return Build(std::span(this, 1), std::span(&error, 1));
+}
+
+std::vector<std::byte> MeshSource::Build(std::span<const MeshSource> lods, std::span<const float> errors)
+{
     TestMesh mesh;
     mesh.strings.clear();
     mesh.slots = {MeshMaterialSlot{}};
-    mesh.lods = {MeshLod{static_cast<std::uint32_t>(vertices.size()), static_cast<std::uint32_t>(indices.size()), 0, 1,
-                         0.0f}};
-    mesh.submeshes = {MeshSubmesh{}};
-    mesh.submeshes[0].m_indexCount = static_cast<std::uint32_t>(indices.size());
+    mesh.lods.clear();
+    mesh.submeshes.clear();
+    for (std::size_t i = 0; i < lods.size(); ++i)
+    {
+        const auto vertexCount = static_cast<std::uint32_t>(lods[i].vertices.size());
+        const auto indexCount = static_cast<std::uint32_t>(lods[i].indices.size());
+        mesh.lods.push_back(MeshLod{vertexCount, indexCount, static_cast<std::uint32_t>(i), 1, errors[i]});
+        mesh.submeshes.emplace_back().m_indexCount = indexCount;
+    }
 
+    AssetImage image = mesh.MakeImage();
+    for (std::uint32_t i = 0; i < lods.size(); ++i)
+    {
+        lods[i].SetStreams(image, i);
+    }
+    return TestMesh::Build(image);
+}
+
+void MeshSource::SetStreams(AssetImage& image, std::uint32_t lod) const
+{
     std::vector<MeshVertexPosition> positions;
     std::vector<MeshVertexAttributes> attributes;
     for (const Vertex& vertex : vertices)
@@ -58,11 +80,10 @@ std::vector<std::byte> MeshSource::Build() const
         attribute.m_texCoord[1] = vertex.texCoord.y;
     }
 
-    AssetImage image = mesh.MakeImage();
-    image.SetArray(MeshSection::Positions, positions);
-    image.SetArray(MeshSection::Attributes, attributes);
-    image.Remove(static_cast<std::uint32_t>(MeshSection::TexCoords1));
-    image.Remove(static_cast<std::uint32_t>(MeshSection::Colors));
+    image.SetArray(MeshSection::Positions, positions, lod);
+    image.SetArray(MeshSection::Attributes, attributes, lod);
+    image.Remove(static_cast<std::uint32_t>(MeshSection::TexCoords1), lod);
+    image.Remove(static_cast<std::uint32_t>(MeshSection::Colors), lod);
     if (!texCoords1.empty())
     {
         std::vector<MeshVertexTexCoord> values;
@@ -70,7 +91,7 @@ std::vector<std::byte> MeshSource::Build() const
         {
             values.push_back({{texCoord.x, texCoord.y}});
         }
-        image.SetArray(MeshSection::TexCoords1, values);
+        image.SetArray(MeshSection::TexCoords1, values, lod);
     }
     if (!colors.empty())
     {
@@ -79,11 +100,11 @@ std::vector<std::byte> MeshSource::Build() const
         {
             values.push_back({{color.r, color.g, color.b, color.a}});
         }
-        image.SetArray(MeshSection::Colors, values);
+        image.SetArray(MeshSection::Colors, values, lod);
     }
     if (vertices.size() > 65535)
     {
-        image.SetArray(MeshSection::Indices, indices);
+        image.SetArray(MeshSection::Indices, indices, lod);
     }
     else
     {
@@ -92,9 +113,8 @@ std::vector<std::byte> MeshSource::Build() const
         {
             narrow.push_back(static_cast<std::uint16_t>(index));
         }
-        image.SetArray(MeshSection::Indices, narrow);
+        image.SetArray(MeshSection::Indices, narrow, lod);
     }
-    return TestMesh::Build(image);
 }
 
 MeshSource MeshSource::Quad()

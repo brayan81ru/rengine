@@ -46,6 +46,7 @@ add_executable(RealityRendererGpuTests
     Gpu/GizmoGpuTest.cpp
     Gpu/GpuSceneGpuTest.cpp
     Gpu/ImGuiGpuTest.cpp
+    Gpu/InstanceCullingGpuTest.cpp
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp

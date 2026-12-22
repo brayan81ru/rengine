@@ -126,7 +126,12 @@ TEST_CASE("G-buffer: each view shows its channel within one code")
             AddKnownScene(f);
             CheckKnownScene(f);
             const renderer::SceneRendererStats& stats = f.sceneRenderer->GetStats();
-            CHECK(stats == renderer::SceneRendererStats{1, 0, 1, 2, 1, 1, 4});
+            // The GPU culls: the counters are those of the previous frame, which was the same.
+            renderer::SceneRendererStats expected{1, 0, 1, 2, 1, 1, 4};
+            expected.culling.instances = 1;
+            expected.culling.visibleInstances = 1;
+            expected.culling.triangles = 2;
+            CHECK(stats == expected);
         }
     });
 }

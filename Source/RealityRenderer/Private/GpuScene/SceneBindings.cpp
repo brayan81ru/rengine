@@ -5,6 +5,8 @@
 #include "RendererContext.h"
 #include "Resources/GpuFactory.h"
 
+#include <RealityCore/Assert/Assert.h>
+
 namespace reality::renderer
 {
 
@@ -67,6 +69,17 @@ bool SceneBindings::Update(nvrhi::IBuffer& view, const GpuScene& scene, const Me
     m_set = GpuFactory::CreateSet(m_context.device, desc, *m_layout);
     m_buffers = buffers;
     return m_set != nullptr;
+}
+
+std::uint32_t SceneBindings::GetCapacity(std::uint32_t slot) const noexcept
+{
+    REALITY_ASSERT(slot >= kInstancesSlot && slot < kBufferCount);
+    if (!m_set || slot < kInstancesSlot || slot >= kBufferCount)
+    {
+        return 0;
+    }
+    const nvrhi::BufferDesc& desc = m_buffers[slot]->getDesc();
+    return static_cast<std::uint32_t>(desc.byteSize / desc.structStride);
 }
 
 } // namespace reality::renderer

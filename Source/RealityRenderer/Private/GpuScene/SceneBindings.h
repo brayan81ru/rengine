@@ -67,6 +67,9 @@ public:
     bool Update(nvrhi::IBuffer& view, const GpuScene& scene, const MeshTables& meshes, nvrhi::IBuffer& materials);
 
     nvrhi::IBindingSet* Get() const noexcept { return m_set.Get(); }
+    // Elements of the buffer that the set has in one of the slots of structured buffers, for shaders that check their
+    // indices. 0 if there is no set.
+    std::uint32_t GetCapacity(std::uint32_t slot) const noexcept;
     const nvrhi::BindingLayoutHandle& GetLayout() const noexcept { return m_layout; }
 
 private:

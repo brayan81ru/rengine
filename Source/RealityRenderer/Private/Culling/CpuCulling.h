@@ -26,8 +26,8 @@ struct CullingView;
 struct RendererContext;
 struct SceneProxy;
 
-// The culling and the choice of LOD in the CPU: the reference with which InstanceCulling is compared, and what the
-// Ticket 7.1 draws with until that one exists. r.Culling.OnCpu keeps it for debugging.
+// The culling and the choice of LOD in the CPU: the reference with which InstanceCulling is compared, in the tests and,
+// with r.Culling.OnCpu, in any scene.
 //
 // It does the same as the shader, with the same tests and operations: the counters and the instances of each command are
 // the same, although not their order. The exceptions are the instances that touch exactly a plane or a threshold, where

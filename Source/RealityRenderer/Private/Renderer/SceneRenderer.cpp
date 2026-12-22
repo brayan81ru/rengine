@@ -1,8 +1,10 @@
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
 #include "Culling/CpuCulling.h"
+#include "Culling/CullingReadback.h"
 #include "Culling/CullingSettings.h"
 #include "Culling/CullingView.h"
+#include "Culling/InstanceCulling.h"
 #include "Deferred/DebugViewPass.h"
 #include "Deferred/DeferredGeometry.h"
 #include "Deferred/FrameBuffers.h"
@@ -15,6 +17,7 @@
 #include "Gizmos/GizmoPass.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/SceneBindings.h"
+#include "Hzb/HzbView.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
 #include "Outline/OutlinePass.h"
@@ -27,10 +30,12 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Math/Frustum.h>
 #include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
+#include <RealityRenderer/Scene/MeshInstance.h>
 #include <RealityRenderer/Scene/RelativeScene.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
@@ -67,6 +72,32 @@ bool HasChanges(const SceneAssetUpdates& updates) noexcept
         || !updates.releasedMeshes.empty() || !updates.releasedMaterials.empty() || !updates.releasedTextures.empty();
 }
 
+// The outline costs several passes over the whole image. Whether the GPU will draw something is not known here, but the
+// selected meshes are few.
+bool IsSelectionInView(const SceneProxy& scene, const RelativeScene& relative)
+{
+    const core::Frustum frustum(relative.GetCamera().viewProjection);
+    return std::ranges::any_of(relative.GetMeshes(), [&](const MeshInstance& instance) {
+        return scene.meshes[instance.proxyIndex].isSelected && frustum.Intersects(instance.bounds);
+    });
+}
+
+GpuCullingStats MakeStats(const CullingCounters& counters) noexcept
+{
+    GpuCullingStats stats;
+    stats.instances = counters.instances;
+    stats.frustumCulledInstances = counters.frustumCulledInstances;
+    stats.occludedInstances = counters.occludedInstances;
+    stats.visibleInstances = counters.visibleInstances;
+    stats.clusters = counters.clusters;
+    stats.culledClusters = counters.culledClusters;
+    stats.occludedClusters = counters.occludedClusters;
+    stats.visibleClusters = counters.visibleClusters;
+    stats.triangles = counters.triangles;
+    stats.droppedItems = counters.droppedItems;
+    return stats;
+}
+
 } // namespace
 
 struct SceneRenderer::Impl
@@ -75,18 +106,36 @@ struct SceneRenderer::Impl
          rhi::SamplerCache& samplers)
         : bindingSets(device)
         , context{device, pipelines, tables, samplers, bindingSets}
+        , cullingReadback(context)
     {
+    }
+
+    // The objects of a view that are drawn. onCpu: of that view. counters: Invalid if nobody counts.
+    InstanceDrawLists AddCulling(rendercore::RenderGraph& graph, const SceneProxy& scene,
+                                 const SceneBufferIds& sceneBuffers, const CullingView& view, bool isOnCpu,
+                                 CpuCulling& onCpu, rendercore::RdgBufferId counters)
+    {
+        if (isOnCpu)
+        {
+            onCpu.Run(scene, *gpuScene, resources->GetMeshes(), view);
+            return onCpu.AddUploadPasses(graph);
+        }
+        return instanceCulling->AddPasses(graph, *gpuScene, sceneBuffers, view, CullingPhase::Single, HzbView{}, nullptr,
+                                          counters);
     }
 
     rendercore::BindingSetCache bindingSets;
     RendererContext context; // The parts below refer to it.
+    CullingReadback cullingReadback;
 
     std::unique_ptr<SceneResources> resources;
     std::unique_ptr<FrameBuffers> frameBuffers;
     std::unique_ptr<GpuScene> gpuScene;
     std::unique_ptr<SceneBindings> sceneBindings;
-    std::unique_ptr<CpuCulling> mainCulling;
-    std::unique_ptr<CpuCulling> selectionCulling; // An object has the results of one view.
+    std::unique_ptr<InstanceCulling> instanceCulling;
+    // Instead of the previous one with r.Culling.OnCpu. An object has the results of one view.
+    std::unique_ptr<CpuCulling> mainCpuCulling;
+    std::unique_ptr<CpuCulling> selectionCpuCulling;
     std::unique_ptr<DeferredGeometry> geometry;
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<DfgLut> dfg;
@@ -126,10 +175,15 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->frameBuffers = FrameBuffers::Create(context);
     impl->gpuScene = GpuScene::Create(context);
     impl->sceneBindings = SceneBindings::Create(context);
-    impl->mainCulling = CpuCulling::Create(context);
-    impl->selectionCulling = CpuCulling::Create(context);
-    if (!impl->resources || !impl->frameBuffers || !impl->gpuScene || !impl->sceneBindings || !impl->mainCulling
-        || !impl->selectionCulling)
+    impl->mainCpuCulling = CpuCulling::Create(context);
+    impl->selectionCpuCulling = CpuCulling::Create(context);
+    if (!impl->resources || !impl->frameBuffers || !impl->gpuScene || !impl->sceneBindings || !impl->mainCpuCulling
+        || !impl->selectionCpuCulling)
+    {
+        return nullptr;
+    }
+    impl->instanceCulling = InstanceCulling::Create(context, *impl->sceneBindings);
+    if (!impl->instanceCulling)
     {
         return nullptr;
     }
@@ -193,13 +247,20 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         && impl.sceneBindings->Update(*impl.frameBuffers->GetViewBuffer(), *impl.gpuScene, meshes,
                                       *impl.resources->GetMaterials().GetBuffer());
 
-    const CullingView view = CullingView::FromCamera(relativeCamera, camera.nearPlane, camera.extent,
-                                                     CullingSettings::FromCVars(), false);
-    impl.mainCulling->Run(scene, *impl.gpuScene, meshes, view);
+    const CullingSettings settings = CullingSettings::FromCVars();
+    const CullingView view =
+        CullingView::FromCamera(relativeCamera, camera.nearPlane, camera.extent, settings, false);
+    const rendercore::RdgBufferId counters =
+        settings.isOnCpu ? rendercore::RdgBufferId::Invalid : impl.cullingReadback.BeginFrame(graph);
     SceneDrawLists lists;
     if (canDraw)
     {
-        lists.instances = impl.mainCulling->AddUploadPasses(graph);
+        lists.instances =
+            impl.AddCulling(graph, scene, sceneBuffers, view, settings.isOnCpu, *impl.mainCpuCulling, counters);
+    }
+    if (!settings.isOnCpu)
+    {
+        impl.cullingReadback.AddCopyPass(graph, counters);
     }
 
     const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
@@ -225,26 +286,34 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
 
-    if (canDraw && impl.outline && std::ranges::any_of(scene.meshes, &MeshProxy::isSelected))
+    if (canDraw && impl.outline && IsSelectionInView(scene, impl.relative))
     {
-        const OutlineSettings settings = OutlineSettings::FromCVars();
-        if (settings.GetJumpPassCount() != 0)
+        const OutlineSettings outline = OutlineSettings::FromCVars();
+        if (outline.GetJumpPassCount() != 0)
         {
-            impl.selectionCulling->Run(scene, *impl.gpuScene, meshes, view.ForSelection());
             SceneDrawLists selection;
-            selection.instances = impl.selectionCulling->AddUploadPasses(graph);
-            impl.outline->AddPasses(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, selection, settings, output);
+            selection.instances = impl.AddCulling(graph, scene, sceneBuffers, view.ForSelection(), settings.isOnCpu,
+                                                  *impl.selectionCpuCulling, rendercore::RdgBufferId::Invalid);
+            impl.outline->AddPasses(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, selection, outline, output);
         }
     }
     impl.gizmoDraws.Build(scene.debugDraw, core::WorldOrigin(impl.relative.GetCamera().origin));
     impl.gizmos->AddPass(graph, impl.gizmoDraws, gbuffer.depth, output);
 
     impl.stats.meshes = static_cast<std::uint32_t>(scene.meshes.size());
-    const CullingCounters& counters = impl.mainCulling->GetCounters();
     const bool isDrawing = lists.instances.commands != rendercore::RdgBufferId::Invalid;
-    impl.stats.culledMeshes = counters.frustumCulledInstances;
-    impl.stats.draws = isDrawing ? static_cast<std::uint32_t>(impl.mainCulling->GetCommands().size()) : 0;
-    impl.stats.triangles = isDrawing ? counters.triangles : 0;
+    impl.stats.draws =
+        isDrawing ? static_cast<std::uint32_t>(impl.gpuScene->GetBatches().GetCommands().size()) : 0;
+    if (settings.isOnCpu)
+    {
+        impl.stats.culling = canDraw ? MakeStats(impl.mainCpuCulling->GetCounters()) : GpuCullingStats{};
+    }
+    else
+    {
+        impl.stats.culling = MakeStats(impl.cullingReadback.Get());
+    }
+    impl.stats.culledMeshes = impl.stats.culling.frustumCulledInstances;
+    impl.stats.triangles = impl.stats.culling.triangles;
     return true;
 }
 

@@ -37,7 +37,12 @@ SceneFixture::SceneFixture(rhi::Device& usedDevice, std::uint32_t size)
 
 AssetId SceneFixture::AddMesh(const std::string& name, const MeshSource& mesh)
 {
-    const AssetId id = source.Add({name + ".rmesh", AssetType::Mesh, mesh.Build(), 0, {}});
+    return AddMesh(name, mesh.Build());
+}
+
+AssetId SceneFixture::AddMesh(const std::string& name, const std::vector<std::byte>& file)
+{
+    const AssetId id = source.Add({name + ".rmesh", AssetType::Mesh, file, 0, {}});
     const auto handle = loader.Load<core::MeshView>(id);
     loader.Wait(handle);
     REQUIRE(handle.Get() != nullptr);
@@ -117,7 +122,7 @@ void SceneFixture::RunFrame(const std::function<void()>& prepare,
     declare(graph);
     compiler.Compile(graph, rendercore::RdgCompileOptions::FromCVars(), compiled);
     commands->open();
-    REQUIRE(executor.Execute(graph, compiled, *commands));
+    REQUIRE(usedExecutor->Execute(graph, compiled, *commands));
     std::vector<std::unique_ptr<rhi::TextureReadback>> copies;
     for (const nvrhi::TextureHandle& target : targets)
     {

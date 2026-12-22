@@ -1,7 +1,9 @@
 add_library(RealityRenderer STATIC
     Private/Culling/CpuCulling.cpp
+    Private/Culling/CullingReadback.cpp
     Private/Culling/CullingSettings.cpp
     Private/Culling/CullingView.cpp
+    Private/Culling/InstanceCulling.cpp
     Private/Culling/LodMetric.cpp
     Private/Deferred/DebugViewPass.cpp
     Private/Deferred/DeferredGeometry.cpp
