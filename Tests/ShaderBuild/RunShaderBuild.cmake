@@ -196,13 +196,15 @@ endif()
 
 # Only an include changes, one that is outside Shaders/ and two levels deep.
 replace(Outside.hlsli "${outside}" "uint index;" "uint index;\n    uint added;")
-build_case("changed include, offset" "Push.scale is at byte 8 in HLSL")
+# The expected text is that of the size: C++ lacks the new member, and after that error Apple clang does not go on
+# to the offsets of the members that follow.
+build_case("changed include, offset" "Push ends at byte 12 in HLSL")
 file(WRITE "${root}/Outside.hlsli" "${outside}")
 build_case("restored include")
 
 file(SHA256 "${spirv}" before)
 replace(Shaders/Case/Inner.hlsli "${inner}" "float intensity;" "float intensity;\n    float4 more;")
-build_case("changed struct of a nested include" "Frame.lights has a stride of 32 bytes in HLSL")
+build_case("changed struct of a nested include" "Frame ends at byte 224 in HLSL")
 file(WRITE "${root}/Shaders/Case/Inner.hlsli" "${inner}")
 build_case("restored nested include")
 file(SHA256 "${spirv}" after)
