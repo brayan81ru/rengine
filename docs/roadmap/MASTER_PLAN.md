@@ -565,7 +565,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: contadores coinciden con una referencia en CPU.
 
 ### Ticket 7.3 — HZB y oclusión en dos pasadas
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.2 | Spec: §5 (R5.8)
 - Alcance: pirámide de profundidad y two-pass occlusion.
 - Archivos principales: `Shaders/HZB`
@@ -1436,14 +1436,14 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: cambiar skin y escala en caliente, sin fuentes borrosas; colores y medidas idénticos a los del editor antiguo (test); todos los iconos existen en la fuente (test); licencias en `NOTICES.md`; Sandbox conserva su aspecto.
 
 ### Ticket E.3a — Widgets: campos
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
 - Depende de: E.2b | Spec: §3 (R3.19)
 - Alcance: booleano, enteros, float y double, vectores, color, texto, lista y búsqueda. Cada campo admite «distintos» e informa del inicio, fin y cancelación de la edición.
 - Archivos principales: `RealityEditorUI/Widgets`
 - Aceptación: tests sin GPU de inicio, cambio, fin y cancelación de cada campo, y de pasar de un eje a otro con Tab; un texto de 100 KB no se trunca; dibujar un campo sin tocarlo no cambia ni un bit del valor; enteros de 64 bits exactos.
 
 ### Ticket E.3b — Widgets: contenedores, diálogos, avisos y galería
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
 - Depende de: E.3a | Spec: §3 (R3.19)
 - Alcance: botones, secciones, elementos de barra, menús, splitter, diálogos, avisos y galería.
 - Archivos principales: `RealityEditorUI/Widgets, RealityEditorUI/Dialogs, RealityEditorUI/Toasts, RealityEditorUI/Gallery`

@@ -1,10 +1,34 @@
 add_library(RealityEditorUI STATIC
     Private/EditorUiLogCategories.cpp
+    Private/Dialogs/DialogManager.cpp
+    Private/Gallery/WidgetGallery.cpp
     Private/Icons/IconDrawing.cpp
     Private/Theme/EditorFonts.cpp
     Private/Theme/EditorSkins.cpp
     Private/Theme/EditorTheme.cpp
     Private/Theme/FontScope.cpp
+    Private/Toasts/ToastManager.cpp
+    Private/Widgets/Badge.cpp
+    Private/Widgets/Button.cpp
+    Private/Widgets/CheckboxField.cpp
+    Private/Widgets/ColorField.cpp
+    Private/Widgets/ComboField.cpp
+    Private/Widgets/ContextMenu.cpp
+    Private/Widgets/EditTracker.cpp
+    Private/Widgets/FieldDrawing.cpp
+    Private/Widgets/HelpText.cpp
+    Private/Widgets/IconButton.cpp
+    Private/Widgets/MenuItem.cpp
+    Private/Widgets/NumberDrag.cpp
+    Private/Widgets/NumericField.cpp
+    Private/Widgets/SearchField.cpp
+    Private/Widgets/Section.cpp
+    Private/Widgets/Splitter.cpp
+    Private/Widgets/SplitterHandle.cpp
+    Private/Widgets/TextEditing.cpp
+    Private/Widgets/TextField.cpp
+    Private/Widgets/ToolbarItems.cpp
+    Private/Widgets/VectorField.cpp
 )
 
 # The fonts and the icons travel inside the executable (Resources/, registered in third_party/NOTICES.md).
