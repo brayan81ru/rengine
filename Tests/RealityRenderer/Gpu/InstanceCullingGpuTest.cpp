@@ -271,7 +271,9 @@ bool IsOnThreshold(const renderer::MeshProxy& proxy, const glm::dvec3& cameraPos
     const glm::dvec3 center =
         matrix * glm::dvec3(proxy.localBounds.GetCenter()) + (proxy.world.m_position - cameraPosition);
     const glm::dvec3 extents = absolute * localExtents;
-    for (const glm::vec4& plane : core::Frustum(view.viewProjection).GetPlanes())
+    // Kept: the range would refer to a temporary that is already gone.
+    const core::Frustum frustum(view.viewProjection);
+    for (const glm::vec4& plane : frustum.GetPlanes())
     {
         const glm::dvec3 normal(plane);
         const double distance =
