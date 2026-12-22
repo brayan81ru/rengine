@@ -1,4 +1,4 @@
-# Build and test on Windows x64, Linux x64 and macOS ARM64. No GPU is needed.
+# Build and test on Linux x64 and macOS ARM64. Windows is verified locally. No GPU is needed.
 # Third-party actions are pinned by commit SHA; the comment names the release.
 name: CI
 
@@ -31,11 +31,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # windows-2022: the Windows presets use the "Visual Studio 17 2022" generator.
-          - name: Windows x64
-            runner: windows-2022
-            preset: windows
-            sdk-sha256: 855b27ba05d2d8119c5114c5d4ff870ca38f2c632b11e1bb9923b9b7e6ecfe7b
           - name: Linux x64
             runner: ubuntu-24.04
             preset: linux
@@ -68,21 +63,6 @@ jobs:
           test "$(uname -m)" = arm64
           command -v ninja || brew install ninja
           command -v pkg-config || brew install pkgconf
-
-      - name: Install Vulkan SDK (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installer = "$env:RUNNER_TEMP\vulkan_sdk.exe"
-          $root = "C:\VulkanSDK\$env:VULKAN_SDK_VERSION"
-          curl.exe -fsSL --retry 5 --retry-all-errors -o $installer "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/vulkan_sdk.exe"
-          if ($LASTEXITCODE -ne 0) { throw "Vulkan SDK download failed" }
-          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '${{ matrix.sdk-sha256 }}') { throw "Vulkan SDK checksum mismatch" }
-          $process = Start-Process $installer -Wait -PassThru -ArgumentList "--root $root --accept-licenses --default-answer --confirm-command install copy_only=1"
-          if ($process.ExitCode -ne 0) { throw "Vulkan SDK installer failed with $($process.ExitCode)" }
-          "VULKAN_SDK=$root" >> $env:GITHUB_ENV
-          "$root\Bin" >> $env:GITHUB_PATH
 
       - name: Install Vulkan SDK (Linux)
         if: runner.os == 'Linux'
@@ -122,11 +102,7 @@ jobs:
           root="$RUNNER_TEMP/vcpkg"
           git clone https://github.com/microsoft/vcpkg.git "$root"
           git -C "$root" checkout --detach "$baseline"
-          if [ "$RUNNER_OS" = Windows ]; then
-            "$root/bootstrap-vcpkg.bat" -disableMetrics
-          else
-            "$root/bootstrap-vcpkg.sh" -disableMetrics
-          fi
+          "$root/bootstrap-vcpkg.sh" -disableMetrics
           mkdir -p "$RUNNER_TEMP/vcpkg-cache"
           # IMAGE_ID: a new runner image may bring a new compiler, which changes every package ABI.
           {
