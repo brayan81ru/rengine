@@ -1,0 +1,247 @@
+#include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Camera/CameraOptics.h>
+#include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/RenderBridge/SceneExtractor.h>
+#include <RealityEngine/Scene/World.h>
+#include <RealityRenderer/Scene/SceneProxy.h>
+
+#include "AllocationCounter.h"
+#include "SceneFixture.h"
+#include "ScopedAssertRecorder.h"
+
+#include <doctest/doctest.h>
+
+#include <glm/gtc/quaternion.hpp>
+
+#include <cstddef>
+#include <limits>
+
+using namespace reality::core;
+using namespace reality::engine;
+using reality::renderer::SceneProxy;
+using reality::rhi::Extent2D;
+
+namespace
+{
+
+struct ExtractorFixture : SceneFixture
+{
+    SceneExtractor extractor{loader};
+    World world;
+    SceneProxy proxy;
+    Entity camera = AddEntity({1'000'000.0, 2.0, 3.0});
+
+    ExtractorFixture() { world.GetRegistry().emplace<CameraComponent>(camera); }
+
+    Entity AddEntity(const glm::dvec3& position = glm::dvec3(0.0))
+    {
+        const Entity entity = world.Create();
+        TransformDesc desc;
+        desc.m_local.m_position = position;
+        REQUIRE(world.GetTransforms().Add(entity, desc) == TransformResult::Success);
+        return entity;
+    }
+
+    Entity AddMesh(AssetId id)
+    {
+        const Entity entity = AddEntity();
+        world.GetRegistry().emplace<MeshComponent>(entity).m_mesh = id;
+        return entity;
+    }
+
+    void Extract(Extent2D extent = {1600, 900})
+    {
+        world.GetTransforms().Update();
+        extractor.Extract(world, camera, extent, proxy);
+    }
+
+    // Extracts until the mesh, the material and its texture are announced.
+    void Load()
+    {
+        Extract();
+        const auto keptMesh = Wait<MeshView>(mesh);
+        Extract();
+        const auto keptMaterial = Wait<MaterialView>(material);
+        const auto keptOther = Wait<MaterialView>(other);
+        const auto keptTexture = Wait<TextureView>(texture);
+        Extract();
+        Extract();
+    }
+};
+
+} // namespace
+
+TEST_CASE("SceneExtractor: the camera")
+{
+    ExtractorFixture f;
+    f.Extract();
+    REQUIRE(f.proxy.camera.has_value());
+    const CameraComponent component;
+    CHECK(f.proxy.camera->position == glm::dvec3(1'000'000.0, 2.0, 3.0));
+    CHECK(f.proxy.camera->projection == CameraOptics::MakeProjection(component, 1600.0f / 900.0f));
+    CHECK(f.proxy.camera->nearPlane == 0.1f);
+    CHECK(f.proxy.camera->ev100 == CameraOptics::GetEv100(component));
+    CHECK(f.proxy.camera->extent == Extent2D{1600, 900});
+
+    f.Extract({0, 900});
+    CHECK_FALSE(f.proxy.camera.has_value());
+    f.Extract({1600, 0});
+    CHECK_FALSE(f.proxy.camera.has_value());
+
+    f.world.GetRegistry().remove<CameraComponent>(f.camera);
+    f.Extract();
+    CHECK_FALSE(f.proxy.camera.has_value());
+
+    f.camera = f.world.Create(); // Without transform.
+    f.world.GetRegistry().emplace<CameraComponent>(f.camera);
+    f.Extract();
+    CHECK_FALSE(f.proxy.camera.has_value());
+
+    f.camera = kNullEntity;
+    f.Extract();
+    CHECK_FALSE(f.proxy.camera.has_value());
+}
+
+TEST_CASE("SceneExtractor: meshes, their materials by slot and the scale that mirrors")
+{
+    ExtractorFixture f;
+    const Entity plain = f.AddMesh(f.mesh);
+    const Entity replaced = f.AddMesh(f.mesh);
+    f.world.GetRegistry().get<MeshComponent>(replaced).m_materials = {AssetId{}, f.other, f.other};
+    WorldTransform mirrored;
+    mirrored.m_position = glm::dvec3(5.0, 0.0, 0.0);
+    mirrored.m_scale = glm::dvec3(-1.0, 2.0, 1.0);
+    REQUIRE(f.world.GetTransforms().SetLocal(replaced, mirrored) == TransformResult::Success);
+    f.AddMesh(AssetId{}); // None.
+    f.world.GetRegistry().emplace<MeshComponent>(f.world.Create()).m_mesh = f.mesh; // Without transform.
+
+    f.Extract();
+    CHECK(f.proxy.meshes.empty()); // Loading.
+    f.Load();
+
+    REQUIRE(f.proxy.meshes.size() == 2);
+    CHECK(f.proxy.materials.size() == 4);
+    CHECK(f.proxy.meshes[0].objectId != f.proxy.meshes[1].objectId);
+    for (const auto& mesh : f.proxy.meshes)
+    {
+        CHECK(mesh.mesh == f.mesh);
+        CHECK(mesh.materialCount == 2);
+        CHECK_FALSE(mesh.localBounds.IsEmpty());
+        const bool isReplaced = mesh.objectId == static_cast<std::uint64_t>(replaced);
+        CHECK((isReplaced || mesh.objectId == static_cast<std::uint64_t>(plain)));
+        // Zero keeps the one of the mesh, and what is beyond its slots is ignored.
+        CHECK(f.proxy.materials[mesh.firstMaterial] == f.material);
+        CHECK(f.proxy.materials[mesh.firstMaterial + 1] == (isReplaced ? f.other : AssetId{}));
+        CHECK(mesh.world.m_scale == (isReplaced ? mirrored.m_scale : glm::dvec3(1.0)));
+        CHECK(mesh.world.m_position == (isReplaced ? mirrored.m_position : glm::dvec3(0.0)));
+    }
+}
+
+TEST_CASE("SceneExtractor: a hidden mesh, and no camera, keep the assets loaded")
+{
+    ScopedRetainedFrames retained(2);
+    ExtractorFixture f;
+    const Entity entity = f.AddMesh(f.mesh);
+    f.Load();
+    REQUIRE(f.proxy.meshes.size() == 1);
+
+    f.world.GetRegistry().get<MeshComponent>(entity).m_isVisible = false;
+    for (int frame = 0; frame < 5; ++frame)
+    {
+        f.Extract();
+        CHECK(f.proxy.meshes.empty());
+        CHECK(f.proxy.materials.empty());
+        CHECK(f.proxy.assets.releasedMeshes.empty());
+        CHECK(f.proxy.assets.releasedMaterials.empty());
+    }
+    f.world.GetRegistry().get<MeshComponent>(entity).m_isVisible = true;
+    for (int frame = 0; frame < 5; ++frame)
+    {
+        f.Extract({0, 0});
+        CHECK(f.proxy.assets.releasedMeshes.empty());
+    }
+    f.Extract();
+    CHECK(f.proxy.meshes.size() == 1);
+
+    f.world.Destroy(entity);
+    f.Extract();
+    f.Extract();
+    f.Extract();
+    CHECK(f.proxy.assets.releasedMeshes.size() == 1);
+    CHECK(f.proxy.assets.releasedMaterials.size() == 1);
+    CHECK(f.proxy.assets.releasedTextures.size() == 1);
+}
+
+TEST_CASE("SceneExtractor: a mesh that fails is not drawn")
+{
+    ExtractorFixture f;
+    const AssetId missing = AssetId::FromPath("Missing.rmesh");
+    f.AddMesh(missing);
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        f.Extract();
+        CHECK(f.proxy.meshes.empty());
+        CHECK(f.proxy.assets.loadedMeshes.empty());
+    }
+    CHECK(f.log->m_entries.size() == 1);
+}
+
+TEST_CASE("SceneExtractor: directional lights")
+{
+    ExtractorFixture f;
+    const Entity sun = f.AddEntity({5.0, 6.0, 7.0});
+    f.world.GetRegistry().emplace<DirectionalLightComponent>(sun);
+    f.Extract();
+    REQUIRE(f.proxy.directionalLights.size() == 1);
+    CHECK(f.proxy.directionalLights[0].direction == glm::vec3(0.0f, 0.0f, -1.0f));
+    CHECK(f.proxy.directionalLights[0].color == glm::vec3(1.0f));
+    CHECK(f.proxy.directionalLights[0].illuminance == 100000.0f);
+    CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(0.545f)));
+
+    WorldTransform down;
+    down.m_rotation = glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0));
+    down.m_scale = glm::dvec3(3.0);
+    REQUIRE(f.world.GetTransforms().SetLocal(sun, down) == TransformResult::Success);
+    auto& light = f.world.GetRegistry().get<DirectionalLightComponent>(sun);
+    light.m_color = glm::vec3(0.5f, -1.0f, std::numeric_limits<float>::quiet_NaN());
+    light.m_illuminance = -5.0f;
+    light.m_angularRadius = 90.0f;
+    f.Extract();
+    REQUIRE(f.proxy.directionalLights.size() == 1);
+    CHECK(f.proxy.directionalLights[0].direction.y == doctest::Approx(-1.0f));
+    CHECK(glm::length(f.proxy.directionalLights[0].direction) == doctest::Approx(1.0f));
+    CHECK(f.proxy.directionalLights[0].color == glm::vec3(0.5f, 0.0f, 0.0f));
+    CHECK(f.proxy.directionalLights[0].illuminance == 0.0f);
+    CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(20.0f)));
+    light.m_angularRadius = 0.0f;
+    f.Extract();
+    CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(0.25f)));
+}
+
+TEST_CASE("SceneExtractor: asserts on transforms that are not up to date")
+{
+    ExtractorFixture f;
+    ScopedAssertRecorder asserts;
+    f.extractor.Extract(f.world, f.camera, {16, 9}, f.proxy);
+    CHECK(asserts.GetCount() == 1);
+}
+
+TEST_CASE("SceneExtractor: a steady scene allocates nothing")
+{
+    ExtractorFixture f;
+    for (int i = 0; i < 100; ++i)
+    {
+        f.AddMesh(f.mesh);
+    }
+    f.world.GetRegistry().emplace<DirectionalLightComponent>(f.AddEntity());
+    f.Load();
+    f.Extract();
+    REQUIRE(f.proxy.meshes.size() == 100);
+    const std::size_t before = AllocationCounter::GetCount();
+    for (int frame = 0; frame < 100; ++frame)
+    {
+        f.extractor.Extract(f.world, f.camera, {1600, 900}, f.proxy);
+    }
+    CHECK(AllocationCounter::GetCount() == before);
+}

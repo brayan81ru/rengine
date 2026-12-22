@@ -423,21 +423,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de jerarquía, dirty flags, ciclos rechazados y máscaras.
 
 ### Ticket 5.3 — Cámara física y luz direccional
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.2, 2.2 | Spec: §1, §7 (R7.4, R7.13, R1.15)
 - Alcance: componentes con EV100 y lux según Filament y cámara libre.
 - Archivos principales: `RealityEngine/Camera, RealityEngine/Light`
 - Aceptación: EV100 coincide con valores de referencia de Filament.
 
 ### Ticket 5.4 — Puente de proxies ECS a Renderer
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.3, 3.7, 4.5 | Spec: §3 (R3.2, R3.9)
 - Alcance: extracción de proxies y conversión relativa a cámara.
 - Archivos principales: `RealityEngine/RenderBridge`
 - Aceptación: sin temblor a 1000 km; Renderer no incluye EnTT.
 
 ### Ticket 5.5 — G-Buffer y pase base
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.4, 3.5, 2.7 | Spec: §1, §5 (R5.1, R1.14)
 - Alcance: depth prepass, G-Buffer compacto y materiales bindless.
 - Archivos principales: `RealityRenderer/Deferred, Shaders/GBuffer`

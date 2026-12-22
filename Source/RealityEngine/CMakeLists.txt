@@ -1,5 +1,9 @@
 add_library(RealityEngine STATIC
+    Private/Camera/CameraOptics.cpp
+    Private/Camera/FreeCameraSystem.cpp
     Private/Reflection/EngineTypes.cpp
+    Private/RenderBridge/RenderAssets.cpp
+    Private/RenderBridge/SceneExtractor.cpp
     Private/Scene/FrameClock.cpp
     Private/Scene/GameLoop.cpp
     Private/Scene/SceneLog.cpp

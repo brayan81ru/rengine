@@ -1,14 +1,26 @@
 reality_add_test(RealityEngine
+    CameraOpticsTest.cpp
     FrameClockTest.cpp
+    FreeCameraTest.cpp
     GameLoopTest.cpp
     LayerTagTest.cpp
     MobilityTest.cpp
     RecordingSystem.cpp
+    RenderAssetsTest.cpp
+    SceneExtractorTest.cpp
+    SceneStressTest.cpp
     SerializationTest.cpp
     SystemScheduleTest.cpp
     TransformHierarchyTest.cpp
     WorldTest.cpp
+    # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
+    ../RealityCore/AssetImage.cpp
+    ../RealityCore/FakeAssetSource.cpp
+    ../RealityCore/FakeInputSource.cpp
+    ../RealityCore/MemoryLogSink.cpp
+    ../RealityCore/ScopedLogSink.cpp
+    ../RealityCore/TestAssets.cpp
     ../RealityCore/ScopedAssertRecorder.cpp
 )
 

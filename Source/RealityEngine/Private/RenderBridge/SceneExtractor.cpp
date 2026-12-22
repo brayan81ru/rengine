@@ -1,0 +1,123 @@
+#include <RealityEngine/RenderBridge/SceneExtractor.h>
+
+#include <RealityCore/Assert/Assert.h>
+#include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/Camera/CameraOptics.h>
+#include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Transform/WorldTransformComponent.h>
+#include <RealityRenderer/Scene/SceneProxy.h>
+
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+namespace reality::engine
+{
+namespace
+{
+
+// For what the component says it is not negative. What is not finite counts as 0.
+float NotNegative(float value) noexcept
+{
+    return std::isfinite(value) && value > 0.0f ? value : 0.0f;
+}
+
+void ExtractCamera(const World& world, Entity entity, rhi::Extent2D extent, renderer::SceneProxy& proxy)
+{
+    const Registry& registry = world.GetRegistry();
+    if (extent.IsEmpty() || !world.IsAlive(entity)
+        || !registry.all_of<CameraComponent, WorldTransformComponent>(entity))
+    {
+        return;
+    }
+    const CameraComponent& camera = registry.get<CameraComponent>(entity);
+    const core::WorldTransform& transform = registry.get<WorldTransformComponent>(entity).Get();
+
+    renderer::CameraProxy& result = proxy.camera.emplace();
+    result.position = transform.m_position;
+    result.rotation = transform.m_rotation;
+    result.projection = CameraOptics::MakeProjection(
+        camera, static_cast<float>(extent.width) / static_cast<float>(extent.height));
+    result.nearPlane = CameraOptics::GetNearPlane(camera);
+    result.ev100 = CameraOptics::GetEv100(camera);
+    result.extent = extent;
+}
+
+void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
+{
+    for (const auto [entity, mesh, transform] :
+         world.GetRegistry().view<const MeshComponent, const WorldTransformComponent>().each())
+    {
+        if (mesh.m_mesh.m_value == 0)
+        {
+            continue;
+        }
+        const RenderMeshInfo* const info = assets.UseMesh(mesh.m_mesh);
+        if (info == nullptr)
+        {
+            continue;
+        }
+
+        // Also when hidden, to keep them loaded.
+        const std::size_t firstMaterial = proxy.materials.size();
+        for (std::size_t slot = 0; slot < info->materials.size(); ++slot)
+        {
+            const bool isReplaced = slot < mesh.m_materials.size() && mesh.m_materials[slot].m_value != 0;
+            proxy.materials.push_back(
+                assets.UseMaterial(isReplaced ? mesh.m_materials[slot] : info->materials[slot]));
+        }
+        if (!mesh.m_isVisible)
+        {
+            proxy.materials.resize(firstMaterial);
+            continue;
+        }
+
+        renderer::MeshProxy& result = proxy.meshes.emplace_back();
+        result.world = transform.Get();
+        result.localBounds = info->bounds;
+        result.mesh = mesh.m_mesh;
+        result.firstMaterial = static_cast<std::uint32_t>(firstMaterial);
+        result.materialCount = static_cast<std::uint32_t>(info->materials.size());
+        result.objectId = static_cast<std::uint64_t>(entity);
+    }
+}
+
+void ExtractDirectionalLights(const World& world, renderer::SceneProxy& proxy)
+{
+    for (const auto [entity, light, transform] :
+         world.GetRegistry().view<const DirectionalLightComponent, const WorldTransformComponent>().each())
+    {
+        const float angularRadius = std::isfinite(light.m_angularRadius)
+            ? std::clamp(light.m_angularRadius, DirectionalLightComponent::kMinAngularRadius,
+                         DirectionalLightComponent::kMaxAngularRadius)
+            : DirectionalLightComponent::kMinAngularRadius;
+
+        renderer::DirectionalLightProxy& result = proxy.directionalLights.emplace_back();
+        result.direction =
+            glm::vec3(glm::normalize(transform.Get().m_rotation * glm::dvec3(0.0, 0.0, -1.0)));
+        result.color = glm::vec3(NotNegative(light.m_color.r), NotNegative(light.m_color.g),
+                                 NotNegative(light.m_color.b));
+        result.illuminance = NotNegative(light.m_illuminance);
+        result.angularRadius = glm::radians(angularRadius);
+    }
+}
+
+} // namespace
+
+void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy)
+{
+    REALITY_ASSERT(!world.GetTransforms().HasPendingChanges());
+    proxy.Clear();
+    m_assets.Update(proxy.assets);
+    ExtractCamera(world, camera, extent, proxy);
+    // Also without a camera: what is in the scene stays loaded while the window is minimized.
+    ExtractMeshes(world, m_assets, proxy);
+    ExtractDirectionalLights(world, proxy);
+}
+
+} // namespace reality::engine

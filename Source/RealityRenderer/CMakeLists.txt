@@ -1,5 +1,5 @@
 add_library(RealityRenderer STATIC
-    Private/RealityRendererModule.cpp
+    Private/Scene/RelativeScene.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:

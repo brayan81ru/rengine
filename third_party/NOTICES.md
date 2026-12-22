@@ -13,6 +13,16 @@ Registro del código y las librerías de terceros que usa Reality Engine. Se act
 El overlay de kubazip existe porque, con la baseline fijada, los archivos descargados de kubazip 0.3.7 y 0.3.6 no
 coinciden con el SHA512 de sus ports. Se puede retirar cuando la baseline avance a una versión que incluya 0.3.16 o posterior.
 
+## Código adaptado
+
+| Origen | Licencia | Qué se adapta | Ubicación |
+|---|---|---|---|
+| Google Filament, `filament/src/Exposure.cpp` (Copyright (C) 2015 The Android Open Source Project) | Apache-2.0 | EV100, exposición, luminancia e iluminancia | `Source/RealityCore/Private/Math/Exposure.cpp` |
+| Google Filament, `filament/src/details/Camera.cpp` y `LightManager` (mismo aviso) | Apache-2.0 | Límites de exposición, proyección por lente y valores de la luz direccional | `Source/RealityEngine/Private/Camera/CameraOptics.cpp`, `Source/RealityEngine/Public/RealityEngine/Light` |
+
+Texto de la licencia: http://www.apache.org/licenses/LICENSE-2.0. Los cambios respecto al original son los de una
+reimplementación en el estilo del motor.
+
 ## Dependencias resueltas por vcpkg
 
 Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada licencia queda en

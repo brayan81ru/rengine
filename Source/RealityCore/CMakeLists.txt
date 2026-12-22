@@ -48,6 +48,7 @@ add_library(RealityCore STATIC
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
     Private/Math/Aabb.cpp
+    Private/Math/Exposure.cpp
     Private/Math/Frustum.cpp
     Private/Math/WorldOrigin.cpp
     Private/Math/WorldTransform.cpp

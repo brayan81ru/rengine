@@ -28,6 +28,7 @@ reality_add_test(RealityCore
     CVarThreadingTest.cpp
     ConfigSessionTest.cpp
     EnumBuilderTest.cpp
+    ExposureTest.cpp
     FakeInputSource.cpp
     FileSystemTest.cpp
     Fnv1a64Test.cpp
