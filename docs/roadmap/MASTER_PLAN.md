@@ -234,7 +234,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests con fuente simulada; gamepad conectado en caliente detectado.
 
 ### Ticket 2.3 — Dispositivo NVRHI sobre Vulkan 1.3
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
 - Depende de: 2.1, 1.11 | Spec: §1, §2 (R1.7, R2.7, R1.4, R1.5)
 - Alcance: instancia, selección de GPU, colas, capacidades y validation layers.
 - Archivos principales: `RealityRHI/Device`

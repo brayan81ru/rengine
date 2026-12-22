@@ -1,7 +1,16 @@
 # Some tests count the allocations of GLFW, so they use it directly.
 find_package(glfw3 CONFIG REQUIRED)
 
+# The private headers of the device use Vulkan types.
+find_package(VulkanHeaders CONFIG REQUIRED)
+
 reality_add_test(RealityRHI
+    Device/DeviceConfigTest.cpp
+    Device/DeviceFeatureSetTest.cpp
+    Device/DeviceMessageSinkTest.cpp
+    Device/GpuSelectorTest.cpp
+    Device/QueueFamilySelectionTest.cpp
+    Device/VulkanFeaturesTest.cpp
     Platform/GlfwInputMappingTest.cpp
     Platform/GlfwInputSourceTest.cpp
     Platform/CountingGlfwAllocator.cpp
@@ -20,3 +29,19 @@ if(WIN32)
     target_sources(RealityRHITests PRIVATE Platform/Windows/NativeWindowResourceTest.cpp)
     target_link_libraries(RealityRHITests PRIVATE user32)
 endif()
+
+# Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
+add_executable(RealityRHIGpuTests Gpu/GpuTestMain.cpp Gpu/DeviceGpuTest.cpp)
+target_compile_features(RealityRHIGpuTests PRIVATE cxx_std_20)
+reality_target_defaults(RealityRHIGpuTests)
+target_link_libraries(RealityRHIGpuTests PRIVATE RealityRHI doctest::doctest)
+add_test(NAME RealityRHI.Gpu COMMAND RealityRHIGpuTests)
+set_tests_properties(RealityRHI.Gpu PROPERTIES SKIP_RETURN_CODE 77)
+
+foreach(target IN ITEMS RealityRHITests RealityRHIGpuTests)
+    target_link_libraries(${target} PRIVATE Vulkan::Headers)
+    target_compile_definitions(${target} PRIVATE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)
+    if(WIN32)
+        target_compile_definitions(${target} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    endif()
+endforeach()
