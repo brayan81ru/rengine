@@ -30,13 +30,31 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 15 | CVars | Un valor por capa: Default < Project < Scalability < User < CommandLine < Runtime. Lectura inmediata desde cualquier hilo; callbacks solo en el Game Thread. |
 | 16 | Archivos versionados | El archivo incluye el esquema con el que se escribió; las propiedades se emparejan por nombre. Es para objetos reflejados; mallas y texturas usan cabeceras propias. Sin conversión automática entre tipos: propiedad obsoleta más función de actualización. |
 
+## Sandbox (demo incremental)
+
+`Apps/Sandbox` es una sola aplicación que crece con el motor. Cada fase se cierra cuando Sandbox muestra lo que aportó, sin perder lo anterior; el autor lo comprueba en Windows en la parada de fin de fase. Usa solo la API pública de los módulos y el motor nunca depende de ella.
+
+| Fase | Qué se ve en Sandbox |
+|---|---|
+| 2 | Ventana, GPU y capacidades detectadas, color y texturas bindless controlados con teclado, ratón y gamepad (incluye lo de la Fase 1: CVars, `.ini`, `--cvar`) |
+| 3 | Pases del RDG sobre Render Thread |
+| 4 | Assets cocinados y sus datos en el log |
+| 5 | Primera malla PBR con cámara |
+| 6 | Curvas, tweening, gizmos, outline, texto y consola |
+| 7–14 | Escena creciente: GPU-driven, materiales, luces, RT, entorno, post, GI y upscalers |
+| 15–18 | Física, animación, scripts C#, IA y audio |
+| 19–20 | Partículas, terreno, agua y vegetación; carga desde `.pak` y streaming |
+| 21 | Base de la escena de demostración del Ticket 21.4 |
+
+A partir de la Fase 3, ampliar Sandbox forma parte del último ticket de cada fase.
+
 ## Fases
 
 | Fase | Contenido | Tickets | Depende de fases |
 |---|---|---|---|
 | 0 | Fundaciones de build | 5 | — |
 | 1 | Core mínimo | 13 | 0 |
-| 2 | Ventana, RHI y dispositivo | 7 | 0, 1 |
+| 2 | Ventana, RHI y dispositivo | 8 | 0, 1 |
 | 3 | RenderCore | 7 | 1, 2 |
 | 4 | Cooker mínimo | 5 | 0, 1 |
 | 5 | Vertical: primera malla PBR | 7 | 1, 2, 3, 4 |
@@ -249,6 +267,13 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Alcance: tablas globales de texturas y buffers con índices estables.
 - Archivos principales: `RealityRHI/Bindless`
 - Aceptación: un shader muestrea 1000 texturas por índice sin errores.
+
+### Ticket 2.8 — Sandbox y demo de la Fase 2
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: Apps
+- Depende de: 2.2, 2.7 | Spec: §1 (R1.9, R1.11)
+- Alcance: ejecutable `Apps/Sandbox` con `ConfigSession`, ventana, entrada y dispositivo; muestra lo indicado en la sección Sandbox. La comprobación de capas impide que un módulo dependa de la aplicación.
+- Archivos principales: `Apps/Sandbox`
+- Aceptación: arranca en Windows, responde a teclado, ratón y gamepad, y cierra sin errores de validación; compila en las tres plataformas.
 
 ## Fase 3 — RenderCore
 
