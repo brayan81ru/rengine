@@ -3,6 +3,7 @@
 #include "SandboxState.h"
 
 #include <RealityRHI/Platform/Extent2D.h>
+#include <RealityRenderer/Scene/SceneProxy.h>
 
 namespace reality::sandbox
 {
@@ -13,6 +14,8 @@ struct SandboxProxy
     rhi::Extent2D windowSize;      // Screen coordinates.
     rhi::Extent2D framebufferSize; // Pixels, for the swapchain.
     SandboxState state;
+    // Filled by engine::SceneExtractor in every frame, also in the 2D view, because of the changes of the assets.
+    renderer::SceneProxy scene;
 };
 
 } // namespace reality::sandbox

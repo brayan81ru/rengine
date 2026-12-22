@@ -2,12 +2,14 @@
 
 #include "AssetShowcase.h"
 #include "ControlsHelp.h"
+#include "DebugViewControl.h"
 #include "GraphicsContext.h"
 #include "SandboxController.h"
 #include "SandboxFrameRenderer.h"
 #include "SandboxLog.h"
 #include "SandboxPaths.h"
 #include "SandboxRenderer.h"
+#include "SandboxScene.h"
 #include "StatusReport.h"
 
 #include <RealityCore/CVar/CVar.h>
@@ -38,6 +40,9 @@ core::CVar<std::int32_t> CVarIdleSleep("sys.Sandbox.IdleSleep", 10,
 core::CVar<float> CVarMaxTimeStep("sys.Sandbox.MaxTimeStep", 0.1f, "Longest frame time used, in seconds.");
 core::CVar<float> CVarTitleInterval("sys.Sandbox.TitleInterval", 0.1f,
                                     "Seconds between updates of the window title.");
+core::CVar<std::int32_t> CVarView("sys.Sandbox.View", 0, "Shown at the start: 0 the 3D scene, 1 the 2D view.");
+core::CVar<bool> CVarRequireScene("sys.Sandbox.RequireScene", false,
+                                  "Fails if no frame showed the 3D scene, for unattended runs.");
 
 constexpr std::string_view kVSyncName = "r.Swapchain.VSync";
 constexpr std::int32_t kVSyncModes = 3;
@@ -87,7 +92,10 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
         m_pipelineCache->Save();
     }
     m_input = std::make_unique<core::InputSystem>(m_graphics->GetWindowSystem().GetInputSource());
-    m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount());
+    m_scene = SandboxScene::Create(paths.GetAssetDirectory(), *m_workers, *m_input);
+    const bool is2D = !m_scene || CVarView.Get() == static_cast<std::int32_t>(SandboxView::Overlay2D);
+    m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount(),
+                                                       is2D ? SandboxView::Overlay2D : SandboxView::Scene);
 
     StatusReport::LogCapabilities(device.GetCaps());
     StatusReport::LogSettings(m_registry);
@@ -131,12 +139,21 @@ SandboxExitCode SandboxApplication::RunLoop()
         m_exitCode = SandboxExitCode::Failure;
     }
     m_graphics->GetDevice().WaitIdle();
+    // The Render Thread is idle and runs nothing else.
+    m_renderer->FinishCapture();
     if (m_pipelineCache)
     {
         m_pipelineCache->Save();
     }
     REALITY_LOG(LogSandbox, Info, "Closing after {} frames, {} presented", frameCount,
                 m_frameRenderer->GetPresentedFrames());
+    REALITY_LOG(LogSandbox, Info, "3D scene: {} frames with meshes and sky, the last with {} draws and {} triangles",
+                m_frameRenderer->GetSceneFrames(), m_frameRenderer->GetDraws(), m_frameRenderer->GetTriangles());
+    if (CVarRequireScene.Get() && m_frameRenderer->GetSceneFrames() == 0)
+    {
+        REALITY_LOG(LogSandbox, Error, "The 3D scene was never shown");
+        return SandboxExitCode::Failure;
+    }
     return m_exitCode;
 }
 
@@ -197,6 +214,13 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     proxy.windowSize = window.GetSize();
     proxy.framebufferSize = window.GetFramebufferSize();
     proxy.state = m_controller->GetState();
+    if (m_scene)
+    {
+        m_scene->Update(now);
+        // Without an extent in the 2D view: the assets go on loading, and there is no camera.
+        m_scene->Extract(proxy.state.view == SandboxView::Scene ? proxy.framebufferSize : rhi::Extent2D{},
+                         proxy.scene);
+    }
     return true;
 }
 
@@ -224,6 +248,18 @@ bool SandboxApplication::ProcessInput(float seconds)
     if (commands.cycleVSync)
     {
         CycleVSync();
+    }
+    if (m_scene)
+    {
+        m_scene->SetCameraControl(m_controller->GetState().view == SandboxView::Scene);
+        if (commands.resetCamera)
+        {
+            m_scene->ResetCamera();
+        }
+    }
+    if (commands.cycleDebugView)
+    {
+        DebugViewControl::Cycle(m_registry);
     }
     if (commands.printControls)
     {
@@ -261,9 +297,13 @@ void SandboxApplication::UpdateTitle()
     m_nextTitle = now + std::chrono::duration_cast<Clock::duration>(
                             std::chrono::duration<float>(std::max(CVarTitleInterval.Get(), 0.0f)));
     const SandboxState& state = m_controller->GetState();
-    std::string title = StatusReport::MakeTitle(m_graphics->GetDevice().GetCaps(), state,
-                                                m_renderer->GetTextureCount(),
-                                                m_renderer->GetTextureIndex(state.selected), GetVSync());
+    const rhi::DeviceCaps& caps = m_graphics->GetDevice().GetCaps();
+    std::string title =
+        state.view == SandboxView::Scene
+            ? StatusReport::MakeSceneTitle(caps, m_frameRenderer->GetDraws(), m_frameRenderer->GetTriangles(),
+                                           DebugViewControl::GetName(m_registry), GetVSync())
+            : StatusReport::MakeTitle(caps, state, m_renderer->GetTextureCount(),
+                                      m_renderer->GetTextureIndex(state.selected), GetVSync());
     if (title != m_title)
     {
         m_title = std::move(title);

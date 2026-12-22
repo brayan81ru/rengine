@@ -27,9 +27,10 @@ struct Fixture
 {
     FakeInputSource source;
     core::InputSystem input{source};
-    SandboxController controller{kTextures};
+    SandboxController controller;
 
-    Fixture()
+    explicit Fixture(SandboxView view = SandboxView::Overlay2D)
+        : controller(kTextures, view)
     {
         source.Push(Event(InputEventType::FocusGained));
         Frame();
@@ -205,4 +206,68 @@ TEST_CASE("Sandbox: a gamepad does the same")
     pad.buttons.reset();
     pad.buttons.set(static_cast<std::size_t>(GamepadButton::Start));
     CHECK(fixture.Frame().quit);
+}
+
+TEST_CASE("Sandbox: Tab toggles the view, and the 3D scene leaves the camera keys alone")
+{
+    Fixture fixture(SandboxView::Scene);
+    const SandboxState start = fixture.controller.GetState();
+    for (const Key key : {Key::D, Key::Q, Key::X, Key::Right, Key::R, Key::F2})
+    {
+        fixture.KeyDown(key);
+    }
+    fixture.Mouse(InputEventType::MouseButtonPressed, MouseButton::Right);
+    fixture.Frame();
+    fixture.Move(InputEventType::MouseMoved, {700.0, 240.0});
+    const SandboxState& state = fixture.controller.GetState();
+    const SandboxCommands commands = fixture.Frame();
+    CHECK_FALSE(commands.resetCamera); // Only in the frame of the press.
+    CHECK(state.imageOffset.x == 0.0f);
+    CHECK(state.imageScale == start.imageScale);
+    CHECK(state.hue == start.hue);
+    CHECK(state.selected == start.selected);
+
+    for (const Key key : {Key::D, Key::Q, Key::X, Key::Right, Key::R, Key::F2})
+    {
+        fixture.KeyUp(key);
+    }
+    fixture.Frame();
+    fixture.KeyDown(Key::R);
+    fixture.KeyDown(Key::F2);
+    const SandboxCommands pressed = fixture.Frame();
+    CHECK(pressed.resetCamera);
+    CHECK(pressed.cycleDebugView);
+
+    fixture.KeyUp(Key::R);
+    fixture.KeyDown(Key::Tab);
+    fixture.Frame();
+    CHECK(state.view == SandboxView::Overlay2D);
+    // The reset of the 2D view keeps the view.
+    fixture.KeyDown(Key::R);
+    CHECK_FALSE(fixture.Frame().resetCamera);
+    CHECK(state.view == SandboxView::Overlay2D);
+    fixture.KeyUp(Key::Tab);
+    fixture.Frame();
+    fixture.KeyDown(Key::Tab);
+    fixture.Frame();
+    CHECK(state.view == SandboxView::Scene);
+}
+
+TEST_CASE("Sandbox: a gamepad toggles the view, and in the 3D scene moves nothing of the 2D one")
+{
+    Fixture fixture(SandboxView::Scene);
+    fixture.source.Connect(0, "Test pad");
+    fixture.Frame();
+    const SandboxState start = fixture.controller.GetState();
+
+    core::GamepadState& pad = fixture.source.GetState(0);
+    pad.axes[static_cast<std::size_t>(GamepadAxis::LeftX)] = 1.0f;
+    pad.buttons.set(static_cast<std::size_t>(GamepadButton::South));
+    CHECK(fixture.Frame().resetCamera);
+    CHECK(fixture.controller.GetState().hue == start.hue);
+
+    pad.buttons.reset();
+    pad.buttons.set(static_cast<std::size_t>(GamepadButton::RightStick));
+    fixture.Frame();
+    CHECK(fixture.controller.GetState().view == SandboxView::Overlay2D);
 }

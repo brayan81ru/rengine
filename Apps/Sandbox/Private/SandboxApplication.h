@@ -37,11 +37,14 @@ class SandboxController;
 class SandboxFrameRenderer;
 class SandboxPaths;
 class SandboxRenderer;
+class SandboxScene;
 
 // The demo: initialization and frame loop. The main thread is the Game Thread: it reads the input and copies
 // what it decides into a proxy; a RenderThread draws it.
 //
 // CVars:
+// - sys.Sandbox.View: what is shown at the start: 0 the 3D scene, 1 the 2D view. Tab toggles them.
+// - sys.Sandbox.RequireScene: fails if no frame showed the 3D scene, for unattended runs.
 // - sys.Sandbox.ExitAfterFrames: quits after that many frames, for unattended runs. 0: never.
 // - sys.Sandbox.IdleSleep: milliseconds of pause of a frame that cannot be presented.
 // - sys.Sandbox.MaxTimeStep: seconds; longer frames, such as while the window is dragged, count as this.
@@ -86,8 +89,11 @@ private:
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
     std::unique_ptr<SandboxFrameRenderer> m_frameRenderer;
-    rendercore::ProxyBuffer<SandboxProxy> m_proxies;
     std::unique_ptr<core::InputSystem> m_input;
+    // Null if there are no cooked assets. It uses the input and the workers.
+    std::unique_ptr<SandboxScene> m_scene;
+    // After the scene: its handles are released before the loader is destroyed.
+    rendercore::ProxyBuffer<SandboxProxy> m_proxies;
     std::unique_ptr<SandboxController> m_controller;
     SandboxExitCode m_exitCode = SandboxExitCode::Success;
     Clock::time_point m_previousFrame;

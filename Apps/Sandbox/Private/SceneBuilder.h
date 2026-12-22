@@ -1,0 +1,31 @@
+#pragma once
+
+#include "SceneEntities.h"
+
+#include <RealityCore/Math/WorldTransform.h>
+
+namespace reality::engine
+{
+class World;
+}
+
+namespace reality::sandbox
+{
+
+// The content of the 3D scene: a floor, a grid of spheres with one roughness per column (0.05 to 1, left to
+// right) and one metallic per row (0 to 1, bottom to top), some props, the camera, the Sun and the sky. The
+// meshes are those cooked from Apps/Sandbox/Assets.
+//
+// CVars of the initial pose of the camera: sys.Sandbox.Camera.Height, .Distance (meters) and .Pitch (degrees).
+class SceneBuilder
+{
+public:
+    SceneBuilder() = delete;
+
+    // world: empty.
+    static SceneEntities Build(engine::World& world);
+
+    static core::WorldTransform GetCameraPose();
+};
+
+} // namespace reality::sandbox

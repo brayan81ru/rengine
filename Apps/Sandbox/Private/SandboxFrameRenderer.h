@@ -31,6 +31,13 @@ public:
 
     std::uint64_t GetPresentedFrames() const noexcept { return m_presentedFrames.load(); }
 
+    // Frames that showed the 3D scene with meshes and sky.
+    std::uint64_t GetSceneFrames() const noexcept { return m_sceneFrames.load(); }
+
+    // Of the last 3D frame.
+    std::uint32_t GetDraws() const noexcept { return m_draws.load(); }
+    std::uint64_t GetTriangles() const noexcept { return m_triangles.load(); }
+
     // With a new swapchain after SurfaceLost.
     void ResetStatus() noexcept { m_status.store(rhi::SwapchainStatus::Ready); }
 
@@ -41,6 +48,9 @@ private:
     SandboxRenderer& m_renderer;
     std::atomic<rhi::SwapchainStatus> m_status{rhi::SwapchainStatus::Ready};
     std::atomic<std::uint64_t> m_presentedFrames{0};
+    std::atomic<std::uint64_t> m_sceneFrames{0};
+    std::atomic<std::uint64_t> m_triangles{0};
+    std::atomic<std::uint32_t> m_draws{0};
 };
 
 } // namespace reality::sandbox

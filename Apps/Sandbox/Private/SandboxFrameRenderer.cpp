@@ -46,12 +46,28 @@ rhi::SwapchainStatus SandboxFrameRenderer::DrawAndPresent(const SandboxProxy& pr
         return rhi::SwapchainStatus::DeviceLost;
     }
     m_renderer.BeginFrame(frames);
+    // Before anything that may skip the frame: the changes of the assets are given only once.
+    if (!m_renderer.ApplyAssets(proxy.scene.assets))
+    {
+        frames.End();
+        return rhi::SwapchainStatus::DeviceLost;
+    }
 
     rhi::Swapchain& swapchain = m_graphics.GetSwapchain();
     rhi::SwapchainStatus status = swapchain.BeginFrame(proxy.framebufferSize);
     if (status == rhi::SwapchainStatus::Ready)
     {
-        const bool isDrawn = m_renderer.Draw(swapchain, proxy.windowSize, proxy.state);
+        const bool isDrawn = m_renderer.Draw(swapchain, proxy);
+        if (isDrawn && proxy.state.view == SandboxView::Scene && proxy.scene.camera)
+        {
+            const renderer::SceneRendererStats& stats = m_renderer.GetSceneStats();
+            m_draws.store(stats.draws);
+            m_triangles.store(stats.triangles);
+            if (stats.draws != 0 && proxy.scene.environment)
+            {
+                ++m_sceneFrames;
+            }
+        }
         status = swapchain.Present();
         if (status == rhi::SwapchainStatus::Ready)
         {

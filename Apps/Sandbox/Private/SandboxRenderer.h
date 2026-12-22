@@ -4,6 +4,8 @@
 
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRenderCore/RDG/RdgCompiledGraph.h>
+#include <RealityRenderCore/RDG/RdgTextureId.h>
+#include <RealityRenderer/Renderer/SceneRendererStats.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -33,17 +35,27 @@ class RenderGraph;
 class TransientResourcePool;
 } // namespace reality::rendercore
 
+namespace reality::renderer
+{
+class SceneRenderer;
+struct SceneAssetUpdates;
+} // namespace reality::renderer
+
 namespace reality::sandbox
 {
 
+class FrameCapture;
 class QuadRenderer;
 class SandboxShaders;
 class TextureGallery;
+struct SandboxProxy;
 
-// Draws a frame of the demo with a render graph of two passes: the scene (the background color, the selected
-// texture and the row of all of them) into a transient texture, and its copy to the back buffer.
+// Draws a frame of the demo with a render graph. In the 3D view, renderer::SceneRenderer declares its passes over
+// the back buffer. In the 2D view there are two: the background color, the selected texture and the row of all of
+// them into a transient texture, and its copy to the back buffer.
 //
-// CVar sys.Sandbox.Thumbnail.Border: white frame of the selected thumbnail, as a fraction of it.
+// CVar sys.Sandbox.Thumbnail.Border: white frame of the selected thumbnail, as a fraction of it. Those of
+// FrameCapture save a frame to a file.
 //
 // Lifetime: the Device and the ThreadPool must outlive it.
 // Threads: the thread that submits to the Device, which is the Render Thread while there is one.
@@ -67,9 +79,18 @@ public:
     // After every successful FramesInFlight::Begin.
     void BeginFrame(const rhi::FramesInFlight& frames);
 
+    // Exactly once per frame, after BeginFrame, whether it is drawn or not. See SceneRenderer::ApplyAssets.
+    bool ApplyAssets(const renderer::SceneAssetUpdates& updates);
+
     // Records and executes. Between a successful BeginFrame of the swapchain and its Present. false, with the
     // reason logged, if the frame could not be drawn; the back buffer is then only cleared.
-    bool Draw(const rhi::Swapchain& swapchain, rhi::Extent2D windowSize, const SandboxState& state);
+    bool Draw(const rhi::Swapchain& swapchain, const SandboxProxy& proxy);
+
+    // Of the last 3D frame.
+    const renderer::SceneRendererStats& GetSceneStats() const noexcept;
+
+    // Writes the capture if one is pending. Call it with the GPU idle before closing.
+    void FinishCapture();
 
     // Before the swapchain is destroyed.
     void ReleaseSwapchainResources();
@@ -77,8 +98,10 @@ public:
 private:
     explicit SandboxRenderer(rhi::Device& device) noexcept;
 
-    void DeclarePasses(const rhi::Swapchain& swapchain, rhi::Extent2D windowSize, const SandboxState& state);
-    void DrawScene(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer, rhi::Extent2D windowSize,
+    void DeclarePasses(const rhi::Swapchain& swapchain, const SandboxProxy& proxy, bool isCaptured);
+    void DeclareScene(const SandboxProxy& proxy, rendercore::RdgTextureId target);
+    void Declare2D(rhi::Extent2D windowSize, const SandboxState& state, rendercore::RdgTextureId target);
+    void Draw2D(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer, rhi::Extent2D windowSize,
                    const SandboxState& state);
 
     rhi::Device& m_device;
@@ -88,6 +111,8 @@ private:
     std::unique_ptr<TextureGallery> m_gallery;
     std::unique_ptr<SandboxShaders> m_shaders;
     std::unique_ptr<QuadRenderer> m_quads;
+    std::unique_ptr<renderer::SceneRenderer> m_scene;
+    std::unique_ptr<FrameCapture> m_capture;
     std::unique_ptr<rendercore::TransientResourcePool> m_transients;
     std::unique_ptr<rendercore::RenderGraph> m_graph;
     std::unique_ptr<rendercore::RdgCompiler> m_compiler;

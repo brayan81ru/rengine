@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Generates the source assets of the 3D scene of Sandbox. Everything is original work of the project.
+
+Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb and
+Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
+"""
+import json
+import math
+import pathlib
+import struct
+import zlib
+
+ASSETS = pathlib.Path(__file__).resolve().parent.parent / "Assets"
+
+GRID_METALLIC = [0.0, 0.25, 0.5, 0.75, 1.0]  # One row each, from the bottom.
+GRID_ROUGHNESS = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0]  # One column each, from the left.
+GRID_SPACING = 1.15
+GRID_BASE_COLOR = [1.0, 0.71, 0.29, 1.0]  # Linear.
+
+
+def write_glb(path, document, views):
+    """views: list of bytes, one buffer view each."""
+    binary = bytearray()
+    document["bufferViews"] = []
+    for data in views:
+        document["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data)})
+        binary += data
+        binary += b"\0" * (-len(binary) % 4)
+    document["buffers"] = [{"byteLength": len(binary)}]
+    document["asset"] = {"version": "2.0", "generator": "Reality Engine Sandbox"}
+    text = json.dumps(document, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    total = 12 + 8 + len(text) + 8 + len(binary)
+    with open(path, "wb") as file:
+        file.write(struct.pack("<4sII", b"glTF", 2, total))
+        file.write(struct.pack("<I4s", len(text), b"JSON") + text)
+        file.write(struct.pack("<I4s", len(binary), b"BIN\0") + bytes(binary))
+
+
+def geometry(positions, normals, uvs, indices):
+    views = [
+        b"".join(struct.pack("<3f", *p) for p in positions),
+        b"".join(struct.pack("<3f", *n) for n in normals),
+        b"".join(struct.pack("<2f", *t) for t in uvs),
+        struct.pack(f"<{len(indices)}H", *indices),
+    ]
+    low = [min(p[i] for p in positions) for i in range(3)]
+    high = [max(p[i] for p in positions) for i in range(3)]
+    accessors = [
+        {"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3", "min": low, "max": high},
+        {"bufferView": 1, "componentType": 5126, "count": len(normals), "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": len(uvs), "type": "VEC2"},
+        {"bufferView": 3, "componentType": 5123, "count": len(indices), "type": "SCALAR"},
+    ]
+    return views, accessors
+
+
+def primitive(material):
+    return {"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": material}
+
+
+def write_png(path, width, height, rgb):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\0" + bytes(rgb[y * width * 3:(y + 1) * width * 3]) for y in range(height))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def floor():
+    """A square of 1 m, scaled by the scene, with a 2x2 block of tiles repeated 12 times per side."""
+    size = 256
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            half = size // 2
+            grout = min(x % half, half - 1 - x % half, y % half, half - 1 - y % half) < 2
+            light = (x // half + y // half) % 2 == 0
+            noise = ((x * 7919 + y * 104729) >> 3) % 7 - 3
+            value = 70 if grout else (150 if light else 122) + noise
+            pixels += bytes((value, value, value + 3))
+    write_png(ASSETS / "Props" / "FloorTiles.png", size, size, pixels)
+
+    positions = [(-0.5, 0.0, -0.5), (0.5, 0.0, -0.5), (0.5, 0.0, 0.5), (-0.5, 0.0, 0.5)]
+    uvs = [(0.0, 0.0), (12.0, 0.0), (12.0, 12.0), (0.0, 12.0)]
+    views, accessors = geometry(positions, [(0.0, 1.0, 0.0)] * 4, uvs, [0, 2, 1, 0, 3, 2])
+    write_glb(ASSETS / "Props" / "Floor.glb", {
+        "images": [{"uri": "FloorTiles.png"}],
+        "textures": [{"source": 0}],
+        "materials": [{"name": "Tiles", "pbrMetallicRoughness": {
+            "baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.6}}],
+        "meshes": [{"primitives": [primitive(0)]}],
+        "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0,
+        "accessors": accessors,
+    }, views)
+
+
+def material_grid():
+    """Spheres of 1 m that share their vertices and differ only in roughness and metallic."""
+    rings, segments = 24, 32
+    positions, normals, uvs, indices = [], [], [], []
+    for ring in range(rings + 1):
+        polar = math.pi * ring / rings
+        for segment in range(segments + 1):
+            azimuth = 2.0 * math.pi * segment / segments
+            normal = (math.sin(polar) * math.sin(azimuth), math.cos(polar), math.sin(polar) * math.cos(azimuth))
+            normals.append(normal)
+            positions.append(tuple(0.5 * c for c in normal))
+            uvs.append((segment / segments, ring / rings))
+    for ring in range(rings):
+        for segment in range(segments):
+            a = ring * (segments + 1) + segment
+            b = a + segments + 1
+            if ring != 0:
+                indices += [a, b, a + 1]
+            if ring != rings - 1:
+                indices += [a + 1, b, b + 1]
+    views, accessors = geometry(positions, normals, uvs, indices)
+
+    materials, meshes, nodes = [], [], []
+    for row, metallic in enumerate(GRID_METALLIC):
+        for column, roughness in enumerate(GRID_ROUGHNESS):
+            index = len(materials)
+            materials.append({"name": f"Metal{row}Rough{column}", "pbrMetallicRoughness": {
+                "baseColorFactor": GRID_BASE_COLOR, "metallicFactor": metallic, "roughnessFactor": roughness}})
+            meshes.append({"primitives": [primitive(index)]})
+            x = (column - (len(GRID_ROUGHNESS) - 1) / 2) * GRID_SPACING
+            nodes.append({"mesh": index, "translation": [round(x, 4), round(row * GRID_SPACING, 4), 0.0]})
+    write_glb(ASSETS / "Props" / "MaterialGrid.glb", {
+        "materials": materials, "meshes": meshes, "nodes": nodes,
+        "scenes": [{"nodes": list(range(len(nodes)))}], "scene": 0, "accessors": accessors,
+    }, views)
+
+
+def rgbe(red, green, blue):
+    largest = max(red, green, blue)
+    if largest < 1e-32:
+        return bytes(4)
+    mantissa, exponent = math.frexp(largest)
+    scale = mantissa * 256.0 / largest
+    return bytes((int(red * scale), int(green * scale), int(blue * scale), exponent + 128))
+
+
+def mix(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def sky():
+    """A clear sky in relative values, without the disc of the Sun: the scene has a directional light for it.
+    A few soft bright patches, so that reflections have something to show how rough they are."""
+    width, height = 512, 256
+    zenith, horizon = (0.22, 0.42, 0.95), (1.05, 1.15, 1.30)
+    ground, ground_far = (0.16, 0.13, 0.10), (0.38, 0.34, 0.29)
+    patches = [  # Azimuth and elevation in degrees, radius in degrees, color.
+        (-110.0, 30.0, 16.0, (3.5, 3.3, 3.0)), (75.0, 45.0, 11.0, (2.4, 2.5, 2.8)),
+        (20.0, 34.0, 8.0, (1.7, 1.7, 1.7)), (160.0, 22.0, 20.0, (1.9, 1.9, 2.0)),
+        (-35.0, 62.0, 9.0, (2.4, 2.4, 2.5)),
+    ]
+    centers = []
+    for azimuth, elevation, radius, color in patches:
+        a, e = math.radians(azimuth), math.radians(elevation)
+        centers.append(((math.cos(e) * math.sin(a), math.sin(e), -math.cos(e) * math.cos(a)),
+                        math.radians(radius), color))
+
+    data = bytearray(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {height} +X {width}\n".encode())
+    for row in range(height):
+        polar = math.pi * (row + 0.5) / height
+        for column in range(width):
+            azimuth = 2.0 * math.pi * ((column + 0.5) / width - 0.5)
+            direction = (math.sin(polar) * math.sin(azimuth), math.cos(polar), -math.sin(polar) * math.cos(azimuth))
+            up = direction[1]
+            if up >= 0.0:
+                color = mix(horizon, zenith, up ** 0.55)
+                for center, radius, patch in centers:
+                    cosine = max(-1.0, min(1.0, sum(a * b for a, b in zip(direction, center))))
+                    t = max(0.0, 1.0 - math.acos(cosine) / radius)
+                    color = mix(color, patch, min(1.0, t * 2.0))
+            else:
+                # Short blend at the horizon, so that it has no jagged edge.
+                color = mix(horizon, mix(ground_far, ground, min(1.0, -up * 3.0)), min(1.0, -up * 40.0))
+            data += rgbe(*color)
+    (ASSETS / "Environment").mkdir(exist_ok=True)
+    (ASSETS / "Environment" / "Sky.hdr").write_bytes(bytes(data))
+
+
+if __name__ == "__main__":
+    floor()
+    material_grid()
+    sky()

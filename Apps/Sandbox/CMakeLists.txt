@@ -5,6 +5,8 @@ add_executable(Sandbox
     Private/AssetShowcase.cpp
     Private/BackgroundColor.cpp
     Private/ControlsHelp.cpp
+    Private/DebugViewControl.cpp
+    Private/FrameCapture.cpp
     Private/GraphicsContext.cpp
     Private/Main.cpp
     Private/ProceduralTexture.cpp
@@ -16,7 +18,10 @@ add_executable(Sandbox
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
+    Private/SandboxScene.cpp
     Private/SandboxShaders.cpp
+    Private/SceneBuilder.cpp
+    Private/SceneSettings.cpp
     Private/StatusReport.cpp
     Private/TextureGallery.cpp
 )
@@ -36,6 +41,14 @@ add_custom_target(SandboxData
         "${REALITY_SHADER_OUTPUT_DIR}/Sandbox/Quad.mainVS.spv"
         "${REALITY_SHADER_OUTPUT_DIR}/Sandbox/Quad.mainPS.spv"
         "$<TARGET_FILE_DIR:Sandbox>/Shaders/Sandbox"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Environment" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Environment"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/GBuffer" "$<TARGET_FILE_DIR:Sandbox>/Shaders/GBuffer"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Lighting" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Lighting"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${PROJECT_SOURCE_DIR}/Config/Engine.ini"
         "${PROJECT_SOURCE_DIR}/Config/Scalability.ini"

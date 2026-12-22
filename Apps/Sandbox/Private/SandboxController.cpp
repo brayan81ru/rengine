@@ -40,15 +40,18 @@ float Direction(const core::InputSystem& input, core::Key negative, core::Key po
 
 } // namespace
 
-SandboxController::SandboxController(std::uint32_t textureCount)
+SandboxController::SandboxController(std::uint32_t textureCount, SandboxView view)
     : m_textureCount(std::max(textureCount, 1u))
 {
     Reset();
+    m_state.view = view;
 }
 
 void SandboxController::Reset()
 {
+    const SandboxView view = m_state.view;
     m_state = {};
+    m_state.view = view;
     m_state.hue = CVarHue.Get();
     m_state.saturation = CVarSaturation.Get();
     m_state.brightness = CVarBrightness.Get();
@@ -63,7 +66,10 @@ SandboxCommands SandboxController::Update(const core::InputSystem& input, rhi::E
 {
     SandboxCommands commands;
     ReadKeyboard(input, seconds, commands);
-    ReadMouse(input, windowSize);
+    if (m_state.view == SandboxView::Overlay2D)
+    {
+        ReadMouse(input, windowSize);
+    }
     ReadGamepads(input, seconds, commands);
     Constrain();
     return commands;
@@ -72,6 +78,23 @@ SandboxCommands SandboxController::Update(const core::InputSystem& input, rhi::E
 void SandboxController::ReadKeyboard(const core::InputSystem& input, float seconds, SandboxCommands& commands)
 {
     using core::Key;
+    const bool isAltDown = input.IsKeyDown(Key::LeftAlt) || input.IsKeyDown(Key::RightAlt);
+    commands.quit |= input.WasKeyPressed(Key::Escape);
+    commands.toggleFullscreen |=
+        input.WasKeyPressed(Key::F11) || (isAltDown && input.WasKeyPressed(Key::Enter));
+    commands.cycleVSync |= input.WasKeyPressed(Key::V);
+    commands.printControls |= input.WasKeyPressed(Key::F1);
+    if (input.WasKeyPressed(Key::Tab))
+    {
+        ToggleView();
+    }
+    if (m_state.view == SandboxView::Scene)
+    {
+        commands.resetCamera |= input.WasKeyPressed(Key::R);
+        commands.cycleDebugView |= input.WasKeyPressed(Key::F2);
+        return;
+    }
+
     m_state.hue += Direction(input, Key::Left, Key::Right) * CVarHueSpeed.Get() * seconds;
     m_state.brightness += Direction(input, Key::Down, Key::Up) * CVarBrightnessSpeed.Get() * seconds;
     m_state.imageOffset += glm::vec2(Direction(input, Key::A, Key::D), Direction(input, Key::W, Key::S)) *
@@ -89,12 +112,6 @@ void SandboxController::ReadKeyboard(const core::InputSystem& input, float secon
     {
         Reset();
     }
-    const bool isAltDown = input.IsKeyDown(Key::LeftAlt) || input.IsKeyDown(Key::RightAlt);
-    commands.quit |= input.WasKeyPressed(Key::Escape);
-    commands.toggleFullscreen |=
-        input.WasKeyPressed(Key::F11) || (isAltDown && input.WasKeyPressed(Key::Enter));
-    commands.cycleVSync |= input.WasKeyPressed(Key::V);
-    commands.printControls |= input.WasKeyPressed(Key::F1);
 }
 
 void SandboxController::ReadMouse(const core::InputSystem& input, rhi::Extent2D windowSize)
@@ -153,6 +170,21 @@ void SandboxController::ReadGamepads(const core::InputSystem& input, float secon
         const auto axis = [&](GamepadAxis which) { return input.GetGamepadAxis(slot, which); };
         const auto pressed = [&](GamepadButton which) { return input.WasGamepadButtonPressed(slot, which); };
 
+        commands.quit |= pressed(GamepadButton::Start);
+        commands.toggleFullscreen |= pressed(GamepadButton::North);
+        commands.cycleVSync |= pressed(GamepadButton::West);
+        commands.printControls |= pressed(GamepadButton::Back);
+        if (pressed(GamepadButton::RightStick))
+        {
+            ToggleView();
+        }
+        if (m_state.view == SandboxView::Scene)
+        {
+            commands.resetCamera |= pressed(GamepadButton::South);
+            commands.cycleDebugView |= pressed(GamepadButton::East);
+            continue;
+        }
+
         m_state.hue += axis(GamepadAxis::LeftX) * CVarHueSpeed.Get() * seconds;
         m_state.brightness += axis(GamepadAxis::LeftY) * CVarBrightnessSpeed.Get() * seconds;
         // Sticks have +Y up, the offset +Y down.
@@ -172,11 +204,13 @@ void SandboxController::ReadGamepads(const core::InputSystem& input, float secon
         {
             Reset();
         }
-        commands.quit |= pressed(GamepadButton::Start);
-        commands.toggleFullscreen |= pressed(GamepadButton::North);
-        commands.cycleVSync |= pressed(GamepadButton::West);
-        commands.printControls |= pressed(GamepadButton::Back);
     }
+}
+
+void SandboxController::ToggleView() noexcept
+{
+    m_state.view = m_state.view == SandboxView::Scene ? SandboxView::Overlay2D : SandboxView::Scene;
+    m_drag = Drag::None;
 }
 
 void SandboxController::Select(int step)

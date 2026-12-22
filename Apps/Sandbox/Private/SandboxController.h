@@ -15,8 +15,9 @@ class InputSystem;
 namespace reality::sandbox
 {
 
-// Turns keyboard, mouse and gamepads into changes of SandboxState. The bindings are those of
-// ControlsHelp; every connected gamepad works.
+// Turns keyboard, mouse and gamepads into changes of SandboxState and commands. The bindings are those of
+// ControlsHelp; every connected gamepad works. In the 3D scene the camera belongs to engine::FreeCameraSystem, so
+// only the common controls and those of the scene are read here.
 //
 // CVars. The initial state, restored by the reset control:
 // - sys.Sandbox.Background.Hue, .Saturation, .Brightness
@@ -30,7 +31,8 @@ namespace reality::sandbox
 class SandboxController
 {
 public:
-    explicit SandboxController(std::uint32_t textureCount);
+    // view: the one at the start. Only the controls of toggling change it.
+    explicit SandboxController(std::uint32_t textureCount, SandboxView view = SandboxView::Scene);
 
     const SandboxState& GetState() const noexcept { return m_state; }
 
@@ -50,6 +52,7 @@ private:
     void ReadMouse(const core::InputSystem& input, rhi::Extent2D windowSize);
     void ReadGamepads(const core::InputSystem& input, float seconds, SandboxCommands& commands);
     void Select(int step);
+    void ToggleView() noexcept;
     // Keeps every value in its range.
     void Constrain();
 

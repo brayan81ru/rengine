@@ -1,9 +1,11 @@
 #include "SandboxRenderer.h"
 
 #include "BackgroundColor.h"
+#include "FrameCapture.h"
 #include "QuadRenderer.h"
 #include "SandboxLayout.h"
 #include "SandboxLog.h"
+#include "SandboxProxy.h"
 #include "SandboxShaders.h"
 #include "TextureGallery.h"
 
@@ -19,6 +21,7 @@
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Transient/TransientResourcePool.h>
+#include <RealityRenderer/Renderer/SceneRenderer.h>
 
 namespace reality::sandbox
 {
@@ -55,12 +58,15 @@ std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nv
     renderer->m_shaders = std::make_unique<SandboxShaders>(device, shaderDirectory, workers);
     renderer->m_quads = QuadRenderer::Create(device, renderer->m_shaders->GetPipelines(), *renderer->m_tables,
                                              *renderer->m_samplers, colorFormat);
+    renderer->m_scene = renderer::SceneRenderer::Create(device, renderer->m_shaders->GetPipelines(),
+                                                        *renderer->m_tables, *renderer->m_samplers, colorFormat);
+    renderer->m_capture = std::make_unique<FrameCapture>(device);
     renderer->m_transients = std::make_unique<rendercore::TransientResourcePool>(device);
     renderer->m_graph = std::make_unique<rendercore::RenderGraph>();
     renderer->m_compiler = std::make_unique<rendercore::RdgCompiler>();
     renderer->m_executor = std::make_unique<rendercore::RdgExecutor>(device, *renderer->m_transients);
     renderer->m_commands = device.GetNvrhi().createCommandList();
-    if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_commands)
+    if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_scene || !renderer->m_commands)
     {
         return nullptr;
     }
@@ -81,6 +87,22 @@ void SandboxRenderer::BeginFrame(const rhi::FramesInFlight& frames)
 {
     m_tables->BeginFrame(frames);
     m_shaders->Update();
+    m_capture->Poll();
+}
+
+bool SandboxRenderer::ApplyAssets(const renderer::SceneAssetUpdates& updates)
+{
+    return m_scene->ApplyAssets(updates);
+}
+
+const renderer::SceneRendererStats& SandboxRenderer::GetSceneStats() const noexcept
+{
+    return m_scene->GetStats();
+}
+
+void SandboxRenderer::FinishCapture()
+{
+    m_capture->Poll();
 }
 
 void SandboxRenderer::ReleaseSwapchainResources()
@@ -89,37 +111,70 @@ void SandboxRenderer::ReleaseSwapchainResources()
     m_generation = 0;
 }
 
-void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, rhi::Extent2D windowSize,
-                                    const SandboxState& state)
+void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, const SandboxProxy& proxy, bool isCaptured)
 {
     const rhi::Extent2D extent = swapchain.GetExtent();
-    const glm::vec3 color = BackgroundColor::ToLinear(state.hue, state.saturation, state.brightness);
+    // The format of the back buffer, so that the pipelines and a plain copy work.
+    const rendercore::RdgTextureDesc screenDesc{
+        .width = extent.width, .height = extent.height, .format = swapchain.GetFormat()};
+    const bool isScene = proxy.state.view == SandboxView::Scene;
 
     m_graph->Reset();
     const rendercore::RdgTextureId backBuffer =
         m_graph->ImportTexture("BackBuffer", *swapchain.GetBackBuffer());
-    // The format of the back buffer, so that the pipeline of the quads and a plain copy work.
-    const rendercore::RdgTextureId scene = m_graph->CreateTexture(
-        "Scene", {.width = extent.width, .height = extent.height, .format = swapchain.GetFormat()});
+    // The 3D scene draws straight into the back buffer, unless the frame has to be read back.
+    const rendercore::RdgTextureId target =
+        isScene && !isCaptured ? backBuffer : m_graph->CreateTexture("Screen", screenDesc);
+    if (isScene)
+    {
+        DeclareScene(proxy, target);
+    }
+    else
+    {
+        Declare2D(proxy.windowSize, proxy.state, target);
+    }
+    if (isCaptured)
+    {
+        m_capture->AddPass(*m_graph, target);
+    }
+    if (target != backBuffer)
+    {
+        m_graph->AddPass("Composite", rendercore::RdgPassKind::Copy)
+            .Read(target, rendercore::RdgAccess::CopyRead)
+            .Write(backBuffer, rendercore::RdgAccess::CopyWrite, rendercore::RdgLoad::Discard)
+            .Execute([target, backBuffer](const rendercore::RdgPassContext& context) {
+                context.GetCommandList().copyTexture(&context.GetTexture(backBuffer), nvrhi::TextureSlice(),
+                                                     &context.GetTexture(target), nvrhi::TextureSlice());
+            });
+    }
+}
 
-    // state is the proxy of this frame, which outlives the execution of the graph.
-    m_graph->AddPass("Scene", rendercore::RdgPassKind::Raster)
-        .Color({.texture = scene,
+void SandboxRenderer::DeclareScene(const SandboxProxy& proxy, rendercore::RdgTextureId target)
+{
+    if (!m_scene->AddPasses(*m_graph, proxy.scene, target))
+    {
+        // Without a camera there is nothing to draw, but the screen must be written.
+        m_graph->AddPass("NoCamera", rendercore::RdgPassKind::Raster)
+            .Color({.texture = target, .load = rendercore::RdgLoad::Clear, .clearColor = nvrhi::Color(0.0f)})
+            .Execute([](const rendercore::RdgPassContext&) {});
+    }
+}
+
+void SandboxRenderer::Declare2D(rhi::Extent2D windowSize, const SandboxState& state,
+                                rendercore::RdgTextureId target)
+{
+    const glm::vec3 color = BackgroundColor::ToLinear(state.hue, state.saturation, state.brightness);
+    // state is the one of the proxy of this frame, which outlives the execution of the graph.
+    m_graph->AddPass("2D", rendercore::RdgPassKind::Raster)
+        .Color({.texture = target,
                 .load = rendercore::RdgLoad::Clear,
                 .clearColor = nvrhi::Color(color.x, color.y, color.z, 1.0f)})
         .Execute([this, windowSize, &state](const rendercore::RdgPassContext& context) {
-            DrawScene(context.GetCommandList(), context.GetFramebuffer(), windowSize, state);
-        });
-    m_graph->AddPass("Composite", rendercore::RdgPassKind::Copy)
-        .Read(scene, rendercore::RdgAccess::CopyRead)
-        .Write(backBuffer, rendercore::RdgAccess::CopyWrite, rendercore::RdgLoad::Discard)
-        .Execute([scene, backBuffer](const rendercore::RdgPassContext& context) {
-            context.GetCommandList().copyTexture(&context.GetTexture(backBuffer), nvrhi::TextureSlice(),
-                                                 &context.GetTexture(scene), nvrhi::TextureSlice());
+            Draw2D(context.GetCommandList(), context.GetFramebuffer(), windowSize, state);
         });
 }
 
-void SandboxRenderer::DrawScene(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer,
+void SandboxRenderer::Draw2D(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer,
                                 rhi::Extent2D windowSize, const SandboxState& state)
 {
     const SandboxLayout layout(windowSize, m_gallery->GetCount(), state);
@@ -132,8 +187,7 @@ void SandboxRenderer::DrawScene(nvrhi::ICommandList& commands, nvrhi::IFramebuff
     }
 }
 
-bool SandboxRenderer::Draw(const rhi::Swapchain& swapchain, rhi::Extent2D windowSize,
-                           const SandboxState& state)
+bool SandboxRenderer::Draw(const rhi::Swapchain& swapchain, const SandboxProxy& proxy)
 {
     const bool isFirstGraph = m_generation == 0;
     if (m_generation != swapchain.GetGeneration())
@@ -141,7 +195,7 @@ bool SandboxRenderer::Draw(const rhi::Swapchain& swapchain, rhi::Extent2D window
         m_executor->ReleaseFramebuffers();
         m_generation = swapchain.GetGeneration();
     }
-    DeclarePasses(swapchain, windowSize, state);
+    DeclarePasses(swapchain, proxy, m_capture->BeginFrame());
     m_compiler->Compile(*m_graph, rendercore::RdgCompileOptions::FromCVars(), m_compiled);
 
     m_commands->open();
@@ -153,6 +207,7 @@ bool SandboxRenderer::Draw(const rhi::Swapchain& swapchain, rhi::Extent2D window
     }
     m_commands->close();
     m_device.GetNvrhi().executeCommandList(m_commands);
+    m_capture->MarkSubmitted();
 
     // Once: a resize recreates the swapchain at every step.
     if (isFirstGraph && isDrawn)
