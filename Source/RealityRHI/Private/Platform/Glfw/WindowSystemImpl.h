@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Platform/Glfw/GlfwInputSource.h"
+
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
 
@@ -26,6 +28,8 @@ struct WindowSystem::Impl
 
     std::span<const WindowEvent> PollEvents();
 
+    GlfwInputSource& GetInputSource() noexcept { return m_inputSource; }
+
     void Register(Window::Impl& window);
     // Also discards the events of the window that have not been delivered.
     void Unregister(Window::Impl& window) noexcept;
@@ -42,6 +46,7 @@ private:
     std::vector<WindowEvent> m_pending;
     std::vector<WindowEvent> m_delivered;
     bool m_isInitialized = false;
+    GlfwInputSource m_inputSource{*this};
 };
 
 } // namespace reality::rhi

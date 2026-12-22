@@ -6,6 +6,11 @@
 #include <memory>
 #include <span>
 
+namespace reality::core
+{
+class IInputSource;
+}
+
 namespace reality::rhi
 {
 
@@ -51,6 +56,12 @@ public:
     // On some platforms it does not return while the user drags or resizes a window, so other
     // threads must not depend on the main thread making progress.
     std::span<const WindowEvent> PollEvents();
+
+    // Keyboard and mouse of every window, and the gamepads of the machine, for a core::InputSystem.
+    // PollEvents is what feeds it, connections of gamepads included: call it before
+    // InputSystem::Update. Owned by this object, which must outlive the InputSystem. Headless never
+    // reports gamepads.
+    core::IInputSource& GetInputSource() noexcept;
 
     Impl& GetImpl() noexcept { return *m_impl; }
 

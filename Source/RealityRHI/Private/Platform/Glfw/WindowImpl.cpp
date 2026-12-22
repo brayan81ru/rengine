@@ -50,14 +50,45 @@ void OnClose(GLFWwindow* handle)
     Push(handle, WindowEventType::CloseRequested);
 }
 
+GlfwInputSource& InputOf(GLFWwindow* handle) noexcept
+{
+    return ImplOf(handle).system->GetInputSource();
+}
+
 void OnFocus(GLFWwindow* handle, int focused)
 {
     Push(handle, focused == GLFW_TRUE ? WindowEventType::FocusGained : WindowEventType::FocusLost);
+    InputOf(handle).OnFocus(ImplOf(handle), focused == GLFW_TRUE);
 }
 
 void OnIconify(GLFWwindow* handle, int iconified)
 {
     Push(handle, iconified == GLFW_TRUE ? WindowEventType::Iconified : WindowEventType::Restored);
+}
+
+void OnKey(GLFWwindow* handle, int key, int /*scancode*/, int action, int /*mods*/)
+{
+    InputOf(handle).OnKey(key, action);
+}
+
+void OnChar(GLFWwindow* handle, unsigned int codepoint)
+{
+    InputOf(handle).OnText(static_cast<char32_t>(codepoint));
+}
+
+void OnMouseButton(GLFWwindow* handle, int button, int action, int /*mods*/)
+{
+    InputOf(handle).OnMouseButton(button, action);
+}
+
+void OnCursorPos(GLFWwindow* handle, double x, double y)
+{
+    InputOf(handle).OnMouseMove(ImplOf(handle), x, y);
+}
+
+void OnScroll(GLFWwindow* handle, double x, double y)
+{
+    InputOf(handle).OnScroll(x, y);
 }
 
 } // namespace
@@ -104,6 +135,12 @@ bool Window::Impl::Open(const WindowDesc& desc)
     glfwSetWindowCloseCallback(handle, &OnClose);
     glfwSetWindowFocusCallback(handle, &OnFocus);
     glfwSetWindowIconifyCallback(handle, &OnIconify);
+    glfwSetKeyCallback(handle, &OnKey);
+    glfwSetCharCallback(handle, &OnChar);
+    glfwSetMouseButtonCallback(handle, &OnMouseButton);
+    glfwSetCursorPosCallback(handle, &OnCursorPos);
+    glfwSetScrollCallback(handle, &OnScroll);
+    system->GetInputSource().OnWindowOpened(*this);
 
     m_windowedSize = desc.size;
     if (desc.mode == WindowMode::Fullscreen)
@@ -131,6 +168,7 @@ void Window::Impl::Close() noexcept
 
     if (handle != nullptr)
     {
+        system->GetInputSource().OnWindowClosing(*this);
         // GLFW clears the callbacks before destroying, so no event is produced from here.
         glfwDestroyWindow(handle);
         handle = nullptr;

@@ -48,4 +48,9 @@ std::span<const WindowEvent> WindowSystem::PollEvents()
     return m_impl->PollEvents();
 }
 
+core::IInputSource& WindowSystem::GetInputSource() noexcept
+{
+    return m_impl->GetInputSource();
+}
+
 } // namespace reality::rhi

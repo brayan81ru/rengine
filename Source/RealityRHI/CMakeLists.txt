@@ -1,6 +1,8 @@
 find_package(glfw3 CONFIG REQUIRED)
 
 add_library(RealityRHI STATIC
+    Private/Platform/Glfw/GlfwInputMapping.cpp
+    Private/Platform/Glfw/GlfwInputSource.cpp
     Private/Platform/Glfw/MonitorSelection.cpp
     Private/Platform/Glfw/Window.cpp
     Private/Platform/Glfw/WindowImpl.cpp

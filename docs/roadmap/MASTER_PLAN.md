@@ -209,7 +209,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: abrir, redimensionar y cerrar sin fugas.
 
 ### Ticket 2.2 — Entrada unificada
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
 - Depende de: 2.1 | Spec: §1 (R1.11)
 - Alcance: interfaz de entrada en Core e implementación GLFW para teclado, ratón y gamepads.
 - Archivos principales: `RealityCore/Input, RealityRHI/Platform`

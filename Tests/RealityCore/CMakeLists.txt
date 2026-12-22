@@ -17,11 +17,15 @@ reality_add_test(RealityCore
     CVarThreadingTest.cpp
     ConfigSessionTest.cpp
     EnumBuilderTest.cpp
+    FakeInputSource.cpp
     FileSystemTest.cpp
     Fnv1a64Test.cpp
     FrameAllocatorTest.cpp
     FrustumTest.cpp
+    GamepadDeadZoneTest.cpp
     IniDocumentTest.cpp
+    InputSystemGamepadTest.cpp
+    InputSystemTest.cpp
     LinearAllocatorTest.cpp
     LogCategoryCVarsTest.cpp
     LogTest.cpp
@@ -44,6 +48,9 @@ reality_add_test(RealityCore
     WorldOriginTest.cpp
     WorldTransformTest.cpp
 )
+
+# Pure functions behind the public interface are tested directly.
+target_include_directories(RealityCoreTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityCore/Private")
 
 # The .ini files shipped with the engine are tested too.
 target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config")

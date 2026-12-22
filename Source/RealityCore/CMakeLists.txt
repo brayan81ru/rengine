@@ -26,6 +26,8 @@ add_library(RealityCore STATIC
     Private/CVar/CVarRegistry.cpp
     Private/CVar/CVarSubscription.cpp
     Private/CVar/CVarText.cpp
+    Private/Input/GamepadDeadZone.cpp
+    Private/Input/InputSystem.cpp
     Private/Log/ConsoleLogSink.cpp
     Private/Log/CoreLogCategories.cpp
     Private/Log/LogCategoryRegistry.cpp
