@@ -40,6 +40,10 @@ public:
     // The slot of a pending task, its priority and its submitter, or nullptr if it has completed.
     TaskSlot* FindPending(TaskHandle task, TaskPriority& priority, TaskId& submitter) const noexcept;
 
+    // A queued task that the given one needs in order to complete: itself or one of its direct or
+    // indirect dependencies. nullptr if there is none. generation is that of the returned slot.
+    TaskSlot* FindQueuedRequirement(TaskHandle task, std::uint32_t& generation) noexcept;
+
     // Marks the task completed and recycles its slot. Returns the dependents that became ready,
     // linked by m_next.
     [[nodiscard]] TaskSlot* Complete(TaskSlot& slot) noexcept;
@@ -57,6 +61,7 @@ private:
     TaskSlot* m_freeSlots = nullptr;
     TaskEdge* m_freeEdges = nullptr;
     std::size_t m_freeEdgeCount = 0;
+    std::uint64_t m_visitCount = 0; // Searches done, to mark the visited slots.
 };
 
 } // namespace reality::core

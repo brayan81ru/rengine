@@ -55,7 +55,9 @@ public:
     bool IsComplete(TaskHandle task) const noexcept;
 
     // Returns once the task has completed. Meanwhile, the calling thread runs other queued tasks at
-    // least as urgent as the awaited one, and sleeps if there are none. Therefore:
+    // least as urgent as the awaited one, and sleeps if there are none. Deep in nested waits it only
+    // runs the awaited task and its dependencies, so that the number of queued tasks never decides
+    // how much stack is used. Therefore:
     // - Never call it holding a lock, nor from a thread with a deadline, such as the audio thread.
     // - Inside a task, wait only for tasks submitted by that same task; otherwise the awaited task
     //   may be suspended below on this very stack, which deadlocks. Use dependencies instead.

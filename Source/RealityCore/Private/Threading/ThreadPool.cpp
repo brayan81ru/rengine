@@ -22,12 +22,20 @@ namespace
 // Game, Render and Physics threads.
 constexpr std::uint32_t kEngineThreadCount = 3;
 
+// Tasks on the stack of a thread from which its Wait stops taking unrelated ones, which would
+// otherwise pile up without bound. Not a CVar: it protects stacks as small as the 512 KB of a macOS
+// thread, at about 2 KB per level in a debug build plus what each task uses.
+constexpr std::uint32_t kMaxHelpDepth = 8;
+
 // Set in worker threads, so that what they submit goes to their own queue.
 thread_local const void* t_pool = nullptr;
 thread_local std::uint32_t t_workerIndex = 0;
 
 // The innermost task running on this thread, of any pool.
 thread_local TaskId t_currentTask;
+
+// Tasks on the stack of this thread, of any pool.
+thread_local std::uint32_t t_depth = 0;
 
 } // namespace
 
@@ -115,12 +123,39 @@ struct ThreadPool::Impl
         return nullptr;
     }
 
+    // A queued task that a thread waiting for the given one may run on top of its stack. Deep in the
+    // stack, only one that the awaited task needs: those nest as deep as the program makes tasks wait
+    // for each other, whatever the number of queued tasks.
+    TaskSlot* TakeHelp(TaskHandle task, TaskPriority priority) noexcept
+    {
+        if (t_depth < kMaxHelpDepth)
+        {
+            return TakeTask(priority);
+        }
+        for (;;)
+        {
+            std::uint32_t generation = 0;
+            TaskSlot* const slot = m_graph.FindQueuedRequirement(task, generation);
+            if (slot == nullptr)
+            {
+                return nullptr;
+            }
+            // Fails if another thread has just taken it: search again.
+            TaskQueue* const queue = slot->m_queue.load(std::memory_order_acquire);
+            if (queue != nullptr && queue->Remove(*slot, generation))
+            {
+                return slot;
+            }
+        }
+    }
+
     // noexcept: an exception escaping a task terminates the process.
     void Execute(TaskSlot& slot) noexcept
     {
         // Restored below: this may be running inside the Wait of another task.
         const TaskId outer =
             std::exchange(t_currentTask, TaskId{&slot, slot.m_generation.load(std::memory_order_relaxed)});
+        ++t_depth;
         if (slot.m_function)
         {
             slot.m_function();
@@ -128,6 +163,7 @@ struct ThreadPool::Impl
         // The captures are destroyed before anyone can see the task as completed.
         slot.m_function = TaskFunction();
         t_currentTask = outer;
+        --t_depth;
 
         TaskSlot* ready = m_graph.Complete(slot);
         while (ready != nullptr)
@@ -186,7 +222,7 @@ struct ThreadPool::Impl
             {
                 Execute(*awaited);
             }
-            else if (TaskSlot* const slot = TakeTask(priority))
+            else if (TaskSlot* const slot = TakeHelp(task, priority))
             {
                 Execute(*slot);
             }

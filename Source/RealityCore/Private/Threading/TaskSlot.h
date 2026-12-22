@@ -28,8 +28,10 @@ struct TaskSlot
 
     // Guarded by the graph.
     TaskId m_submitter; // The task that submitted this one, if any.
-    std::uint32_t m_pendingDependencies = 0;
+    TaskEdge* m_dependencies = nullptr; // Pending ones only: empty once the task is ready.
     TaskEdge* m_dependents = nullptr;
+    std::uint64_t m_visit = 0; // Last search of the graph that reached the slot.
+    TaskSlot* m_nextToVisit = nullptr;
 
     // Links of the one list that holds the slot: free, ready or queued.
     TaskSlot* m_previous = nullptr;

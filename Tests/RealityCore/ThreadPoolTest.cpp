@@ -429,3 +429,58 @@ TEST_CASE("ThreadPool: a child submitted to another pool can be waited for")
     RunAsTask(pool, [&other] { other.Wait(other.Submit([] {})); });
     CHECK(asserts.GetCount() == 0);
 }
+
+namespace
+{
+
+// Tasks of the test below that are on the stack of the current thread, and the most there have been.
+thread_local int t_nestedRoots = 0;
+std::atomic<int> g_maxNestedRoots{0};
+
+} // namespace
+
+// Threads other than the engine's may have small stacks, 512 KB on macOS, so that how much a Wait
+// piles up must not depend on how many tasks are queued.
+TEST_CASE("ThreadPool: waits do not nest without bound, and still run every dependency they need")
+{
+    constexpr int kRoots = 500;
+    // Only a waiting thread can run anything while the only worker is blocked.
+    ThreadPool pool(1);
+    std::atomic<bool> started{false};
+    std::atomic<bool> release{false};
+    const TaskHandle blocker = pool.Submit([&] {
+        started = true;
+        SpinUntil(release);
+    });
+    SpinUntil(started);
+
+    g_maxNestedRoots = 0;
+    std::atomic<int> count{0};
+    std::vector<TaskHandle> roots;
+    for (int i = 0; i < kRoots; ++i)
+    {
+        roots.push_back(pool.Submit([&pool, &count] {
+            const int depth = ++t_nestedRoots;
+            if (depth > g_maxNestedRoots.load())
+            {
+                g_maxNestedRoots = depth;
+            }
+            // The awaited task is not queued until two levels of dependencies have run.
+            const TaskHandle first = pool.Submit([&count] { ++count; });
+            const std::array fromFirst{first};
+            const std::array sides{
+                pool.Submit([&count] { ++count; }, TaskPriority::Normal, fromFirst),
+                pool.Submit([&count] { ++count; }, TaskPriority::Normal, fromFirst)};
+            pool.Wait(pool.Submit([&count] { ++count; }, TaskPriority::Normal, sides));
+            --t_nestedRoots;
+        }));
+    }
+    for (const TaskHandle root : roots)
+    {
+        pool.Wait(root);
+    }
+    CHECK(count == 4 * kRoots);
+    CHECK(g_maxNestedRoots.load() <= 16);
+    release = true;
+    pool.Wait(blocker);
+}

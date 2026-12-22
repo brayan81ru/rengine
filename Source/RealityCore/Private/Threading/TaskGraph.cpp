@@ -38,11 +38,18 @@ TaskSubmission TaskGraph::Add(TaskFunction function, TaskPriority priority, std:
         m_freeEdges = edge.m_next;
         --m_freeEdgeCount;
         edge.m_dependent = &slot;
+        edge.m_source = source;
         edge.m_next = source->m_dependents;
         source->m_dependents = &edge;
-        ++slot.m_pendingDependencies;
+        edge.m_previousDependency = nullptr;
+        edge.m_nextDependency = slot.m_dependencies;
+        if (slot.m_dependencies != nullptr)
+        {
+            slot.m_dependencies->m_previousDependency = &edge;
+        }
+        slot.m_dependencies = &edge;
     }
-    if (slot.m_pendingDependencies == 0)
+    if (slot.m_dependencies == nullptr)
     {
         submission.m_ready = &slot;
     }
@@ -67,6 +74,42 @@ TaskSlot* TaskGraph::FindPending(TaskHandle task, TaskPriority& priority, TaskId
     return slot;
 }
 
+TaskSlot* TaskGraph::FindQueuedRequirement(TaskHandle task, std::uint32_t& generation) noexcept
+{
+    const std::lock_guard lock(m_mutex);
+    TaskSlot* toVisit = GetSlot(task);
+    if (toVisit == nullptr)
+    {
+        return nullptr;
+    }
+    // Depth first over the pending dependencies, with the stack linked through the slots.
+    const std::uint64_t visit = ++m_visitCount;
+    toVisit->m_visit = visit;
+    toVisit->m_nextToVisit = nullptr;
+    while (toVisit != nullptr)
+    {
+        TaskSlot& slot = *toVisit;
+        toVisit = slot.m_nextToVisit;
+        // Only tasks without pending dependencies are ever queued.
+        if (slot.m_queue.load(std::memory_order_acquire) != nullptr)
+        {
+            generation = slot.m_generation.load(std::memory_order_relaxed);
+            return &slot;
+        }
+        for (const TaskEdge* edge = slot.m_dependencies; edge != nullptr; edge = edge->m_nextDependency)
+        {
+            TaskSlot& source = *edge->m_source;
+            if (source.m_visit != visit)
+            {
+                source.m_visit = visit;
+                source.m_nextToVisit = toVisit;
+                toVisit = &source;
+            }
+        }
+    }
+    return nullptr;
+}
+
 TaskSlot* TaskGraph::Complete(TaskSlot& slot) noexcept
 {
     const std::lock_guard lock(m_mutex);
@@ -83,7 +126,13 @@ TaskSlot* TaskGraph::Complete(TaskSlot& slot) noexcept
     {
         TaskEdge* const next = edge->m_next;
         TaskSlot* const dependent = edge->m_dependent;
-        if (--dependent->m_pendingDependencies == 0)
+        (edge->m_previousDependency != nullptr ? edge->m_previousDependency->m_nextDependency
+                                               : dependent->m_dependencies) = edge->m_nextDependency;
+        if (edge->m_nextDependency != nullptr)
+        {
+            edge->m_nextDependency->m_previousDependency = edge->m_previousDependency;
+        }
+        if (dependent->m_dependencies == nullptr)
         {
             dependent->m_next = ready;
             ready = dependent;
