@@ -44,12 +44,22 @@ ScanResult SourceScanner::Scan(const std::filesystem::path& directory, CookRepor
         {
             result.models.push_back({*name, SourceFormat::Obj});
         }
+        else if (lower.ends_with(".ttf") || lower.ends_with(".otf"))
+        {
+            result.fonts.push_back(*name);
+        }
+        else if (lower.ends_with(".rscene") || lower.ends_with(".rprefab"))
+        {
+            result.scenes.push_back(*name);
+        }
     }
     if (error)
     {
         report.AddError("cannot read the source directory: " + error.message());
     }
     std::sort(result.images.begin(), result.images.end());
+    std::sort(result.fonts.begin(), result.fonts.end());
+    std::sort(result.scenes.begin(), result.scenes.end());
     std::sort(result.models.begin(), result.models.end(),
               [](const SourceFile& a, const SourceFile& b) { return a.relativePath < b.relativePath; });
     return result;

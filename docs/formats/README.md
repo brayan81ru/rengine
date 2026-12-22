@@ -7,11 +7,12 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 | `.rmesh` | Malla con LODs | [rmesh.md](rmesh.md) |
 | `.rmat` | Material | [rmat.md](rmat.md) |
 | `.dds` | Textura | [dds.md](dds.md) |
+| `.rfont` | Fuente MSDF | [rfont.md](rfont.md) |
 | `Assets.rmanifest` | Lista de todos los assets cocinados | Este |
 
 ## Contenedor
 
-`.rmesh`, `.rmat` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
+`.rmesh`, `.rmat`, `.rfont` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
 
 ```
 0     AssetFileHeader                 32 bytes

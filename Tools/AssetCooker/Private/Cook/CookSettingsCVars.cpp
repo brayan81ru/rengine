@@ -50,7 +50,16 @@ core::CVar<std::int32_t> CVarRefinePasses("sys.Cooker.Texture.RefinePasses",
     static_cast<std::int32_t>(kDefaults.texture.refinePasses),
     "Least squares passes of the block compressors (0 to 16). More is slower and a bit better.");
 core::CVar<std::int32_t> CVarWorkers("sys.Cooker.Texture.Workers", 0,
-    "Threads that compress textures; 0 picks by the machine. They do not change the output.");
+    "Threads that compress textures and generate fonts; 0 picks by the machine. They do not change the output.");
+
+core::CVar<float> CVarFontEmSize("sys.Cooker.Font.EmSize", kDefaults.font.emSize,
+    "Texels of the atlas for one em (16 to 256).");
+core::CVar<float> CVarFontRange("sys.Cooker.Font.DistanceRange", kDefaults.font.distanceRange,
+    "Texels between the values 0 and 1 of the distance field (2 to 32).");
+core::CVar<std::int32_t> CVarFontAtlas("sys.Cooker.Font.MaxAtlasDimension",
+    static_cast<std::int32_t>(kDefaults.font.maxAtlasDimension), "Largest side of a font atlas (64 to 16384).");
+core::CVar<std::string> CVarFontCharacters("sys.Cooker.Font.Characters", kDefaults.font.characters,
+    "Code points of the fonts, in hexadecimal and as ranges, such as 20-7E,A0-FF,2026.");
 
 } // namespace
 
@@ -82,6 +91,12 @@ CookSettings CookSettingsCVars::Read()
         static_cast<std::uint64_t>(std::clamp<std::int32_t>(CVarMaxPixels.Get(), 1, 1024)) * 1024 * 1024;
     texture.refinePasses = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarRefinePasses.Get(), 0, 16));
     texture.workerCount = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarWorkers.Get(), 0, 256));
+    FontSettings& font = settings.font;
+    font.emSize = clamped(CVarFontEmSize.Get(), 16.0f, 256.0f, kDefaults.font.emSize);
+    font.distanceRange = clamped(CVarFontRange.Get(), 2.0f, 32.0f, kDefaults.font.distanceRange);
+    font.maxAtlasDimension = static_cast<std::uint32_t>(std::clamp<std::int32_t>(
+        CVarFontAtlas.Get(), 64, static_cast<std::int32_t>(core::DdsFileHeader::kMaxDimension2D)));
+    font.characters = CVarFontCharacters.Get();
     return settings;
 }
 

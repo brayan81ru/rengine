@@ -58,7 +58,8 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
 const char* CookCommandLine::Usage() noexcept
 {
     return "AssetCooker --source <dir> --output <dir> [--cvar name=value]...\n"
-           "Cooks every .glb, .obj and image (png, jpg, tga, tif, hdr, exr) under the source directory and writes Assets.rmanifest.";
+           "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory and\n"
+           "writes Assets.rmanifest.";
 }
 
 } // namespace reality::cooker

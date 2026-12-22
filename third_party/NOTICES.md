@@ -13,6 +13,14 @@ Registro del código y las librerías de terceros que usa Reality Engine. Se act
 El overlay de kubazip existe porque, con la baseline fijada, los archivos descargados de kubazip 0.3.7 y 0.3.6 no
 coinciden con el SHA512 de sus ports. Se puede retirar cuando la baseline avance a una versión que incluya 0.3.16 o posterior.
 
+## Assets incluidos en el repositorio
+
+| Componente | Versión fijada | Licencia | Origen | Ubicación |
+|---|---|---|---|---|
+| Droid Sans Mono (`DroidSansMono.ttf`, sin modificar; datos digitalizados © 2007 Google Corporation) | blob git `b7bf5b4aa8ad5a8c8036653734d83006c6a376ee` (108128 bytes) | Apache-2.0, texto y aviso en el `NOTICE` que la acompaña | AOSP `platform/frameworks/base`, `data/fonts` | `Apps/Sandbox/Assets/Fonts` |
+
+Sandbox la usa cocinada (`.rfont` y atlas): toda distribución binaria que la incluya debe acompañarla de ese `NOTICE`.
+
 ## Código adaptado
 
 | Origen | Licencia | Qué se adapta | Ubicación |
@@ -44,13 +52,14 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 | assimp | 6.0.4#2 | BSD-3-Clause | solo AssetCooker |
 | meshoptimizer | 1.1.1 | MIT | solo AssetCooker |
 | mikktspace | 2020-10-06#3 | Licencia permisiva de tipo Zlib (cabecera de `mikktspace.h`, © 2011 Morten S. Mikkelsen) | solo AssetCooker |
+| msdfgen | 1.13 (port `1.13+new-skia-api`, sin features: solo el núcleo) | MIT (© Viktor Chlumsky) | solo AssetCooker |
 | jhasse-poly2tri | 2023-12-27#2 | BSD-3-Clause | solo AssetCooker (vía assimp) |
 | kubazip | 0.3.16 (overlay) | MIT | solo AssetCooker (vía assimp) |
 | minizip | 1.3.1#1 | Zlib | solo AssetCooker (vía assimp) |
 | polyclipping | 6.4.2#13 | BSL-1.0 | solo AssetCooker (vía assimp) |
 | pugixml | 1.15#1 | MIT | solo AssetCooker (vía assimp) |
 | rapidjson | 2025-02-26 | MIT | solo AssetCooker (directo y vía assimp) |
-| stb | 2024-07-29#1 | MIT OR CC-PDDC (se usa bajo MIT) | solo AssetCooker (directo: `stb_image` para PNG y JPEG, `stb_image_write` en sus tests; y vía assimp) |
+| stb | 2024-07-29#1 | MIT OR CC-PDDC (se usa bajo MIT) | solo AssetCooker (directo: `stb_image` para PNG y JPEG, `stb_truetype` para fuentes, `stb_image_write` en sus tests; y vía assimp) |
 | openexr | 3.4.12 | BSD-3-Clause | solo AssetCooker |
 | imath | 3.2.2 | BSD-3-Clause | solo AssetCooker (vía openexr) |
 | libdeflate | 1.25 | MIT | solo AssetCooker (directo: TIFF Deflate y CRC de PNG; y vía openexr) |

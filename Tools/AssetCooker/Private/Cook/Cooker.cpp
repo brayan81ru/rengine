@@ -1,5 +1,6 @@
 #include <Cook/Cooker.h>
 
+#include <Cook/FontCooker.h>
 #include <Cook/ModelCooker.h>
 #include <Cook/SourceScanner.h>
 #include <Material/MaterialWriter.h>
@@ -89,10 +90,16 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
 
     const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
-    if (sources.models.empty() && sources.images.empty())
+    if (sources.models.empty() && sources.images.empty() && sources.fonts.empty())
     {
-        report.AddError("there is no model nor image under the source directory");
+        report.AddError("there is no model nor image under the source directory, nor any font");
     }
+    for (const std::string& scene : sources.scenes)
+    {
+        report.SetContext(scene);
+        report.AddWarning("not cooked: this cooker does not support scenes nor prefabs yet (Ticket 6.10)");
+    }
+    report.SetContext({});
 
     TextureLibrary textures(sourceRoot, sources.images, settings);
     std::vector<CookedAsset> assets;
@@ -126,6 +133,22 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     {
         assets.push_back(std::move(asset));
     }
+    for (const std::string& font : sources.fonts)
+    {
+        report.SetContext(font);
+        try
+        {
+            for (CookedAsset& asset : FontCooker::Cook(sourceRoot, font, settings, pool, report))
+            {
+                assets.push_back(std::move(asset));
+            }
+        }
+        catch (const std::exception& exception)
+        {
+            report.AddError(std::string("unexpected failure: ") + exception.what());
+        }
+    }
+    report.SetContext({});
     for (const PendingMaterial& material : materials)
     {
         assets.push_back(WriteMaterial(material, textures));

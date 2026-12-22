@@ -23,6 +23,7 @@ add_library(RealityCore STATIC
     Private/Assets/AssetSizeLimit.cpp
     Private/Assets/AssetStrings.cpp
     Private/Assets/DxgiFormatInfo.cpp
+    Private/Assets/FontView.cpp
     Private/Assets/LooseAssetSource.cpp
     Private/Assets/ManifestView.cpp
     Private/Assets/MaterialView.cpp

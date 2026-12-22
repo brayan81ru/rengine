@@ -15,6 +15,7 @@ set(REALITY_LAYER_CASES
     disguised_include tests_follow_module_rules unknown_module
     runtime_includes_assimp runtime_includes_dxc runtime_includes_mikktspace
     runtime_includes_cooker renderer_includes_entt pragma_comment_lib
+    runtime_includes_msdfgen runtime_links_msdfgen
     runtime_links_shader_cooker
     upward_link genex_link runtime_links_assimp runtime_links_dxc
     runtime_links_mikktspace runtime_links_cooker renderer_links_entt

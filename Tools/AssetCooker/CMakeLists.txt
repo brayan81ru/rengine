@@ -39,6 +39,7 @@ find_package(RapidJSON CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 find_package(OpenEXR CONFIG REQUIRED)
 find_package(libdeflate CONFIG REQUIRED)
+find_package(msdfgen CONFIG REQUIRED)
 
 # Cooking the same content gives the same bytes on every platform (docs/formats/README.md): no
 # fused multiply-add. The dependencies get the same from third_party/vcpkg-triplets.
@@ -57,6 +58,12 @@ add_library(AssetCooker STATIC
     Private/Cook/CookReport.cpp
     Private/Cook/CookSettingsCVars.cpp
     Private/Cook/Cooker.cpp
+    Private/Cook/FontCooker.cpp
+    Private/Font/AtlasPacker.cpp
+    Private/Font/FontCharset.cpp
+    Private/Font/FontReader.cpp
+    Private/Font/FontWriter.cpp
+    Private/Font/MsdfGenerator.cpp
     Private/Cook/MaterialTextureResolver.cpp
     Private/Cook/ModelCooker.cpp
     Private/Cook/SourceScanner.cpp
@@ -113,6 +120,7 @@ target_link_libraries(AssetCooker PRIVATE
     assimp::assimp
     meshoptimizer::meshoptimizer
     mikktspace::mikktspace
+    msdfgen::msdfgen-core
     rapidjson
 )
 

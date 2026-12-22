@@ -15,6 +15,7 @@ reality_add_test(RealityCore
     AssetImage.cpp
     AssetLoaderTest.cpp
     FakeAssetSource.cpp
+    FontViewTest.cpp
     LooseAssetSourceTest.cpp
     ManifestViewTest.cpp
     MaterialViewTest.cpp

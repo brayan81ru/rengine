@@ -12,7 +12,7 @@ set(VCPKG_OSX_ARCHITECTURES arm64)
 # where there is FMA, and ARM64 always has it. MSVC does not with its default /fp:precise, so Windows
 # needs no overlay. vcpkg evaluates a triplet once per port, with PORT set.
 # Written here and not in an included file: the package ABI only hashes the triplet file.
-if(PORT MATCHES "^(assimp|imath|meshoptimizer|mikktspace|openexr|openjph)$")
+if(PORT MATCHES "^(assimp|imath|meshoptimizer|mikktspace|msdfgen|openexr|openjph)$")
     set(VCPKG_C_FLAGS "-ffp-contract=off")
     set(VCPKG_CXX_FLAGS "-ffp-contract=off")
 endif()

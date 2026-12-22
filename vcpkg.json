@@ -18,6 +18,10 @@
         "libdeflate",
         "meshoptimizer",
         "mikktspace",
+        {
+          "name": "msdfgen",
+          "default-features": false
+        },
         "openexr",
         "rapidjson",
         "stb"
