@@ -53,4 +53,9 @@ core::IInputSource& WindowSystem::GetInputSource() noexcept
     return m_impl->GetInputSource();
 }
 
+core::IClipboard& WindowSystem::GetClipboard() noexcept
+{
+    return m_impl->GetClipboard();
+}
+
 } // namespace reality::rhi

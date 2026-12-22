@@ -7,6 +7,7 @@
 #include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineLibraryStats.h>
+#include <RealityRenderer/ImGui/ImGuiRenderer.h>
 
 #include <doctest/doctest.h>
 
@@ -61,6 +62,9 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
         f.scene.debugDraw.m_triangles.emplace_back();
         f.scene.ui.quads.emplace_back().rect.size = {8.0f, 8.0f};
         f.Render(renderer::SceneDebugView::None);
+        const auto imgui = renderer::ImGuiRenderer::Create(device, f.pipelines, *f.tables, f.samplers,
+                                                           f.target->getDesc().format);
+        REQUIRE(imgui);
 
         // Ids are consecutive, so that of one more graphics pipeline is how many there were.
         rendercore::GraphicsPipelineRequest last;
@@ -72,7 +76,7 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
         REQUIRE(stats.failedCount == 0);
         REQUIRE(stats.pendingCount == 0);
         const std::uint32_t computeCount = stats.readyCount - graphicsCount - 1;
-        CHECK(graphicsCount >= 33);
+        CHECK(graphicsCount >= 34);
         CHECK(computeCount >= 5);
 
         std::uint32_t largest = 0;

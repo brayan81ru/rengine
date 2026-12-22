@@ -517,14 +517,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: texto nítido de 8 a 200 px; sprites con alpha correctos.
 
 ### Ticket 6.8a — Dear ImGui: dibujo
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRHI, RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRHI, RealityRenderer
 - Depende de: 6.8 | Spec: sin requisito propio (petición del autor)
 - Alcance: Dear ImGui (MIT) para overlays, estadísticas, texto de depuración, la consola y el futuro editor. El renderer dibuja una copia de los datos de ImGui (`ImGuiProxy`) sin incluir ni enlazar la librería, y la plataforma da el portapapeles. No sustituye a los sprites ni al texto MSDF de 6.8.
 - Archivos principales: `RealityRenderer/ImGui`, `Shaders/ImGui`
 - Aceptación: color, recorte, alfa y cambios de textura correctos en tests de GPU; cero errores de Vulkan Validation Layers.
 
 ### Ticket 6.8b — Dear ImGui: sesión, estadísticas y entrada
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
 - Depende de: 6.8a | Spec: sin requisito propio (petición del autor)
 - Alcance: contexto y entrada de ImGui en el Game Thread, texto de depuración, overlay de estadísticas y su integración en Sandbox. Se compila siempre; `sys.ImGui.Enabled` lo apaga por defecto en Shipping.
 - Archivos principales: `RealityEngine/ImGui`, `RealityEngine/Stats`, `vcpkg.json`, `third_party/NOTICES.md`

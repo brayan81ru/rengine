@@ -13,6 +13,7 @@ reality_add_test(RealityRHI
     Device/PipelineCacheFileFormatTest.cpp
     Device/QueueFamilySelectionTest.cpp
     Device/VulkanFeaturesTest.cpp
+    Platform/ClipboardTest.cpp
     Platform/GlfwInputMappingTest.cpp
     Platform/GlfwInputSourceTest.cpp
     Platform/CountingGlfwAllocator.cpp
@@ -25,7 +26,9 @@ reality_add_test(RealityRHI
     Swapchain/SwapchainPlanTest.cpp
     Swapchain/SwapchainRebuildTrackerTest.cpp
     # Shared with the RealityCore tests.
+    ../RealityCore/MemoryLogSink.cpp
     ../RealityCore/ScopedAssertRecorder.cpp
+    ../RealityCore/ScopedLogSink.cpp
 )
 target_link_libraries(RealityRHITests PRIVATE glfw)
 # The GLFW input source is only reachable through private headers.

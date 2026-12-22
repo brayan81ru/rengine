@@ -33,6 +33,7 @@ add_executable(RealityRendererGpuTests
     Gpu/GBufferGpuTest.cpp
     Gpu/GeometryPassesGpuTest.cpp
     Gpu/GizmoGpuTest.cpp
+    Gpu/ImGuiGpuTest.cpp
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp

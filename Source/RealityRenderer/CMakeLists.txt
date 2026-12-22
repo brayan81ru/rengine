@@ -12,6 +12,7 @@ add_library(RealityRenderer STATIC
     Private/Environment/SkyPass.cpp
     Private/Gizmos/GizmoDrawList.cpp
     Private/Gizmos/GizmoPass.cpp
+    Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingPass.cpp
     Private/Outline/OutlinePass.cpp
     Private/Outline/OutlineSettings.cpp
@@ -38,6 +39,12 @@ target_sources(RealityRenderer
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityRenderer/ImGui/ImGuiDraw.h
+        Public/RealityRenderer/ImGui/ImGuiProxy.h
+        Public/RealityRenderer/ImGui/ImGuiRenderer.h
+        Public/RealityRenderer/ImGui/ImGuiTextureId.h
+        Public/RealityRenderer/ImGui/ImGuiTextureUpdate.h
+        Public/RealityRenderer/ImGui/ImGuiVertex.h
         Public/RealityRenderer/Renderer/SceneDebugView.h
         Public/RealityRenderer/Renderer/SceneRenderer.h
         Public/RealityRenderer/Renderer/SceneRendererStats.h

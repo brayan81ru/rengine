@@ -44,5 +44,7 @@ reality_compile_shader(SOURCE Core_UI/Core_2D_Sprites_UI.hlsl PROFILE vs_6_6 ENT
 reality_compile_shader(SOURCE Core_UI/Core_2D_Sprites_UI.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE ImGui/ImGui.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE ImGui/ImGui.hlsl PROFILE ps_6_6 ENTRY mainPS)
 
 reality_finish_shaders()
