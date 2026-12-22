@@ -1,4 +1,5 @@
-// TextureResources without a GPU, for the tests of what reads them. See FakeMeshResources.cpp.
+// TextureResources without a GPU, for the tests of what reads them. It replaces, when the test is
+// linked, every function of the one of the library, which the GPU tests use.
 #include "Resources/TextureResources.h"
 
 #include <RealityCore/Assets/TextureView.h>

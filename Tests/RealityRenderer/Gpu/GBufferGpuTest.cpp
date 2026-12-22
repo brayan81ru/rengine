@@ -377,7 +377,8 @@ TEST_CASE("SceneRenderer: assets change while they are drawn, and there is room 
             f.AddMaterial("Last", MaterialBuilder().Parameter("BaseColorFactor", {0.0f, 0.0f, 1.0f, 1.0f}));
         f.AddInstance(quad, last, {0.0, 0.0, -0.75});
         CHECK(f.Render(SceneDebugView::BaseColor).CountDifferent({0, 0, 255, 255}) == 0);
-        CHECK(f.sceneRenderer->GetStats().draws == 3002);
+        CHECK(f.sceneRenderer->GetStats().meshes == 3002);
+        CHECK(f.sceneRenderer->GetStats().draws == 1); // The same mesh, whatever its material.
         CHECK(f.sceneRenderer->GetStats().loadedMaterials == 302);
     });
 }

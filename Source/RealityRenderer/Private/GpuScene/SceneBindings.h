@@ -16,7 +16,7 @@ class MeshTables;
 struct RendererContext;
 
 // The descriptor set with the whole scene, after those of the bindless tables: every shader that culls or draws meshes
-// uses it. Declared in Shaders/Scene/SceneBindings.hlsli. It replaces MeshBindings, which is gone after the Ticket 7.1.
+// uses it. Declared in Shaders/Scene/SceneBindings.hlsli.
 // Every offset of the layout is 0, so a slot is the binding of the shader:
 //
 //   0  ConstantBuffer<ViewConstants>

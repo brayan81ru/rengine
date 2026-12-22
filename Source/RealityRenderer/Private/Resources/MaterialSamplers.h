@@ -22,9 +22,9 @@ namespace reality::renderer
 // Vulkan only guarantees 16 samplers for each stage (maxPerStageDescriptorSamplers), and that is what MoltenVK has, so
 // there is not one for each index: an index below kNearestSampler is the one of its sampler, and all the others use
 // kNearestSampler. The shader applies their address modes to the coordinates, which without filtering between texels
-// gives the same texel. See SampleMaterial in Shaders/Scene/MeshBindings.hlsli.
+// gives the same texel. See SampleMaterial in Shaders/Scene/SceneBindings.hlsli.
 //
-// Ownership: MeshBindings. Threads: the Render Thread; GetIndex is safe from any thread.
+// Ownership: SceneBindings. Threads: the Render Thread; GetIndex is safe from any thread.
 class MaterialSamplers
 {
 public:

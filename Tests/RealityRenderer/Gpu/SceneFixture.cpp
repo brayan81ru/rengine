@@ -83,6 +83,7 @@ renderer::MeshProxy& SceneFixture::AddInstance(AssetId mesh, AssetId material, c
     proxy.mesh = mesh;
     proxy.firstMaterial = static_cast<std::uint32_t>(scene.materials.size());
     proxy.materialCount = 1;
+    proxy.objectId = nextObjectId++;
     scene.materials.push_back(material);
     return proxy;
 }

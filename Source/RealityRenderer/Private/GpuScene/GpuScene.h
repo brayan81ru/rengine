@@ -108,6 +108,7 @@ private:
     RangeAllocator m_drawRanges;
     DrawBatches m_batches;
     std::vector<std::uint32_t> m_proxySlots;
+    std::vector<std::uint32_t> m_unusedBatches; // Of the object being changed by Update. Kept for its memory.
     std::uint64_t m_frame = 0;
     bool m_isUsingClusters = false;
     bool m_isInvalid = false;

@@ -31,7 +31,7 @@ public:
     DebugViewPass(const DebugViewPass&) = delete;
     DebugViewPass& operator=(const DebugViewPass&) = delete;
 
-    // view: neither None nor Count (asserted). After GeometryPasses, and before anything else writes sceneColor.
+    // view: neither None nor Count (asserted). After DeferredGeometry, and before anything else writes sceneColor.
     void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, SceneDebugView view,
                  rendercore::RdgTextureId output);
 

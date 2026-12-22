@@ -1,7 +1,7 @@
 #pragma once
 
+#include "GpuScene/MeshTables.h"
 #include "Resources/MaterialResources.h"
-#include "Resources/MeshResources.h"
 #include "Resources/TextureResources.h"
 
 #include <RealityRHI/Resources/ResourceUploader.h>
@@ -20,7 +20,7 @@ struct SceneAssetUpdates;
 class SceneResources
 {
 public:
-    // nullptr, with the reason logged, if the buffer of materials could not be created.
+    // nullptr, with the reason logged, if the buffer of materials or a table of meshes could not be created.
     static std::unique_ptr<SceneResources> Create(const RendererContext& context);
 
     SceneResources(const SceneResources&) = delete;
@@ -32,7 +32,7 @@ public:
 
     const TextureResources& GetTextures() const noexcept { return m_textures; }
     const MaterialResources& GetMaterials() const noexcept { return m_materials; }
-    const MeshResources& GetMeshes() const noexcept { return m_meshes; }
+    const MeshTables& GetMeshes() const noexcept { return *m_meshes; }
 
 private:
     explicit SceneResources(const RendererContext& context);
@@ -40,7 +40,7 @@ private:
     rhi::ResourceUploader m_uploader;
     TextureResources m_textures;
     MaterialResources m_materials;
-    MeshResources m_meshes;
+    std::unique_ptr<MeshTables> m_meshes; // Filled by Create.
 };
 
 } // namespace reality::renderer

@@ -54,6 +54,7 @@ struct SceneFixture
     reality::core::AssetId AddTexture(const std::string& name, std::uint32_t width, std::uint32_t height,
                                       std::span<const std::array<std::uint8_t, 4>> texels);
 
+    // With an objectId that no other one has had.
     reality::renderer::MeshProxy& AddInstance(reality::core::AssetId mesh, reality::core::AssetId material,
                                               const glm::dvec3& position);
 
@@ -85,4 +86,5 @@ struct SceneFixture
     reality::core::ThreadPool workers{1};
     reality::core::AssetLoader loader{source, workers};
     reality::renderer::SceneProxy scene;
+    std::uint64_t nextObjectId = 1;
 };

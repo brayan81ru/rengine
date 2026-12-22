@@ -5,6 +5,7 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -24,8 +25,12 @@ struct RendererContext;
 struct SceneBufferIds;
 
 // Draws the opaque and masked objects twice: only their depth, and then the G-buffer, where each pixel is shaded once.
-// It replaces GeometryPasses, which is gone after the Ticket 7.1, with the same tests of depth. What changes is that the
-// lists come from the GPU, and that with occlusion the depth is drawn in two parts, with the HZB in between:
+// The first pass clears the depth to 0 and tests with Greater. The second one does not write it: it tests with Equal in
+// the masked variants, so that their holes stay empty, and with GreaterOrEqual in the others.
+//
+// Front faces are counterclockwise, as in glTF, or clockwise in mirrored instances. Depth clip is on.
+//
+// With occlusion the depth is drawn in two parts, with the HZB in between:
 //
 //   depth(first, clear) -> HzbPass -> culling of the second phase -> depth(second) -> G-buffer(first and second)
 //
@@ -61,6 +66,7 @@ private:
     nvrhi::BindingLayoutHandle m_clusterLayout;
     MeshPipelineSet m_depthPipelines;
     MeshPipelineSet m_gbufferPipelines;
+    std::array<SceneDrawLists, 2> m_gbufferPhases; // Until the graph is executed: they do not fit in its function.
 };
 
 } // namespace reality::renderer

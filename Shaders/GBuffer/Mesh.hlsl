@@ -1,100 +1,29 @@
-// The geometry passes, see renderer::GeometryPasses: mainVS alone or with maskedPS for the depth, and mainVS with
-// gbufferPS for the G-buffer.
-#include "Common/Octahedral.hlsli"
+// The meshes in every raster pass, see renderer::IndirectMeshPass and renderer::DeferredGeometry: mainVS alone or with
+// maskedPS for the depth, and mainVS with gbufferPS for the G-buffer.
 #include "GBuffer/GBuffer.hlsli"
-#include "Scene/MeshBindings.hlsli"
+#include "Scene/Draw.hlsli"
+#include "Scene/MeshVertex.hlsli"
 
-struct Varyings
+[[vk::binding(16, SCENE_PASS_SET)]] StructuredBuffer<VisibleDraw> g_VisibleDraws;
+
+// instance: in SPIR-V, SV_InstanceID includes the first instance of the command, so it is a place in the whole list.
+MeshVaryings mainVS(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
 {
-    // Both passes must get exactly the same depth, although their pipelines are different. precise forbids changing the
-    // operations, but DXC does not decorate it as Invariant (18), which MoltenVK turns into [[invariant]] for Metal.
-    [[vk::ext_decorate(18)]] precise float4 position : SV_Position;
-    float3 normal : NORMAL;
-    float4 tangent : TANGENT; // w: the sign of the bitangent.
-    float4 texCoords : TEXCOORD0; // Both sets.
-    float4 color : COLOR0;
-};
-
-// Strides of docs/formats/rmesh.md.
-static const uint POSITION_STRIDE = 12;
-static const uint ATTRIBUTES_STRIDE = 16;
-static const uint TEX_COORD_STRIDE = 8;
-static const uint COLOR_STRIDE = 4;
-
-// Zero stays zero, such as a direction along which the scale is zero: no NaN.
-float3 SafeNormalize(float3 v)
-{
-    return v * rsqrt(max(dot(v, v), 1e-30));
-}
-
-// Two signed 16-bit integers.
-int2 UnpackShorts(uint packed)
-{
-    return int2(int(packed << 16) >> 16, int(packed) >> 16);
-}
-
-// The encodings of core::MeshVertexAttributes.
-float3 DecodeVertexNormal(uint packed)
-{
-    return DecodeOctahedral(max(UnpackShorts(packed) / 32767.0, -1.0));
-}
-
-// w: the handedness.
-float4 DecodeVertexTangent(uint packed)
-{
-    const int2 value = UnpackShorts(packed);
-    const float2 e = float2(max(value.x / 32767.0, -1.0), (abs(value.y) - 1) / 32766.0 * 2.0 - 1.0);
-    return float4(DecodeOctahedral(e), value.y < 0 ? -1.0 : 1.0);
-}
-
-float3 TransformDirection(float4 rows[3], float3 direction)
-{
-    return float3(dot(rows[0].xyz, direction), dot(rows[1].xyz, direction), dot(rows[2].xyz, direction));
-}
-
-Varyings mainVS(uint vertex : SV_VertexID)
-{
-    const InstanceData instance = g_Instances[g_Draw.instanceIndex];
-    const ByteAddressBuffer vertices = g_BindlessBuffers[instance.vertexBuffer];
-
-    Varyings output;
-    const float4 local = float4(asfloat(vertices.Load3(vertex * POSITION_STRIDE)), 1.0);
-    precise const float4 relative = float4(dot(instance.localToRelative[0], local), dot(instance.localToRelative[1], local),
-                                           dot(instance.localToRelative[2], local), 1.0);
-    output.position = mul(g_View.viewProjection, relative);
-
-    const uint4 attributes = vertices.Load4(instance.attributesOffset + vertex * ATTRIBUTES_STRIDE);
-    const float4 tangent = DecodeVertexTangent(attributes.y);
-    output.normal = SafeNormalize(
-        TransformDirection(instance.normalToRelative, DecodeVertexNormal(attributes.x)) * instance.orientation);
-    output.tangent = float4(SafeNormalize(TransformDirection(instance.localToRelative, tangent.xyz)),
-                            tangent.w * instance.orientation);
-
-    output.texCoords = float4(asfloat(attributes.zw), 0.0, 0.0);
-    if (instance.texCoords1Offset != INSTANCE_NO_STREAM)
-    {
-        output.texCoords.zw = asfloat(vertices.Load2(instance.texCoords1Offset + vertex * TEX_COORD_STRIDE));
-    }
-    output.color = 1.0;
-    if (instance.colorsOffset != INSTANCE_NO_STREAM)
-    {
-        const uint color = vertices.Load(instance.colorsOffset + vertex * COLOR_STRIDE);
-        output.color = float4(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF, color >> 24) / 255.0;
-    }
-    return output;
+    const VisibleDraw draw = g_VisibleDraws[instance];
+    return LoadMeshVertex(draw.instance, draw.lod, draw.material, vertex);
 }
 
 // Linear, with alpha.
-float4 GetBaseColor(MaterialData material, Varyings input)
+float4 GetBaseColor(MaterialData material, MeshVaryings input)
 {
     return material.baseColorFactor * input.color *
            SampleMaterial(material, MATERIAL_SLOT_BASE_COLOR, material.baseColorTexture, input.texCoords, 1.0);
 }
 
 // Only for masked materials. The test of depth of the G-buffer pass rejects what is discarded here.
-void maskedPS(Varyings input)
+void maskedPS(MeshVaryings input)
 {
-    const MaterialData material = g_Materials[g_Draw.materialIndex];
+    const MaterialData material = g_Materials[input.material];
     if (GetBaseColor(material, input).a < material.alphaCutoff)
     {
         discard;
@@ -104,7 +33,7 @@ void maskedPS(Varyings input)
 // The normal of shading of the front face.
 // Source: Mikkelsen, "Simulation of Wrinkled Surfaces Revisited", 2008, and http://www.mikktspace.com: the bitangent
 // is computed per pixel, and the interpolated vectors are not normalized.
-float3 GetNormal(MaterialData material, Varyings input)
+float3 GetNormal(MaterialData material, MeshVaryings input)
 {
     if (material.normalTexture == BINDLESS_INVALID_INDEX)
     {
@@ -118,9 +47,9 @@ float3 GetNormal(MaterialData material, Varyings input)
     return SafeNormalize((input.tangent.xyz * xy.x + bitangent * xy.y) * material.normalScale + input.normal * z);
 }
 
-GBufferTargets gbufferPS(Varyings input, bool isFrontFace : SV_IsFrontFace)
+GBufferTargets gbufferPS(MeshVaryings input, bool isFrontFace : SV_IsFrontFace)
 {
-    const MaterialData material = g_Materials[g_Draw.materialIndex];
+    const MaterialData material = g_Materials[input.material];
     const float4 metallicRoughness =
         SampleMaterial(material, MATERIAL_SLOT_METALLIC_ROUGHNESS, material.metallicRoughnessTexture, input.texCoords, 1.0);
     const float occlusion =

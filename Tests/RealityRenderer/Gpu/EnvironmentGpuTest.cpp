@@ -130,7 +130,9 @@ void RunFurnace(rhi::Device& device, bool hasTexture)
         CHECK(highest < 1.0 + kFurnaceLimit);
         CHECK(lowest > 1.0 - kFurnaceLimit);
     }
-    CHECK(f.sceneRenderer->GetStats().draws == kGrid * kGrid);
+    CHECK(f.sceneRenderer->GetStats().meshes == kGrid * kGrid);
+    CHECK(f.sceneRenderer->GetStats().culledMeshes == 0);
+    CHECK(f.sceneRenderer->GetStats().draws == 1);
 }
 
 // A small bright spot in an environment that is black. Its center is a corner of texels of MakeSpot.

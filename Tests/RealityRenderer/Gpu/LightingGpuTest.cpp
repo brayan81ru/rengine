@@ -245,7 +245,9 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
                     ": relative error of at most ", largest, ", on average ",
                     sum / static_cast<double>(samples.size()));
         }
-        CHECK(f.sceneRenderer->GetStats().draws == kCount * kCount);
+        CHECK(f.sceneRenderer->GetStats().meshes == kCount * kCount);
+        CHECK(f.sceneRenderer->GetStats().culledMeshes == 0);
+        CHECK(f.sceneRenderer->GetStats().draws == 1);
     });
 }
 

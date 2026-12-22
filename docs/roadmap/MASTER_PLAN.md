@@ -547,14 +547,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 7 — Render GPU-driven
 
 ### Ticket 7.1 — Escena en GPU y dibujo indirecto
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §5 (R5.6)
 - Alcance: buffers persistentes de instancias y DrawIndexedIndirect.
 - Archivos principales: `RealityRenderer/GpuScene`
 - Aceptación: 10k instancias con un número constante de llamadas de CPU.
 
 ### Ticket 7.2 — Frustum culling y LOD en compute
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.1 | Spec: §5 (R5.6)
 - Alcance: culling y selección de LOD en compute.
 - Archivos principales: `Shaders/Culling`

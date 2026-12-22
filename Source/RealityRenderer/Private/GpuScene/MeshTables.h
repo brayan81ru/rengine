@@ -28,7 +28,7 @@ namespace reality::renderer
 struct RendererContext;
 
 // The meshes of the assets, by id, in the form that lets the GPU choose what to draw: tables of all of them, and one
-// index buffer. It replaces MeshResources, with its rules.
+// index buffer.
 //
 // - Indices: all in one buffer, of 32 bits, also those that the file has in 16. So a single command draws meshes that
 //   are not the same one. Values still count from the first vertex of their LOD, because the shader reads the vertices.

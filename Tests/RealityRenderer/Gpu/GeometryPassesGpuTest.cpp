@@ -2,12 +2,16 @@
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "SceneFixture.h"
 
+#include "Culling/CpuCulling.h"
+#include "Culling/CullingSettings.h"
+#include "Culling/CullingView.h"
 #include "Deferred/DebugViewPass.h"
+#include "Deferred/DeferredGeometry.h"
 #include "Deferred/FrameBuffers.h"
 #include "Deferred/GBuffer.h"
-#include "Deferred/GeometryPasses.h"
-#include "Deferred/MeshBindings.h"
-#include "Deferred/MeshDrawList.h"
+#include "Deferred/SceneDrawLists.h"
+#include "GpuScene/GpuScene.h"
+#include "GpuScene/SceneBindings.h"
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
 
@@ -21,6 +25,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <cstring>
+#include <span>
 
 using namespace reality;
 using core::AssetId;
@@ -52,11 +57,15 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
         const renderer::RendererContext context{device, f.pipelines, *f.tables, f.samplers, bindingSets};
         const auto resources = renderer::SceneResources::Create(context);
         const auto buffers = renderer::FrameBuffers::Create(context);
-        const auto bindings = renderer::MeshBindings::Create(context);
+        const auto gpuScene = renderer::GpuScene::Create(context);
+        const auto bindings = renderer::SceneBindings::Create(context);
+        const auto culling = renderer::CpuCulling::Create(context);
         REQUIRE(resources);
         REQUIRE(buffers);
+        REQUIRE(gpuScene);
         REQUIRE(bindings);
-        const auto passes = renderer::GeometryPasses::Create(context, *bindings);
+        REQUIRE(culling);
+        const auto passes = renderer::DeferredGeometry::Create(context, *bindings);
         const auto depthView = renderer::DebugViewPass::Create(context, nvrhi::Format::R32_FLOAT);
         REQUIRE(passes);
         REQUIRE(depthView);
@@ -97,7 +106,6 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
         const nvrhi::TextureHandle color = f.CreateTarget({kSize, kSize}, renderer::GBuffer::kSceneColorFormat);
         const std::array<nvrhi::TextureHandle, 2> targets{depth, color};
         renderer::RelativeScene relative;
-        renderer::MeshDrawList list;
         for (int frame = 0; frame < 6; ++frame)
         {
             CAPTURE(frame);
@@ -109,17 +117,29 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
                 [&](rendercore::RenderGraph& graph) {
                     bindingSets.BeginFrame();
                     REQUIRE(relative.Build(f.scene));
-                    list.Build(f.scene, relative, resources->GetMeshes(), resources->GetMaterials(), 0, true);
-                    CHECK(list.GetDraws().size() == 16);
-                    const rendercore::RdgBufferId instances = buffers->AddUploadPass(
-                        graph,
-                        renderer::FrameBuffers::MakeViewConstants(relative.GetCamera(), SceneFixture::kNear,
-                                                                  f.scene.camera->extent),
-                        list.GetInstances());
-                    REQUIRE(bindings->Update(*buffers->GetViewBuffer(), *buffers->GetInstanceBuffer(),
+                    if (frame == 0)
+                    {
+                        gpuScene->Invalidate();
+                    }
+                    const renderer::MeshTables& meshes = resources->GetMeshes();
+                    gpuScene->Update(f.scene, relative, *resources, false);
+                    buffers->AddUploadPass(graph,
+                                           renderer::FrameBuffers::MakeViewConstants(
+                                               relative.GetCamera(), SceneFixture::kNear, f.scene.camera->extent));
+                    const renderer::SceneBufferIds sceneBuffers = gpuScene->AddUploadPass(graph);
+                    REQUIRE(sceneBuffers.IsValid());
+                    REQUIRE(bindings->Update(*buffers->GetViewBuffer(), *gpuScene, meshes,
                                              *resources->GetMaterials().GetBuffer()));
+                    culling->Run(f.scene, *gpuScene, meshes,
+                                 renderer::CullingView::FromCamera(relative.GetCamera(), SceneFixture::kNear,
+                                                                   f.scene.camera->extent,
+                                                                   renderer::CullingSettings::FromCVars(), false));
+                    CHECK(culling->GetCounters().visibleInstances == 16);
+                    renderer::SceneDrawLists lists;
+                    lists.instances = culling->AddUploadPasses(graph);
                     const renderer::GBuffer gbuffer = renderer::GBuffer::Create(graph, f.scene.camera->extent);
-                    passes->AddPasses(graph, gbuffer, instances, list.GetDraws());
+                    passes->AddDepthPass(graph, gbuffer, *gpuScene, meshes, sceneBuffers, lists, true);
+                    passes->AddGBufferPass(graph, gbuffer, *gpuScene, meshes, sceneBuffers, std::span(&lists, 1));
 
                     // Drawn, not copied: the RDG does not wait for the store of a read-only depth attachment when it
                     // changes the layout for a copy, which synchronization validation reports.

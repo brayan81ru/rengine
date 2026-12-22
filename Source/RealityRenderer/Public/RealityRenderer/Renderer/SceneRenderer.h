@@ -52,7 +52,10 @@ struct UiProxy;
 // CVars, read by every AddPasses:
 // - r.Debug.View: a SceneDebugView as an integer, clamped to the valid range. Defaults to None. DevelopmentOnly.
 // - r.Tonemap.Mode: a TonemapMode as an integer, clamped to the valid range. Defaults to PbrNeutral.
-// - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to 0.
+// - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to -1:
+//   the least detailed one whose error is acceptable, by r.Mesh.MaxErrorPixels.
+// - r.Mesh.MaxErrorPixels: error on the screen, in pixels, that a mesh may have because of its level of detail. Smaller
+//   is more detailed. Limited to [0.1, 100]. Defaults to 1.
 // - r.Culling.Frustum: does not draw what is outside of the view. Defaults to true.
 // - r.Environment.*: see EnvironmentMaps, in this module.
 // - r.Outline.Thickness: pixels of the outline of MeshProxy::isSelected, limited to [0, 64]; 0 disables it. Defaults

@@ -1,18 +1,15 @@
 #pragma once
 
-#include "Deferred/MeshPipelineVariant.h"
+#include "Deferred/MeshPipelineSet.h"
 #include "Outline/OutlineSettings.h"
 
-#include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
-#include <array>
 #include <cstdint>
 #include <memory>
-#include <span>
 
 namespace reality::rendercore
 {
@@ -27,10 +24,13 @@ class Device;
 namespace reality::renderer
 {
 
-class MeshBindings;
+class GpuScene;
+class MeshTables;
+class SceneBindings;
 struct GBuffer;
-struct MeshDraw;
 struct RendererContext;
+struct SceneBufferIds;
+struct SceneDrawLists;
 
 // Draws a line of constant thickness around the silhouette of all the selected meshes together. After the tone mapping
 // and only on frames with a selection: the others pay nothing, and the depth of the scene needs no stencil.
@@ -66,27 +66,30 @@ public:
     static bool IsSupported(const rhi::Device& device);
 
     // nullptr, with the reason logged, if something could not be created.
-    static std::unique_ptr<OutlinePass> Create(const RendererContext& context, const MeshBindings& bindings,
+    static std::unique_ptr<OutlinePass> Create(const RendererContext& context, const SceneBindings& bindings,
                                                nvrhi::Format outputFormat);
 
     OutlinePass(const OutlinePass&) = delete;
     OutlinePass& operator=(const OutlinePass&) = delete;
 
-    // Nothing is declared without draws or without thickness. After GeometryPasses.
-    // instances: what FrameBuffers::AddUploadPass returned. draws: MeshDrawList::GetSelectedDraws, until the graph has
-    // been executed, as the set of the bindings. output: its contents are kept.
-    void AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, rendercore::RdgBufferId instances,
-                   std::span<const MeshDraw> draws, const OutlineSettings& settings, rendercore::RdgTextureId output);
+    // Nothing is declared without lists or without thickness. After DeferredGeometry.
+    // lists: of CullingView::ForSelection. scene and meshes must not change until the graph has been executed, and
+    // neither the set of the bindings. output: its contents are kept.
+    void AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
+                   const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
+                   const OutlineSettings& settings, rendercore::RdgTextureId output);
 
 private:
-    OutlinePass(const RendererContext& context, const MeshBindings& bindings, nvrhi::Format outputFormat) noexcept;
+    OutlinePass(const RendererContext& context, const SceneBindings& bindings, nvrhi::Format outputFormat) noexcept;
 
     const RendererContext& m_context;
-    const MeshBindings& m_bindings;
+    const SceneBindings& m_bindings;
     nvrhi::Format m_outputFormat;
     nvrhi::BindingLayoutHandle m_jumpFloodLayout;
     nvrhi::BindingLayoutHandle m_compositeLayout;
-    std::array<rendercore::GraphicsPipelineId, MeshPipelineVariant::kCount> m_selectionPipelines{}; // By ToIndex.
+    nvrhi::BindingLayoutHandle m_instanceLayout; // IndirectMeshPass::CreateLayout.
+    nvrhi::BindingLayoutHandle m_clusterLayout;
+    MeshPipelineSet m_selectionPipelines;
     rendercore::GraphicsPipelineId m_seedPipeline = rendercore::GraphicsPipelineId::Invalid;
     rendercore::GraphicsPipelineId m_jumpFloodPipeline = rendercore::GraphicsPipelineId::Invalid;
     rendercore::GraphicsPipelineId m_compositePipeline = rendercore::GraphicsPipelineId::Invalid;

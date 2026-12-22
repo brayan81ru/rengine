@@ -1,13 +1,22 @@
 reality_add_test(RealityRenderer
+    CpuCullingTest.cpp
+    DrawBatchesTest.cpp
     EnvironmentPrefilterTest.cpp
-    FakeMeshResources.cpp
+    FakeBindlessTables.cpp
+    FakeGpuFactory.cpp
+    FakeResourceUploader.cpp
     FakeTextureResources.cpp
     GizmoDrawListTest.cpp
+    GpuSceneFixture.cpp
+    GpuSceneTest.cpp
     LightingConstantsTest.cpp
+    LodMetricTest.cpp
     MaterialBuilder.cpp
     MaterialResourcesTest.cpp
-    MeshDrawListTest.cpp
+    MeshTablesTest.cpp
     OutlineSettingsTest.cpp
+    PersistentBufferTest.cpp
+    RangeAllocatorTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
     TextLayoutTest.cpp
@@ -16,7 +25,9 @@ reality_add_test(RealityRenderer
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
     ../RealityCore/AssetImage.cpp
+    ../RealityCore/FakeAssetSource.cpp
     ../RealityCore/MemoryLogSink.cpp
+    ../RealityCore/ScopedAssertRecorder.cpp
     ../RealityCore/ScopedLogSink.cpp
     ../RealityCore/TestAssets.cpp
 )
@@ -33,6 +44,7 @@ add_executable(RealityRendererGpuTests
     Gpu/GBufferGpuTest.cpp
     Gpu/GeometryPassesGpuTest.cpp
     Gpu/GizmoGpuTest.cpp
+    Gpu/GpuSceneGpuTest.cpp
     Gpu/ImGuiGpuTest.cpp
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp

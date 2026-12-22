@@ -1,17 +1,27 @@
 add_library(RealityRenderer STATIC
+    Private/Culling/CpuCulling.cpp
+    Private/Culling/CullingSettings.cpp
+    Private/Culling/CullingView.cpp
+    Private/Culling/LodMetric.cpp
     Private/Deferred/DebugViewPass.cpp
+    Private/Deferred/DeferredGeometry.cpp
     Private/Deferred/FrameBuffers.cpp
     Private/Deferred/GBuffer.cpp
-    Private/Deferred/GeometryPasses.cpp
-    Private/Deferred/MeshBindings.cpp
-    Private/Deferred/MeshDrawList.cpp
-    Private/Deferred/MeshPass.cpp
+    Private/Deferred/IndirectMeshPass.cpp
     Private/Environment/DfgLut.cpp
     Private/Environment/EnvironmentMaps.cpp
     Private/Environment/EnvironmentPrefilter.cpp
     Private/Environment/SkyPass.cpp
     Private/Gizmos/GizmoDrawList.cpp
     Private/Gizmos/GizmoPass.cpp
+    Private/GpuScene/DrawBatches.cpp
+    Private/GpuScene/GeometryPool.cpp
+    Private/GpuScene/GpuScene.cpp
+    Private/GpuScene/MeshTables.cpp
+    Private/GpuScene/PersistentBuffer.cpp
+    Private/GpuScene/RangeAllocator.cpp
+    Private/GpuScene/SceneBindings.cpp
+    Private/GpuScene/SceneBufferIds.cpp
     Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingPass.cpp
     Private/Outline/OutlinePass.cpp
@@ -22,7 +32,6 @@ add_library(RealityRenderer STATIC
     Private/Resources/GpuFactory.cpp
     Private/Resources/MaterialResources.cpp
     Private/Resources/MaterialSamplers.cpp
-    Private/Resources/MeshResources.cpp
     Private/Resources/SceneResources.cpp
     Private/Resources/TextureFormat.cpp
     Private/Resources/TextureResources.cpp

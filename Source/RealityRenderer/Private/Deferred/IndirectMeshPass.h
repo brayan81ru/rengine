@@ -24,7 +24,7 @@ struct SceneBufferIds;
 struct SceneDrawLists;
 
 // What every raster pass that draws the scene shares, with the shaders of Shaders/GBuffer: the vertex shader for LODs,
-// the one for ClusterBackend::IndexBuffer and the mesh shader. It replaces MeshPass, which is gone after the Ticket 7.1.
+// the one for ClusterBackend::IndexBuffer and the mesh shader.
 //
 // The three give the pixel shader the same varyings, from the same functions of Shaders/Scene/MeshVertex.hlsli; the
 // material is one of them, not interpolated, so its textures are read with NonUniformResourceIndex. The position is

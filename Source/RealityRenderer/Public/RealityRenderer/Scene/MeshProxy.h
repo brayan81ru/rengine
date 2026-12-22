@@ -20,8 +20,8 @@ struct MeshProxy
     std::uint32_t firstMaterial = 0;
     std::uint32_t materialCount = 0;
 
-    // The same in every frame and not shared with another object, to recognize it between frames: motion, selection.
-    // Opaque, it leads nowhere.
+    // Mandatory. The same in every frame and not shared with another mesh of the scene (asserted), to recognize it
+    // between frames: its place in the GPU, motion, selection. Opaque, it leads nowhere.
     std::uint64_t objectId = 0;
 
     bool isSelected = false; // Drawn with an outline, see r.Outline.* in SceneRenderer.

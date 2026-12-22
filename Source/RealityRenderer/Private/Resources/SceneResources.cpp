@@ -39,14 +39,15 @@ SceneResources::SceneResources(const RendererContext& context)
     : m_uploader(context.device)
     , m_textures(context)
     , m_materials(context)
-    , m_meshes(context)
 {
 }
 
 std::unique_ptr<SceneResources> SceneResources::Create(const RendererContext& context)
 {
     std::unique_ptr<SceneResources> resources(new SceneResources(context));
-    if (!resources->m_materials.Create(resources->m_uploader) || !resources->m_uploader.Submit())
+    resources->m_meshes = MeshTables::Create(context);
+    if (!resources->m_meshes || !resources->m_materials.Create(resources->m_uploader)
+        || !resources->m_uploader.Submit())
     {
         return nullptr;
     }
@@ -57,7 +58,7 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
 {
     for (const core::AssetId id : updates.releasedMeshes)
     {
-        m_meshes.Release(id);
+        m_meshes->Release(id);
     }
     for (const core::AssetId id : updates.releasedMaterials)
     {
@@ -102,7 +103,7 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
         REALITY_ASSERT(view != nullptr);
         if (view != nullptr)
         {
-            m_meshes.Load(mesh.GetId(), *view, m_uploader);
+            m_meshes->Load(mesh.GetId(), *view, m_uploader);
             submitIfLarge();
         }
     }

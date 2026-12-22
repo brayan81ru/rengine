@@ -1,16 +1,20 @@
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
+#include "Culling/CpuCulling.h"
+#include "Culling/CullingSettings.h"
+#include "Culling/CullingView.h"
 #include "Deferred/DebugViewPass.h"
+#include "Deferred/DeferredGeometry.h"
 #include "Deferred/FrameBuffers.h"
 #include "Deferred/GBuffer.h"
-#include "Deferred/GeometryPasses.h"
-#include "Deferred/MeshBindings.h"
-#include "Deferred/MeshDrawList.h"
+#include "Deferred/SceneDrawLists.h"
 #include "Environment/DfgLut.h"
 #include "Environment/EnvironmentMaps.h"
 #include "Environment/SkyPass.h"
 #include "Gizmos/GizmoDrawList.h"
 #include "Gizmos/GizmoPass.h"
+#include "GpuScene/GpuScene.h"
+#include "GpuScene/SceneBindings.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
 #include "Outline/OutlinePass.h"
@@ -28,6 +32,7 @@
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
 #include <RealityRenderer/Scene/RelativeScene.h>
+#include <RealityRenderer/Scene/SceneAssetUpdates.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
 #include <algorithm>
@@ -48,15 +53,18 @@ core::CVar<std::int32_t> CVarDebugView(
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
     "How the light becomes a color of the screen: 0 linear, only clamped, 1 Khronos PBR Neutral.");
-core::CVar<std::int32_t> CVarMeshLod("r.Mesh.Lod", 0,
-                                     "Level of detail of every mesh, 0 is the most detailed. Limited to those it has.");
-core::CVar<bool> CVarFrustumCulling("r.Culling.Frustum", true, "Does not draw what is outside of the view.");
 
 // The value of a CVar whose enum has Count.
 template <class Enum>
 Enum GetEnum(const core::CVar<std::int32_t>& variable)
 {
     return static_cast<Enum>(std::clamp(variable.Get(), 0, static_cast<std::int32_t>(Enum::Count) - 1));
+}
+
+bool HasChanges(const SceneAssetUpdates& updates) noexcept
+{
+    return !updates.loadedMeshes.empty() || !updates.loadedMaterials.empty() || !updates.loadedTextures.empty()
+        || !updates.releasedMeshes.empty() || !updates.releasedMaterials.empty() || !updates.releasedTextures.empty();
 }
 
 } // namespace
@@ -75,8 +83,11 @@ struct SceneRenderer::Impl
 
     std::unique_ptr<SceneResources> resources;
     std::unique_ptr<FrameBuffers> frameBuffers;
-    std::unique_ptr<MeshBindings> meshBindings;
-    std::unique_ptr<GeometryPasses> geometry;
+    std::unique_ptr<GpuScene> gpuScene;
+    std::unique_ptr<SceneBindings> sceneBindings;
+    std::unique_ptr<CpuCulling> mainCulling;
+    std::unique_ptr<CpuCulling> selectionCulling; // An object has the results of one view.
+    std::unique_ptr<DeferredGeometry> geometry;
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<DfgLut> dfg;
     std::unique_ptr<EnvironmentMaps> environment;
@@ -88,7 +99,6 @@ struct SceneRenderer::Impl
     std::unique_ptr<UiPass> ui;
 
     RelativeScene relative;
-    MeshDrawList draws;
     GizmoDrawList gizmoDraws;
     UiDrawList uiDraws;
     SceneRendererStats stats;
@@ -114,12 +124,16 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     const RendererContext& context = impl->context;
     impl->resources = SceneResources::Create(context);
     impl->frameBuffers = FrameBuffers::Create(context);
-    impl->meshBindings = MeshBindings::Create(context);
-    if (!impl->resources || !impl->frameBuffers || !impl->meshBindings)
+    impl->gpuScene = GpuScene::Create(context);
+    impl->sceneBindings = SceneBindings::Create(context);
+    impl->mainCulling = CpuCulling::Create(context);
+    impl->selectionCulling = CpuCulling::Create(context);
+    if (!impl->resources || !impl->frameBuffers || !impl->gpuScene || !impl->sceneBindings || !impl->mainCulling
+        || !impl->selectionCulling)
     {
         return nullptr;
     }
-    impl->geometry = GeometryPasses::Create(context, *impl->meshBindings);
+    impl->geometry = DeferredGeometry::Create(context, *impl->sceneBindings);
     impl->debugView = DebugViewPass::Create(context, outputFormat);
     impl->dfg = DfgLut::Create(context);
     impl->environment = EnvironmentMaps::Create(context);
@@ -135,7 +149,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     }
     if (OutlinePass::IsSupported(device))
     {
-        impl->outline = OutlinePass::Create(context, *impl->meshBindings, outputFormat);
+        impl->outline = OutlinePass::Create(context, *impl->sceneBindings, outputFormat);
         if (!impl->outline)
         {
             return nullptr;
@@ -148,6 +162,10 @@ bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
 {
     Impl& impl = *m_impl;
     impl.areAssetsReady = impl.resources->Apply(updates);
+    if (HasChanges(updates))
+    {
+        impl.gpuScene->Invalidate();
+    }
     impl.stats.loadedMeshes = static_cast<std::uint32_t>(impl.resources->GetMeshes().GetCount());
     impl.stats.loadedMaterials = static_cast<std::uint32_t>(impl.resources->GetMaterials().GetCount());
     impl.stats.loadedTextures = static_cast<std::uint32_t>(impl.resources->GetTextures().GetCount());
@@ -165,20 +183,28 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     REALITY_ASSERT(!camera.extent.IsEmpty());
     impl.bindingSets.BeginFrame();
 
-    const auto lod = static_cast<std::uint32_t>(std::max(CVarMeshLod.Get(), 0));
-    impl.draws.Build(scene, impl.relative, impl.resources->GetMeshes(), impl.resources->GetMaterials(), lod,
-                     CVarFrustumCulling.Get());
+    const RelativeCamera& relativeCamera = impl.relative.GetCamera();
+    const MeshTables& meshes = impl.resources->GetMeshes();
+    impl.gpuScene->Update(scene, impl.relative, *impl.resources, false);
+    impl.frameBuffers->AddUploadPass(
+        graph, FrameBuffers::MakeViewConstants(relativeCamera, camera.nearPlane, camera.extent));
+    const SceneBufferIds sceneBuffers = impl.gpuScene->AddUploadPass(graph);
+    const bool canDraw = impl.areAssetsReady && sceneBuffers.IsValid()
+        && impl.sceneBindings->Update(*impl.frameBuffers->GetViewBuffer(), *impl.gpuScene, meshes,
+                                      *impl.resources->GetMaterials().GetBuffer());
 
-    const rendercore::RdgBufferId instances = impl.frameBuffers->AddUploadPass(
-        graph, FrameBuffers::MakeViewConstants(impl.relative.GetCamera(), camera.nearPlane, camera.extent),
-        impl.draws.GetInstances());
-    const bool canDraw = impl.areAssetsReady && instances != rendercore::RdgBufferId::Invalid
-        && impl.meshBindings->Update(*impl.frameBuffers->GetViewBuffer(), *impl.frameBuffers->GetInstanceBuffer(),
-                                     *impl.resources->GetMaterials().GetBuffer());
-    const std::span<const MeshDraw> draws = canDraw ? impl.draws.GetDraws() : std::span<const MeshDraw>();
+    const CullingView view = CullingView::FromCamera(relativeCamera, camera.nearPlane, camera.extent,
+                                                     CullingSettings::FromCVars(), false);
+    impl.mainCulling->Run(scene, *impl.gpuScene, meshes, view);
+    SceneDrawLists lists;
+    if (canDraw)
+    {
+        lists.instances = impl.mainCulling->AddUploadPasses(graph);
+    }
 
     const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
-    impl.geometry->AddPasses(graph, gbuffer, instances, draws);
+    impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, lists, true);
+    impl.geometry->AddGBufferPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, std::span(&lists, 1));
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
     const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
     if (debugView != SceneDebugView::None)
@@ -199,22 +225,26 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
 
-    if (canDraw && impl.outline && !impl.draws.GetSelectedDraws().empty())
+    if (canDraw && impl.outline && std::ranges::any_of(scene.meshes, &MeshProxy::isSelected))
     {
-        impl.outline->AddPasses(graph, gbuffer, instances, impl.draws.GetSelectedDraws(), OutlineSettings::FromCVars(),
-                                output);
+        const OutlineSettings settings = OutlineSettings::FromCVars();
+        if (settings.GetJumpPassCount() != 0)
+        {
+            impl.selectionCulling->Run(scene, *impl.gpuScene, meshes, view.ForSelection());
+            SceneDrawLists selection;
+            selection.instances = impl.selectionCulling->AddUploadPasses(graph);
+            impl.outline->AddPasses(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, selection, settings, output);
+        }
     }
     impl.gizmoDraws.Build(scene.debugDraw, core::WorldOrigin(impl.relative.GetCamera().origin));
     impl.gizmos->AddPass(graph, impl.gizmoDraws, gbuffer.depth, output);
 
     impl.stats.meshes = static_cast<std::uint32_t>(scene.meshes.size());
-    impl.stats.culledMeshes = impl.draws.GetCulledCount();
-    impl.stats.draws = static_cast<std::uint32_t>(draws.size());
-    impl.stats.triangles = 0;
-    for (const MeshDraw& draw : draws)
-    {
-        impl.stats.triangles += draw.indexCount / 3;
-    }
+    const CullingCounters& counters = impl.mainCulling->GetCounters();
+    const bool isDrawing = lists.instances.commands != rendercore::RdgBufferId::Invalid;
+    impl.stats.culledMeshes = counters.frustumCulledInstances;
+    impl.stats.draws = isDrawing ? static_cast<std::uint32_t>(impl.mainCulling->GetCommands().size()) : 0;
+    impl.stats.triangles = isDrawing ? counters.triangles : 0;
     return true;
 }
 

@@ -1,16 +1,15 @@
 #include "Outline/OutlinePass.h"
 
 #include "Deferred/GBuffer.h"
-#include "Deferred/MeshBindings.h"
-#include "Deferred/MeshDraw.h"
-#include "Deferred/MeshPass.h"
+#include "Deferred/IndirectMeshPass.h"
+#include "Deferred/SceneDrawLists.h"
+#include "GpuScene/SceneBufferIds.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/JumpFloodConstants.h"
 #include "ShaderTypes/OutlineConstants.h"
 
-#include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -84,7 +83,7 @@ void DrawFullscreen(const rendercore::RdgPassContext& context, nvrhi::IGraphicsP
 
 } // namespace
 
-OutlinePass::OutlinePass(const RendererContext& context, const MeshBindings& bindings,
+OutlinePass::OutlinePass(const RendererContext& context, const SceneBindings& bindings,
                          nvrhi::Format outputFormat) noexcept
     : m_context(context)
     , m_bindings(bindings)
@@ -110,7 +109,7 @@ bool OutlinePass::IsSupported(const rhi::Device& device)
     return isSupported;
 }
 
-std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context, const MeshBindings& bindings,
+std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context, const SceneBindings& bindings,
                                                  nvrhi::Format outputFormat)
 {
     std::unique_ptr<OutlinePass> pass(new OutlinePass(context, bindings, outputFormat));
@@ -128,7 +127,8 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSelectionDepthSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)));
     pass->m_compositeLayout = GpuFactory::CreateLayout(context.device, compositeLayout);
-    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout)
+    pass->m_instanceLayout = IndirectMeshPass::CreateLayout(context, false);
+    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_instanceLayout)
     {
         return nullptr;
     }
@@ -147,14 +147,17 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
             for (const bool isMirrored : {false, true})
             {
                 const MeshPipelineVariant variant{isMasked, isTwoSided, isMirrored};
-                rendercore::GraphicsPipelineRequest request = MeshPass::MakeDepthRequest(context, bindings, variant);
-                nvrhi::DepthStencilState& state = request.renderState.depthStencilState;
+                MeshPipelineDesc description = IndirectMeshPass::MakeDepthDesc(variant);
+                nvrhi::DepthStencilState& state = description.renderState.depthStencilState;
                 state.stencilEnable = true;
                 state.stencilRefValue = kSelectedStencil;
                 state.frontFaceStencil.passOp = nvrhi::StencilOp::Replace;
                 state.backFaceStencil.passOp = nvrhi::StencilOp::Replace;
-                request.framebufferInfo.setDepthFormat(kSelectionFormat);
-                pass->m_selectionPipelines[variant.ToIndex()] = create(request);
+                description.framebufferInfo.setDepthFormat(kSelectionFormat);
+                isReady = IndirectMeshPass::CreatePipelines(context, bindings, pass->m_instanceLayout,
+                                                            pass->m_clusterLayout, description,
+                                                            pass->m_selectionPipelines)
+                    && isReady;
             }
         }
     }
@@ -192,19 +195,18 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
     return pass;
 }
 
-void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, rendercore::RdgBufferId instances,
-                            std::span<const MeshDraw> draws, const OutlineSettings& settings,
-                            rendercore::RdgTextureId output)
+void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
+                            const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
+                            const OutlineSettings& settings, rendercore::RdgTextureId output)
 {
     using rendercore::RdgAccess;
     using rendercore::RdgLoad;
     using rendercore::RdgPassKind;
     const std::uint32_t jumpPassCount = settings.GetJumpPassCount();
-    if (draws.empty() || jumpPassCount == 0)
+    if (lists.instances.commands == rendercore::RdgBufferId::Invalid || jumpPassCount == 0)
     {
         return;
     }
-    REALITY_ASSERT(instances != rendercore::RdgBufferId::Invalid);
 
     // Copies: creating textures moves the resources of the graph.
     const rendercore::RdgTextureDesc image = graph.GetResources()[ToIndex(gbuffer.depth)].texture;
@@ -219,11 +221,11 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
     rendercore::RdgTextureId destination = graph.CreateTexture("Outline.SeedsB", desc);
 
     rendercore::RdgPassBuilder selectionPass = graph.AddPass("OutlineSelection", RdgPassKind::Raster);
-    selectionPass.Read(instances, RdgAccess::NonPixelShaderRead);
+    IndirectMeshPass::DeclareReads(selectionPass, sceneBuffers, lists);
     selectionPass.Depth({.texture = selection, .load = RdgLoad::Clear, .clearDepth = 0.0f, .clearStencil = 0});
-    selectionPass.Execute([this, draws](const rendercore::RdgPassContext& context) {
-        MeshPass::Draw(context.GetCommandList(), context.GetFramebuffer(), m_context, m_bindings, m_selectionPipelines,
-                       draws);
+    selectionPass.Execute([this, &scene, &meshes, lists](const rendercore::RdgPassContext& context) {
+        IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout, m_selectionPipelines,
+                               scene, meshes, lists);
     });
 
     rendercore::RdgPassBuilder seedPass = graph.AddPass("OutlineSeeds", RdgPassKind::Raster);

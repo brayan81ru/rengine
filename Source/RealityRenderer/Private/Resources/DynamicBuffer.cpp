@@ -15,18 +15,21 @@
 namespace reality::renderer
 {
 
-DynamicBuffer::DynamicBuffer(const RendererContext& context, std::string name, std::uint32_t stride) noexcept
+DynamicBuffer::DynamicBuffer(const RendererContext& context, std::string name, std::uint32_t stride,
+                             bool isIndirectArguments) noexcept
     : m_context(context)
     , m_name(std::move(name))
     , m_stride(stride)
+    , m_isIndirectArguments(isIndirectArguments)
 {
 }
 
 std::unique_ptr<DynamicBuffer> DynamicBuffer::Create(const RendererContext& context, std::string name,
-                                                     std::uint32_t stride, std::uint32_t capacity)
+                                                     std::uint32_t stride, std::uint32_t capacity,
+                                                     bool isIndirectArguments)
 {
     REALITY_ASSERT(stride != 0 && capacity != 0);
-    std::unique_ptr<DynamicBuffer> buffer(new DynamicBuffer(context, std::move(name), stride));
+    std::unique_ptr<DynamicBuffer> buffer(new DynamicBuffer(context, std::move(name), stride, isIndirectArguments));
     return buffer->Grow(capacity) ? std::move(buffer) : nullptr;
 }
 
@@ -70,6 +73,7 @@ bool DynamicBuffer::Grow(std::uint32_t capacity)
     nvrhi::BufferDesc desc;
     desc.byteSize = std::uint64_t{capacity} * m_stride;
     desc.structStride = m_stride;
+    desc.isDrawIndirectArgs = m_isIndirectArguments;
     desc.debugName = m_name;
     desc.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
     nvrhi::BufferHandle buffer = GpuFactory::CreateBuffer(m_context.device, desc);

@@ -8,7 +8,7 @@ namespace reality::renderer
 {
 
 // An object of the scene that stays in the GPU: GpuInstanceData of Shaders/Scene/Instance.hlsli, an element of a
-// structured buffer. See ViewConstants and GpuScene. It replaces InstanceData, which is gone after the Ticket 7.1.
+// structured buffer. See ViewConstants and GpuScene.
 //
 // Nothing here depends on the camera: the translation, which is relative to it, is in its own buffer of float4.
 struct GpuInstanceData
