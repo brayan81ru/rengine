@@ -9,6 +9,7 @@
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
 
+#include <chrono>
 #include <exception>
 
 namespace reality::sandbox
@@ -47,7 +48,7 @@ rhi::SwapchainStatus SandboxFrameRenderer::DrawAndPresent(const SandboxProxy& pr
     }
     m_renderer.BeginFrame(frames);
     // Before anything that may skip the frame: the changes of the assets are given only once.
-    if (!m_renderer.ApplyAssets(proxy.scene.assets))
+    if (!m_renderer.ApplyAssets(proxy.scene.assets) || !m_renderer.ApplyTextures(proxy.imgui))
     {
         frames.End();
         return rhi::SwapchainStatus::DeviceLost;
@@ -57,7 +58,15 @@ rhi::SwapchainStatus SandboxFrameRenderer::DrawAndPresent(const SandboxProxy& pr
     rhi::SwapchainStatus status = swapchain.BeginFrame(proxy.framebufferSize);
     if (status == rhi::SwapchainStatus::Ready)
     {
+        // Without the waits for the GPU and for the presentation.
+        const auto start = std::chrono::steady_clock::now();
         const bool isDrawn = m_renderer.Draw(swapchain, proxy);
+        m_frameStats.renderMilliseconds =
+            std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+        m_frameStats.scene = m_renderer.GetSceneStats();
+        const auto timings = m_renderer.GetGpuTimings();
+        m_frameStats.gpu.assign(timings.begin(), timings.end());
+        m_exchange.Publish(m_frameStats);
         if (isDrawn && proxy.state.view == SandboxView::Scene && proxy.scene.camera)
         {
             const renderer::SceneRendererStats& stats = m_renderer.GetSceneStats();

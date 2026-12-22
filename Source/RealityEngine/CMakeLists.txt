@@ -1,6 +1,16 @@
 add_library(RealityEngine STATIC
     Private/Camera/CameraOptics.cpp
     Private/Camera/FreeCameraSystem.cpp
+    Private/Console/Console.cpp
+    Private/Console/ConsoleArguments.cpp
+    Private/Console/ConsoleCommands.cpp
+    Private/Console/ConsoleHistory.cpp
+    Private/Console/ConsoleLogSink.cpp
+    Private/Console/ConsoleOutput.cpp
+    Private/Console/ConsoleView.cpp
+    Private/ImGui/DebugText.cpp
+    Private/ImGui/ImGuiInputFilter.cpp
+    Private/ImGui/ImGuiSession.cpp
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/RenderAssets.cpp
     Private/RenderBridge/SceneExtractor.cpp
@@ -9,6 +19,7 @@ add_library(RealityEngine STATIC
     Private/Scene/SceneLog.cpp
     Private/Scene/SystemSchedule.cpp
     Private/Scene/World.cpp
+    Private/Stats/StatsOverlay.cpp
     Private/Transform/LayerRegistry.cpp
     Private/Transform/TagComponent.cpp
     Private/Transform/TransformComponent.cpp
@@ -28,14 +39,15 @@ target_sources(RealityEngine
         Public/RealityEngine/Console/ConsoleArguments.h
         Public/RealityEngine/Console/ConsoleCommand.h
         Public/RealityEngine/Console/ConsoleCommands.h
-        Public/RealityEngine/Console/ConsoleEditor.h
         Public/RealityEngine/Console/ConsoleHistory.h
         Public/RealityEngine/Console/ConsoleLine.h
         Public/RealityEngine/Console/ConsoleLogSink.h
         Public/RealityEngine/Console/ConsoleOutput.h
         Public/RealityEngine/Console/ConsoleView.h
-        Public/RealityEngine/Console/KeyRepeater.h
         Public/RealityEngine/Environment/EnvironmentComponent.h
+        Public/RealityEngine/ImGui/DebugText.h
+        Public/RealityEngine/ImGui/ImGuiFrameDesc.h
+        Public/RealityEngine/ImGui/ImGuiSession.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
         Public/RealityEngine/Reflection/EngineTypes.h
         Public/RealityEngine/RenderBridge/MeshComponent.h
@@ -74,6 +86,9 @@ target_sources(RealityEngine
         Public/RealityEngine/Serialization/SceneResult.h
         Public/RealityEngine/Serialization/SceneSaver.h
         Public/RealityEngine/Serialization/SceneSerializer.h
+        Public/RealityEngine/Stats/FrameStats.h
+        Public/RealityEngine/Stats/FrameStatsExchange.h
+        Public/RealityEngine/Stats/StatsOverlay.h
         Public/RealityEngine/Transform/HierarchyComponent.h
         Public/RealityEngine/Transform/LayerMask.h
         Public/RealityEngine/Transform/LayerRegistry.h
@@ -101,3 +116,7 @@ reality_link_layers(RealityEngine)
 # PUBLIC: Registry.h includes it. Nobody else may, see RealityLayers.cmake.
 find_package(EnTT CONFIG REQUIRED)
 target_link_libraries(RealityEngine PUBLIC EnTT::EnTT)
+
+# PRIVATE: no public header includes it. Only the applications may also use it, see RealityLayers.cmake.
+find_package(imgui CONFIG REQUIRED)
+target_link_libraries(RealityEngine PRIVATE imgui::imgui)

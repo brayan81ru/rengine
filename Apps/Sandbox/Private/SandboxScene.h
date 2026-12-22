@@ -1,12 +1,16 @@
 #pragma once
 
+#include "SandboxGizmos.h"
 #include "SceneEntities.h"
+#include "SelectionLabel.h"
 
 #include <RealityRHI/Platform/Extent2D.h>
 
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 namespace reality::core
 {
@@ -31,8 +35,10 @@ struct SceneProxy;
 namespace reality::sandbox
 {
 
+class SandboxHud;
+
 // The 3D scene on the Game Thread: its world and systems, the loads of its assets and the extraction of its
-// proxy.
+// proxy, with the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
 //
 // Lifetime: the ThreadPool and the InputSystem must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread.
@@ -51,8 +57,13 @@ public:
     void SetCameraControl(bool isEnabled) noexcept;
     void ResetCamera();
 
-    // One frame of the game.
-    void Update(std::chrono::steady_clock::time_point now);
+    // Selects the next mesh, or none after the last one.
+    void SelectNext();
+    // Nothing if none is selected.
+    std::optional<SelectionLabel> GetSelection() const;
+
+    // One frame of the game. seconds: of the frame, for the gizmos and the 2D.
+    void Update(std::chrono::steady_clock::time_point now, float seconds);
 
     // Exactly once per frame of the RenderThread, after Update. extent: empty if the scene is not going to be
     // shown, and then the proxy has no camera.
@@ -69,6 +80,10 @@ private:
     std::unique_ptr<engine::SceneExtractor> m_extractor;
     engine::FreeCameraSystem* m_freeCamera = nullptr; // Owned by the schedule of the loop.
     SceneEntities m_entities;
+    std::unique_ptr<SandboxHud> m_hud; // It uses the loader.
+    SandboxGizmos m_gizmos;
+    std::size_t m_selected = 0; // In m_entities.props; its size means none.
+    float m_seconds = 0.0f; // Of the last Update.
 };
 
 } // namespace reality::sandbox

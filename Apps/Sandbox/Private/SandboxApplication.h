@@ -38,9 +38,10 @@ class SandboxFrameRenderer;
 class SandboxPaths;
 class SandboxRenderer;
 class SandboxScene;
+class SandboxTools;
 
 // The demo: initialization and frame loop. The main thread is the Game Thread: it reads the input and copies
-// what it decides into a proxy; a RenderThread draws it.
+// what it decides into a proxy; a RenderThread draws it. The tools of SandboxTools see the input first.
 //
 // CVars:
 // - sys.Sandbox.View: what is shown at the start: 0 the 3D scene, 1 the 2D view. Tab toggles them.
@@ -72,8 +73,10 @@ private:
     bool HandleRenderStatus();
     // Between BeginFrame and EndFrame: the input and the proxy of the frame. false to quit.
     bool UpdateFrame(const rendercore::RenderFrame& frame);
-    bool ProcessInput(float seconds);
+    // wasConsoleOpen: at the start of the frame, so that the Escape that closes it does not quit too.
+    bool ProcessInput(float seconds, bool wasConsoleOpen);
     void CycleVSync();
+    void ToggleStats();
     void UpdateTitle();
     std::int32_t GetVSync() const;
 
@@ -89,6 +92,8 @@ private:
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
     std::unique_ptr<SandboxFrameRenderer> m_frameRenderer;
+    // Its source filters the input, so it is destroyed after the InputSystem.
+    std::unique_ptr<SandboxTools> m_tools;
     std::unique_ptr<core::InputSystem> m_input;
     // Null if there are no cooked assets. It uses the input and the workers.
     std::unique_ptr<SandboxScene> m_scene;

@@ -1,6 +1,10 @@
 #pragma once
 
+#include "SceneProp.h"
+
 #include <RealityEngine/Scene/Entity.h>
+
+#include <vector>
 
 namespace reality::sandbox
 {
@@ -11,6 +15,7 @@ struct SceneEntities
     engine::Entity camera = engine::kNullEntity;
     engine::Entity sun = engine::kNullEntity;
     engine::Entity sky = engine::kNullEntity;
+    std::vector<SceneProp> props; // The meshes that stand on the floor.
 };
 
 } // namespace reality::sandbox

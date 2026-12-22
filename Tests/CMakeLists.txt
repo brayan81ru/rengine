@@ -20,6 +20,7 @@ set(REALITY_LAYER_CASES
     upward_link genex_link runtime_links_assimp runtime_links_dxc
     runtime_links_mikktspace runtime_links_cooker renderer_links_entt
     include_cycle table_cycle
+    renderer_includes_imgui renderer_links_imgui
     module_includes_app module_includes_app_header module_links_app
 )
 foreach(case IN LISTS REALITY_LAYER_CASES)

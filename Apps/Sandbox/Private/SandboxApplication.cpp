@@ -10,12 +10,14 @@
 #include "SandboxPaths.h"
 #include "SandboxRenderer.h"
 #include "SandboxScene.h"
+#include "SandboxTools.h"
 #include "StatusReport.h"
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Threading/ThreadPool.h>
+#include <RealityEngine/ImGui/ImGuiFrameDesc.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Device/PipelineCacheFile.h>
@@ -46,6 +48,7 @@ core::CVar<bool> CVarRequireScene("sys.Sandbox.RequireScene", false,
 
 constexpr std::string_view kVSyncName = "r.Swapchain.VSync";
 constexpr std::int32_t kVSyncModes = 3;
+constexpr std::string_view kStatsName = "sys.Stats.Visible";
 
 } // namespace
 
@@ -91,7 +94,10 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     {
         m_pipelineCache->Save();
     }
-    m_input = std::make_unique<core::InputSystem>(m_graphics->GetWindowSystem().GetInputSource());
+    // Before the logs of the start, so that the console has them.
+    rhi::WindowSystem& windows = m_graphics->GetWindowSystem();
+    m_tools = std::make_unique<SandboxTools>(m_registry, windows.GetInputSource(), windows.GetClipboard());
+    m_input = std::make_unique<core::InputSystem>(m_tools->GetInputSource());
     m_scene = SandboxScene::Create(paths.GetAssetDirectory(), *m_workers, *m_input);
     const bool is2D = !m_scene || CVarView.Get() == static_cast<std::int32_t>(SandboxView::Overlay2D);
     m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount(),
@@ -195,14 +201,20 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     m_input->Update();
 
     const Clock::time_point now = Clock::now();
-    const float seconds = std::min(std::chrono::duration<float>(now - m_previousFrame).count(),
-                                   std::max(CVarMaxTimeStep.Get(), 0.0f));
+    const float elapsed = std::chrono::duration<float>(now - m_previousFrame).count();
+    const float seconds = std::min(elapsed, std::max(CVarMaxTimeStep.Get(), 0.0f));
     m_previousFrame = now;
 
-    if (isCloseRequested || !ProcessInput(seconds))
+    const bool wasConsoleOpen = m_tools->IsConsoleOpen();
+    m_tools->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed});
+
+    if (isCloseRequested || !ProcessInput(seconds, wasConsoleOpen))
     {
+        // The frame of Dear ImGui is closed, although nothing draws it.
+        m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed, nullptr, std::nullopt, m_proxies.Write(frame).imgui);
         return false;
     }
+    // After the console, so that what it changes is notified in this frame.
     m_registry.DispatchChanges();
     UpdateTitle();
     if (m_assets)
@@ -214,17 +226,25 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     proxy.windowSize = window.GetSize();
     proxy.framebufferSize = window.GetFramebufferSize();
     proxy.state = m_controller->GetState();
+    std::optional<SelectionLabel> label;
     if (m_scene)
     {
-        m_scene->Update(now);
+        m_scene->Update(now, seconds);
         // Without an extent in the 2D view: the assets go on loading, and there is no camera.
-        m_scene->Extract(proxy.state.view == SandboxView::Scene ? proxy.framebufferSize : rhi::Extent2D{},
-                         proxy.scene);
+        const bool isScene = proxy.state.view == SandboxView::Scene;
+        m_scene->Extract(isScene ? proxy.framebufferSize : rhi::Extent2D{}, proxy.scene);
+        if (isScene)
+        {
+            label = m_scene->GetSelection();
+        }
     }
+    // After the extraction: the debug text uses the camera of this frame.
+    m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed,
+                      proxy.scene.camera ? &*proxy.scene.camera : nullptr, label, proxy.imgui);
     return true;
 }
 
-bool SandboxApplication::ProcessInput(float seconds)
+bool SandboxApplication::ProcessInput(float seconds, bool wasConsoleOpen)
 {
     for (std::size_t slot = 0; slot < core::InputSystem::kMaxGamepads; ++slot)
     {
@@ -239,7 +259,15 @@ bool SandboxApplication::ProcessInput(float seconds)
     }
 
     rhi::Window& window = m_graphics->GetWindow();
-    const SandboxCommands commands = m_controller->Update(*m_input, window.GetSize(), seconds);
+    SandboxCommands commands = m_controller->Update(*m_input, window.GetSize(), seconds);
+    if (wasConsoleOpen && m_input->WasKeyPressed(core::Key::Escape))
+    {
+        commands.quit = false;
+    }
+    if (commands.toggleStats)
+    {
+        ToggleStats();
+    }
     if (commands.toggleFullscreen)
     {
         window.SetMode(window.GetMode() == rhi::WindowMode::Windowed ? rhi::WindowMode::Fullscreen
@@ -255,6 +283,10 @@ bool SandboxApplication::ProcessInput(float seconds)
         if (commands.resetCamera)
         {
             m_scene->ResetCamera();
+        }
+        if (commands.selectNext)
+        {
+            m_scene->SelectNext();
         }
     }
     if (commands.cycleDebugView)
@@ -285,6 +317,18 @@ void SandboxApplication::CycleVSync()
     const std::int32_t next = (GetVSync() + 1) % kVSyncModes;
     m_registry.Set(kVSyncName, core::CVarValue{next}, core::CVarLayer::Runtime);
     REALITY_LOG(LogSandbox, Info, "r.Swapchain.VSync = {}", next);
+}
+
+void SandboxApplication::ToggleStats()
+{
+    const core::ICVar* cvar = m_registry.Find(kStatsName);
+    if (cvar == nullptr)
+    {
+        return;
+    }
+    const core::CVarValue value = cvar->GetValue();
+    const bool* isVisible = std::get_if<bool>(&value);
+    m_registry.Set(kStatsName, core::CVarValue{isVisible == nullptr || !*isVisible}, core::CVarLayer::Runtime);
 }
 
 void SandboxApplication::UpdateTitle()

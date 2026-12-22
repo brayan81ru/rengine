@@ -3,6 +3,7 @@
 #include "SandboxState.h"
 
 #include <RealityRHI/Platform/Extent2D.h>
+#include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
 namespace reality::sandbox
@@ -16,6 +17,8 @@ struct SandboxProxy
     SandboxState state;
     // Filled by engine::SceneExtractor in every frame, also in the 2D view, because of the changes of the assets.
     renderer::SceneProxy scene;
+    // Filled by engine::ImGuiSession in every frame, and empty without it.
+    renderer::ImGuiProxy imgui;
 };
 
 } // namespace reality::sandbox

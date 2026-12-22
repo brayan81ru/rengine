@@ -10,9 +10,11 @@ struct SandboxCommands
     bool toggleFullscreen = false;
     bool cycleVSync = false;
     bool printControls = false;
+    bool toggleStats = false;
     // Only in the 3D scene.
     bool resetCamera = false;
     bool cycleDebugView = false;
+    bool selectNext = false;
 };
 
 } // namespace reality::sandbox

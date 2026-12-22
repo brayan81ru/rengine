@@ -14,12 +14,15 @@ add_executable(Sandbox
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
     Private/SandboxFrameRenderer.cpp
+    Private/SandboxGizmos.cpp
+    Private/SandboxHud.cpp
     Private/SandboxLayout.cpp
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
     Private/SandboxScene.cpp
     Private/SandboxShaders.cpp
+    Private/SandboxTools.cpp
     Private/SceneBuilder.cpp
     Private/SceneSettings.cpp
     Private/StatusReport.cpp

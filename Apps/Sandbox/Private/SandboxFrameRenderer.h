@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RealityEngine/Stats/FrameStats.h>
+#include <RealityEngine/Stats/FrameStatsExchange.h>
 #include <RealityRHI/Swapchain/SwapchainStatus.h>
 
 #include <atomic>
@@ -38,6 +40,9 @@ public:
     std::uint32_t GetDraws() const noexcept { return m_draws.load(); }
     std::uint64_t GetTriangles() const noexcept { return m_triangles.load(); }
 
+    // Of the last drawn frames, for the statistics of the Game Thread.
+    const engine::FrameStatsExchange& GetStats() const noexcept { return m_exchange; }
+
     // With a new swapchain after SurfaceLost.
     void ResetStatus() noexcept { m_status.store(rhi::SwapchainStatus::Ready); }
 
@@ -46,6 +51,8 @@ private:
 
     GraphicsContext& m_graphics;
     SandboxRenderer& m_renderer;
+    engine::FrameStatsExchange m_exchange;
+    engine::FrameStats m_frameStats; // Kept to reuse its memory.
     std::atomic<rhi::SwapchainStatus> m_status{rhi::SwapchainStatus::Ready};
     std::atomic<std::uint64_t> m_presentedFrames{0};
     std::atomic<std::uint64_t> m_sceneFrames{0};

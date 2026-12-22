@@ -84,6 +84,7 @@ void SandboxController::ReadKeyboard(const core::InputSystem& input, float secon
         input.WasKeyPressed(Key::F11) || (isAltDown && input.WasKeyPressed(Key::Enter));
     commands.cycleVSync |= input.WasKeyPressed(Key::V);
     commands.printControls |= input.WasKeyPressed(Key::F1);
+    commands.toggleStats |= input.WasKeyPressed(Key::F3);
     if (input.WasKeyPressed(Key::Tab))
     {
         ToggleView();
@@ -92,6 +93,7 @@ void SandboxController::ReadKeyboard(const core::InputSystem& input, float secon
     {
         commands.resetCamera |= input.WasKeyPressed(Key::R);
         commands.cycleDebugView |= input.WasKeyPressed(Key::F2);
+        commands.selectNext |= input.WasKeyPressed(Key::O);
         return;
     }
 
@@ -182,6 +184,7 @@ void SandboxController::ReadGamepads(const core::InputSystem& input, float secon
         {
             commands.resetCamera |= pressed(GamepadButton::South);
             commands.cycleDebugView |= pressed(GamepadButton::East);
+            commands.selectNext |= pressed(GamepadButton::DpadRight);
             continue;
         }
 

@@ -524,21 +524,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: color, recorte, alfa y cambios de textura correctos en tests de GPU; cero errores de Vulkan Validation Layers.
 
 ### Ticket 6.8b — Dear ImGui: sesión, estadísticas y entrada
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
 - Depende de: 6.8a | Spec: sin requisito propio (petición del autor)
 - Alcance: contexto y entrada de ImGui en el Game Thread, texto de depuración, overlay de estadísticas y su integración en Sandbox. Se compila siempre; `sys.ImGui.Enabled` lo apaga por defecto en Shipping.
 - Archivos principales: `RealityEngine/ImGui`, `RealityEngine/Stats`, `vcpkg.json`, `third_party/NOTICES.md`
 - Aceptación: overlay visible e interactivo en Sandbox; cuando tiene el foco, la entrada no llega a la escena.
 
 ### Ticket 6.9 — Consola en runtime
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 6.6, 1.6, 6.8b | Spec: §1 (R1.23)
 - Alcance: consola sobre Dear ImGui con historial, autocompletado y comandos sobre CVars.
 - Archivos principales: `RealityEngine/Console`
 - Aceptación: cambiar una CVar en ejecución tiene efecto inmediato.
 
 ### Ticket 6.10 — Escenas y prefabs
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 5.2, 1.8 | Spec: §3, §10 (R3.7, R3.8, R10.18, R10.19)
 - Alcance: .rscene y .rprefab con referencias y overrides.
 - Archivos principales: `RealityEngine/Serialization`

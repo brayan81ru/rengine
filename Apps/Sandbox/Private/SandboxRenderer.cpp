@@ -18,9 +18,12 @@
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
 #include <RealityRenderCore/RDG/RdgCompiler.h>
 #include <RealityRenderCore/RDG/RdgExecutor.h>
+#include <RealityRenderCore/RDG/RdgGpuTimer.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Transient/TransientResourcePool.h>
+#include <RealityRenderer/ImGui/ImGuiProxy.h>
+#include <RealityRenderer/ImGui/ImGuiRenderer.h>
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
 namespace reality::sandbox
@@ -60,13 +63,18 @@ std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nv
                                              *renderer->m_samplers, colorFormat);
     renderer->m_scene = renderer::SceneRenderer::Create(device, renderer->m_shaders->GetPipelines(),
                                                         *renderer->m_tables, *renderer->m_samplers, colorFormat);
+    renderer->m_imgui = renderer::ImGuiRenderer::Create(device, renderer->m_shaders->GetPipelines(),
+                                                        *renderer->m_tables, *renderer->m_samplers, colorFormat);
     renderer->m_capture = std::make_unique<FrameCapture>(device);
     renderer->m_transients = std::make_unique<rendercore::TransientResourcePool>(device);
     renderer->m_graph = std::make_unique<rendercore::RenderGraph>();
     renderer->m_compiler = std::make_unique<rendercore::RdgCompiler>();
-    renderer->m_executor = std::make_unique<rendercore::RdgExecutor>(device, *renderer->m_transients);
+    renderer->m_timer = std::make_unique<rendercore::RdgGpuTimer>(device);
+    renderer->m_executor = std::make_unique<rendercore::RdgExecutor>(device, *renderer->m_transients,
+                                                                     renderer->m_timer.get());
     renderer->m_commands = device.GetNvrhi().createCommandList();
-    if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_scene || !renderer->m_commands)
+    if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_scene || !renderer->m_imgui
+        || !renderer->m_commands)
     {
         return nullptr;
     }
@@ -93,6 +101,16 @@ void SandboxRenderer::BeginFrame(const rhi::FramesInFlight& frames)
 bool SandboxRenderer::ApplyAssets(const renderer::SceneAssetUpdates& updates)
 {
     return m_scene->ApplyAssets(updates);
+}
+
+bool SandboxRenderer::ApplyTextures(const renderer::ImGuiProxy& proxy)
+{
+    return m_imgui->ApplyTextures(proxy);
+}
+
+std::span<const rendercore::RdgGroupTiming> SandboxRenderer::GetGpuTimings() const noexcept
+{
+    return m_timer->GetTimings();
 }
 
 const renderer::SceneRendererStats& SandboxRenderer::GetSceneStats() const noexcept
@@ -137,6 +155,7 @@ void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, const Sandb
     {
         m_capture->AddPass(*m_graph, target);
     }
+    m_imgui->AddPass(*m_graph, proxy.imgui, target);
     if (target != backBuffer)
     {
         m_graph->AddPass("Composite", rendercore::RdgPassKind::Copy)
@@ -158,6 +177,7 @@ void SandboxRenderer::DeclareScene(const SandboxProxy& proxy, rendercore::RdgTex
             .Color({.texture = target, .load = rendercore::RdgLoad::Clear, .clearColor = nvrhi::Color(0.0f)})
             .Execute([](const rendercore::RdgPassContext&) {});
     }
+    m_scene->AddUiPass(*m_graph, proxy.scene.ui, target);
 }
 
 void SandboxRenderer::Declare2D(rhi::Extent2D windowSize, const SandboxState& state,

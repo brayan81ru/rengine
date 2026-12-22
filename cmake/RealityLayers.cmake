@@ -42,7 +42,7 @@ set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)
 
 # Restricted third-party libraries. Only the modules in _MODULES may use them.
 # _INCLUDE and _LINK are regular expressions matched against lower-cased names.
-set(REALITY_RESTRICTED assimp dxc slang mikktspace meshoptimizer openexr libdeflate stb msdfgen shadercooker entt)
+set(REALITY_RESTRICTED assimp dxc slang mikktspace meshoptimizer openexr libdeflate stb msdfgen shadercooker entt imgui)
 
 set(REALITY_RESTRICTED_assimp_MODULES AssetCooker)
 set(REALITY_RESTRICTED_assimp_INCLUDE "(^|/)assimp/")
@@ -91,3 +91,9 @@ set(REALITY_RESTRICTED_shadercooker_LINK "shadercooker")
 set(REALITY_RESTRICTED_entt_MODULES RealityEngine)
 set(REALITY_RESTRICTED_entt_INCLUDE "(^|/)entt/|(^|/)entt[.]hpp$")
 set(REALITY_RESTRICTED_entt_LINK "(^|[^a-z])entt([^a-z]|$)")
+
+# Dear ImGui, for tools: RealityEngine owns its context and the applications use it. The renderer draws a copy.
+set(REALITY_RESTRICTED_imgui_MODULES RealityEngine Sandbox)
+# Anchored at the start: ShaderLayouts/ImGui/ImGui.h, generated from the shader of the renderer, is not it.
+set(REALITY_RESTRICTED_imgui_INCLUDE "^(imgui/|backends/|misc/cpp/)?(imgui|imgui_internal|imgui_stdlib|imconfig|imstb_[a-z]+|imgui_impl_[a-z0-9_]+)[.]h$")
+set(REALITY_RESTRICTED_imgui_LINK "(^|[^a-z])imgui([^a-z]|$)")

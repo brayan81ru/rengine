@@ -1,8 +1,10 @@
 reality_add_test(RealityEngine
     CameraOpticsTest.cpp
+    ConsoleTest.cpp
     FrameClockTest.cpp
     FreeCameraTest.cpp
     GameLoopTest.cpp
+    ImGuiSessionTest.cpp
     LayerTagTest.cpp
     MobilityTest.cpp
     RecordingSystem.cpp
@@ -25,3 +27,6 @@ reality_add_test(RealityEngine
 )
 
 target_include_directories(RealityEngineTests PRIVATE "${PROJECT_SOURCE_DIR}/Tests/RealityCore")
+# Some tests draw windows of their own.
+find_package(imgui CONFIG REQUIRED)
+target_link_libraries(RealityEngineTests PRIVATE imgui::imgui)

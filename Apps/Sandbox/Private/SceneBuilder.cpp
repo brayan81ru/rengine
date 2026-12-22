@@ -51,10 +51,11 @@ engine::Entity AddEntity(engine::World& world, const core::WorldTransform& trans
     return entity;
 }
 
-void AddMesh(engine::World& world, std::string_view path, const core::WorldTransform& transform)
+engine::Entity AddMesh(engine::World& world, std::string_view path, const core::WorldTransform& transform)
 {
     const engine::Entity entity = AddEntity(world, transform);
     world.GetRegistry().emplace<engine::MeshComponent>(entity).m_mesh = core::AssetId::FromPath(path);
+    return entity;
 }
 
 } // namespace
@@ -73,16 +74,16 @@ SceneEntities SceneBuilder::Build(engine::World& world)
     core::WorldTransform floor;
     floor.m_scale = {24.0, 1.0, 24.0};
     AddMesh(world, "Props/Floor.rmesh", floor);
+    SceneEntities entities;
     for (const Prop& prop : kProps)
     {
         core::WorldTransform transform;
         transform.m_position = prop.position;
         transform.m_rotation = glm::angleAxis(glm::radians(prop.yaw), glm::dvec3(0.0, 1.0, 0.0));
         transform.m_scale = glm::dvec3(prop.scale);
-        AddMesh(world, prop.mesh, transform);
+        entities.props.push_back({AddMesh(world, prop.mesh, transform), prop.mesh});
     }
 
-    SceneEntities entities;
     entities.camera = AddEntity(world, GetCameraPose());
     world.GetRegistry().emplace<engine::CameraComponent>(entities.camera);
     entities.sun = AddEntity(world, {});

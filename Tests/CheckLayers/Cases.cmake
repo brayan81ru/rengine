@@ -10,6 +10,9 @@ if(CASE STREQUAL "allowed_dependencies")
 #include "../Public/RealityRHI/Device.h"
 #include <vector>]])
     source(Source/RealityEngine/Private/World.cpp "#include <entt/entt.hpp>")
+    source(Source/RealityEngine/Private/Tools.cpp "#include <imgui.h>")
+    source(Apps/Sandbox/Private/Panel.cpp "#include <imgui.h>")
+    source(Source/RealityRenderer/Private/Layout.cpp "#include <ShaderLayouts/ImGui/ImGui.h>")
     source(Tools/AssetCooker/Private/Import.cpp [[
 #include <assimp/Importer.hpp>
 #include <dxc/dxcapi.h>
@@ -126,6 +129,14 @@ elseif(CASE STREQUAL "renderer_includes_entt")
 elseif(CASE STREQUAL "pragma_comment_lib")
     source(Source/RealityCore/Private/Core.cpp "#pragma comment(lib, \"assimp-vc143-mt.lib\")")
     set(expected "RealityCore must not link assimp")
+
+elseif(CASE STREQUAL "renderer_includes_imgui")
+    source(Source/RealityRenderer/Private/Overlay.cpp "#include <imgui.h>")
+    set(expected "RealityRenderer must not include imgui")
+
+elseif(CASE STREQUAL "renderer_links_imgui")
+    links(RealityRenderer imgui::imgui)
+    set(expected "RealityRenderer must not link imgui")
 
 # --- Links -------------------------------------------------------------------
 elseif(CASE STREQUAL "upward_link")
