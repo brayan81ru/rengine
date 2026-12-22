@@ -42,6 +42,11 @@ public:
     // displays. Empty while iconified on some platforms: do not render then.
     Extent2D GetFramebufferSize() const;
 
+    // The scale that the system has for the display of the window: 1.5 for 150 %. It changes when the window moves to
+    // another one. Not the ratio of GetFramebufferSize to GetSize, which is 1 in Windows whatever the scale. 1 if it is
+    // not known; always positive.
+    float GetContentScale() const;
+
     WindowMode GetMode() const noexcept;
     bool IsFocused() const;
 

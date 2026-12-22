@@ -12,8 +12,11 @@ set(REALITY_MODULES
     RealityAI
     RealityScripting
     RealityEngine
+    RealityEditorUI
+    RealityEditor
     AssetCooker
     Sandbox
+    Editor
 )
 
 # Internal modules each module may include and link directly.
@@ -35,10 +38,14 @@ set(REALITY_DEPS_RealityEngine
     RealityAI
     RealityScripting
 )
+# The editor, outside of Shipping (REALITY_BUILD_EDITOR). No runtime list above may name one of its modules.
+set(REALITY_DEPS_RealityEditorUI RealityCore)
+set(REALITY_DEPS_RealityEditor ${REALITY_DEPS_RealityEngine} RealityEngine RealityEditorUI)
 set(REALITY_DEPS_AssetCooker RealityCore)
 # Applications (Apps/) use the runtime modules. No list above may name one: the engine never depends on
 # its applications.
 set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)
+set(REALITY_DEPS_Editor ${REALITY_DEPS_RealityEditor} RealityEditor)
 
 # Restricted third-party libraries. Only the modules in _MODULES may use them.
 # _INCLUDE and _LINK are regular expressions matched against lower-cased names.
@@ -92,8 +99,9 @@ set(REALITY_RESTRICTED_entt_MODULES RealityEngine)
 set(REALITY_RESTRICTED_entt_INCLUDE "(^|/)entt/|(^|/)entt[.]hpp$")
 set(REALITY_RESTRICTED_entt_LINK "(^|[^a-z])entt([^a-z]|$)")
 
-# Dear ImGui, for tools: RealityEngine owns its context and the applications use it. The renderer draws a copy.
-set(REALITY_RESTRICTED_imgui_MODULES RealityEngine Sandbox)
+# Dear ImGui, for tools: RealityEngine owns its context, and the editor and the applications use it. The renderer
+# draws a copy.
+set(REALITY_RESTRICTED_imgui_MODULES RealityEngine RealityEditorUI RealityEditor Sandbox Editor)
 # Anchored at the start: ShaderLayouts/ImGui/ImGui.h, generated from the shader of the renderer, is not it.
 set(REALITY_RESTRICTED_imgui_INCLUDE "^(imgui/|backends/|misc/cpp/)?(imgui|imgui_internal|imgui_stdlib|imconfig|imstb_[a-z]+|imgui_impl_[a-z0-9_]+)[.]h$")
 set(REALITY_RESTRICTED_imgui_LINK "(^|[^a-z])imgui([^a-z]|$)")

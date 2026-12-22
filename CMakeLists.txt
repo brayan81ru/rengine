@@ -3,6 +3,9 @@ cmake_minimum_required(VERSION 3.28)
 option(REALITY_BUILD_COOKER "Build the offline AssetCooker tool" ON)
 option(REALITY_SHIPPING "Shipping build: development-only features are disabled" OFF)
 option(REALITY_BUILD_TESTS "Build the unit tests (ignored in Shipping)" ON)
+# The editor never ships: forced OFF with REALITY_SHIPPING, whatever the cache says.
+include(CMakeDependentOption)
+cmake_dependent_option(REALITY_BUILD_EDITOR "Build the editor modules and application" ON "NOT REALITY_SHIPPING" OFF)
 
 # Must precede project(): the vcpkg toolchain installs the manifest features there.
 if(REALITY_BUILD_COOKER)
@@ -35,6 +38,10 @@ add_subdirectory(Source/RealityAudio)
 add_subdirectory(Source/RealityAI)
 add_subdirectory(Source/RealityScripting)
 add_subdirectory(Source/RealityEngine)
+if(REALITY_BUILD_EDITOR)
+    add_subdirectory(Source/RealityEditorUI)
+    add_subdirectory(Source/RealityEditor)
+endif()
 
 # Always: the shader cooker builds the shaders. The asset cooker only with REALITY_BUILD_COOKER.
 add_subdirectory(Tools/AssetCooker)
@@ -43,6 +50,9 @@ add_subdirectory(Shaders)
 
 # Applications are above every module and no module depends on them.
 add_subdirectory(Apps/Sandbox)
+if(REALITY_BUILD_EDITOR)
+    add_subdirectory(Apps/Editor)
+endif()
 
 enable_testing()
 add_subdirectory(Tests)

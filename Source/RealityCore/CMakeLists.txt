@@ -214,6 +214,8 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MeshVertexTexCoord.h
         Public/RealityCore/Formats/SceneFormat.h
         Public/RealityCore/Formats/SceneSection.h
+        Public/RealityCore/Input/CursorShape.h
+        Public/RealityCore/Input/ICursor.h
         Public/RealityCore/Math/ColorText.h
         Public/RealityCore/Math/Exposure.h
         Public/RealityCore/NodeGraph/CodeNumber.h

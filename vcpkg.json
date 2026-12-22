@@ -7,7 +7,12 @@
     "entt",
     "glfw3",
     "glm",
-    "imgui",
+    {
+      "name": "imgui",
+      "features": [
+        "docking-experimental"
+      ]
+    },
     "spirv-reflect",
     "vulkan-headers"
   ],

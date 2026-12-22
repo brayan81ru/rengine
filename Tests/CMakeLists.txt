@@ -22,6 +22,9 @@ set(REALITY_LAYER_CASES
     include_cycle table_cycle
     renderer_includes_imgui renderer_links_imgui
     module_includes_app module_includes_app_header module_links_app
+    runtime_includes_editor_ui runtime_includes_editor runtime_includes_editor_app
+    runtime_links_editor_ui runtime_links_editor runtime_links_editor_app
+    editor_ui_includes_engine editor_includes_entt sandbox_links_editor
 )
 foreach(case IN LISTS REALITY_LAYER_CASES)
     add_test(NAME Layers.Case.${case}
@@ -88,6 +91,9 @@ if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     add_subdirectory(RealityRenderCore)
     add_subdirectory(RealityRenderer)
     add_subdirectory(RealityEngine)
+    if(REALITY_BUILD_EDITOR)
+        add_subdirectory(RealityEditorUI)
+    endif()
     if(REALITY_BUILD_COOKER)
         add_subdirectory(AssetCooker)
     endif()

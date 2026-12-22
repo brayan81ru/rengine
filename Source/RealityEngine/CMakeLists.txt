@@ -59,8 +59,10 @@ target_sources(RealityEngine
         Public/RealityEngine/Console/ConsoleView.h
         Public/RealityEngine/Environment/EnvironmentComponent.h
         Public/RealityEngine/ImGui/DebugText.h
+        Public/RealityEngine/ImGui/IImGuiCustomization.h
         Public/RealityEngine/ImGui/ImGuiFrameDesc.h
         Public/RealityEngine/ImGui/ImGuiSession.h
+        Public/RealityEngine/ImGui/ImGuiSessionDesc.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
         Public/RealityEngine/Reflection/EngineTypes.h
         Public/RealityEngine/RenderBridge/MeshComponent.h
@@ -130,6 +132,6 @@ reality_link_layers(RealityEngine)
 find_package(EnTT CONFIG REQUIRED)
 target_link_libraries(RealityEngine PUBLIC EnTT::EnTT)
 
-# PRIVATE: no public header includes it. Only the applications may also use it, see RealityLayers.cmake.
+# PRIVATE: no public header includes it. The editor and the applications also use it, see RealityLayers.cmake.
 find_package(imgui CONFIG REQUIRED)
 target_link_libraries(RealityEngine PRIVATE imgui::imgui)

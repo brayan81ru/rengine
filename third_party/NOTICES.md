@@ -47,7 +47,7 @@ Baseline: `00d899c410b31467733472fc3a83a25729046b13`. El texto completo de cada 
 | entt | 3.16.0 | MIT | runtime (RealityEngine) |
 | glfw3 | 3.4#1 | Zlib | runtime (RealityRHI); sin la feature `wayland` |
 | glm | 1.0.3 | MIT | runtime (RealityCore) |
-| imgui | 1.92.8, sin features ni backends; incluye stb_truetype, stb_rect_pack y stb_textedit (MIT OR dominio público, se usan bajo MIT) y las fuentes ProggyClean y ProggyForever (MIT): avisos abajo | MIT | runtime (RealityEngine) |
+| imgui | 1.92.8, con la feature `docking-experimental` (tag `v1.92.8-docking`) y sin backends; incluye stb_truetype, stb_rect_pack y stb_textedit (MIT OR dominio público, se usan bajo MIT) y las fuentes ProggyClean y ProggyForever (MIT): avisos abajo | MIT | runtime (RealityEngine) y editor (RealityEditorUI) |
 | spirv-reflect | 1.4.350.0 | Apache-2.0 (incluye `spirv.h` de SPIRV-Headers, con licencia Khronos de tipo MIT) | runtime (RealityRenderCore) |
 | vulkan-headers | 1.4.350.0 | Apache-2.0 OR MIT | runtime (NVRHI) |
 | assimp | 6.0.4#2 | BSD-3-Clause | solo AssetCooker |

@@ -50,6 +50,18 @@ add_library(RealityRHI STATIC
     Private/Swapchain/VulkanSwapchain.cpp
 )
 
+# Only the headers that the editor extended, so that CMake can check that each one compiles on its own. Not part of
+# the default build:
+#   cmake --build --preset <preset> --target RealityRHI_verify_interface_header_sets
+target_sources(RealityRHI
+    PUBLIC FILE_SET HEADERS
+    BASE_DIRS Public
+    FILES
+        Public/RealityRHI/Platform/Window.h
+        Public/RealityRHI/Platform/WindowSystem.h
+)
+set_target_properties(RealityRHI PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+
 target_include_directories(RealityRHI
     PUBLIC Public
     PRIVATE Private

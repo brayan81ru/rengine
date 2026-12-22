@@ -63,6 +63,16 @@ TEST_CASE("ImGui: the atlas is given in the first frame and not again")
     CHECK_FALSE(f.proxy.draws.empty());
 }
 
+// Dear ImGui is built with docking for the editor: it must not reach the tools of the applications on its own.
+TEST_CASE("ImGui: a session turns on neither docking nor windows of the system")
+{
+    ImGuiFixture f;
+    f.Frame(DrawWindow);
+    const ImGuiConfigFlags flags = ImGui::GetIO().ConfigFlags;
+    CHECK((flags & ImGuiConfigFlags_DockingEnable) == 0);
+    CHECK((flags & ImGuiConfigFlags_ViewportsEnable) == 0);
+}
+
 TEST_CASE("ImGui: indices stay valid with more than 65536 vertices")
 {
     ImGuiFixture f;

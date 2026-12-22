@@ -17,6 +17,7 @@ namespace reality::engine
 {
 
 struct ImGuiFrameDesc;
+struct ImGuiSessionDesc;
 
 // Dear ImGui for tools: statistics, debug text, the console and the editor. The interface of a game uses
 // renderer::UiProxy instead. It is the backend of platform and the bridge to the Render Thread, which never sees Dear
@@ -48,14 +49,16 @@ struct ImGuiFrameDesc;
 // - While the cursor is captured, everything is for the game, and Dear ImGui only receives releases.
 // - Gamepads are always for the game.
 // Keys are the physical ones of core::Key, so in layouts other than QWERTY shortcuts such as Ctrl+A are where the US
-// keyboard has them. The shape of the cursor does not change.
+// keyboard has them. The shape of the cursor only changes with ImGuiSessionDesc::cursor.
 //
-// Its font is the one embedded in Dear ImGui: nothing is read from disk, nor written (there is no imgui.ini).
+// Its font is the one embedded in Dear ImGui, unless ImGuiSessionDesc::customization gives others: nothing is read from
+// disk, nor written (there is no imgui.ini). Dear ImGui never opens windows of the system.
 //
 // CVars:
 // - sys.ImGui.Enabled: read by Create. StartupOnly and DevelopmentOnly. Defaults to true, and to false in Shipping,
 //   where the project may enable it in its .ini.
-// - sys.ImGui.Scale: of the text and the sizes. Read by every BeginFrame. Defaults to 1, limited to [0.5, 4].
+// - sys.ImGui.Scale: of the text and the sizes. Read by every BeginFrame. Defaults to 1. Its product with
+//   ImGuiFrameDesc::contentScale is limited to [0.5, 4].
 //
 // Ownership: the application; at most one at a time (asserted), because Dear ImGui has one current context for the
 // process.
@@ -67,6 +70,10 @@ class ImGuiSession
 public:
     // nullptr if sys.ImGui.Enabled is false. The application then goes on without it, and gives an empty ImGuiProxy.
     static std::unique_ptr<ImGuiSession> Create(core::IInputSource& source, core::IClipboard& clipboard);
+
+    // The same with a look of its own and the shape of the cursor, for the editor (Ticket E.2).
+    static std::unique_ptr<ImGuiSession> Create(core::IInputSource& source, core::IClipboard& clipboard,
+                                                const ImGuiSessionDesc& desc);
     ~ImGuiSession();
 
     ImGuiSession(const ImGuiSession&) = delete;

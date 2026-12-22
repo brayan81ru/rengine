@@ -12,6 +12,14 @@ if(CASE STREQUAL "allowed_dependencies")
     source(Source/RealityEngine/Private/World.cpp "#include <entt/entt.hpp>")
     source(Source/RealityEngine/Private/Tools.cpp "#include <imgui.h>")
     source(Apps/Sandbox/Private/Panel.cpp "#include <imgui.h>")
+    source(Source/RealityEditorUI/Public/RealityEditorUI/Theme.h "#include <imgui.h>")
+    source(Source/RealityEditor/Private/Inspector.cpp [[
+#include <imgui.h>
+#include <RealityEditorUI/Theme.h>
+#include <RealityEngine/World.h>]])
+    source(Apps/Editor/Private/Main.cpp [[
+#include <imgui.h>
+#include <RealityEditor/Inspector.h>]])
     source(Source/RealityRenderer/Private/Layout.cpp "#include <ShaderLayouts/ImGui/ImGui.h>")
     source(Tools/AssetCooker/Private/Import.cpp [[
 #include <assimp/Importer.hpp>
@@ -23,6 +31,9 @@ if(CASE STREQUAL "allowed_dependencies")
     links(Sandbox RealityCore RealityRHI RealityEngine)
     links(RealityRHI RealityCore nvrhi)
     links(AssetCooker RealityCore assimp::assimp)
+    links(RealityEditorUI RealityCore imgui::imgui)
+    links(RealityEditor RealityEngine RealityEditorUI)
+    links(Editor RealityEditor RealityEditorUI RealityEngine)
 
 elseif(CASE STREQUAL "commented_includes")
     source(Source/RealityCore/Private/Core.cpp [=[
@@ -85,7 +96,7 @@ elseif(CASE STREQUAL "tests_follow_module_rules")
     set(expected "RealityCore must not include RealityEngine")
 
 elseif(CASE STREQUAL "unknown_module")
-    source(Source/RealityEditor/Private/Editor.cpp "int x;")
+    source(Source/RealityUndeclared/Private/Thing.cpp "int x;")
     set(expected "not inside a module declared")
 
 # --- Modules never depend on applications -------------------------------------
@@ -101,6 +112,44 @@ elseif(CASE STREQUAL "module_includes_app_header")
 elseif(CASE STREQUAL "module_links_app")
     links(RealityEngine Sandbox)
     set(expected "RealityEngine must not link Sandbox")
+
+# --- The runtime never depends on the editor ----------------------------------
+elseif(CASE STREQUAL "runtime_includes_editor_ui")
+    source(Source/RealityEngine/Private/World.cpp "#include <RealityEditorUI/Theme/EditorTheme.h>")
+    set(expected "RealityEngine must not include RealityEditorUI")
+
+elseif(CASE STREQUAL "runtime_includes_editor")
+    source(Source/RealityRenderer/Private/Pass.cpp "#include <RealityEditor/Selection.h>")
+    set(expected "RealityRenderer must not include RealityEditor")
+
+elseif(CASE STREQUAL "runtime_includes_editor_app")
+    source(Apps/Editor/Private/EditorApplication.h "#pragma once")
+    source(Source/RealityEngine/Private/World.cpp "#include \"EditorApplication.h\"")
+    set(expected "RealityEngine must not include Editor")
+
+elseif(CASE STREQUAL "runtime_links_editor_ui")
+    links(RealityCore RealityEditorUI)
+    set(expected "RealityCore must not link RealityEditorUI")
+
+elseif(CASE STREQUAL "runtime_links_editor")
+    links(RealityEngine "$<$<CONFIG:Debug>:RealityEditor>")
+    set(expected "RealityEngine must not link RealityEditor")
+
+elseif(CASE STREQUAL "runtime_links_editor_app")
+    links(RealityEngine Editor)
+    set(expected "RealityEngine must not link Editor")
+
+elseif(CASE STREQUAL "editor_ui_includes_engine")
+    source(Source/RealityEditorUI/Private/Widget.cpp "#include <RealityEngine/World.h>")
+    set(expected "RealityEditorUI must not include RealityEngine")
+
+elseif(CASE STREQUAL "editor_includes_entt")
+    source(Source/RealityEditor/Private/Selection.cpp "#include <entt/entt.hpp>")
+    set(expected "RealityEditor must not include entt")
+
+elseif(CASE STREQUAL "sandbox_links_editor")
+    links(Sandbox RealityEditor)
+    set(expected "Sandbox must not link RealityEditor")
 
 # --- Restricted libraries ----------------------------------------------------
 elseif(CASE STREQUAL "runtime_includes_assimp")

@@ -1,0 +1,62 @@
+add_library(RealityEditorUI STATIC
+    Private/EditorUiLogCategories.cpp
+)
+
+# As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
+#   cmake --build --preset <preset> --target RealityEditorUI_verify_interface_header_sets
+target_sources(RealityEditorUI
+    PUBLIC FILE_SET HEADERS
+    BASE_DIRS Public
+    FILES
+        Public/RealityEditorUI/Dialogs/DialogManager.h
+        Public/RealityEditorUI/Gallery/WidgetGallery.h
+        Public/RealityEditorUI/Icons/Icon.h
+        Public/RealityEditorUI/Icons/IconCodepoint.h
+        Public/RealityEditorUI/Icons/IconDrawing.h
+        Public/RealityEditorUI/Theme/EditorFonts.h
+        Public/RealityEditorUI/Theme/EditorMetrics.h
+        Public/RealityEditorUI/Theme/EditorPalette.h
+        Public/RealityEditorUI/Theme/EditorSkin.h
+        Public/RealityEditorUI/Theme/EditorSkins.h
+        Public/RealityEditorUI/Theme/EditorTheme.h
+        Public/RealityEditorUI/Theme/FontRole.h
+        Public/RealityEditorUI/Theme/FontScope.h
+        Public/RealityEditorUI/Theme/MessageSeverity.h
+        Public/RealityEditorUI/Theme/ScaleMetrics.h
+        Public/RealityEditorUI/Toasts/ToastManager.h
+        Public/RealityEditorUI/Widgets/Badge.h
+        Public/RealityEditorUI/Widgets/Button.h
+        Public/RealityEditorUI/Widgets/CheckboxField.h
+        Public/RealityEditorUI/Widgets/ColorField.h
+        Public/RealityEditorUI/Widgets/ComboField.h
+        Public/RealityEditorUI/Widgets/ContextMenu.h
+        Public/RealityEditorUI/Widgets/EditResult.h
+        Public/RealityEditorUI/Widgets/HelpText.h
+        Public/RealityEditorUI/Widgets/IconButton.h
+        Public/RealityEditorUI/Widgets/MenuItem.h
+        Public/RealityEditorUI/Widgets/NumericField.h
+        Public/RealityEditorUI/Widgets/NumericFieldDesc.h
+        Public/RealityEditorUI/Widgets/NumericValue.h
+        Public/RealityEditorUI/Widgets/SearchField.h
+        Public/RealityEditorUI/Widgets/Section.h
+        Public/RealityEditorUI/Widgets/Splitter.h
+        Public/RealityEditorUI/Widgets/SplitterAxis.h
+        Public/RealityEditorUI/Widgets/SplitterHandle.h
+        Public/RealityEditorUI/Widgets/TextField.h
+        Public/RealityEditorUI/Widgets/ToolbarItems.h
+        Public/RealityEditorUI/Widgets/VectorField.h
+)
+set_target_properties(RealityEditorUI PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
+
+target_include_directories(RealityEditorUI
+    PUBLIC Public
+    PRIVATE Private
+)
+target_compile_features(RealityEditorUI PUBLIC cxx_std_20)
+reality_target_defaults(RealityEditorUI)
+
+reality_link_layers(RealityEditorUI)
+
+# PUBLIC: the theme and the widgets have Dear ImGui types in their headers.
+find_package(imgui CONFIG REQUIRED)
+target_link_libraries(RealityEditorUI PUBLIC imgui::imgui)

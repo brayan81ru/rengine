@@ -9,6 +9,7 @@
 namespace reality::core
 {
 class IClipboard;
+class ICursor;
 class IInputSource;
 }
 
@@ -66,6 +67,9 @@ public:
 
     // Owned by this object. Headless has one of its own, which other applications do not see.
     core::IClipboard& GetClipboard() noexcept;
+
+    // Owned by this object. For all of its windows, also those opened later. Headless accepts it without effect.
+    core::ICursor& GetCursor() noexcept;
 
     Impl& GetImpl() noexcept { return *m_impl; }
 

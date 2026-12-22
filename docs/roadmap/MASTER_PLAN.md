@@ -1415,14 +1415,14 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 **Regla de entrega, desde que E.11b esté `Hecho`:** todo ticket que añada o cambie un componente, un asset editable o una CVar entrega sus metadatos de editor (nombre, ayuda, categoría, unidad y límites). Si el inspector automático no basta, entrega también su personalización en `RealityEditor`. Un test sin GPU comprueba los metadatos y que editar, deshacer y rehacer restauran el valor.
 
 ### Ticket E.1 — Módulos del editor y docking
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 6.8b | Spec: §2 (R2.12)
 - Alcance: `RealityEditorUI`, `RealityEditor` y `Apps/Editor` mínimos, reglas de capas con sus casos de prueba, `REALITY_BUILD_EDITOR` y feature `docking-experimental` de ImGui.
 - Archivos principales: `cmake/RealityLayers.cmake, vcpkg.json, CMakeLists.txt, CMakePresets.json`
 - Aceptación: compila en los tres sistemas; los headers de la Fase E pasan `verify_interface_header_sets`; Shipping no construye el editor; un include del editor desde el runtime hace fallar la comprobación de capas; Sandbox se ve igual.
 
 ### Ticket E.2a — Cursor y escala de pantalla
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
 - Depende de: 2.2 | Spec: §1 (R1.9, R1.11)
 - Alcance: `core::ICursor` sobre los cursores estándar de GLFW y `Window::GetContentScale`.
 - Archivos principales: `RealityCore/Input, RealityRHI/Platform`
