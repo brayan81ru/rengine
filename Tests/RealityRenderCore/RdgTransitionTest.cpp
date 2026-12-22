@@ -64,6 +64,40 @@ TEST_CASE("A read-only depth target that is also sampled stays in one state")
     CHECK(test.TransitionsOf(2).empty());
 }
 
+TEST_CASE("What follows a read-only depth attachment needs a full barrier, also without a transition")
+{
+    CompiledTestGraph test;
+    const RdgTextureId depth = test.graph.CreateTexture("Depth", CompiledTestGraph::DepthTarget());
+    AddKept(test, RdgPassKind::Raster).Depth({.texture = depth, .load = RdgLoad::Clear});
+    AddKept(test, RdgPassKind::Raster).Depth({.texture = depth, .isReadOnly = true});
+    AddKept(test).Read(depth, RdgAccess::CopyRead);
+    AddKept(test).Read(depth, RdgAccess::CopyRead);
+
+    test.Compile();
+
+    CHECK_FALSE(test.result.groups[1].needsFullBarrier);
+    CHECK(test.result.groups[2].needsFullBarrier);
+    CHECK_FALSE(test.result.groups[3].needsFullBarrier);
+}
+
+TEST_CASE("A read-only depth attachment after reads in its state needs a full barrier for its store")
+{
+    CompiledTestGraph test;
+    const RdgTextureId depth = test.graph.CreateTexture("Depth", CompiledTestGraph::DepthTarget());
+    AddKept(test, RdgPassKind::Raster).Depth({.texture = depth, .load = RdgLoad::Clear});
+    AddKept(test).Read(depth);
+    AddKept(test, RdgPassKind::Raster).Depth({.texture = depth, .isReadOnly = true});
+    AddKept(test).Read(depth);
+
+    test.Compile();
+
+    CHECK(test.TransitionsOf(2).empty());
+    CHECK_FALSE(test.result.groups[1].needsFullBarrier);
+    CHECK(test.result.groups[2].needsFullBarrier);
+    CHECK(test.TransitionsOf(3).empty());
+    CHECK(test.result.groups[3].needsFullBarrier);
+}
+
 TEST_CASE("A write repeated in the same state needs a full barrier, except with UAV")
 {
     CompiledTestGraph test;

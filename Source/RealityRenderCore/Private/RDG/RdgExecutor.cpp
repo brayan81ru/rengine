@@ -378,6 +378,20 @@ void RdgExecutor::Impl::RecordFinalStates(const RenderGraph& graph, const RdgCom
                                           nvrhi::ICommandList& commandList) const
 {
     const std::span<const RdgResource> resources = graph.GetResources();
+
+    // The store of a read-only depth attachment (see RdgCompiler) also has to be covered for what takes an
+    // imported texture out of DepthRead after the last group: the transitions below, the ones of NVRHI when
+    // the list closes and the ones of the caller.
+    const bool storesImportedDepth = std::any_of(compiled.passes.begin(), compiled.passes.end(), [&](RdgPassId id) {
+        const RdgDepthAttachment& depth = graph.GetPasses()[ToIndex(id)].depth;
+        return depth.texture != RdgTextureId::Invalid && depth.isReadOnly &&
+               resources[ToIndex(depth.texture)].IsImported();
+    });
+    if (storesImportedDepth)
+    {
+        rhi::FullBarrier::Record(commandList);
+    }
+
     for (std::uint32_t i = 0; i < resources.size(); ++i)
     {
         const RdgResource& resource = resources[i];

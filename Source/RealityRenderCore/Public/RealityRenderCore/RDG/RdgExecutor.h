@@ -33,7 +33,8 @@ struct RdgCompiledGraph;
 // The functions run with the automatic barriers off, because NVRHI would replace the combined states of the
 // graph with the exact one of each binding, ending the render pass. They are on again when Execute returns.
 //
-// After the last group, the imported resources with known states go to RdgExternalStates::after.
+// After the last group, the imported resources with known states go to RdgExternalStates::after. Before
+// that, one rhi::FullBarrier if an imported texture was a read-only depth attachment.
 //
 // Each pass has a debug marker with its name, also when merged. The timer covers each group from step 1 to its
 // last pass.

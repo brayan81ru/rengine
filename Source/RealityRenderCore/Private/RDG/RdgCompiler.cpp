@@ -36,6 +36,7 @@ struct Use
     bool isWrite;
     bool isClear;
     bool isAutomatic; // Of a pass with AutomaticBarriers.
+    bool isReadOnlyDepth; // As an attachment.
     std::uint32_t next; // Next use of the same subresource.
 };
 
@@ -50,6 +51,7 @@ struct Subresource
     bool isSeen = false;
     bool isUnknown = false;
     bool wasWritten = false; // By its last use.
+    bool wasDepthStored = false; // By its last use, as a read-only depth attachment.
     // Culling and validation.
     bool isNeeded = false;
     bool hasContents = false;
@@ -437,6 +439,7 @@ void RdgCompiler::Impl::CollectUses(const RenderGraph& graph, RdgCompiledGraph& 
                 const ResourceStates states = StatesOf(resource, access.access);
                 const bool isWrite = IsWrite(access.access);
                 const bool isClear = isWrite && access.load == RdgLoad::Clear;
+                const bool isReadOnlyDepth = access.access == RdgAccess::DepthRead;
 
                 RdgLifetime& lifetime = result.lifetimes[access.resource];
                 lifetime.firstGroup = std::min(lifetime.firstGroup, group);
@@ -461,11 +464,12 @@ void RdgCompiler::Impl::CollectUses(const RenderGraph& graph, RdgCompiledGraph& 
                                     use.states = use.states | states;
                                 }
                                 use.isAutomatic = use.isAutomatic || isAutomatic;
+                                use.isReadOnlyDepth = use.isReadOnlyDepth || isReadOnlyDepth;
                                 return;
                             }
                             const auto added = static_cast<std::uint32_t>(uses.size());
                             uses.push_back({group, access.resource, index, mip, slice, states, isWrite, isClear,
-                                            isAutomatic, kNone});
+                                            isAutomatic, isReadOnlyDepth, kNone});
                             if (last != kNone)
                             {
                                 uses[last].next = added;
@@ -537,6 +541,14 @@ void RdgCompiler::Impl::AddTransitions(const RenderGraph& graph, RdgCompiledGrap
             }
         }
 
+        // NVRHI stores also the read-only depth attachments (storeOp has no other value in its Vulkan
+        // backend), which Vulkan counts as a depth write, and its barriers out of DepthRead only have the
+        // read access. So whatever comes next needs a full barrier, and so does such an attachment that
+        // follows other uses without a transition, because its store would not wait for them.
+        // Source: Vulkan specification, "Render Pass Store Operations".
+        needsFullBarrier = needsFullBarrier || subresource.wasDepthStored ||
+                           (use.isReadOnlyDepth && !isFirst && !needsTransition);
+
         if (needsFullBarrier)
         {
             result.groups[group].needsFullBarrier = true;
@@ -549,6 +561,7 @@ void RdgCompiler::Impl::AddTransitions(const RenderGraph& graph, RdgCompiledGrap
         subresource.isSeen = true;
         subresource.isUnknown = use.isAutomatic;
         subresource.wasWritten = use.isWrite;
+        subresource.wasDepthStored = use.isReadOnlyDepth;
     }
     for (; group < result.groups.size(); ++group)
     {

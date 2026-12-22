@@ -39,6 +39,7 @@ add_executable(RealityRenderCoreGpuTests
     Gpu/PipelineLibraryGpuTest.cpp
     Gpu/RdgExecutorGpuTest.cpp
     Gpu/RdgMergeGpuTest.cpp
+    Gpu/RdgReadOnlyDepthGpuTest.cpp
     Gpu/TransientAliasingGpuTest.cpp
     ../RealityCore/ScopedTempDirectory.cpp
 )
