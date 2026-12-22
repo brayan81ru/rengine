@@ -18,8 +18,13 @@ coinciden con el SHA512 de sus ports. Se puede retirar cuando la baseline avance
 | Componente | Versión fijada | Licencia | Origen | Ubicación |
 |---|---|---|---|---|
 | Droid Sans Mono (`DroidSansMono.ttf`, sin modificar; datos digitalizados © 2007 Google Corporation) | blob git `b7bf5b4aa8ad5a8c8036653734d83006c6a376ee` (108128 bytes) | Apache-2.0, texto y aviso en el `NOTICE` que la acompaña | AOSP `platform/frameworks/base`, `data/fonts` | `Apps/Sandbox/Assets/Fonts` |
+| Roboto 2.138 (`Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`, sin modificar; Copyright 2011 Google Inc.) | blobs git `54a284dca14ec4ba84bbb59d0ae11de02af844a0`, `307e1ba88168fa10c20601f1edfc4f49935e3829` y `9f9f52046bfef439ac38f79db65eb0c392df2729` | Apache-2.0, texto en el `LICENSE` que las acompaña | https://github.com/googlefonts/roboto | `Source/RealityEditorUI/Resources/Fonts` |
+| Phosphor Icons (`Phosphor.ttf` 2.1, peso regular, sin modificar; Copyright (c) 2020 Phosphor Icons; de Tobias Fried y Helena Zhang) | blob git `7c1b8a7ad06519d3e61ddb1ef128dfce7df3b9d9`, el de egui-phosphor 0.14.0 según el proyecto de origen | MIT, texto en el `PHOSPHOR_ICONS_LICENSE.md` que la acompaña | https://github.com/phosphor-icons/core, vía https://github.com/amPerl/egui-phosphor (MIT OR Apache-2.0, Copyright (c) 2023 Romet Tagobert) | `Source/RealityEditorUI/Resources/Icons` |
 
-Sandbox la usa cocinada (`.rfont` y atlas): toda distribución binaria que la incluya debe acompañarla de ese `NOTICE`.
+Sandbox usa Droid Sans Mono cocinada (`.rfont` y atlas): toda distribución binaria que la incluya debe acompañarla de ese `NOTICE`.
+
+El editor incrusta Roboto y Phosphor en su ejecutable: toda distribución binaria del editor debe acompañarlas de su
+`LICENSE` y de `PHOSPHOR_ICONS_LICENSE.md`.
 
 ## Código adaptado
 

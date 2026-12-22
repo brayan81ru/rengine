@@ -1,0 +1,104 @@
+#include <RealityEditorUI/Theme/EditorSkins.h>
+
+#include <array>
+
+namespace reality::editorui
+{
+namespace
+{
+
+// Ported from the previous editor of the author (C) Brayan Rivas. The values are its own, unchanged.
+constexpr ImVec4 Rgba(int red, int green, int blue, int alpha = 255) noexcept
+{
+    constexpr float scale = 1.0f / 255.0f;
+    return ImVec4(static_cast<float>(red) * scale, static_cast<float>(green) * scale,
+                  static_cast<float>(blue) * scale, static_cast<float>(alpha) * scale);
+}
+
+EditorPalette DarkPalette() noexcept
+{
+    return {
+        .windowBg = Rgba(21, 21, 21),
+        .panelBg = Rgba(36, 36, 36),
+        .panelAltBg = Rgba(26, 26, 26),
+        .popupBg = Rgba(31, 31, 31),
+        .border = Rgba(11, 11, 11),
+        .borderStrong = Rgba(66, 66, 66),
+        .gridLine = Rgba(28, 28, 28),
+        .text = Rgba(192, 192, 192),
+        .textMuted = Rgba(140, 140, 140),
+        .iconTint = Rgba(175, 175, 175),
+        .propertyModified = Rgba(175, 175, 175),
+        .accent = Rgba(0, 112, 224),
+        .accentHovered = Rgba(38, 138, 240),
+        .accentActive = Rgba(0, 90, 184),
+        .textOnAccent = Rgba(255, 255, 255),
+        .toggleActiveBg = Rgba(70, 70, 70),
+        .toggleActiveContent = Rgba(120, 190, 255),
+        .success = Rgba(60, 180, 90),
+        .warning = Rgba(230, 170, 30),
+        .error = Rgba(232, 84, 78),
+        .header = Rgba(52, 52, 52),
+        .headerHovered = Rgba(68, 68, 68),
+        .headerActive = Rgba(0, 112, 224),
+        .frameBg = Rgba(15, 15, 15),
+        .frameBgHovered = Rgba(24, 24, 24),
+        .frameBgActive = Rgba(30, 30, 30),
+        .groupHeaderBg = Rgba(47, 47, 47),
+        .groupHeaderHovered = Rgba(58, 58, 58),
+        .toolbarBg = Rgba(36, 36, 36),
+        .statusBarBg = Rgba(21, 21, 21),
+        .toastBg = Rgba(31, 31, 31, 250),
+        .overlayText = Rgba(205, 205, 205),
+        .overlayShadow = ImVec4(0.0f, 0.0f, 0.0f, 0.62f),
+        .checkerLight = ImVec4(0.42f, 0.42f, 0.42f, 1.0f),
+        .checkerDark = ImVec4(0.27f, 0.27f, 0.27f, 1.0f),
+        .axisX = Rgba(220, 78, 78),
+        .axisY = Rgba(126, 190, 74),
+        .axisZ = Rgba(74, 136, 220),
+    };
+}
+
+EditorPalette HighContrastPalette() noexcept
+{
+    EditorPalette palette = DarkPalette();
+    palette.windowBg = Rgba(0, 0, 0);
+    palette.panelBg = Rgba(8, 10, 14);
+    palette.panelAltBg = Rgba(4, 6, 9);
+    palette.popupBg = Rgba(6, 8, 12);
+    palette.border = Rgba(74, 88, 110);
+    palette.borderStrong = Rgba(120, 140, 170);
+    palette.gridLine = Rgba(64, 76, 96);
+    palette.propertyModified = Rgba(255, 176, 76);
+    palette.text = Rgba(245, 248, 252);
+    palette.textMuted = Rgba(178, 190, 208);
+    palette.accent = Rgba(86, 170, 255);
+    palette.accentHovered = Rgba(126, 194, 255);
+    palette.accentActive = Rgba(58, 138, 224);
+    palette.textOnAccent = Rgba(0, 0, 0);
+    palette.iconTint = palette.text;
+    // High contrast keeps toggles as solid accent blocks.
+    palette.toggleActiveBg = palette.accent;
+    palette.toggleActiveContent = palette.textOnAccent;
+    palette.toolbarBg = Rgba(4, 6, 9);
+    palette.statusBarBg = Rgba(4, 6, 9);
+    palette.toastBg = Rgba(6, 8, 12, 252);
+    palette.overlayText = Rgba(250, 252, 255);
+    palette.groupHeaderBg = Rgba(18, 22, 29);
+    palette.groupHeaderHovered = Rgba(28, 34, 43);
+    return palette;
+}
+
+} // namespace
+
+std::span<const EditorSkin> GetEditorSkins() noexcept
+{
+    // Local, so that it is ready for the CVars that other files initialize with a name.
+    static const std::array<EditorSkin, 2> skins{{
+        {.name = "Reality Dark", .palette = DarkPalette(), .metrics = {}},
+        {.name = "Reality High Contrast", .palette = HighContrastPalette(), .metrics = {}},
+    }};
+    return skins;
+}
+
+} // namespace reality::editorui

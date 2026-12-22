@@ -5,9 +5,12 @@
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Input/IClipboard.h>
+#include <RealityCore/Input/ICursor.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Log/LogCategoryMacros.h>
+#include <RealityEngine/ImGui/IImGuiCustomization.h>
 #include <RealityEngine/ImGui/ImGuiFrameDesc.h>
+#include <RealityEngine/ImGui/ImGuiSessionDesc.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 
 #include <imgui.h>
@@ -42,6 +45,40 @@ constexpr float kMinDeltaTime = 1.0e-5f; // Dear ImGui rejects zero.
 
 bool s_hasSession = false;
 
+float LimitScale(float scale) noexcept
+{
+    return std::isfinite(scale) ? std::clamp(scale, kMinScale, kMaxScale) : 1.0f;
+}
+
+// How much bigger than its screen coordinates the system wants the interface. Where those already carry the scale of
+// the display, the framebuffer is bigger than the window and it does not count twice.
+float GetSystemScale(const ImGuiFrameDesc& desc) noexcept
+{
+    if (desc.contentScale == 1.0f || desc.windowSize.IsEmpty() || desc.framebufferSize.IsEmpty())
+    {
+        return 1.0f;
+    }
+    const float scale = desc.contentScale * static_cast<float>(desc.windowSize.width)
+        / static_cast<float>(desc.framebufferSize.width);
+    return std::isfinite(scale) ? std::max(scale, 1.0f) : 1.0f;
+}
+
+core::CursorShape ToCursorShape(ImGuiMouseCursor cursor) noexcept
+{
+    switch (cursor)
+    {
+    case ImGuiMouseCursor_TextInput: return core::CursorShape::Text;
+    case ImGuiMouseCursor_ResizeAll: return core::CursorShape::ResizeAll;
+    case ImGuiMouseCursor_ResizeNS: return core::CursorShape::ResizeVertical;
+    case ImGuiMouseCursor_ResizeEW: return core::CursorShape::ResizeHorizontal;
+    case ImGuiMouseCursor_ResizeNESW: return core::CursorShape::ResizeDiagonalUp;
+    case ImGuiMouseCursor_ResizeNWSE: return core::CursorShape::ResizeDiagonalDown;
+    case ImGuiMouseCursor_Hand: return core::CursorShape::Hand;
+    case ImGuiMouseCursor_NotAllowed: return core::CursorShape::NotAllowed;
+    default: return core::CursorShape::Arrow;
+    }
+}
+
 } // namespace
 
 struct ImGuiSession::Impl
@@ -52,11 +89,15 @@ struct ImGuiSession::Impl
     {
     }
 
+    void ApplyScale(float newScale);
+    void UpdateCursor();
     void UpdateTexture(ImTextureData& texture, renderer::ImGuiProxy& proxy);
     void CopyDrawData(const ImDrawData& data, renderer::ImGuiProxy& proxy);
 
     core::IClipboard& clipboard;
     ImGuiInputFilter filter;
+    IImGuiCustomization* customization = nullptr;
+    core::ICursor* cursor = nullptr;
     ImGuiContext* context = nullptr;
     ImGuiStyle baseStyle; // Without scale.
     std::string clipboardText;
@@ -67,7 +108,45 @@ struct ImGuiSession::Impl
     bool isForeignTextureLogged = false;
     bool wantsKeyboard = false;
     bool wantsMouse = false;
+    bool isCursorOwned = false; // The shape of the cursor is the one that Dear ImGui asked for.
 };
+
+void ImGuiSession::Impl::ApplyScale(float newScale)
+{
+    scale = newScale;
+    ImGuiStyle& style = ImGui::GetStyle();
+    if (customization == nullptr)
+    {
+        style = baseStyle;
+        style.ScaleAllSizes(scale);
+        style.FontScaleMain = scale;
+        return;
+    }
+    const float fontSizeBase = style.FontSizeBase; // Zero until the first frame chooses it.
+    style = ImGuiStyle();
+    style.ScaleAllSizes(scale);
+    style.FontScaleMain = scale;
+    style.FontSizeBase = fontSizeBase;
+    customization->ApplyStyle(style, scale);
+}
+
+void ImGuiSession::Impl::UpdateCursor()
+{
+    if (cursor == nullptr)
+    {
+        return;
+    }
+    if (wantsMouse && !filter.IsCursorCaptured())
+    {
+        isCursorOwned = true;
+        cursor->SetShape(ToCursorShape(ImGui::GetMouseCursor()));
+    }
+    else if (isCursorOwned)
+    {
+        isCursorOwned = false;
+        cursor->SetShape(core::CursorShape::Arrow);
+    }
+}
 
 void ImGuiSession::Impl::UpdateTexture(ImTextureData& texture, renderer::ImGuiProxy& proxy)
 {
@@ -157,6 +236,12 @@ void ImGuiSession::Impl::CopyDrawData(const ImDrawData& data, renderer::ImGuiPro
 
 std::unique_ptr<ImGuiSession> ImGuiSession::Create(core::IInputSource& source, core::IClipboard& clipboard)
 {
+    return Create(source, clipboard, ImGuiSessionDesc{});
+}
+
+std::unique_ptr<ImGuiSession> ImGuiSession::Create(core::IInputSource& source, core::IClipboard& clipboard,
+                                                   const ImGuiSessionDesc& desc)
+{
     if (!CVarEnabled.Get())
     {
         return nullptr;
@@ -192,6 +277,19 @@ std::unique_ptr<ImGuiSession> ImGuiSession::Create(core::IInputSource& source, c
 
     ImGui::StyleColorsDark();
     impl->baseStyle = ImGui::GetStyle();
+
+    impl->cursor = desc.cursor;
+    if (impl->cursor != nullptr)
+    {
+        // Dear ImGui resizes its windows from their edges only if the shape can show it.
+        io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
+    }
+    impl->customization = desc.customization;
+    if (impl->customization != nullptr)
+    {
+        impl->customization->Setup(io);
+        impl->ApplyScale(LimitScale(CVarScale.Get()));
+    }
     return std::unique_ptr<ImGuiSession>(new ImGuiSession(std::move(impl)));
 }
 
@@ -203,6 +301,10 @@ ImGuiSession::ImGuiSession(std::unique_ptr<Impl> impl) noexcept
 ImGuiSession::~ImGuiSession()
 {
     ImGui::SetCurrentContext(m_impl->context);
+    if (m_impl->isCursorOwned)
+    {
+        m_impl->cursor->SetShape(core::CursorShape::Arrow);
+    }
     // The GPU textures belong to the ImGuiRenderer, which releases them on its own.
     for (ImTextureData* texture : ImGui::GetPlatformIO().Textures)
     {
@@ -234,15 +336,12 @@ void ImGuiSession::BeginFrame(const ImGuiFrameDesc& desc)
                      static_cast<float>(desc.framebufferSize.height) / io.DisplaySize.y);
     io.DeltaTime = desc.seconds > 0.0f && std::isfinite(desc.seconds) ? desc.seconds : kMinDeltaTime;
 
-    const float requested = CVarScale.Get();
-    const float scale = std::isfinite(requested) ? std::clamp(requested, kMinScale, kMaxScale) : 1.0f;
-    if (scale != m_impl->scale)
+    const float scale = LimitScale(LimitScale(CVarScale.Get()) * GetSystemScale(desc));
+    // Asked in every frame, also when the scale changes anyway.
+    const bool isOutdated = m_impl->customization != nullptr && m_impl->customization->IsStyleOutdated();
+    if (scale != m_impl->scale || isOutdated)
     {
-        m_impl->scale = scale;
-        ImGuiStyle& style = ImGui::GetStyle();
-        style = m_impl->baseStyle;
-        style.ScaleAllSizes(scale);
-        style.FontScaleMain = scale;
+        m_impl->ApplyScale(scale);
     }
 
     ImGui::NewFrame();
@@ -271,6 +370,7 @@ void ImGuiSession::BeginFrame(const ImGuiFrameDesc& desc)
 void ImGuiSession::EndFrame(renderer::ImGuiProxy& proxy)
 {
     ImGui::SetCurrentContext(m_impl->context);
+    m_impl->UpdateCursor();
     ImGui::Render();
     const ImDrawData& data = *ImGui::GetDrawData();
 

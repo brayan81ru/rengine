@@ -41,6 +41,8 @@ public:
     // MouseWarped of the source brings the mouse back.
     void SetCursorMode(core::CursorMode mode) override;
 
+    bool IsCursorCaptured() const noexcept { return m_cursorMode == core::CursorMode::Captured; }
+
 private:
     core::IInputSource& m_source;
     std::vector<core::InputEvent> m_events; // The result of TakeEvents.

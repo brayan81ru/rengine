@@ -4,6 +4,7 @@ reality_add_test(RealityEngine
     FrameClockTest.cpp
     FreeCameraTest.cpp
     GameLoopTest.cpp
+    ImGuiSessionLookTest.cpp
     ImGuiSessionTest.cpp
     LayerTagTest.cpp
     MobilityTest.cpp

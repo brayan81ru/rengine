@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityCore/CVar/CVarSubscription.h>
 #include <RealityEngine/ImGui/IImGuiCustomization.h>
 
 namespace reality::editorui
@@ -20,8 +21,9 @@ namespace reality::editor
 // window of the editor.
 //
 // CVars:
-// - sys.Editor.Skin: the name of one of GetEditorSkins. Defaults to the first one. Read by IsStyleOutdated, so a change is
-//   seen in the next frame; a name that does not exist keeps the current skin, and is logged once.
+// - sys.Editor.Skin: the name of one of GetEditorSkins. Defaults to the first one. Read by Setup, and by IsStyleOutdated
+//   after CVarRegistry::DispatchChanges has told of a change, so it is seen in the next frame of an application that
+//   dispatches every frame; a name that does not exist keeps the current skin, and is logged once.
 //
 // Ownership: the application. The theme must outlive it. Threads: the Game Thread.
 class EditorImGuiCustomization final : public engine::IImGuiCustomization
@@ -34,7 +36,11 @@ public:
     void ApplyStyle(ImGuiStyle& style, float scale) override;
 
 private:
+    void ReadSkin();
+
     editorui::EditorTheme& m_theme;
+    core::CVarSubscription m_skinSubscription;
+    bool m_isSkinChanged = false;
     bool m_isUnknownSkinLogged = false;
 };
 

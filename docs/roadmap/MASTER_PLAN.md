@@ -1429,14 +1429,14 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: una forma que el sistema no tiene se muestra como flecha; la forma se conserva tras capturar y soltar el ratón; el modo headless la acepta sin efecto.
 
 ### Ticket E.2b — Tema, fuentes e iconos
-- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, RealityEngine
 - Depende de: E.1, E.2a | Spec: §3 (R3.19)
 - Alcance: tokens y dos skins con los valores del editor antiguo, Roboto y Phosphor incrustadas, y personalización de estilo, fuentes, escala y cursor en `ImGuiSession`.
 - Archivos principales: `RealityEditorUI/Theme, RealityEditorUI/Icons, RealityEngine/ImGui`
 - Aceptación: cambiar skin y escala en caliente, sin fuentes borrosas; colores y medidas idénticos a los del editor antiguo (test); todos los iconos existen en la fuente (test); licencias en `NOTICES.md`; Sandbox conserva su aspecto.
 
 ### Ticket E.3a — Widgets: campos
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
+- Estado: En curso | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI
 - Depende de: E.2b | Spec: §3 (R3.19)
 - Alcance: booleano, enteros, float y double, vectores, color, texto, lista y búsqueda. Cada campo admite «distintos» e informa del inicio, fin y cancelación de la edición.
 - Archivos principales: `RealityEditorUI/Widgets`

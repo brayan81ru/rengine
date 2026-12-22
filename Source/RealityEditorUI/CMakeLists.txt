@@ -1,6 +1,37 @@
 add_library(RealityEditorUI STATIC
     Private/EditorUiLogCategories.cpp
+    Private/Icons/IconDrawing.cpp
+    Private/Theme/EditorFonts.cpp
+    Private/Theme/EditorSkins.cpp
+    Private/Theme/EditorTheme.cpp
+    Private/Theme/FontScope.cpp
 )
+
+# The fonts and the icons travel inside the executable (Resources/, registered in third_party/NOTICES.md).
+set(embedded_dir "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(embed_script "${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake")
+function(reality_embed_resource file name)
+    set(input "${CMAKE_CURRENT_SOURCE_DIR}/Resources/${file}")
+    set(output "${embedded_dir}/Embedded/${name}.h")
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DINPUT=${input}"
+            "-DOUTPUT=${output}"
+            "-DNAMESPACE=reality::editorui::embedded"
+            "-DVARIABLE=k${name}"
+            -P "${embed_script}"
+        DEPENDS "${input}" "${embed_script}"
+        COMMENT "Embedding ${file}"
+        VERBATIM
+    )
+    target_sources(RealityEditorUI PRIVATE "${output}")
+endfunction()
+
+reality_embed_resource(Fonts/Roboto-Regular.ttf RobotoRegular)
+reality_embed_resource(Fonts/Roboto-Medium.ttf RobotoMedium)
+reality_embed_resource(Fonts/Roboto-Bold.ttf RobotoBold)
+reality_embed_resource(Icons/Phosphor.ttf Phosphor)
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
 #   cmake --build --preset <preset> --target RealityEditorUI_verify_interface_header_sets
@@ -50,7 +81,7 @@ set_target_properties(RealityEditorUI PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON
 
 target_include_directories(RealityEditorUI
     PUBLIC Public
-    PRIVATE Private
+    PRIVATE Private "${embedded_dir}"
 )
 target_compile_features(RealityEditorUI PUBLIC cxx_std_20)
 reality_target_defaults(RealityEditorUI)
