@@ -34,7 +34,9 @@ struct RendererFixture : SceneFixture
         std::vector<std::vector<std::byte>> readbacks;
         RunFrame([&] { CHECK(sceneRenderer->ApplyAssets(scene.assets)); },
                  [&](reality::rendercore::RenderGraph& frame) {
-                     CHECK(sceneRenderer->AddPasses(frame, scene, frame.ImportTexture("Output", *target)));
+                     const auto output = frame.ImportTexture("Output", *target);
+                     CHECK(sceneRenderer->AddPasses(frame, scene, output));
+                     sceneRenderer->AddUiPass(frame, scene.ui, output);
                  },
                  std::span(std::addressof(target), 1), readbacks);
         scene.assets.Clear();

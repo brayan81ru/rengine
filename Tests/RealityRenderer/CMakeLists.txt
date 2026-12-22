@@ -1,6 +1,7 @@
 reality_add_test(RealityRenderer
     EnvironmentPrefilterTest.cpp
     FakeMeshResources.cpp
+    FakeTextureResources.cpp
     GizmoDrawListTest.cpp
     LightingConstantsTest.cpp
     MaterialBuilder.cpp
@@ -9,6 +10,9 @@ reality_add_test(RealityRenderer
     OutlineSettingsTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
+    TextLayoutTest.cpp
+    UiDrawListTest.cpp
+    UiFont.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
     ../RealityCore/AssetImage.cpp
@@ -37,7 +41,9 @@ add_executable(RealityRendererGpuTests
     Gpu/PipelineLimitsGpuTest.cpp
     Gpu/SceneFixture.cpp
     Gpu/SceneResourcesGpuTest.cpp
+    Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp
+    UiFont.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AssetImage.cpp
     ../RealityCore/FakeAssetSource.cpp

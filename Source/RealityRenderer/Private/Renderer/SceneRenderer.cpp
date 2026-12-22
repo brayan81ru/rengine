@@ -18,6 +18,8 @@
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
 #include "Tonemap/TonemapPass.h"
+#include "UI/UiDrawList.h"
+#include "UI/UiPass.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
@@ -83,10 +85,12 @@ struct SceneRenderer::Impl
     std::unique_ptr<TonemapPass> tonemap;
     std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
     std::unique_ptr<GizmoPass> gizmos;
+    std::unique_ptr<UiPass> ui;
 
     RelativeScene relative;
     MeshDrawList draws;
     GizmoDrawList gizmoDraws;
+    UiDrawList uiDraws;
     SceneRendererStats stats;
     bool areAssetsReady = true; // The last ApplyAssets. Otherwise the buffer of materials may lack some.
 };
@@ -123,8 +127,9 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->tonemap = TonemapPass::Create(context, outputFormat);
     impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
+    impl->ui = UiPass::Create(context, outputFormat);
     if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lighting || !impl->sky
-        || !impl->tonemap || !impl->gizmos)
+        || !impl->tonemap || !impl->gizmos || !impl->ui)
     {
         return nullptr;
     }
@@ -211,6 +216,13 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.stats.triangles += draw.indexCount / 3;
     }
     return true;
+}
+
+void SceneRenderer::AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui, rendercore::RdgTextureId output)
+{
+    Impl& impl = *m_impl;
+    impl.uiDraws.Build(ui, impl.resources->GetTextures());
+    impl.ui->AddPass(graph, impl.uiDraws, output);
 }
 
 const SceneRendererStats& SceneRenderer::GetStats() const noexcept

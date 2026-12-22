@@ -510,14 +510,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: contorno estable a cualquier distancia, con y sin oclusión.
 
 ### Ticket 6.8 — Sprites y texto MSDF
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §6 (R6.17, R6.18)
 - Alcance: Core_2D_Sprites_UI, Core_Fonts_UI, atlas MSDF cocinado y batching mínimo (sin framework de widgets).
 - Archivos principales: `Shaders/Core_UI, RealityRenderer/UI`
 - Aceptación: texto nítido de 8 a 200 px; sprites con alpha correctos.
 
 ### Ticket 6.8a — Dear ImGui: dibujo
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRHI, RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRHI, RealityRenderer
 - Depende de: 6.8 | Spec: sin requisito propio (petición del autor)
 - Alcance: Dear ImGui (MIT) para overlays, estadísticas, texto de depuración, la consola y el futuro editor. El renderer dibuja una copia de los datos de ImGui (`ImGuiProxy`) sin incluir ni enlazar la librería, y la plataforma da el portapapeles. No sustituye a los sprites ni al texto MSDF de 6.8.
 - Archivos principales: `RealityRenderer/ImGui`, `Shaders/ImGui`

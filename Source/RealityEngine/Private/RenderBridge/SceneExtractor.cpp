@@ -150,4 +150,23 @@ void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D ex
     ExtractEnvironment(world, m_assets, proxy);
 }
 
+void SceneExtractor::ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy)
+{
+    // A text is a run of quads with the same texture: it is asked for once.
+    core::AssetId last{};
+    bool isUsable = true; // Without a texture there is nothing to wait for.
+    for (const renderer::UiQuad& quad : ui.quads)
+    {
+        if (quad.texture != last)
+        {
+            last = quad.texture;
+            isUsable = m_assets.UseTexture(last) == last;
+        }
+        if (isUsable)
+        {
+            proxy.ui.quads.push_back(quad);
+        }
+    }
+}
+
 } // namespace reality::engine

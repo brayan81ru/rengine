@@ -27,6 +27,9 @@ add_library(RealityRenderer STATIC
     Private/Resources/TextureResources.cpp
     Private/Scene/RelativeScene.cpp
     Private/Tonemap/TonemapPass.cpp
+    Private/UI/TextLayout.cpp
+    Private/UI/UiDrawList.cpp
+    Private/UI/UiPass.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:

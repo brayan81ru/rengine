@@ -40,5 +40,9 @@ reality_compile_shader(SOURCE Outline/JumpFlood.hlsl PROFILE ps_6_6 ENTRY seedPS
 reality_compile_shader(SOURCE Outline/JumpFlood.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Outline/Outline.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Outline/Outline.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Core_UI/Core_2D_Sprites_UI.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Core_UI/Core_2D_Sprites_UI.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE ps_6_6 ENTRY mainPS)
 
 reality_finish_shaders()

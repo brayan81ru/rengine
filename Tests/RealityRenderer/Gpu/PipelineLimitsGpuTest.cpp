@@ -59,6 +59,7 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
         f.scene.environment.emplace().intensity = 1.0f;
         f.scene.debugDraw.m_lines.emplace_back().m_end = {0.0, 0.0, -1.0};
         f.scene.debugDraw.m_triangles.emplace_back();
+        f.scene.ui.quads.emplace_back().rect.size = {8.0f, 8.0f};
         f.Render(renderer::SceneDebugView::None);
 
         // Ids are consecutive, so that of one more graphics pipeline is how many there were.
@@ -71,7 +72,7 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
         REQUIRE(stats.failedCount == 0);
         REQUIRE(stats.pendingCount == 0);
         const std::uint32_t computeCount = stats.readyCount - graphicsCount - 1;
-        CHECK(graphicsCount >= 31);
+        CHECK(graphicsCount >= 33);
         CHECK(computeCount >= 5);
 
         std::uint32_t largest = 0;

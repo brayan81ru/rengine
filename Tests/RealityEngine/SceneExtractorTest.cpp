@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <vector>
 
 using namespace reality::core;
 using namespace reality::engine;
@@ -304,6 +305,89 @@ TEST_CASE("SceneExtractor: asserts on transforms that are not up to date")
     ScopedAssertRecorder asserts;
     f.extractor.Extract(f.world, f.camera, {16, 9}, f.proxy);
     CHECK(asserts.GetCount() == 1);
+}
+
+TEST_CASE("SceneExtractor: the quads of the UI wait for their textures, in order")
+{
+    ExtractorFixture f;
+    const AssetId missing = AssetId::FromPath("Missing.dds");
+    reality::renderer::UiProxy ui;
+    int count = 0;
+    for (const AssetId id : {AssetId{}, f.texture, f.texture, missing, AssetId{}, f.texture})
+    {
+        ui.quads.push_back({.texture = id, .rotation = static_cast<float>(count++)});
+    }
+    const auto extract = [&] {
+        f.Extract({0, 0}); // It needs no camera.
+        CHECK(f.proxy.ui.quads.empty());
+        f.extractor.ExtractUi(ui, f.proxy);
+        std::vector<int> order;
+        for (const reality::renderer::UiQuad& quad : f.proxy.ui.quads)
+        {
+            order.push_back(static_cast<int>(quad.rotation));
+        }
+        return order;
+    };
+    f.source.CloseGate();
+    CHECK(extract() == std::vector<int>{0, 4});
+    CHECK(extract() == std::vector<int>{0, 4});
+    f.source.OpenGate();
+    f.Wait<TextureView>(f.texture);
+    CHECK(extract() == std::vector<int>{0, 1, 2, 4, 5});
+    REQUIRE(f.proxy.assets.loadedTextures.size() == 1); // Announced in the frame that first draws it.
+    CHECK(f.proxy.assets.loadedTextures[0].GetId() == f.texture);
+
+    // Several times in a frame: one after another.
+    f.extractor.ExtractUi(ui, f.proxy);
+    CHECK(f.proxy.ui.quads.size() == 10);
+}
+
+TEST_CASE("SceneExtractor: a texture is released when the UI stops drawing it")
+{
+    ScopedRetainedFrames retained(2);
+    ExtractorFixture f;
+    reality::renderer::UiProxy ui;
+    ui.quads.push_back({.texture = f.texture});
+    f.Extract();
+    f.extractor.ExtractUi(ui, f.proxy);
+    f.Wait<TextureView>(f.texture);
+    for (int frame = 0; frame < 5; ++frame)
+    {
+        f.Extract();
+        f.extractor.ExtractUi(ui, f.proxy);
+        CHECK(f.proxy.ui.quads.size() == 1);
+        CHECK(f.proxy.assets.releasedTextures.empty());
+    }
+    f.Extract();
+    f.Extract();
+    f.Extract();
+    CHECK(f.proxy.assets.releasedTextures.size() == 1);
+}
+
+TEST_CASE("SceneExtractor: a steady UI allocates nothing")
+{
+    ExtractorFixture f;
+    reality::renderer::UiProxy ui;
+    for (int i = 0; i < 1000; ++i)
+    {
+        ui.quads.push_back({.texture = i % 2 == 0 ? f.texture : AssetId{}});
+    }
+    f.Extract();
+    f.extractor.ExtractUi(ui, f.proxy);
+    f.Wait<TextureView>(f.texture);
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        f.Extract();
+        f.extractor.ExtractUi(ui, f.proxy);
+    }
+    REQUIRE(f.proxy.ui.quads.size() == 1000);
+    const std::size_t before = AllocationCounter::GetCount();
+    for (int frame = 0; frame < 20; ++frame)
+    {
+        f.extractor.Extract(f.world, f.camera, {1600, 900}, f.proxy);
+        f.extractor.ExtractUi(ui, f.proxy);
+    }
+    CHECK(AllocationCounter::GetCount() == before);
 }
 
 TEST_CASE("SceneExtractor: a steady scene allocates nothing")

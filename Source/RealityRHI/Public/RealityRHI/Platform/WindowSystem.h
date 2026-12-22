@@ -8,6 +8,7 @@
 
 namespace reality::core
 {
+class IClipboard;
 class IInputSource;
 }
 
@@ -62,6 +63,9 @@ public:
     // InputSystem::Update. Owned by this object, which must outlive the InputSystem. Headless never
     // reports gamepads.
     core::IInputSource& GetInputSource() noexcept;
+
+    // Owned by this object. Headless has one of its own, which other applications do not see.
+    core::IClipboard& GetClipboard() noexcept;
 
     Impl& GetImpl() noexcept { return *m_impl; }
 
