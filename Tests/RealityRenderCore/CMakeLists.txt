@@ -6,15 +6,21 @@ reality_add_test(RealityRenderCore
     RdgDeclarationTest.cpp
     RdgDependencyTest.cpp
     RdgTransitionTest.cpp
+    TransientAllocatorTest.cpp
+    TransientPlacerTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
     ../RealityCore/ScopedAssertRecorder.cpp
 )
 
+# The transient allocator is only reachable through private headers.
+target_include_directories(RealityRenderCoreTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityRenderCore/Private")
+
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRenderCoreGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
     Gpu/RdgExecutorGpuTest.cpp
+    Gpu/TransientAliasingGpuTest.cpp
 )
 target_compile_features(RealityRenderCoreGpuTests PRIVATE cxx_std_20)
 reality_target_defaults(RealityRenderCoreGpuTests)

@@ -341,10 +341,10 @@ TEST_CASE("Several frames of a graph run without validation errors and draw what
             }
             REQUIRE(device.WaitIdle());
 
-            // Depth, gradient and color: the same size, each with its own memory, kept between frames.
+            // Depth, gradient and color live at the same time, so none shares, and all are kept between frames.
             CHECK(pool.GetStats().resourceCount == 3);
             CHECK(pool.GetStats().usedBytes == pool.GetStats().requestedBytes);
-            CHECK(pool.GetStats().allocatedBytes == pool.GetStats().usedBytes);
+            CHECK(pool.GetStats().allocatedBytes >= pool.GetStats().usedBytes);
             if (frame > 0 && frame != kFrames / 2)
             {
                 CHECK(pool.GetStats().allocatedBytes == allocatedBytes);

@@ -332,14 +332,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: tests de CPU de orden y culling; frame de prueba sin errores.
 
 ### Ticket 3.3 — RDG: recursos transitorios con aliasing
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.2 | Spec: §2, §5 (R5.2, R2.8)
 - Alcance: Transient Resource Pool y aliasing de memoria por tiempo de vida.
 - Archivos principales: `RealityRenderCore/Transient`
 - Aceptación: dos recursos no solapados comparten memoria; estadística de VRAM visible.
 
 ### Ticket 3.4 — RDG: fusión de pases y marcadores de GPU
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.3 | Spec: §5 (R5.3)
 - Alcance: fusionar pases compatibles y medir tiempo de GPU por pase.
 - Archivos principales: `RealityRenderCore/RDG`

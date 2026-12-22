@@ -7,7 +7,11 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RdgPassContext.cpp
     Private/RDG/RenderGraph.cpp
     Private/RenderCoreLogCategories.cpp
+    Private/Transient/NvrhiTransientBackend.cpp
+    Private/Transient/TransientAllocator.cpp
     Private/Transient/TransientCVars.cpp
+    Private/Transient/TransientKey.cpp
+    Private/Transient/TransientPlacer.cpp
     Private/Transient/TransientResourcePool.cpp
 )
 
