@@ -236,14 +236,20 @@ TEST_CASE("ImGui: after losing the focus of the application nothing is down")
 {
     ImGuiFixture f;
     f.Frame();
+    // Dear ImGui swaps Ctrl and Super on macOS, so that the shortcuts are those of Cmd.
+    const auto isControlDown = [] {
+        const ImGuiIO& io = ImGui::GetIO();
+        return io.ConfigMacOSXBehaviors ? io.KeySuper : io.KeyCtrl;
+    };
     f.Press(Key::LeftControl);
     f.Frame();
-    f.Frame([] { CHECK(ImGui::GetIO().KeyCtrl); });
+    f.Frame([&] { CHECK(isControlDown()); });
     f.source.Push({.type = InputEventType::FocusLost});
     f.Frame();
-    f.Frame([] {
-        CHECK_FALSE(ImGui::GetIO().KeyCtrl);
+    f.Frame([&] {
+        CHECK_FALSE(isControlDown());
         CHECK_FALSE(ImGui::IsKeyDown(ImGuiKey_LeftCtrl));
+        CHECK_FALSE(ImGui::IsKeyDown(ImGuiKey_LeftSuper));
     });
     CHECK_FALSE(f.input.IsKeyDown(Key::LeftControl));
 }

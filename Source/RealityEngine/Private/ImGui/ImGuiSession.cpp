@@ -107,7 +107,9 @@ void ImGuiSession::Impl::CopyDrawData(const ImDrawData& data, renderer::ImGuiPro
         proxy.vertices.resize(baseVertex + vertexCount);
         if (vertexCount != 0)
         {
-            std::memcpy(proxy.vertices.data() + baseVertex, list->VtxBuffer.Data, vertexCount * sizeof(ImDrawVert));
+            // As bytes: GCC warns about a memcpy into a type with default member initializers.
+            std::memcpy(static_cast<void*>(proxy.vertices.data() + baseVertex), list->VtxBuffer.Data,
+                        vertexCount * sizeof(ImDrawVert));
         }
         for (const ImDrawCmd& command : list->CmdBuffer)
         {
