@@ -131,7 +131,7 @@ TEST_CASE("Lighting: lights and emission add up, and there is nothing where ther
     });
 }
 
-TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament")
+TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament, interpolated between both")
 {
     RunValidated([](rhi::Device& device) {
         constexpr int kCount = 11;
@@ -216,12 +216,10 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
                     const double perceptualRoughness = FilamentReference::GetRoughness(material.roughness);
                     const double dfg =
                         FilamentReference::IntegrateDfg(glm::dot(n, v), perceptualRoughness * perceptualRoughness).y;
-                    const FilamentReference::Pixel pixel = FilamentReference::GetPixel(material, dfg);
                     const glm::dvec3 nearest = angularRadius > 0.0
                         ? FilamentReference::SampleSunAreaLight(toLight, angularRadius, n, v)
                         : toLight;
-                    const FilamentReference::Shading shading = FilamentReference::Shade(pixel, n, v, nearest);
-                    sample.expected = shading.diffuse + shading.specular;
+                    sample.expected = FilamentReference::ShadeMixture(material, dfg, n, v, nearest);
                     brightest = std::max({brightest, sample.expected.r, sample.expected.g, sample.expected.b});
                 }
             }

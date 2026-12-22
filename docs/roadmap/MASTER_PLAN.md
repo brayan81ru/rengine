@@ -451,7 +451,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: hito: malla cocinada iluminada; rejilla rugosidad/metal comparada con Filament.
 
 ### Ticket 5.7 — IBL y cielo HDR inicial
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 5.6 | Spec: §1, §8 (R8.7, R1.15)
 - Alcance: prefiltrado, irradiancia y skybox.
 - Archivos principales: `RealityRenderer/Environment`

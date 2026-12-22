@@ -35,13 +35,14 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
         MakeBrdfParameters(surface.baseColor, surface.metallic, surface.reflectance, surface.roughness);
     const float NoV = max(dot(surface.normal, v), BRDF_MIN_NOV);
     const float2 dfg = g_Dfg.SampleLevel(g_LinearClamp, float2(NoV, brdf.perceptualRoughness), 0.0).rg;
-    const float3 energyCompensation = GetEnergyCompensation(brdf.f0, dfg);
+    const EnergyCompensation energyCompensation = GetEnergyCompensation(brdf, dfg);
+    const SpecularReflectance reflectance = MixReflectance(brdf, energyCompensation);
 
     float3 luminance = 0.0;
     for (uint i = 0; i < min(g_Lighting.directionalLightCount, LIGHTING_MAX_DIRECTIONAL_LIGHTS); ++i)
     {
         luminance +=
-            ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, energyCompensation);
+            ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, reflectance);
     }
     // Without environment, the maps may have never been filled.
     if (any(g_Environment.luminance > 0.0))

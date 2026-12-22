@@ -69,22 +69,26 @@ float GetSpecularOcclusion(float NoV, float occlusion, float roughness)
 }
 
 // The luminance towards v that the environment gives, with the exposure. dfg: of renderer::DfgLut. NoV: at least
-// BRDF_MIN_NOV.
+// BRDF_MIN_NOV. Between a dielectric and a metal it interpolates the light of both, unlike Filament: see Brdf.hlsli.
+// The occlusion does not depend on f0, so it is the same for both.
 float3 ShadeEnvironment(EnvironmentConstants environment, TextureCube<float4> specularMap,
                         StructuredBuffer<float4> irradiance, SamplerState linearSampler, BrdfParameters brdf, float3 n,
-                        float3 v, float NoV, float occlusion, float2 dfg, float3 energyCompensation)
+                        float3 v, float NoV, float occlusion, float2 dfg,
+                        EnergyCompensation energyCompensation)
 {
-    const float3 reflectance = lerp(dfg.r, dfg.g, brdf.f0);
+    const float3 dielectricReflectance = lerp(dfg.r, dfg.g, brdf.dielectric.f0);
+    const float3 metalReflectance = lerp(dfg.r, dfg.g, brdf.metal.f0);
+    const float3 reflectance = lerp(dielectricReflectance * energyCompensation.dielectric,
+                                    metalReflectance * energyCompensation.metal, brdf.metallic);
 
     const float3 direction = GetSpecularDominantDirection(n, reflect(-v, n), brdf.roughness);
     const float lod = GetSpecularLod(brdf.perceptualRoughness, environment.specularMaxLod);
     const float3 radiance =
         specularMap.SampleLevel(linearSampler, ToEnvironmentSpace(environment.rotation, direction), lod).rgb;
-    const float3 specular =
-        reflectance * radiance * energyCompensation * GetSpecularOcclusion(NoV, occlusion, brdf.roughness);
+    const float3 specular = reflectance * radiance * GetSpecularOcclusion(NoV, occlusion, brdf.roughness);
 
-    // The 1 / pi of Lambert is in the coefficients.
-    const float3 diffuse = brdf.diffuseColor * (1.0 - reflectance) * occlusion *
+    // What the dielectric does not reflect: the metal has no diffuse. The 1 / pi of Lambert is in the coefficients.
+    const float3 diffuse = brdf.diffuseColor * (1.0 - dielectricReflectance) * occlusion *
                            EvaluateIrradiance(irradiance, ToEnvironmentSpace(environment.rotation, n));
     return (specular + diffuse) * environment.luminance;
 }

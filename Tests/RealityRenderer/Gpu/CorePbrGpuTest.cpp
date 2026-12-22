@@ -41,12 +41,16 @@ struct CorePbrResult
 {
     glm::vec3 luminance;
     float distribution;
-    glm::vec3 fresnel;
+    glm::vec3 dielectricFresnel;
     float visibility;
-    glm::vec3 energyCompensation;
+    glm::vec3 metalFresnel;
     float roughness;
+    glm::vec3 dielectricCompensation;
+    float reserved0;
+    glm::vec3 metalCompensation;
+    float reserved1;
     glm::vec3 lightDirection;
-    float f90;
+    float reserved2;
 };
 
 static_assert(shaderlayout::Test::CorePbrTest::CorePbrCase::Matches<CorePbrCase>());
@@ -148,12 +152,18 @@ CorePbrCase MakeCase(Random& random, bool isNearHighlight)
     test.normal = glm::vec3(n);
     test.view = glm::vec3(v);
     test.toLight = glm::vec3(l);
-    test.metallic = static_cast<float>(random.Next());
+    // Between a dielectric and a metal, and also exactly them, where the engine gives what Filament does.
+    test.metallic = static_cast<float>(std::clamp(random.Next() * 2.0 - 0.5, 0.0, 1.0));
     test.reflectance = static_cast<float>(random.Next());
     test.baseColor = glm::vec3(glm::dvec3(random.Next(), random.Next(), random.Next()));
     test.illuminance = glm::vec3(glm::dvec3(random.Next(), random.Next(), random.Next()) * 1000.0);
     test.dfg = glm::vec2(glm::dvec2(random.Next() * 0.1, 0.4 + 0.6 * random.Next()));
     return test;
+}
+
+FilamentReference::Material GetMaterial(const CorePbrCase& test)
+{
+    return {glm::dvec3(test.baseColor), test.metallic, test.perceptualRoughness, test.reflectance};
 }
 
 double RelativeError(double value, double expected)
@@ -171,7 +181,7 @@ constexpr double kTolerance = 0.01;
 
 } // namespace
 
-TEST_CASE("Core_PBR: every term is the one of Filament")
+TEST_CASE("Core_PBR: every term is the one of Filament, and metallic interpolates the light")
 {
     RunValidated([](rhi::Device& device) {
         Random random;
@@ -187,14 +197,19 @@ TEST_CASE("Core_PBR: every term is the one of Filament")
         double fresnel = 0.0;
         double compensation = 0.0;
         double luminance = 0.0;
+        double pureLuminance = 0.0;
         double roughness = 0.0;
         std::uint32_t used = 0;
+        std::uint32_t pure = 0;
         for (std::size_t i = 0; i < cases.size(); ++i)
         {
             const CorePbrCase& test = cases[i];
             const CorePbrResult& result = results[i];
-            const FilamentReference::Pixel pixel = FilamentReference::GetPixel(
-                {glm::dvec3(test.baseColor), test.metallic, test.perceptualRoughness, test.reflectance}, test.dfg.y);
+            FilamentReference::Material material = GetMaterial(test);
+            material.metallic = 0.0;
+            const FilamentReference::Pixel dielectric = FilamentReference::GetPixel(material, test.dfg.y);
+            material.metallic = 1.0;
+            const FilamentReference::Pixel metal = FilamentReference::GetPixel(material, test.dfg.y);
             // Without the error of the length of 32 bits, to which 1 - NoH^2 is very sensitive.
             const glm::dvec3 n = glm::normalize(glm::dvec3(test.normal));
             const glm::dvec3 v = glm::normalize(glm::dvec3(test.view));
@@ -205,24 +220,41 @@ TEST_CASE("Core_PBR: every term is the one of Filament")
                 continue;
             }
             ++used;
-            const FilamentReference::Shading expected = FilamentReference::Shade(pixel, n, v, l);
+            const FilamentReference::Shading expected = FilamentReference::Shade(dielectric, n, v, l);
+            const FilamentReference::Shading expectedMetal = FilamentReference::Shade(metal, n, v, l);
             distribution = std::max(distribution, RelativeError(result.distribution, expected.distribution));
             visibility = std::max(visibility, RelativeError(result.visibility, expected.visibility));
-            fresnel = std::max(fresnel, RelativeError(result.fresnel, expected.fresnel));
-            compensation = std::max(compensation, RelativeError(result.energyCompensation, pixel.energyCompensation));
-            roughness = std::max(roughness, RelativeError(result.roughness, pixel.roughness));
-            luminance = std::max(luminance, RelativeError(result.luminance, (expected.diffuse + expected.specular)
-                                                                                * glm::dvec3(test.illuminance)));
+            fresnel = std::max({fresnel, RelativeError(result.dielectricFresnel, expected.fresnel),
+                                RelativeError(result.metalFresnel, expectedMetal.fresnel)});
+            compensation =
+                std::max({compensation, RelativeError(result.dielectricCompensation, dielectric.energyCompensation),
+                          RelativeError(result.metalCompensation, metal.energyCompensation)});
+            roughness = std::max(roughness, RelativeError(result.roughness, dielectric.roughness));
+
+            const glm::dvec3 illuminance(test.illuminance);
+            const glm::dvec3 mixture = FilamentReference::ShadeMixture(GetMaterial(test), test.dfg.y, n, v, l);
+            luminance = std::max(luminance, RelativeError(result.luminance, mixture * illuminance));
+            if (test.metallic == 0.0f || test.metallic == 1.0f)
+            {
+                // Without the mixture of the reference: directly what Filament gives.
+                ++pure;
+                const FilamentReference::Shading& shading = test.metallic == 0.0f ? expected : expectedMetal;
+                const glm::dvec3 filament = (shading.diffuse + shading.specular) * illuminance;
+                pureLuminance = std::max(pureLuminance, RelativeError(result.luminance, filament));
+            }
         }
         MESSAGE("Maximum relative errors of ", used, " cases: D ", distribution, ", V ", visibility, ", F ", fresnel,
-                ", compensation ", compensation, ", luminance ", luminance);
+                ", compensation ", compensation, ", luminance ", luminance, "; of the ", pure,
+                " that are only dielectric or metal: luminance ", pureLuminance);
         CHECK(used > 18000);
+        CHECK(pure > 8000);
         CHECK(distribution < kTolerance);
         CHECK(visibility < kTolerance);
         CHECK(fresnel < kTolerance);
         CHECK(compensation < kTolerance);
         CHECK(roughness < kTolerance);
         CHECK(luminance < kTolerance);
+        CHECK(pureLuminance < kTolerance);
     });
 }
 
@@ -250,8 +282,6 @@ TEST_CASE("Core_PBR: the light of the Sun comes from the nearest point of its di
         for (std::size_t i = 0; i < cases.size(); ++i)
         {
             const CorePbrCase& test = cases[i];
-            const FilamentReference::Pixel pixel = FilamentReference::GetPixel(
-                {glm::dvec3(test.baseColor), test.metallic, test.perceptualRoughness, test.reflectance}, test.dfg.y);
             const glm::dvec3 n = glm::normalize(glm::dvec3(test.normal));
             const glm::dvec3 v = glm::normalize(glm::dvec3(test.view));
             const glm::dvec3 center = glm::normalize(glm::dvec3(test.toLight));
@@ -264,9 +294,8 @@ TEST_CASE("Core_PBR: the light of the Sun comes from the nearest point of its di
             ++used;
             inside += glm::dot(glm::reflect(-v, n), center) >= std::cos(radii[i]) ? 1u : 0u;
             const glm::dvec3 illuminance(test.illuminance);
-            const FilamentReference::Shading expected = FilamentReference::Shade(pixel, n, v, nearest);
-            luminance = std::max(luminance, RelativeError(results[i].luminance,
-                                                          (expected.diffuse + expected.specular) * illuminance));
+            const glm::dvec3 expected = FilamentReference::ShadeMixture(GetMaterial(test), test.dfg.y, n, v, nearest);
+            luminance = std::max(luminance, RelativeError(results[i].luminance, expected * illuminance));
         }
         MESSAGE("Maximum errors of ", used, " cases, ", inside, " with the reflection in the disc: direction ",
                 direction, ", luminance ", luminance);

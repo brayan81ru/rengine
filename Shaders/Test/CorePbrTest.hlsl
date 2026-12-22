@@ -21,12 +21,16 @@ struct CorePbrResult
 {
     float3 luminance;
     float distribution;
-    float3 fresnel;
+    float3 dielectricFresnel;
     float visibility;
-    float3 energyCompensation;
+    float3 metalFresnel;
     float roughness;
+    float3 dielectricCompensation;
+    float reserved0;
+    float3 metalCompensation;
+    float reserved1;
     float3 lightDirection;
-    float f90;
+    float reserved2;
 };
 
 [[vk::binding(0, 0)]] StructuredBuffer<CorePbrCase> g_Cases;
@@ -52,9 +56,12 @@ void mainCS(uint3 id : SV_DispatchThreadID)
     light.illuminance = test.illuminance;
     light.sinAngularRadius = test.sinAngularRadius;
 
-    CorePbrResult result;
-    result.energyCompensation = GetEnergyCompensation(brdf.f0, test.dfg);
-    result.luminance = ShadeDirectionalLight(light, brdf, test.normal, test.view, result.energyCompensation);
+    const EnergyCompensation energyCompensation = GetEnergyCompensation(brdf, test.dfg);
+    CorePbrResult result = (CorePbrResult)0;
+    result.dielectricCompensation = energyCompensation.dielectric;
+    result.metalCompensation = energyCompensation.metal;
+    result.luminance =
+        ShadeDirectionalLight(light, brdf, test.normal, test.view, MixReflectance(brdf, energyCompensation));
 
     const float NoV = dot(test.normal, test.view);
     const float3 l = GetNearestLightDirection(light, 2.0 * NoV * test.normal - test.view);
@@ -63,8 +70,8 @@ void mainCS(uint3 id : SV_DispatchThreadID)
     result.distribution = DistributionGgx(brdf.roughness, saturate(dot(test.normal, h)), cross(test.normal, h));
     result.visibility =
         VisibilitySmithGgxCorrelated(brdf.roughness, max(NoV, BRDF_MIN_NOV), saturate(dot(test.normal, l)));
-    result.fresnel = FresnelSchlick(brdf.f0, brdf.f90, saturate(dot(l, h)));
+    result.dielectricFresnel = FresnelSchlick(brdf.dielectric, saturate(dot(l, h)));
+    result.metalFresnel = FresnelSchlick(brdf.metal, saturate(dot(l, h)));
     result.roughness = brdf.roughness;
-    result.f90 = brdf.f90;
     g_Results[id.x] = result;
 }

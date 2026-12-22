@@ -34,6 +34,12 @@ double SmithVisibility(double roughness, double NoV, double NoL)
     return 0.5 / std::max(lambdaV + lambdaL, 0.0000077);
 }
 
+FilamentReference::Material WithMetallic(FilamentReference::Material material, double metallic)
+{
+    material.metallic = metallic;
+    return material;
+}
+
 // hemisphereImportanceSampleDggx.
 glm::dvec3 SampleMicrofacet(double u, double v, double a)
 {
@@ -83,6 +89,14 @@ FilamentReference::Shading FilamentReference::Shade(const Pixel& pixel, const gl
     return result;
 }
 
+glm::dvec3 FilamentReference::ShadeMixture(const Material& material, double dfgY, const glm::dvec3& n,
+                                           const glm::dvec3& v, const glm::dvec3& l)
+{
+    const Shading dielectric = Shade(GetPixel(WithMetallic(material, 0.0), dfgY), n, v, l);
+    const Shading metal = Shade(GetPixel(WithMetallic(material, 1.0), dfgY), n, v, l);
+    return glm::mix(dielectric.diffuse + dielectric.specular, metal.diffuse + metal.specular, material.metallic);
+}
+
 glm::dvec3 FilamentReference::SampleSunAreaLight(const glm::dvec3& toLight, double angularRadius, const glm::dvec3& n,
                                                  const glm::dvec3& v)
 {
@@ -104,6 +118,15 @@ glm::dvec3 FilamentReference::ShadeUniformEnvironment(const Pixel& pixel, const 
     const double specularOcclusion =
         Saturate(std::pow(NoV + occlusion, std::exp2(-16.0 * pixel.roughness - 1.0)) - 1.0 + occlusion);
     return e * pixel.energyCompensation * specularOcclusion + pixel.diffuseColor * (1.0 - e) * occlusion;
+}
+
+glm::dvec3 FilamentReference::ShadeMixtureInUniformEnvironment(const Material& material, const glm::dvec2& dfg,
+                                                               double NoV, double occlusion)
+{
+    const Pixel dielectric = GetPixel(WithMetallic(material, 0.0), dfg.y);
+    const Pixel metal = GetPixel(WithMetallic(material, 1.0), dfg.y);
+    return glm::mix(ShadeUniformEnvironment(dielectric, dfg, NoV, occlusion),
+                    ShadeUniformEnvironment(metal, dfg, NoV, occlusion), material.metallic);
 }
 
 glm::dvec2 FilamentReference::ComputeDfg(double NoV, double roughness, std::uint32_t sampleCount)

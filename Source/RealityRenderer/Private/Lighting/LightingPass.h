@@ -27,9 +27,12 @@ struct RendererContext;
 // and of the environment. A triangle that covers the image, with a read-only depth test that rejects the sky, and
 // additive blending. There are no shadows yet.
 //
-// The BRDF is the standard model of Filament with high quality, in Shaders/Core_PBR/Brdf.hlsli:
+// The BRDF is the standard model of Filament with high quality, in Shaders/Core_PBR/Brdf.hlsli. A surface is shaded as
+// a dielectric and as a metal, and the light of both is interpolated with metallic, for lights and environment.
+// Filament interpolates f0 and the diffuse color instead, and loses up to 24 % of the energy with intermediate values;
+// with 0 and 1 the result is the same. For each material:
 // - Perceptual roughness of at least 0.045, the minimum of Filament on desktop, and roughness = its square.
-// - diffuseColor = baseColor * (1 - metallic); f0 = lerp(0.16 * reflectance^2, baseColor, metallic);
+// - Dielectric: diffuseColor = baseColor; f0 = 0.16 * reflectance^2. Metal: diffuseColor = 0; f0 = baseColor.
 //   f90 = saturate(dot(f0, 50 * 0.33)). NoV of at least 1e-4.
 // - Specular: D of GGX, V of Smith correlated in height, F of Schlick, times 1 + f0 * (1 / dfg.g - 1). Diffuse: Lambert.
 // - The Sun is an area light: both lobes take the direction of its disc that is nearest to the reflection.

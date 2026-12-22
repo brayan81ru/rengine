@@ -100,8 +100,9 @@ void RunFurnace(rhi::Device& device, bool hasTexture)
                 highest = std::max({highest, ratio.r, ratio.g, ratio.b});
             }
         }
-        // Against evaluateIBL of Filament, in the center and near the silhouette of each sphere.
-        double fromFilament = 0.0;
+        // Against evaluateIBL of Filament for a dielectric and a metal, in the center and near the silhouette of each
+        // sphere.
+        double fromReference = 0.0;
         for (std::uint32_t column = 0; column < kGrid; ++column)
         {
             for (const std::uint32_t offset : {0u, 24u})
@@ -117,22 +118,17 @@ void RunFurnace(rhi::Device& device, bool hasTexture)
                 material.roughness = LightingFixture::Quantize(column / 10.0);
                 const double perceptual = FilamentReference::GetRoughness(material.roughness);
                 const glm::dvec2 dfg = FilamentReference::IntegrateDfg(NoV, perceptual * perceptual);
-                const glm::dvec3 expected = FilamentReference::ShadeUniformEnvironment(
-                    FilamentReference::GetPixel(material, dfg.y), dfg, NoV, 1.0);
-                fromFilament =
-                    std::max(fromFilament, LightingFixture::RelativeError(f.At(x, y) / background, expected));
+                const glm::dvec3 expected =
+                    FilamentReference::ShadeMixtureInUniformEnvironment(material, dfg, NoV, 1.0);
+                fromReference =
+                    std::max(fromReference, LightingFixture::RelativeError(f.At(x, y) / background, expected));
             }
         }
         MESSAGE(std::string(hasTexture ? "Texture" : "Color"), ", metal ", row / 10.0, ": from ", lowest, " to ", highest,
-                " of the background; maximum difference from Filament ", fromFilament);
-        CHECK(fromFilament < 0.01);
+                " of the background; maximum difference from the reference ", fromReference);
+        CHECK(fromReference < 0.01);
         CHECK(highest < 1.0 + kFurnaceLimit);
-        // Between a dielectric and a metal, the parameters of Filament are not a mixture of both: the diffuse loses
-        // the reflectance of the metal and also its share of metal, so white is not kept by design.
-        if (row == 0 || row == kGrid - 1)
-        {
-            CHECK(lowest > 1.0 - kFurnaceLimit);
-        }
+        CHECK(lowest > 1.0 - kFurnaceLimit);
     }
     CHECK(f.sceneRenderer->GetStats().draws == kGrid * kGrid);
 }
@@ -233,7 +229,7 @@ TEST_CASE("Environment: there is none without a proxy, and it adds to the lights
     });
 }
 
-TEST_CASE("Environment: the occlusion of the material is applied as in Filament")
+TEST_CASE("Environment: the occlusion of the material is applied as in Filament, also between a dielectric and a metal")
 {
     RunValidated([](rhi::Device& device) {
         LightingFixture f(device);
@@ -243,7 +239,7 @@ TEST_CASE("Environment: the occlusion of the material is applied as in Filament"
         const AssetId occlusion = f.AddTexture("Occlusion", 1, 1, texel);
         const AssetId mesh = f.AddMesh("Quad", MeshSource::Quad());
         f.AddInstance(mesh, AssetId(), {0.0, 0.0, -1.0});
-        for (const double metallic : {0.0, 1.0})
+        for (const double metallic : {0.0, 128.0 / 255.0, 1.0})
         {
             for (const double roughness : {51.0 / 255.0, 1.0})
             {
@@ -261,8 +257,7 @@ TEST_CASE("Environment: the occlusion of the material is applied as in Filament"
                     material.roughness = roughness;
                     const glm::dvec2 dfg = FilamentReference::IntegrateDfg(NoV, roughness * roughness);
                     const glm::dvec3 expected = 0.5
-                        * FilamentReference::ShadeUniformEnvironment(FilamentReference::GetPixel(material, dfg.y), dfg,
-                                                                     NoV, 0.4);
+                        * FilamentReference::ShadeMixtureInUniformEnvironment(material, dfg, NoV, 0.4);
                     INFO("metal ", metallic, " roughness ", roughness, ": ", f.At(x, 32).r, " instead of ", expected.r);
                     CHECK(LightingFixture::RelativeError(f.At(x, 32), expected) < 0.01);
                 }

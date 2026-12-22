@@ -45,14 +45,14 @@ float3 GetNearestLightDirection(DirectionalLightData light, float3 reflected)
     return normalize(light.toLight * light.cosAngularRadius + side * light.sinAngularRadius);
 }
 
-// The luminance towards v, with the exposure. energyCompensation: only of the specular.
+// The luminance towards v, with the exposure. reflectance: of MixReflectance.
 float3 ShadeDirectionalLight(DirectionalLightData light, BrdfParameters brdf, float3 n, float3 v,
-                             float3 energyCompensation)
+                             SpecularReflectance reflectance)
 {
     const float NoV = dot(n, v);
     const float3 l = GetNearestLightDirection(light, 2.0 * NoV * n - v);
     const float NoL = saturate(dot(n, l));
-    const float3 specular = SpecularBrdf(brdf, n, v, l, max(NoV, BRDF_MIN_NOV), NoL) * energyCompensation;
+    const float3 specular = SpecularBrdf(brdf.roughness, reflectance, n, v, l, max(NoV, BRDF_MIN_NOV), NoL);
     return (DiffuseBrdf(brdf) + specular) * NoL * light.illuminance;
 }
 

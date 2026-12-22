@@ -11,6 +11,9 @@
 // surface_ambient_occlusion.fs, with high quality and for desktop, plus libs/ibl/src/CubemapIBL.cpp and
 // filament/src/ToneMapper.cpp. Copyright (C) The Android Open Source Project, Apache License 2.0
 // (http://www.apache.org/licenses/LICENSE-2.0). See third_party/NOTICES.md.
+//
+// The engine only deviates from it when metallic is between 0 and 1: see Shaders/Core_PBR/Brdf.hlsli. The functions
+// whose name has Mixture are what it does: the interpolation of what Filament gives with 0 and with 1.
 class FilamentReference
 {
 public:
@@ -49,11 +52,16 @@ public:
     static Pixel GetPixel(const Material& material, double dfgY);
     static double GetRoughness(double perceptualRoughness); // The perceptual one, with its minimum.
     static Shading Shade(const Pixel& pixel, const glm::dvec3& n, const glm::dvec3& v, const glm::dvec3& l);
+    // The light that surfaceShading gives in total.
+    static glm::dvec3 ShadeMixture(const Material& material, double dfgY, const glm::dvec3& n, const glm::dvec3& v,
+                                   const glm::dvec3& l);
     static glm::dvec3 SampleSunAreaLight(const glm::dvec3& toLight, double angularRadius, const glm::dvec3& n,
                                          const glm::dvec3& v);
 
     // evaluateIBL, for a surface with this ambient occlusion in an environment of luminance 1 everywhere.
     static glm::dvec3 ShadeUniformEnvironment(const Pixel& pixel, const glm::dvec2& dfg, double NoV, double occlusion);
+    static glm::dvec3 ShadeMixtureInUniformEnvironment(const Material& material, const glm::dvec2& dfg, double NoV,
+                                                       double occlusion);
 
     // DFV_Multiscatter, with its samples.
     static glm::dvec2 ComputeDfg(double NoV, double roughness, std::uint32_t sampleCount = 1024);
