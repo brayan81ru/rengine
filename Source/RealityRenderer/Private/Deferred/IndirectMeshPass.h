@@ -1,0 +1,74 @@
+#pragma once
+
+#include "Deferred/MeshPipelineDesc.h"
+#include "Deferred/MeshPipelineSet.h"
+
+#include <nvrhi/nvrhi.h>
+
+#include <cstdint>
+
+namespace reality::rendercore
+{
+class RdgPassBuilder;
+class RdgPassContext;
+}
+
+namespace reality::renderer
+{
+
+class GpuScene;
+class MeshTables;
+class SceneBindings;
+struct RendererContext;
+struct SceneBufferIds;
+struct SceneDrawLists;
+
+// What every raster pass that draws the scene shares, with the shaders of Shaders/GBuffer: the vertex shader for LODs,
+// the one for ClusterBackend::IndexBuffer and the mesh shader. It replaces MeshPass, which is gone after the Ticket 7.1.
+//
+// The three give the pixel shader the same varyings, from the same functions of Shaders/Scene/MeshVertex.hlsli; the
+// material is one of them, not interpolated, so its textures are read with NonUniformResourceIndex. The position is
+// precise and Invariant: two passes over the same lists have exactly the same depth.
+//
+// The calls of the CPU do not depend on the number of instances: for each variant, one drawIndexedIndirect with all its
+// commands and one more for its clusters. So at most 16 for each list.
+//
+// Stateless. Threads: the Render Thread.
+class IndirectMeshPass
+{
+public:
+    // Set of the pass, after the one of SceneBindings. One buffer for each list, and the push constants.
+    static constexpr std::uint32_t kVisibleDrawsSlot = 16; // StructuredBuffer<VisibleDraw>.
+    static constexpr std::uint32_t kVisibleClustersSlot = 17; // StructuredBuffer<ClusterWorkItem>.
+    static constexpr std::uint32_t kBucketsSlot = 18; // StructuredBuffer<uint2>. See ClusterDrawLists.
+    static constexpr std::uint32_t kPushConstantsSlot = 19; // DrawListConstants.
+
+    IndirectMeshPass() = delete;
+
+    // The layout of that set. Whoever has pipelines creates it once and keeps it. isForClusters: with the slots 17 and
+    // 18; otherwise with 16. nullptr, with the reason logged, if it failed.
+    static nvrhi::BindingLayoutHandle CreateLayout(const RendererContext& context, bool isForClusters);
+
+    // The state for a pass that writes only the depth, which starts at 0: the nearest, with the holes of masked
+    // materials. Without the format of the target.
+    static MeshPipelineDesc MakeDepthDesc(const MeshPipelineVariant& variant);
+
+    // Creates the pipelines of a variant, all those that the device can use, and blocks until they are ready. false,
+    // with the reason logged, if one failed.
+    static bool CreatePipelines(const RendererContext& context, const SceneBindings& bindings,
+                                const nvrhi::BindingLayoutHandle& instanceLayout,
+                                const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineDesc& desc,
+                                MeshPipelineSet& pipelines);
+
+    // Everything that Draw reads, in a pass that is being declared. Nothing if both lists are Invalid.
+    static void DeclareReads(rendercore::RdgPassBuilder& pass, const SceneBufferIds& sceneBuffers,
+                             const SceneDrawLists& lists);
+
+    // Records the draws in the whole of the framebuffer of the pass. The lists that are Invalid draw nothing.
+    static void Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
+                     const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& instanceLayout,
+                     const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineSet& pipelines,
+                     const GpuScene& scene, const MeshTables& meshes, const SceneDrawLists& lists);
+};
+
+} // namespace reality::renderer

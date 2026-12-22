@@ -45,6 +45,7 @@ target_sources(RealityRenderer
         Public/RealityRenderer/ImGui/ImGuiTextureId.h
         Public/RealityRenderer/ImGui/ImGuiTextureUpdate.h
         Public/RealityRenderer/ImGui/ImGuiVertex.h
+        Public/RealityRenderer/Renderer/GpuCullingStats.h
         Public/RealityRenderer/Renderer/SceneDebugView.h
         Public/RealityRenderer/Renderer/SceneRenderer.h
         Public/RealityRenderer/Renderer/SceneRendererStats.h
@@ -54,6 +55,8 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Scene/EnvironmentProxy.h
         Public/RealityRenderer/Scene/MeshInstance.h
         Public/RealityRenderer/Scene/MeshProxy.h
+        Public/RealityRenderer/Scene/PunctualLightProxy.h
+        Public/RealityRenderer/Scene/PunctualLightType.h
         Public/RealityRenderer/Scene/RelativeCamera.h
         Public/RealityRenderer/Scene/RelativeScene.h
         Public/RealityRenderer/Scene/SceneAssetUpdates.h

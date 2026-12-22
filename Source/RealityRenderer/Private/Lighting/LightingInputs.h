@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Environment/EnvironmentTextures.h"
+#include "ForwardPlus/LightGridView.h"
 #include "ShaderTypes/EnvironmentConstants.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
@@ -22,6 +23,9 @@ struct LightingInputs
     // Of EnvironmentMaps.
     EnvironmentTextures environmentTextures;
     EnvironmentConstants environment;
+
+    // Of LightGrid. Ticket 7.6: until then, not valid and ignored.
+    LightGridView lightGrid;
 };
 
 } // namespace reality::renderer

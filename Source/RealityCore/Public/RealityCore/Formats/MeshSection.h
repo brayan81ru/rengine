@@ -9,7 +9,7 @@ namespace reality::core
 //
 // "Per LOD" sections have the LOD as m_index. Each LOD has its own vertices and indices, so that it
 // can be loaded and released on its own. The rest have m_index zero.
-// Everything has kFlagRequired except TexCoords1 and Colors.
+// Everything has kFlagRequired except TexCoords1, Colors and the clusters.
 enum class MeshSection : std::uint32_t
 {
     Info = 1, // One MeshInfo.
@@ -27,6 +27,14 @@ enum class MeshSection : std::uint32_t
     // Per LOD. Triangle list. std::uint16_t[] if the LOD has at most 65535 vertices, else
     // std::uint32_t[]. The stride of the section must agree.
     Indices = 32,
+
+    // Hierarchy of clusters, see MeshClusterFormat. Optional, m_index zero: all of them or none. Who does not know them
+    // draws the LODs. The vertices are those of LOD 0.
+    Clusters = 48, // MeshCluster[], grouped by group.
+    ClusterGroups = 49, // MeshClusterGroup[], grouped by leaf node.
+    ClusterNodes = 50, // MeshClusterNode[], breadth-first.
+    ClusterVertices = 51, // std::uint32_t[], indices of the vertices of LOD 0.
+    ClusterTriangles = 52, // std::uint32_t[], see MeshClusterStreams::m_triangles.
 };
 
 } // namespace reality::core

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Cook/ClusterSettings.h>
 #include <Cook/FontSettings.h>
 #include <Cook/TextureSettings.h>
 
@@ -17,6 +18,7 @@ struct CookSettings
     float lodTriangleRatio = 0.5f; // Target triangles of each LOD relative to the previous one.
     float lodMaxRelativeError = 0.05f; // Of the largest side of the bounds of the mesh.
     float overdrawThreshold = 1.05f; // Vertex cache efficiency that the overdraw pass may lose.
+    ClusterSettings clusters; // Ticket 7.4.
     TextureSettings texture;
     FontSettings font;
 };

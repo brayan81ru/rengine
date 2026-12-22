@@ -139,6 +139,7 @@ target_sources(RealityCore
         Public/RealityCore/Assets/LooseAssetSource.h
         Public/RealityCore/Assets/ManifestView.h
         Public/RealityCore/Assets/MaterialView.h
+        Public/RealityCore/Assets/MeshClusterStreams.h
         Public/RealityCore/Assets/MeshLodStreams.h
         Public/RealityCore/Assets/MeshView.h
         Public/RealityCore/Assets/SceneFileView.h
@@ -197,6 +198,10 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MaterialParameterType.h
         Public/RealityCore/Formats/MaterialSection.h
         Public/RealityCore/Formats/MaterialTexture.h
+        Public/RealityCore/Formats/MeshCluster.h
+        Public/RealityCore/Formats/MeshClusterFormat.h
+        Public/RealityCore/Formats/MeshClusterGroup.h
+        Public/RealityCore/Formats/MeshClusterNode.h
         Public/RealityCore/Formats/MeshFormat.h
         Public/RealityCore/Formats/MeshInfo.h
         Public/RealityCore/Formats/MeshLod.h

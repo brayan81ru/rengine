@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Assets/AssetStrings.h>
+#include <RealityCore/Assets/MeshClusterStreams.h>
 #include <RealityCore/Assets/MeshLodStreams.h>
 #include <RealityCore/Formats/AssetReadResult.h>
 #include <RealityCore/Formats/AssetType.h>
@@ -47,6 +48,9 @@ public:
     std::span<const MeshSubmesh> GetSubmeshes(std::uint32_t lod) const noexcept;
     const MeshLodStreams& GetStreams(std::uint32_t lod) const noexcept;
 
+    // Empty if the mesh has no hierarchy of clusters. Ticket 7.4: until then, always.
+    const MeshClusterStreams& GetClusters() const noexcept { return m_clusters; }
+
     // A string of this file, such as MeshMaterialSlot::m_name.
     std::string_view GetString(FileString string) const noexcept { return m_strings.Get(string); }
 
@@ -57,6 +61,7 @@ private:
     std::span<const MeshSubmesh> m_submeshes; // Of all the LODs.
     AssetStrings m_strings;
     std::array<MeshLodStreams, MeshFormat::kMaxLodCount> m_streams;
+    MeshClusterStreams m_clusters;
 };
 
 } // namespace reality::core

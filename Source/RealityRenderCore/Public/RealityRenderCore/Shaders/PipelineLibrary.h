@@ -2,6 +2,7 @@
 
 #include <RealityRenderCore/Shaders/ComputePipelineId.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineId.h>
 #include <RealityRenderCore/Shaders/PipelineLibraryStats.h>
 #include <RealityRenderCore/Shaders/PipelineStatus.h>
 
@@ -12,6 +13,7 @@ namespace nvrhi
 {
 class IComputePipeline;
 class IGraphicsPipeline;
+class IMeshletPipeline;
 }
 
 namespace reality::core
@@ -30,6 +32,7 @@ namespace reality::rendercore
 class ShaderLibrary;
 struct ComputePipelineRequest;
 struct GraphicsPipelineRequest;
+struct MeshletPipelineRequest;
 struct ShaderKey;
 
 // Creates each different pipeline once. All the pipelines of the engine go through it.
@@ -85,6 +88,13 @@ public:
     // cannot do without. It blocks, also if another Request left it in the hands of a worker.
     GraphicsPipelineId RequestNow(const GraphicsPipelineRequest& request);
     ComputePipelineId RequestNow(const ComputePipelineRequest& request);
+
+    // Ticket 7.5. The same for pipelines with a mesh shader, which also fail if the device does not have them, see
+    // rhi::DeviceFeature::MeshShader. Update, WaitAll, Recreate and GetStats include them.
+    MeshletPipelineId Request(const MeshletPipelineRequest& request);
+    MeshletPipelineId RequestNow(const MeshletPipelineRequest& request);
+    PipelineStatus GetStatus(MeshletPipelineId id) const noexcept;
+    nvrhi::IMeshletPipeline* Get(MeshletPipelineId id) const noexcept;
 
     // Adopts what the workers have finished. Once per frame, before the first Get. Never blocks.
     void Update();

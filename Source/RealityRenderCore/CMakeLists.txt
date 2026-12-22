@@ -75,6 +75,8 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/Shaders/GraphicsPipelineId.h
         Public/RealityRenderCore/Shaders/GraphicsPipelineRequest.h
         Public/RealityRenderCore/Shaders/IShaderSource.h
+        Public/RealityRenderCore/Shaders/MeshletPipelineId.h
+        Public/RealityRenderCore/Shaders/MeshletPipelineRequest.h
         Public/RealityRenderCore/Shaders/PipelineCreationMode.h
         Public/RealityRenderCore/Shaders/PipelineLibrary.h
         Public/RealityRenderCore/Shaders/PipelineLibraryStats.h

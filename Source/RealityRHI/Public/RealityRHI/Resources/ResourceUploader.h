@@ -70,6 +70,14 @@ public:
     // or without the state tracking explained above.
     bool UploadTexture(nvrhi::ITexture& texture, const TextureSubresourceData& data);
 
+    // Ticket 7.1. Copies the first bytes of a buffer to another one, on the GPU: to grow a buffer without keeping its
+    // contents in memory. The source may have writes pending. The rules of UploadBuffer apply to both, and writing
+    // the copied bytes of the destination before the next Submit counts as writing them twice. size: a multiple of 4.
+    //
+    // false, with the reason logged and nothing recorded, if it does not fit in one of them, they are the same one, or
+    // one is not valid.
+    bool CopyBuffer(nvrhi::IBuffer& destination, nvrhi::IBuffer& source, std::uint64_t size);
+
     // Bytes written since the last Submit. Their staging memory is not free until the GPU finishes with
     // them: whoever loads a lot submits every so often.
     std::uint64_t GetPendingBytes() const noexcept { return m_pendingBytes; }

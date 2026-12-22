@@ -6,6 +6,7 @@
 #include <RealityRenderer/Scene/DirectionalLightProxy.h>
 #include <RealityRenderer/Scene/EnvironmentProxy.h>
 #include <RealityRenderer/Scene/MeshProxy.h>
+#include <RealityRenderer/Scene/PunctualLightProxy.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 #include <RealityRenderer/UI/UiProxy.h>
 
@@ -26,6 +27,7 @@ struct SceneProxy
     std::vector<MeshProxy> meshes; // In any order, but the same in every run.
     std::vector<core::AssetId> materials; // See MeshProxy. Zero: the default material of the engine.
     std::vector<DirectionalLightProxy> directionalLights;
+    std::vector<PunctualLightProxy> punctualLights; // Ticket 7.6: until then, nobody draws with them.
     std::optional<EnvironmentProxy> environment; // Without it, the sky is black and gives no light.
     SceneAssetUpdates assets;
 
@@ -39,6 +41,7 @@ struct SceneProxy
         meshes.clear();
         materials.clear();
         directionalLights.clear();
+        punctualLights.clear();
         environment.reset();
         assets.Clear();
         debugDraw.Clear();
