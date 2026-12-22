@@ -207,11 +207,15 @@ TEST_CASE("Swapchain clears and presents while the window and the settings chang
 
         while (elapsed() < seconds)
         {
-            const auto step = static_cast<std::int64_t>(elapsed() / kStepSeconds);
-            const int action = static_cast<int>(step % kStepCount);
-            if (step != lastStep)
+            // One step at a time: a slow frame, as when restoring the window, must not skip actions.
+            const bool isStepDue = static_cast<std::int64_t>(elapsed() / kStepSeconds) > lastStep;
+            if (isStepDue)
             {
-                lastStep = step;
+                ++lastStep;
+            }
+            const int action = static_cast<int>(lastStep % kStepCount);
+            if (isStepDue)
+            {
                 switch (action)
                 {
                 case 0: window->SetSize({800, 600}); break;
