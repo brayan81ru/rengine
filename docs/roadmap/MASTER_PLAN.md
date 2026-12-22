@@ -455,7 +455,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Depende de: 5.6 | Spec: §1, §8 (R8.7, R1.15)
 - Alcance: prefiltrado, irradiancia y skybox.
 - Archivos principales: `RealityRenderer/Environment`
-- Aceptación: furnace test con pérdida de energía menor del 2 %.
+- Aceptación: furnace test con pérdida de energía menor del 2 %. Se exige en todo el rango metálico de 0 a 1.
+- Excepción a Filament (decisión del autor, 2026-12-22): con metálico intermedio, el material se evalúa como dieléctrico y como metal y se mezclan los resultados, en luz directa y de entorno. Filament interpola los parámetros y pierde hasta un 24 % de energía con 0,5. Con 0 y 1 coincide con Filament.
 
 ## Fase 6 — Sistemas core reutilizables
 
