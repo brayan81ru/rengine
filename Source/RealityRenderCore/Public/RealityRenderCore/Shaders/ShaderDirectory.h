@@ -16,7 +16,7 @@ public:
     // root: the Shaders/ folder next to the executable. It is not checked until something is loaded.
     explicit ShaderDirectory(std::filesystem::path root);
 
-    // Empty if the key has no entry, or its path is empty, absolute, not valid UTF-8, or has '\\' or "..".
+    // Empty if the key has no entry, or its path is empty, absolute, not valid UTF-8, or has '\\', ':' or "..".
     std::filesystem::path GetFile(const ShaderKey& key) const;
 
     // The error has the full path of the file.

@@ -135,7 +135,7 @@ jobs:
 
       - name: Build (Debug)
         id: build-debug
-        run: cmake --build --preset ${{ matrix.preset }}-debug --parallel
+        run: cmake --build --preset ${{ matrix.preset }}-debug --parallel -- -k 0
 
       - name: Test (Debug)
         run: ctest --preset ${{ matrix.preset }}-debug --no-tests=error ${{ matrix.test-args }}
@@ -167,7 +167,7 @@ jobs:
         run: echo "::warning title=MoltenVK::RealityRHI.Gpu or RealityRenderCore.Gpu failed on macOS. See the GPU tests on MoltenVK step."
 
       - name: Build (Shipping)
-        run: cmake --build --preset ${{ matrix.preset }}-shipping --parallel
+        run: cmake --build --preset ${{ matrix.preset }}-shipping --parallel -- -k 0
 
       - name: Test (Shipping)
         run: ctest --preset ${{ matrix.preset }}-shipping --no-tests=error

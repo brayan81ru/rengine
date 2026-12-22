@@ -19,9 +19,10 @@ ShaderDirectory::ShaderDirectory(std::filesystem::path root)
 std::filesystem::path ShaderDirectory::GetFile(const ShaderKey& key) const
 {
     // The entry is part of the name of the file too: it must not leave the folder of the path.
-    constexpr std::string_view kSeparators = "/\\";
+    // ':' is rejected everywhere: on Windows it names a drive or a stream, and a key must not depend on that.
+    constexpr std::string_view kSeparators = "/\\:";
     if (key.entry.empty() || key.entry.find_first_of(kSeparators) != std::string::npos || key.path.empty() ||
-        key.path.find('\\') != std::string::npos || key.path.find("..") != std::string::npos)
+        key.path.find_first_of("\\:") != std::string::npos || key.path.find("..") != std::string::npos)
     {
         return {};
     }

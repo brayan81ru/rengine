@@ -32,10 +32,10 @@ TEST_CASE("Blocks with random lifetimes never share bytes while both live")
         std::vector<TransientBlock> blocks(1 + random() % 24);
         for (TransientBlock& block : blocks)
         {
-            const std::uint32_t first = random() % 10;
+            const auto first = static_cast<std::uint32_t>(random() % 10);
             block.size = 1 + random() % 1500;
             block.alignment = std::uint64_t{1} << (random() % 9);
-            block.lifetime = {first, first + random() % 4};
+            block.lifetime = {first, first + static_cast<std::uint32_t>(random() % 4)};
             block.type = random() % 2 == 0 ? RdgResourceType::Texture : RdgResourceType::Buffer;
         }
         std::vector<RdgResourceType> heaps;
