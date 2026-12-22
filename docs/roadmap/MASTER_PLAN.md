@@ -346,14 +346,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: el grafo de prueba reduce pases; tiempos por pase registrados.
 
 ### Ticket 3.5 — Librería de shaders y caché de pipelines
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.2 | Spec: §5 (R5.12)
 - Alcance: carga de SPIR-V con reflexión, permutaciones y caché de pipelines al inicio.
 - Archivos principales: `RealityRenderCore/Shaders`
 - Aceptación: segundo arranque usa la caché; fallo claro si falta un shader.
 
 ### Ticket 3.6 — Pipelines en background con fallback
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.5, 1.4, 1.12 | Spec: §5 (R5.13)
 - Alcance: creación en workers, shader de respaldo y CVar de modo; recompilación HLSL solo en build de desarrollo.
 - Archivos principales: `RealityRenderCore/Shaders`

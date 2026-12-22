@@ -20,6 +20,8 @@ public:
 
     // In the data folder of the user. Empty if the system has none.
     static std::filesystem::path GetUserConfig();
+    // For rhi::PipelineCacheFile, in the same folder. Empty if the system has none.
+    static std::filesystem::path GetPipelineCache();
 
 private:
     explicit SandboxPaths(std::filesystem::path root);

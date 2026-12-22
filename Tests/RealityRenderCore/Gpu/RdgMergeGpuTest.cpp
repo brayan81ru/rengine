@@ -4,6 +4,7 @@
 #include <RealityCore/Log/ILogSink.h>
 #include <RealityCore/Log/LogRecord.h>
 #include <RealityCore/Log/Logger.h>
+#include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Device/DeviceMessageCounters.h>
 #include <RealityRHI/Resources/TextureReadback.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
@@ -298,7 +299,11 @@ struct Renderer
             CHECK(timings[i].milliseconds < 1000.0f);
             total += timings[i].milliseconds;
         }
-        CHECK(total > 0.0f);
+        // MoltenVK may give zero: Metal only has timestamps at the limits of its encoders.
+        if (!device.GetCaps().isPortabilitySubset)
+        {
+            CHECK(total > 0.0f);
+        }
     }
 
     std::vector<std::byte> ReadScreen()

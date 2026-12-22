@@ -10,6 +10,9 @@
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
+#include <RealityRenderCore/Shaders/ShaderDirectory.h>
+#include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
 namespace reality::sandbox
 {
@@ -40,8 +43,11 @@ std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nv
         return nullptr;
     }
     renderer->m_gallery = TextureGallery::Create(device, *renderer->m_tables);
-    renderer->m_quads = QuadRenderer::Create(device, *renderer->m_tables, *renderer->m_samplers, colorFormat,
-                                             shaderDirectory);
+    renderer->m_shaderSource = std::make_unique<rendercore::ShaderDirectory>(shaderDirectory);
+    renderer->m_shaders = std::make_unique<rendercore::ShaderLibrary>(device, *renderer->m_shaderSource);
+    renderer->m_pipelines = std::make_unique<rendercore::PipelineLibrary>(device, *renderer->m_shaders);
+    renderer->m_quads = QuadRenderer::Create(device, *renderer->m_pipelines, *renderer->m_tables,
+                                             *renderer->m_samplers, colorFormat);
     renderer->m_commands = device.GetNvrhi().createCommandList();
     if (!renderer->m_gallery || !renderer->m_quads || !renderer->m_commands)
     {

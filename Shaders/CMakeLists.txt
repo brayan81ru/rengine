@@ -6,6 +6,11 @@ reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE vs_6_6 ENTRY FullscreenV
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY CompositePS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SolidPS)
 reality_compile_shader(SOURCE Test/RdgTest.hlsl PROFILE ps_6_6 ENTRY SamplePS)
+# For the tests of the shader library: vertex inputs and two permutations.
+reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
+    DEFINES TINT=0 SCALE=1)
+reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
+    DEFINES TINT=1 SCALE=2)
 reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE ps_6_6 ENTRY mainPS)
 

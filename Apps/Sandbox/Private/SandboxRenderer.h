@@ -20,6 +20,13 @@ class SamplerCache;
 class Swapchain;
 } // namespace reality::rhi
 
+namespace reality::rendercore
+{
+class PipelineLibrary;
+class ShaderDirectory;
+class ShaderLibrary;
+} // namespace reality::rendercore
+
 namespace reality::sandbox
 {
 
@@ -64,6 +71,9 @@ private:
     std::unique_ptr<rhi::SamplerCache> m_samplers;
     std::unique_ptr<rhi::BindlessTables> m_tables;
     std::unique_ptr<TextureGallery> m_gallery;
+    std::unique_ptr<rendercore::ShaderDirectory> m_shaderSource;
+    std::unique_ptr<rendercore::ShaderLibrary> m_shaders;
+    std::unique_ptr<rendercore::PipelineLibrary> m_pipelines;
     std::unique_ptr<QuadRenderer> m_quads;
     nvrhi::CommandListHandle m_commands;
     // Of the back buffers of the generation m_generation of the swapchain.

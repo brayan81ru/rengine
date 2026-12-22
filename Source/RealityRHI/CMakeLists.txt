@@ -14,6 +14,9 @@ add_library(RealityRHI STATIC
     Private/Device/DeviceMessageSink.cpp
     Private/Device/GpuProfile.cpp
     Private/Device/GpuSelector.cpp
+    Private/Device/PipelineCacheCapture.cpp
+    Private/Device/PipelineCacheFile.cpp
+    Private/Device/PipelineCacheFileFormat.cpp
     Private/Device/QueueFamilySelection.cpp
     Private/Device/VulkanFeatures.cpp
     Private/Device/VulkanInstance.cpp

@@ -3,10 +3,11 @@
 #include "SandboxLog.h"
 
 #include <RealityCore/Log/Log.h>
-#include <RealityCore/Platform/FileSystem.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
+#include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 
 #include <cstdint>
 
@@ -24,39 +25,22 @@ struct QuadConstants
     float border;
 };
 
-nvrhi::ShaderHandle LoadShader(nvrhi::IDevice& device, const std::filesystem::path& directory,
-                               const char* file, nvrhi::ShaderType type, const char* entry)
-{
-    const std::filesystem::path path = directory / "Sandbox" / file;
-    const auto code = core::FileSystem::ReadBinary(path);
-    if (!code || code->empty())
-    {
-        REALITY_LOG(LogSandbox, Error, "The shader {} could not be read", file);
-        return nullptr;
-    }
-    return device.createShader(nvrhi::ShaderDesc().setShaderType(type).setEntryName(entry), code->data(),
-                               code->size());
-}
-
 } // namespace
 
-QuadRenderer::QuadRenderer(const rhi::BindlessTables& tables) noexcept
-    : m_tables(tables)
+QuadRenderer::QuadRenderer(rendercore::PipelineLibrary& pipelines, const rhi::BindlessTables& tables) noexcept
+    : m_pipelines(pipelines)
+    , m_tables(tables)
 {
 }
 
-std::unique_ptr<QuadRenderer> QuadRenderer::Create(rhi::Device& device, const rhi::BindlessTables& tables,
-                                                   rhi::SamplerCache& samplers, nvrhi::Format colorFormat,
-                                                   const std::filesystem::path& shaderDirectory)
+std::unique_ptr<QuadRenderer> QuadRenderer::Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
+                                                   const rhi::BindlessTables& tables,
+                                                   rhi::SamplerCache& samplers, nvrhi::Format colorFormat)
 {
     nvrhi::IDevice& nvrhiDevice = device.GetNvrhi();
-    const nvrhi::ShaderHandle vertexShader = LoadShader(nvrhiDevice, shaderDirectory, "Quad.mainVS.spv",
-                                                        nvrhi::ShaderType::Vertex, "mainVS");
-    const nvrhi::ShaderHandle pixelShader = LoadShader(nvrhiDevice, shaderDirectory, "Quad.mainPS.spv",
-                                                       nvrhi::ShaderType::Pixel, "mainPS");
     const nvrhi::SamplerHandle sampler = samplers.Get(
         nvrhi::SamplerDesc().setAllAddressModes(nvrhi::SamplerAddressMode::Clamp));
-    if (!vertexShader || !pixelShader || !sampler)
+    if (!sampler)
     {
         return nullptr;
     }
@@ -76,25 +60,25 @@ std::unique_ptr<QuadRenderer> QuadRenderer::Create(rhi::Device& device, const rh
         return nullptr;
     }
 
-    std::unique_ptr<QuadRenderer> renderer(new QuadRenderer(tables));
+    std::unique_ptr<QuadRenderer> renderer(new QuadRenderer(pipelines, tables));
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::Sampler(0, sampler))
         .addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(QuadConstants)));
     renderer->m_bindings = nvrhiDevice.createBindingSet(setDesc, layout);
 
-    nvrhi::GraphicsPipelineDesc pipelineDesc;
-    pipelineDesc.VS = vertexShader;
-    pipelineDesc.PS = pixelShader;
-    pipelineDesc.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
-    pipelineDesc.renderState.depthStencilState.depthTestEnable = false;
-    pipelineDesc.renderState.depthStencilState.depthWriteEnable = false;
-    tables.AddLayouts(pipelineDesc.bindingLayouts);
-    pipelineDesc.bindingLayouts.push_back(layout);
-    nvrhi::FramebufferInfo framebufferInfo;
-    framebufferInfo.addColorFormat(colorFormat);
-    renderer->m_pipeline = nvrhiDevice.createGraphicsPipeline(pipelineDesc, framebufferInfo);
+    rendercore::GraphicsPipelineRequest request;
+    request.vertexShader = {"Sandbox/Quad", "mainVS", nvrhi::ShaderType::Vertex, {}};
+    request.pixelShader = rendercore::ShaderKey{"Sandbox/Quad", "mainPS", nvrhi::ShaderType::Pixel, {}};
+    request.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
+    request.renderState.depthStencilState.depthTestEnable = false;
+    request.renderState.depthStencilState.depthWriteEnable = false;
+    tables.AddLayouts(request.bindingLayouts);
+    request.bindingLayouts.push_back(layout);
+    request.framebufferInfo.addColorFormat(colorFormat);
+    renderer->m_pipeline = pipelines.Request(request);
 
-    if (!renderer->m_bindings || !renderer->m_pipeline)
+    if (!renderer->m_bindings ||
+        pipelines.GetStatus(renderer->m_pipeline) != rendercore::PipelineStatus::Ready)
     {
         REALITY_LOG(LogSandbox, Error, "The pipeline of the quads could not be created");
         return nullptr;
@@ -106,7 +90,8 @@ void QuadRenderer::Draw(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& fram
                         rhi::Extent2D windowSize, const ScreenRect& rect, rhi::BindlessTextureIndex texture,
                         float border)
 {
-    if (windowSize.IsEmpty())
+    nvrhi::IGraphicsPipeline* const pipeline = m_pipelines.Get(m_pipeline);
+    if (windowSize.IsEmpty() || pipeline == nullptr)
     {
         return;
     }
@@ -119,7 +104,7 @@ void QuadRenderer::Draw(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& fram
                                   border};
 
     nvrhi::GraphicsState state;
-    state.pipeline = m_pipeline;
+    state.pipeline = pipeline;
     state.framebuffer = &framebuffer;
     state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
     m_tables.AddSets(state.bindings);

@@ -15,6 +15,7 @@ class InputSystem;
 
 namespace reality::rhi
 {
+class PipelineCacheFile;
 struct DeviceMessageCounters;
 }
 
@@ -64,6 +65,8 @@ private:
     rhi::DeviceMessageCounters& m_counters;
     // Declaration order matters: they are destroyed in reverse order.
     std::unique_ptr<GraphicsContext> m_graphics;
+    // Null if the user has no data folder. Saved after the start and when closing.
+    std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
     std::unique_ptr<core::InputSystem> m_input;
     std::unique_ptr<SandboxController> m_controller;

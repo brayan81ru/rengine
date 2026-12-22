@@ -10,6 +10,7 @@ reality_add_test(RealityRHI
     Device/DeviceFeatureSetTest.cpp
     Device/DeviceMessageSinkTest.cpp
     Device/GpuSelectorTest.cpp
+    Device/PipelineCacheFileFormatTest.cpp
     Device/QueueFamilySelectionTest.cpp
     Device/VulkanFeaturesTest.cpp
     Platform/GlfwInputMappingTest.cpp

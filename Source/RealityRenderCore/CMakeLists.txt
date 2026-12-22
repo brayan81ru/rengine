@@ -8,6 +8,15 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RdgPassContext.cpp
     Private/RDG/RenderGraph.cpp
     Private/RenderCoreLogCategories.cpp
+    Private/Shaders/PipelineLibrary.cpp
+    Private/Shaders/PipelineRequestEquality.cpp
+    Private/Shaders/ShaderDirectory.cpp
+    Private/Shaders/ShaderKey.cpp
+    Private/Shaders/ShaderLayoutCheck.cpp
+    Private/Shaders/ShaderLibrary.cpp
+    Private/Shaders/ShaderPermutation.cpp
+    Private/Shaders/SpirvReflector.cpp
+    Private/Shaders/SpirvStructureCheck.cpp
     Private/Transient/NvrhiTransientBackend.cpp
     Private/Transient/TransientAllocator.cpp
     Private/Transient/TransientCVars.cpp
@@ -53,6 +62,23 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/RDG/RdgTextureId.h
         Public/RealityRenderCore/RDG/RdgTransition.h
         Public/RealityRenderCore/RDG/RenderGraph.h
+        Public/RealityRenderCore/Shaders/ComputePipelineId.h
+        Public/RealityRenderCore/Shaders/ComputePipelineRequest.h
+        Public/RealityRenderCore/Shaders/GraphicsPipelineId.h
+        Public/RealityRenderCore/Shaders/GraphicsPipelineRequest.h
+        Public/RealityRenderCore/Shaders/IShaderSource.h
+        Public/RealityRenderCore/Shaders/PipelineLibrary.h
+        Public/RealityRenderCore/Shaders/PipelineLibraryStats.h
+        Public/RealityRenderCore/Shaders/PipelineStatus.h
+        Public/RealityRenderCore/Shaders/Shader.h
+        Public/RealityRenderCore/Shaders/ShaderBinding.h
+        Public/RealityRenderCore/Shaders/ShaderBindingType.h
+        Public/RealityRenderCore/Shaders/ShaderDefine.h
+        Public/RealityRenderCore/Shaders/ShaderDirectory.h
+        Public/RealityRenderCore/Shaders/ShaderKey.h
+        Public/RealityRenderCore/Shaders/ShaderLibrary.h
+        Public/RealityRenderCore/Shaders/ShaderPermutation.h
+        Public/RealityRenderCore/Shaders/ShaderReflection.h
         Public/RealityRenderCore/Transient/TransientMemoryStats.h
         Public/RealityRenderCore/Transient/TransientRequest.h
         Public/RealityRenderCore/Transient/TransientResource.h
@@ -68,3 +94,12 @@ target_compile_features(RealityRenderCore PUBLIC cxx_std_20)
 reality_target_defaults(RealityRenderCore)
 
 reality_link_layers(RealityRenderCore)
+
+# Only SpirvReflector.cpp includes it.
+find_package(unofficial-spirv-reflect CONFIG REQUIRED)
+target_link_libraries(RealityRenderCore PRIVATE unofficial::spirv-reflect)
+# The port also installs a broken copy of the header at the root of include/, which MSBuild finds through the
+# global include directory of vcpkg. With the prefix, every generator gets the right one.
+get_target_property(spirv_reflect_include unofficial::spirv-reflect INTERFACE_INCLUDE_DIRECTORIES)
+cmake_path(GET spirv_reflect_include PARENT_PATH spirv_reflect_parent)
+target_include_directories(RealityRenderCore SYSTEM PRIVATE "${spirv_reflect_parent}")

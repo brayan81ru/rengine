@@ -46,6 +46,9 @@ struct Device::Impl
     // What Device::GetNvrhi returns: vulkanDevice or its validation layer.
     nvrhi::DeviceHandle nvrhiDevice;
 
+    // The one of NVRHI, which owns it, for PipelineCacheFile.
+    VkPipelineCache pipelineCache = VK_NULL_HANDLE;
+
     DeviceCaps caps;
     bool canPresent = false;
 

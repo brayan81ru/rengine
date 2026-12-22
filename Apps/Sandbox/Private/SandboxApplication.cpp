@@ -13,6 +13,7 @@
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
+#include <RealityRHI/Device/PipelineCacheFile.h>
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
@@ -64,11 +65,22 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
         return failure;
     }
     rhi::Device& device = m_graphics->GetDevice();
+    // Before any pipeline is created.
+    if (const std::filesystem::path file = SandboxPaths::GetPipelineCache(); !file.empty())
+    {
+        m_pipelineCache = std::make_unique<rhi::PipelineCacheFile>(device, file);
+        m_pipelineCache->Load();
+    }
     m_renderer = SandboxRenderer::Create(device, m_graphics->GetSwapchain().GetFormat(),
                                          paths.GetShaderDirectory());
     if (!m_renderer)
     {
         return SandboxExitCode::Failure;
+    }
+    // Already now, so that a crash does not lose what was compiled. A failure is logged and changes nothing.
+    if (m_pipelineCache)
+    {
+        m_pipelineCache->Save();
     }
     m_input = std::make_unique<core::InputSystem>(m_graphics->GetWindowSystem().GetInputSource());
     m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount());
@@ -103,6 +115,10 @@ SandboxExitCode SandboxApplication::RunLoop()
         isRunning = isRunning && (limit <= 0 || frameCount < static_cast<std::uint64_t>(limit));
     }
     m_graphics->GetDevice().WaitIdle();
+    if (m_pipelineCache)
+    {
+        m_pipelineCache->Save();
+    }
     REALITY_LOG(LogSandbox, Info, "Closing after {} frames, {} presented", frameCount, m_presentedFrames);
     return m_exitCode;
 }

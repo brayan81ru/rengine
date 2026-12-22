@@ -4,6 +4,7 @@
 #include "Device/DeviceConfig.h"
 #include "Device/GpuProfile.h"
 #include "Device/GpuSelector.h"
+#include "Device/PipelineCacheCapture.h"
 #include "Platform/Glfw/GlfwVulkan.h"
 #include "Platform/Glfw/WindowSystemImpl.h"
 #include "RhiLogCategories.h"
@@ -353,7 +354,11 @@ void Device::Impl::CreateNvrhi(const DeviceConfig& config)
     desc.descriptorBindingUniformBufferUpdateAfterBind =
         config.features.vulkan12.descriptorBindingUniformBufferUpdateAfterBind == VK_TRUE;
 
-    vulkanDevice = nvrhi::vulkan::createDevice(desc);
+    {
+        const PipelineCacheCapture capture;
+        vulkanDevice = nvrhi::vulkan::createDevice(desc);
+        pipelineCache = capture.Get();
+    }
     if (!vulkanDevice)
     {
         return;
