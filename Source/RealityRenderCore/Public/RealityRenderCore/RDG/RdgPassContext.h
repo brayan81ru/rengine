@@ -25,7 +25,8 @@ struct TransientResource;
 // The declared resources are already in their states, and the automatic barriers of NVRHI are off (except
 // with RdgPassFlags::AutomaticBarriers). So:
 // - A pass that uses the same UAV in several dispatches that depend on each other separates them with
-//   setTextureState or setBufferState, UnorderedAccess, and commitBarriers.
+//   setTextureState or setBufferState, UnorderedAccess, and commitBarriers. For textures, one subresource at
+//   a time: over a range, NVRHI only puts the UAV to UAV barrier on the first one.
 // - Raster passes only draw, to GetFramebuffer, and write volatile buffers and push constants. Dispatches,
 //   copies, clears, barriers and writes to other buffers would end the render pass, which may be shared.
 // - The state that the previous pass left in the command list is unknown: always set the whole of it.

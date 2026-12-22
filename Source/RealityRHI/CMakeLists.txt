@@ -26,6 +26,7 @@ add_library(RealityRHI STATIC
     Private/Platform/Glfw/WindowSystem.cpp
     Private/Platform/Glfw/WindowSystemImpl.cpp
     Private/Resources/BufferReadback.cpp
+    Private/Resources/FullBarrier.cpp
     Private/Resources/HostReadBarrier.cpp
     Private/Resources/ReadbackTracker.cpp
     Private/Resources/ResourceUploader.cpp

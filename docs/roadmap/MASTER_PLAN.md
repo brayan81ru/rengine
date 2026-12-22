@@ -325,14 +325,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: headers compilan; el diseño cubre aliasing, fusión y culling.
 
 ### Ticket 3.2 — RDG: compilación y ejecución
-- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.1 | Spec: §5 (R5.4)
 - Alcance: orden de pases, barreras automáticas y culling de pases sin uso.
 - Archivos principales: `RealityRenderCore/RDG`
 - Aceptación: tests de CPU de orden y culling; frame de prueba sin errores.
 
 ### Ticket 3.3 — RDG: recursos transitorios con aliasing
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: En curso | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: 3.2 | Spec: §2, §5 (R5.2, R2.8)
 - Alcance: Transient Resource Pool y aliasing de memoria por tiempo de vida.
 - Archivos principales: `RealityRenderCore/Transient`

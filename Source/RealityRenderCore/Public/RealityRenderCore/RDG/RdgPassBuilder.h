@@ -28,7 +28,8 @@ class RenderGraph;
 // or a single write and nothing else (asserted). Different subresources of a texture are independent: a pass
 // may read one mip level and write the next one.
 //
-// Lifetime: until the next AddPass or Reset of its graph (asserted): it writes at the end of its arrays.
+// Lifetime: until the next AddPass or Reset of its graph: it writes at the end of its arrays. Using it after
+// that is asserted, except after a Reset followed by enough AddPass to reuse its index.
 // Threads: the one that declares the graph.
 class RdgPassBuilder
 {

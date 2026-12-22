@@ -10,6 +10,9 @@ namespace reality::rendercore
 // A change of state that a group needs before it starts. Consecutive reads that can be combined share one:
 // the first of them moves the resource to the states of all.
 //
+// The first use of each subresource in a graph always has a transition, even if the state does not change:
+// NVRHI takes an unused texture with keepInitialState as Common, and its layout would be wrong otherwise.
+//
 // After a pass with AutomaticBarriers, the next use of what it declared always has a transition, because its
 // state is not known. NVRHI skips it if it turns out to be unnecessary.
 struct RdgTransition

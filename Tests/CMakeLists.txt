@@ -64,5 +64,6 @@ if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
 
     add_subdirectory(RealityCore)
     add_subdirectory(RealityRHI)
+    add_subdirectory(RealityRenderCore)
     add_subdirectory(Sandbox)
 endif()

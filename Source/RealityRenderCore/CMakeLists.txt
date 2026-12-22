@@ -1,5 +1,14 @@
 add_library(RealityRenderCore STATIC
-    Private/RealityRenderCoreModule.cpp
+    Private/RDG/RdgAccessRules.cpp
+    Private/RDG/RdgCompileOptions.cpp
+    Private/RDG/RdgCompiler.cpp
+    Private/RDG/RdgExecutor.cpp
+    Private/RDG/RdgPassBuilder.cpp
+    Private/RDG/RdgPassContext.cpp
+    Private/RDG/RenderGraph.cpp
+    Private/RenderCoreLogCategories.cpp
+    Private/Transient/TransientCVars.cpp
+    Private/Transient/TransientResourcePool.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
