@@ -579,7 +579,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
 - Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRenderer
 - Depende de: 7.6, 6.2 | Spec: §6 (R6.1, R6.25)
-- Alcance: contratos de Shader Base, Master, Instance y registro extensible.
+- Alcance: contratos de Shader Base, Master, Instance y registro extensible. Cada Shader Base define la estructura de superficie que rellena un material, escrito a mano o generado por un grafo.
 - Archivos principales: `RealityRenderer/Material`
 - Aceptación: registrar un shader de prueba sin tocar el renderer.
 
@@ -590,10 +590,10 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityRenderer/Material`
 - Aceptación: 1000 instancias sin pipelines adicionales.
 
-### Ticket 8.3 — Material Graph a HLSL
+### Ticket 8.3 — Material Graph sobre los shaders base
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: AssetCooker, RealityRenderer
 - Depende de: 8.2, 6.2, 6.4 | Spec: §6, §10 (R6.1, R10.22)
-- Alcance: nodos de material y generación de HLSL desde .rmatgraph en el cooker, con nodo de muestreo de curvas.
+- Alcance: nodos de material y .rmatgraph en el cooker, con nodo de muestreo de curvas. Como en Unity Shader Graph, el grafo no escribe shaders completos: solo genera la función de superficie (color base, normal, rugosidad, metálico, oclusión, emisivo, opacidad) que se compila dentro del shader base elegido. Vértices, pases, G-Buffer e iluminación son del shader base y el grafo no puede cambiarlos.
 - Archivos principales: `Tools/AssetCooker/Material`
 - Aceptación: un grafo compila a .rmat y se ve como el equivalente escrito a mano.
 
