@@ -18,6 +18,7 @@
 #include "Resources/SceneResources.h"
 
 #include <RealityCore/Math/Frustum.h>
+#include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Resources/BufferReadback.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgGpuTimer.h>
@@ -682,7 +683,9 @@ TEST_CASE("Instance culling: the time of the GPU with 100000 instances")
         {
             milliseconds += std::string_view(group.name) == "InstanceCulling" ? group.milliseconds : 0.0f;
         }
-        CHECK(milliseconds > 0.0f);
+        // The times of a portability implementation are approximate, and may be 0: see RdgGpuTimer.
+        const bool isTimed = milliseconds > 0.0f || device.GetCaps().isPortabilitySubset;
+        CHECK(isTimed);
         MESSAGE("100000 instances, " << fixture.counters.visibleInstances << " visible: " << milliseconds << " ms");
     });
 }

@@ -535,7 +535,9 @@ TEST_CASE("Meshlets: what does not fit in the lists is counted, and nothing else
                     CAPTURE(capacity);
                     const ScopedCVar limit(name, capacity);
                     const GpuCullingStats stats = f.Count();
-                    const bool isUsed = !isMeshShader || std::string(name) != "r.Meshlets.MaxTriangles";
+                    // Without mesh shaders in the device, both turns use the index buffer.
+                    const bool hasMeshPath = isMeshShader && device.GetCaps().Has(rhi::DeviceFeature::MeshShader);
+                    const bool isUsed = !hasMeshPath || std::string(name) != "r.Meshlets.MaxTriangles";
                     CHECK((stats.droppedItems != 0) == isUsed);
                 }
                 CHECK(f.Count().droppedItems == 0);
@@ -591,7 +593,9 @@ TEST_CASE("Meshlets: the time of the GPU with 1000 spheres of 76800 triangles at
             const float total = GetMilliseconds(timer, text);
             MESSAGE(std::string(mode.name) << ": " << total << " ms, " << stats.triangles << " triangles, " << stats.visibleClusters
                               << " clusters. " << text);
-            CHECK(total > 0.0f);
+            // The times of a portability implementation are approximate, and may be 0: see RdgGpuTimer.
+            const bool isTimed = total > 0.0f || device.GetCaps().isPortabilitySubset;
+            CHECK(isTimed);
             CHECK(stats.droppedItems == 0);
             CHECK((stats.visibleClusters != 0) == mode.isEnabled);
         }

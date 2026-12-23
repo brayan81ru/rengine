@@ -7,6 +7,7 @@
 #include "Hzb/HzbView.h"
 #include "RendererContext.h"
 
+#include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Resources/TextureReadback.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgGpuTimer.h>
@@ -510,7 +511,9 @@ TEST_CASE("Occlusion: the time of the GPU with 100000 instances at 1920x1080")
             MESSAGE("occlusion " << isOn << ": " << text << "total " << total << " ms; " << stats.visibleInstances
                                  << " visible, " << stats.GetOccludedPercent() << " % hidden, " << stats.triangles
                                  << " triangles");
-            CHECK((milliseconds["HZB"] > 0.0f) == isOn);
+            // The times of a portability implementation are approximate, and may be 0: see RdgGpuTimer.
+            const bool isTimed = (milliseconds["HZB"] > 0.0f) == isOn || device.GetCaps().isPortabilitySubset;
+            CHECK(isTimed);
             CHECK((stats.occludedInstances > 0) == isOn);
         }
     });
