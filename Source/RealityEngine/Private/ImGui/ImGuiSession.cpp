@@ -10,6 +10,7 @@
 #include <RealityCore/Log/LogCategoryMacros.h>
 #include <RealityEngine/ImGui/IImGuiCustomization.h>
 #include <RealityEngine/ImGui/ImGuiFrameDesc.h>
+#include <RealityEngine/ImGui/ImGuiImages.h>
 #include <RealityEngine/ImGui/ImGuiSessionDesc.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 
@@ -21,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 
 namespace reality::engine
@@ -63,6 +65,13 @@ float GetSystemScale(const ImGuiFrameDesc& desc) noexcept
     return std::isfinite(scale) ? std::max(scale, 1.0f) : 1.0f;
 }
 
+// An id in the range of ImGuiImages. ImTextureID is wider.
+bool IsImage(ImTextureID id) noexcept
+{
+    return id <= std::numeric_limits<std::uint32_t>::max()
+        && renderer::IsExternal(static_cast<renderer::ImGuiTextureId>(id));
+}
+
 core::CursorShape ToCursorShape(ImGuiMouseCursor cursor) noexcept
 {
     switch (cursor)
@@ -96,6 +105,7 @@ struct ImGuiSession::Impl
 
     core::IClipboard& clipboard;
     ImGuiInputFilter filter;
+    ImGuiImages images;
     IImGuiCustomization* customization = nullptr;
     core::ICursor* cursor = nullptr;
     ImGuiContext* context = nullptr;
@@ -156,6 +166,7 @@ void ImGuiSession::Impl::UpdateTexture(ImTextureData& texture, renderer::ImGuiPr
         REALITY_ASSERT(texture.Format == ImTextureFormat_RGBA32);
         if (isCreate)
         {
+            REALITY_ASSERT(nextTexture < renderer::kFirstExternalImGuiTexture);
             texture.SetTexID(static_cast<ImTextureID>(nextTexture++));
         }
         renderer::ImGuiTextureUpdate& update = proxy.textures.emplace_back();
@@ -206,13 +217,13 @@ void ImGuiSession::Impl::CopyDrawData(const ImDrawData& data, renderer::ImGuiPro
                 continue;
             }
             // Only the textures of Dear ImGui have data: the rest are values of whoever called Image.
-            if (command.TexRef._TexData == nullptr)
+            if (command.TexRef._TexData == nullptr && !IsImage(command.GetTexID()))
             {
                 if (!isForeignTextureLogged)
                 {
                     isForeignTextureLogged = true;
                     REALITY_LOG(LogImGui, Warning,
-                                "Images with a texture that is not of Dear ImGui are not supported and are left out");
+                                "Images whose id is neither of Dear ImGui nor of ImGuiImages are left out");
                 }
                 continue;
             }
@@ -323,6 +334,11 @@ core::IInputSource& ImGuiSession::GetInputSource() noexcept
     return m_impl->filter;
 }
 
+ImGuiImages& ImGuiSession::GetImages() noexcept
+{
+    return m_impl->images;
+}
+
 void ImGuiSession::BeginFrame(const ImGuiFrameDesc& desc)
 {
     ImGui::SetCurrentContext(m_impl->context);
@@ -390,6 +406,7 @@ void ImGuiSession::EndFrame(renderer::ImGuiProxy& proxy)
     proxy.displayPosition = glm::vec2(data.DisplayPos.x, data.DisplayPos.y);
     proxy.displaySize = glm::vec2(data.DisplaySize.x, data.DisplaySize.y);
     m_impl->CopyDrawData(data, proxy);
+    m_impl->images.CollectAssets(proxy);
 }
 
 bool ImGuiSession::WantsKeyboard() const noexcept

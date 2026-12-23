@@ -51,7 +51,9 @@ target_sources(RealityRenderer
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityRenderer/ImGui/ImGuiAssetImage.h
         Public/RealityRenderer/ImGui/ImGuiDraw.h
+        Public/RealityRenderer/ImGui/ImGuiImage.h
         Public/RealityRenderer/ImGui/ImGuiProxy.h
         Public/RealityRenderer/ImGui/ImGuiRenderer.h
         Public/RealityRenderer/ImGui/ImGuiTextureId.h

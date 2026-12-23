@@ -7,6 +7,10 @@
 namespace reality::renderer
 {
 
+// Bits of ImGuiConstants::textureFlags, the TEXTURE_* of the shader.
+inline constexpr std::uint32_t kImGuiTextureEncoded = 1; // It gives codes of sRGB, not linear values.
+inline constexpr std::uint32_t kImGuiTextureOpaque = 2; // Its alpha is ignored.
+
 // ImGuiConstants of Shaders/ImGui/ImGui.hlsl, push constants, one for each ImGuiDraw. See ViewConstants.
 //
 // Bindings of the shader, after the sets of the bindless tables and with every offset 0:
@@ -22,7 +26,7 @@ struct ImGuiConstants
     std::uint32_t firstIndex = 0; // Of the draw. Added to SV_VertexID, which starts at 0.
     std::uint32_t texture = 0; // rhi::BindlessTextureIndex, 2D.
     std::uint32_t isOutputSrgb = 1; // The hardware encodes what the shader writes.
-    std::uint32_t padding = 0;
+    std::uint32_t textureFlags = 0; // kImGuiTexture*.
 };
 
 static_assert(sizeof(ImGuiConstants) == 32);

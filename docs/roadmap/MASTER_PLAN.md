@@ -1450,7 +1450,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: un diálogo abierto desde el callback de otro funciona y cada callback se llama una vez (test); la galería muestra todos los widgets e iconos en ambos skins.
 
 ### Ticket E.4 — Imágenes externas en ImGui
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
 - Depende de: 7.1, 6.8b | Spec: §3 (R3.19)
 - Alcance: ids reservados para texturas del RDG y de assets, con dependencia de lectura declarada.
 - Archivos principales: `RealityRenderer/ImGui, RealityEngine/ImGui`

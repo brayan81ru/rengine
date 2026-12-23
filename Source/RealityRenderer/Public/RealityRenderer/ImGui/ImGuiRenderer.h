@@ -5,6 +5,7 @@
 #include <nvrhi/nvrhi.h>
 
 #include <memory>
+#include <span>
 
 namespace reality::rendercore
 {
@@ -22,6 +23,7 @@ class SamplerCache;
 namespace reality::renderer
 {
 
+struct ImGuiImage;
 struct ImGuiProxy;
 
 // Draws Dear ImGui over an image. Independent of SceneRenderer: it needs no scene nor camera.
@@ -33,6 +35,16 @@ struct ImGuiProxy;
 //       ... SceneRenderer::AddPasses, AddUiPass, capture of the frame ...
 //       imguiRenderer.AddPass(graph, proxy.imgui, screen); // The last one: on top of everything.
 //   }
+//
+// Images of the engine, which a window of Dear ImGui shows with the ids of engine::ImGuiImages:
+//
+//   images.clear();
+//   images.push_back({.id = proxy.viewportImage, .texture = sceneColor, .isOpaque = true});
+//   for (const ImGuiAssetImage& image : proxy.imgui.assets)
+//   {
+//       images.push_back({.id = image.id, .asset = sceneRenderer.FindTexture(image.asset)});
+//   }
+//   imguiRenderer.AddPass(graph, proxy.imgui, screen, images);
 //
 // Unlit, without depth and with one sampler, linear and clamp. The vertices and indices are read from structured buffers
 // and the textures through BindlessTables. The colors of Dear ImGui are in sRGB: the shader makes them linear. The
@@ -67,7 +79,12 @@ public:
     //
     // If output does not have the size of the window that the proxy was made for, it is scaled. Draws whose texture is
     // missing are left out. proxy must live until the graph has been executed.
-    void AddPass(rendercore::RenderGraph& graph, const ImGuiProxy& proxy, rendercore::RdgTextureId output);
+    //
+    // images: what the external ids show in this frame, each one once (asserted). They are copied. The pass reads those
+    // that are seen, and only those, so what the graph does for an image that nobody sees is culled. None can be output.
+    // A draw whose external id is not here, or whose image cannot be shown, is left out, and logged once for each id.
+    void AddPass(rendercore::RenderGraph& graph, const ImGuiProxy& proxy, rendercore::RdgTextureId output,
+                 std::span<const ImGuiImage> images = {});
 
 private:
     struct Impl;

@@ -9,6 +9,7 @@ add_library(RealityEngine STATIC
     Private/Console/ConsoleOutput.cpp
     Private/Console/ConsoleView.cpp
     Private/ImGui/DebugText.cpp
+    Private/ImGui/ImGuiImages.cpp
     Private/ImGui/ImGuiInputFilter.cpp
     Private/ImGui/ImGuiSession.cpp
     Private/Reflection/EngineTypes.cpp
@@ -61,6 +62,7 @@ target_sources(RealityEngine
         Public/RealityEngine/ImGui/DebugText.h
         Public/RealityEngine/ImGui/IImGuiCustomization.h
         Public/RealityEngine/ImGui/ImGuiFrameDesc.h
+        Public/RealityEngine/ImGui/ImGuiImages.h
         Public/RealityEngine/ImGui/ImGuiSession.h
         Public/RealityEngine/ImGui/ImGuiSessionDesc.h
         Public/RealityEngine/Light/DirectionalLightComponent.h

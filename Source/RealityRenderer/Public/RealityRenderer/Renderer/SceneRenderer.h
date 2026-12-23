@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityCore/Formats/AssetId.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
 #include <RealityRenderer/Renderer/SceneRendererStats.h>
 
@@ -116,6 +117,10 @@ public:
     // The textures are those of ApplyAssets. A quad whose texture is missing, or is not 2D, is not drawn. ui must live
     // until the graph has been executed.
     void AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui, rendercore::RdgTextureId output);
+
+    // A texture of ApplyAssets, to show it in a tool: see ImGuiImage::asset. nullptr if it is not there. Valid until the
+    // next ApplyAssets.
+    nvrhi::ITexture* FindTexture(core::AssetId id) const noexcept;
 
     const SceneRendererStats& GetStats() const noexcept;
 

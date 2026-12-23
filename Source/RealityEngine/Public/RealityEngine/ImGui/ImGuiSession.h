@@ -16,6 +16,7 @@ struct ImGuiProxy;
 namespace reality::engine
 {
 
+class ImGuiImages;
 struct ImGuiFrameDesc;
 struct ImGuiSessionDesc;
 
@@ -38,7 +39,7 @@ struct ImGuiSessionDesc;
 //
 // Between BeginFrame and EndFrame, any code of the Game Thread may use <imgui.h>. Only RealityEngine and the
 // applications may include it. Draw callbacks do not cross to the other thread: they are left out, and logged once. So
-// do the images whose ImTextureID did not come from Dear ImGui.
+// are the images whose ImTextureID came neither from Dear ImGui nor from GetImages.
 //
 // Input: Dear ImGui sees everything first, and GetInputSource gives the rest to the game. What Dear ImGui wants comes
 // from its last BeginFrame:
@@ -81,6 +82,9 @@ public:
 
     // For the InputSystem of the game, the only consumer of source.
     core::IInputSource& GetInputSource() noexcept;
+
+    // The ids of the textures of the engine: the viewport of a scene, an asset.
+    ImGuiImages& GetImages() noexcept;
 
     // Once per frame, after InputSystem::Update.
     void BeginFrame(const ImGuiFrameDesc& desc);

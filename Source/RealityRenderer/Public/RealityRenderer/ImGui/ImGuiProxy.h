@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Math/Glm.h>
+#include <RealityRenderer/ImGui/ImGuiAssetImage.h>
 #include <RealityRenderer/ImGui/ImGuiDraw.h>
 #include <RealityRenderer/ImGui/ImGuiTextureUpdate.h>
 #include <RealityRenderer/ImGui/ImGuiVertex.h>
@@ -25,6 +26,9 @@ struct ImGuiProxy
     std::vector<std::uint32_t> indices; // Of vertices, from its start: those of Dear ImGui are relative to each list.
     std::vector<ImGuiDraw> draws; // In the order of painting: the last one is on top.
 
+    // The assets that the draws show, each one once. Whoever calls ImGuiRenderer::AddPass finds their textures.
+    std::vector<ImGuiAssetImage> assets;
+
     // What covers the whole output, in screen coordinates.
     glm::vec2 displayPosition{0.0f};
     glm::vec2 displaySize{0.0f}; // Zero, such as while minimized: nothing is drawn.
@@ -36,6 +40,7 @@ struct ImGuiProxy
         vertices.clear();
         indices.clear();
         draws.clear();
+        assets.clear();
         displayPosition = glm::vec2(0.0f);
         displaySize = glm::vec2(0.0f);
     }

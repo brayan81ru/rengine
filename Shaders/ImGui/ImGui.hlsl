@@ -22,8 +22,13 @@ struct ImGuiConstants
     uint firstIndex;
     uint texture;
     uint isOutputSrgb;
-    uint padding;
+    uint textureFlags;
 };
+
+// Bits of textureFlags, those of ShaderTypes/ImGuiConstants.h.
+static const uint TEXTURE_ENCODED = 1;
+static const uint TEXTURE_OPAQUE = 2;
+
 [[vk::push_constant]] ImGuiConstants g_Constants;
 
 [[vk::binding(0, BINDLESS_FIRST_REGULAR_SET)]] StructuredBuffer<ImGuiVertex> g_Vertices;
@@ -54,8 +59,17 @@ float4 mainPS(ImGuiVaryings input) : SV_Target0
 {
     const float4 vertexColor = saturate(input.color);
     float4 color = float4(SrgbToLinear(vertexColor.rgb), vertexColor.a);
-    // The index is the same for the whole draw. The format of the texture is sRGB: it is read linear.
-    color *= g_BindlessTextures2D[g_Constants.texture].Sample(g_ImGuiSampler, input.uv);
+    // The index is the same for the whole draw. Clamped, because images of the engine may have floating point formats.
+    float4 texel = saturate(g_BindlessTextures2D[g_Constants.texture].Sample(g_ImGuiSampler, input.uv));
+    if ((g_Constants.textureFlags & TEXTURE_ENCODED) != 0)
+    {
+        texel.rgb = SrgbToLinear(texel.rgb);
+    }
+    if ((g_Constants.textureFlags & TEXTURE_OPAQUE) != 0)
+    {
+        texel.a = 1.0;
+    }
+    color *= texel;
     if (g_Constants.isOutputSrgb == 0)
     {
         color.rgb = LinearToSrgb(color.rgb);

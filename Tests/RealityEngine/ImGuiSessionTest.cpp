@@ -1,5 +1,6 @@
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityEngine/ImGui/DebugText.h>
+#include <RealityEngine/ImGui/ImGuiImages.h>
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityEngine/Stats/StatsOverlay.h>
 #include <RealityRenderer/Scene/CameraProxy.h>
@@ -126,6 +127,41 @@ TEST_CASE("ImGui: callbacks and textures from outside are left out")
     f.Frame(draw);
     f.Frame(draw);
     CHECK(f.proxy.draws.empty());
+}
+
+TEST_CASE("ImGui: the images of the engine are drawn, and their assets listed once")
+{
+    ImGuiFixture f;
+    ImGuiImages& images = f.session->GetImages();
+    const auto reserved = images.Reserve();
+    const auto first = images.GetAsset(AssetId{11});
+    const auto second = images.GetAsset(AssetId{22});
+    CHECK(reality::renderer::IsExternal(reserved));
+    CHECK(reserved != images.Reserve());
+    CHECK(first != reserved);
+    CHECK(first != second);
+    CHECK(images.GetAsset(AssetId{11}) == first);
+    CHECK(images.GetAsset(AssetId{}) == reality::renderer::ImGuiTextureId::Invalid);
+
+    const auto draw = [&] {
+        ImDrawList& list = *ImGui::GetBackgroundDrawList();
+        for (const auto id : {second, reserved, first, second})
+        {
+            list.AddImage(ImTextureRef(static_cast<ImTextureID>(id)), ImVec2(0, 0), ImVec2(10, 10));
+        }
+    };
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        f.Frame(draw);
+        CHECK(f.proxy.draws.size() == 4);
+        REQUIRE(f.proxy.assets.size() == 2);
+        CHECK(f.proxy.assets[0].id == second);
+        CHECK(f.proxy.assets[0].asset == AssetId{22});
+        CHECK(f.proxy.assets[1].id == first);
+        CHECK(f.proxy.assets[1].asset == AssetId{11});
+    }
+    f.Frame();
+    CHECK(f.proxy.assets.empty());
 }
 
 TEST_CASE("ImGui: sys.ImGui.Enabled false gives no session")

@@ -1,4 +1,6 @@
 // ImGuiRenderer with proxies made by hand, over a black image. This module does not have Dear ImGui.
+#include "../../RealityCore/MemoryLogSink.h"
+#include "../../RealityCore/ScopedLogSink.h"
 #include "../../RealityRHI/Gpu/ScopedCVar.h"
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "SceneFixture.h"
@@ -7,18 +9,21 @@
 #include <RealityRHI/Resources/TextureReadback.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
+#include <RealityRenderer/ImGui/ImGuiImage.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <RealityRenderer/ImGui/ImGuiRenderer.h>
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
 
 using namespace reality;
+using renderer::ImGuiImage;
 using renderer::ImGuiProxy;
 using renderer::ImGuiTextureId;
 
@@ -90,7 +95,12 @@ struct ImGuiFixture : SceneFixture
                      .load = rendercore::RdgLoad::Clear,
                      .clearColor = nvrhi::Color(0.0f, 0.0f, 0.0f, 1.0f)});
         clear.Execute([](const rendercore::RdgPassContext&) {});
-        imgui->AddPass(frame, proxy, output);
+        std::vector<ImGuiImage> images;
+        if (addImages)
+        {
+            addImages(frame, output, images);
+        }
+        imgui->AddPass(frame, proxy, output, images);
     }
 
     // Draws the proxy and empties it, except its display.
@@ -141,6 +151,9 @@ struct ImGuiFixture : SceneFixture
             std::count_if(passes.begin(), passes.end(), [&](const auto& pass) { return pass.name == name; }));
     }
 
+    // The images of the next frames: it may add to the graph the passes that write them.
+    std::function<void(rendercore::RenderGraph&, rendercore::RdgTextureId output, std::vector<ImGuiImage>&)> addImages;
+
     nvrhi::TextureHandle target;
     std::unique_ptr<renderer::ImGuiRenderer> imgui;
     ImGuiProxy proxy;
@@ -160,6 +173,38 @@ void CheckWhiteRect(const Image& image, std::uint32_t left, std::uint32_t top, s
         }
     }
     CHECK(wrong == 0);
+}
+
+constexpr ImGuiTextureId External(std::uint32_t index) noexcept
+{
+    return static_cast<ImGuiTextureId>(renderer::kFirstExternalImGuiTexture + index);
+}
+
+// A transient texture that a pass fills with color. executed: set if the pass is not culled.
+rendercore::RdgTextureId AddColorTexture(rendercore::RenderGraph& frame, nvrhi::Format format,
+                                         const nvrhi::Color& color, bool* executed = nullptr)
+{
+    rendercore::RdgTextureDesc desc;
+    desc.width = 4;
+    desc.height = 4;
+    desc.format = format;
+    const rendercore::RdgTextureId texture = frame.CreateTexture("Image", desc);
+    rendercore::RdgPassBuilder pass = frame.AddPass("Image", rendercore::RdgPassKind::Raster);
+    pass.Color({.texture = texture, .load = rendercore::RdgLoad::Clear, .clearColor = color});
+    pass.Execute([executed](const rendercore::RdgPassContext&) {
+        if (executed != nullptr)
+        {
+            *executed = true;
+        }
+    });
+    return texture;
+}
+
+std::size_t CountWarnings(const MemoryLogSink& log)
+{
+    return static_cast<std::size_t>(std::ranges::count_if(log.m_entries, [](const MemoryLogSink::Entry& entry) {
+        return entry.m_message.find("of Dear ImGui is not drawn") != std::string::npos;
+    }));
 }
 
 } // namespace
@@ -391,5 +436,125 @@ TEST_CASE("ImGui: there is room for many vertices, with indices of 32 bits")
             f.AddQuad({32.0f, 32.0f, 40.0f, 40.0f}, kOpaqueWhite);
             CheckWhiteRect(f.Render(), 32, 32, 40, 40);
         }
+    });
+}
+
+TEST_CASE("ImGui: textures of the graph are shown with the color of their format")
+{
+    RunValidated([](rhi::Device& device) {
+        for (const bool isSrgb : {false, true})
+        {
+            CAPTURE(isSrgb);
+            ImGuiFixture f(device, isSrgb ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM);
+            f.addImages = [](rendercore::RenderGraph& frame, rendercore::RdgTextureId,
+                             std::vector<ImGuiImage>& images) {
+                const auto unorm =
+                    AddColorTexture(frame, nvrhi::Format::RGBA8_UNORM, nvrhi::Color(0.8f, 0.4f, 0.2f, 1.0f));
+                const auto srgb =
+                    AddColorTexture(frame, nvrhi::Format::SRGBA8_UNORM, nvrhi::Color(0.5f, 0.25f, 0.0f, 1.0f));
+                const auto hdr =
+                    AddColorTexture(frame, nvrhi::Format::RGBA16_FLOAT, nvrhi::Color(0.5f, 4.0f, 0.25f, 1.0f));
+                const auto clear =
+                    AddColorTexture(frame, nvrhi::Format::RGBA8_UNORM, nvrhi::Color(1.0f, 1.0f, 1.0f, 0.0f));
+                // In any order, and two ids may show the same texture.
+                images.push_back({.id = External(4), .texture = clear, .isOpaque = true});
+                images.push_back({.id = External(0), .texture = unorm});
+                images.push_back({.id = External(1), .texture = srgb});
+                images.push_back({.id = External(2), .texture = hdr});
+                images.push_back({.id = External(3), .texture = clear});
+                images.push_back({.id = External(5), .texture = unorm});
+            };
+            for (std::uint32_t i = 0; i < 6; ++i)
+            {
+                const float x = static_cast<float>(i) * 8.0f;
+                f.AddQuad({x, 0.0f, x + 8.0f, 8.0f}, kOpaqueWhite, External(i));
+            }
+            const Image image = f.Render();
+            CHECK(Image::IsClose(image.At(4, 4), {204, 102, 51, 255}));
+            CHECK(Image::IsClose(image.At(12, 4), {188, 137, 0, 255}));
+            CHECK(Image::IsClose(image.At(20, 4), {188, 255, 137, 255}));
+            CHECK(Image::IsClose(image.At(28, 4), kBlack));
+            CHECK(Image::IsClose(image.At(36, 4), kWhite));
+            CHECK(Image::IsClose(image.At(44, 4), {204, 102, 51, 255}));
+        }
+    });
+}
+
+TEST_CASE("ImGui: a texture that stays in ShaderResource is shown, as those of the assets")
+{
+    RunValidated([](rhi::Device& device) {
+        ImGuiFixture f(device);
+        const nvrhi::TextureHandle asset = device.GetNvrhi().createTexture(
+            nvrhi::TextureDesc()
+                .setWidth(1)
+                .setHeight(1)
+                .setFormat(nvrhi::Format::SRGBA8_UNORM)
+                .setInitialState(nvrhi::ResourceStates::ShaderResource)
+                .setKeepInitialState(true));
+        REQUIRE(asset);
+        const Color texel{188, 90, 30, 255};
+        const nvrhi::CommandListHandle upload = device.GetNvrhi().createCommandList();
+        upload->open();
+        upload->writeTexture(asset, 0, 0, texel.data(), sizeof(texel));
+        upload->close();
+        device.GetNvrhi().executeCommandList(upload);
+        f.addImages = [&](rendercore::RenderGraph&, rendercore::RdgTextureId, std::vector<ImGuiImage>& images) {
+            images.push_back({.id = External(0), .asset = asset.Get()});
+        };
+        // More frames than the table of textures can hold, so that the view of each one is given back.
+        for (int frame = 0; frame < 8; ++frame)
+        {
+            f.AddQuad({0.0f, 0.0f, 64.0f, 64.0f}, kOpaqueWhite, External(0));
+            const Image image = f.Render();
+            CHECK(Image::IsClose(image.At(32, 32), {188, 90, 30, 255}));
+        }
+    });
+}
+
+TEST_CASE("ImGui: an image that cannot be shown is left out, and warned about once")
+{
+    RunValidated([](rhi::Device& device) {
+        ImGuiFixture f(device);
+        const auto log = std::make_shared<MemoryLogSink>();
+        const ScopedLogSink scope(log);
+        f.addImages = [](rendercore::RenderGraph& frame, rendercore::RdgTextureId output,
+                         std::vector<ImGuiImage>& images) {
+            const auto integers = AddColorTexture(frame, nvrhi::Format::RGBA8_UINT, nvrhi::Color(1.0f));
+            images.push_back({.id = External(0), .texture = integers});
+            images.push_back({.id = External(1), .texture = output});
+            images.push_back({.id = External(2)}); // Nothing to show yet: not a mistake.
+        };
+        const glm::vec4 everything(0.0f, 0.0f, 64.0f, 64.0f);
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            for (std::uint32_t i = 0; i < 4; ++i) // 3 is not registered.
+            {
+                f.AddQuad(everything, kOpaqueWhite, External(i));
+            }
+            CHECK(f.Render().CountDifferent(kBlack) == 0);
+            CHECK(f.CountPasses("ImGui") == 0);
+        }
+        CHECK(CountWarnings(*log) == 3);
+    });
+}
+
+TEST_CASE("ImGui: what writes an image that nobody sees is culled")
+{
+    RunValidated([](rhi::Device& device) {
+        ImGuiFixture f(device);
+        bool isSeenWritten = false;
+        bool isUnseenWritten = false;
+        f.addImages = [&](rendercore::RenderGraph& frame, rendercore::RdgTextureId,
+                          std::vector<ImGuiImage>& images) {
+            images.push_back({.id = External(0), .texture = AddColorTexture(frame, nvrhi::Format::RGBA8_UNORM,
+                                                                           nvrhi::Color(1.0f), &isSeenWritten)});
+            images.push_back({.id = External(1), .texture = AddColorTexture(frame, nvrhi::Format::RGBA8_UNORM,
+                                                                           nvrhi::Color(1.0f), &isUnseenWritten)});
+        };
+        f.AddQuad({0.0f, 0.0f, 8.0f, 8.0f}, kOpaqueWhite, External(0));
+        f.AddQuad({0.0f, 0.0f, 8.0f, 8.0f}, kOpaqueWhite, External(1)).clip = {100.0f, 100.0f, 200.0f, 200.0f};
+        CheckWhiteRect(f.Render(), 0, 0, 8, 8);
+        CHECK(isSeenWritten);
+        CHECK_FALSE(isUnseenWritten);
     });
 }

@@ -19,6 +19,7 @@
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
+#include <RealityRenderer/ImGui/ImGuiImage.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <ShaderLayouts/ImGui/ImGui.h>
 
@@ -50,9 +51,24 @@ constexpr std::uint32_t kInitialIndices = 8192;
 
 constexpr std::uint32_t kBytesPerTexel = 4;
 
+constexpr std::uint32_t kNoImage = 0xFFFFFFFFu;
+
+// So that values that are not ids, which could be different in every frame, do not fill the memory nor the log.
+constexpr std::size_t kMaxReportedImages = 64;
+
 struct Texture
 {
     nvrhi::TextureHandle texture;
+    rhi::BindlessTextureIndex index = rhi::BindlessTextureIndex::Invalid;
+};
+
+// An ImGuiImage in this frame.
+struct Image
+{
+    ImGuiImage source;
+    std::uint32_t textureFlags = 0;
+    bool isUsed = false; // Something that will be seen has it.
+    // Only while the pass is recorded: a texture of the graph is not known before.
     rhi::BindlessTextureIndex index = rhi::BindlessTextureIndex::Invalid;
 };
 
@@ -62,12 +78,18 @@ struct VisibleDraw
     nvrhi::Rect scissor;
     ImGuiConstants constants;
     std::uint32_t vertexCount = 0;
+    std::uint32_t image = kNoImage; // Of Impl::images: it gives constants.texture.
 };
 
 // The first pixel whose center is not before edge, limited to the output.
 int ToPixel(float edge, std::uint32_t extent) noexcept
 {
     return static_cast<int>(std::ceil(std::clamp(edge, 0.0f, static_cast<float>(extent)) - 0.5f));
+}
+
+bool IsRdg(const ImGuiImage& image) noexcept
+{
+    return image.texture != rendercore::RdgTextureId::Invalid;
 }
 
 } // namespace
@@ -100,8 +122,16 @@ struct ImGuiRenderer::Impl
     bool Write(const ImGuiTextureUpdate& update);
     void Release(ImGuiTextureId id);
 
-    void CollectDraws(const ImGuiProxy& proxy, std::uint32_t width, std::uint32_t height);
-    void Draw(const rendercore::RdgPassContext& passContext, nvrhi::IBindingSet& set) const;
+    void SetImages(std::span<const ImGuiImage> sources);
+    // The place in images of what id shows, marked as used and with its flags. kNoImage if there is nothing to draw.
+    std::uint32_t UseImage(ImGuiTextureId id, const rendercore::RenderGraph& graph, rendercore::RdgTextureId output);
+    // nullptr if it can be shown.
+    const char* FindProblem(const ImGuiImage& image, const rendercore::RenderGraph& graph,
+                            rendercore::RdgTextureId output) const;
+    void ReportImage(ImGuiTextureId id, const char* problem);
+
+    void CollectDraws(const ImGuiProxy& proxy, const rendercore::RenderGraph& graph, rendercore::RdgTextureId output);
+    void Draw(const rendercore::RdgPassContext& passContext, nvrhi::IBindingSet& set);
 
     rendercore::BindingSetCache bindingSets;
     RendererContext context; // The buffers refer to it.
@@ -115,7 +145,9 @@ struct ImGuiRenderer::Impl
     rendercore::GraphicsPipelineId pipeline{};
 
     std::unordered_map<ImGuiTextureId, Texture> textures;
-    std::vector<VisibleDraw> draws; // Of the last AddPass.
+    std::vector<Image> images; // Of the last AddPass, by id.
+    std::vector<VisibleDraw> draws; // The same.
+    std::vector<ImGuiTextureId> reportedImages; // Already logged.
 };
 
 bool ImGuiRenderer::Impl::Initialize()
@@ -169,7 +201,7 @@ bool ImGuiRenderer::Impl::Write(const ImGuiTextureUpdate& update)
 {
     const auto id = static_cast<std::uint32_t>(update.id);
     const std::uint32_t maxSize = context.device.GetCaps().maxTextureSize2D;
-    if (update.id == ImGuiTextureId::Invalid || std::max(update.width, update.height) > maxSize
+    if (update.id == ImGuiTextureId::Invalid || IsExternal(update.id) || std::max(update.width, update.height) > maxSize
         || update.pixels.size() != std::uint64_t{update.width} * update.height * kBytesPerTexel)
     {
         REALITY_LOG(LogRenderer, Error,
@@ -226,8 +258,106 @@ void ImGuiRenderer::Impl::Release(ImGuiTextureId id)
     }
 }
 
-void ImGuiRenderer::Impl::CollectDraws(const ImGuiProxy& proxy, std::uint32_t width, std::uint32_t height)
+void ImGuiRenderer::Impl::SetImages(std::span<const ImGuiImage> sources)
 {
+    images.clear();
+    for (const ImGuiImage& source : sources)
+    {
+        REALITY_ASSERT(IsExternal(source.id));
+        REALITY_ASSERT(!IsRdg(source) || source.asset == nullptr);
+        images.push_back({.source = source});
+    }
+    std::ranges::sort(images, {}, [](const Image& image) { return image.source.id; });
+    REALITY_ASSERT_MSG(std::ranges::adjacent_find(images, {}, [](const Image& image) { return image.source.id; })
+                           == images.end(),
+                       "An image of Dear ImGui is given twice");
+}
+
+void ImGuiRenderer::Impl::ReportImage(ImGuiTextureId id, const char* problem)
+{
+    if (reportedImages.size() < kMaxReportedImages && std::ranges::find(reportedImages, id) == reportedImages.end())
+    {
+        reportedImages.push_back(id);
+        REALITY_LOG(LogRenderer, Warning, "Image {:#x} of Dear ImGui is not drawn: {}", static_cast<std::uint32_t>(id),
+                    problem);
+    }
+}
+
+const char* ImGuiRenderer::Impl::FindProblem(const ImGuiImage& image, const rendercore::RenderGraph& graph,
+                                             rendercore::RdgTextureId output) const
+{
+    nvrhi::Format format = nvrhi::Format::UNKNOWN;
+    bool isPlain2D = false;
+    if (IsRdg(image))
+    {
+        if (image.texture == output)
+        {
+            return "it is the output of the pass";
+        }
+        const rendercore::RdgTextureDesc& desc = graph.GetResources()[ToIndex(image.texture)].texture;
+        format = desc.format;
+        isPlain2D = desc.dimension == nvrhi::TextureDimension::Texture2D;
+    }
+    else
+    {
+        const nvrhi::TextureDesc& desc = image.asset->getDesc();
+        format = desc.format;
+        isPlain2D = desc.dimension == nvrhi::TextureDimension::Texture2D;
+    }
+    if (!isPlain2D)
+    {
+        return "it is not a plain 2D texture";
+    }
+    const nvrhi::FormatKind kind = nvrhi::getFormatInfo(format).kind;
+    if (kind == nvrhi::FormatKind::Integer || kind == nvrhi::FormatKind::DepthStencil
+        || (context.device.GetNvrhi().queryFormatSupport(format) & nvrhi::FormatSupport::ShaderSample)
+            == nvrhi::FormatSupport::None)
+    {
+        return "its format is not a color that the device can filter";
+    }
+    return nullptr;
+}
+
+std::uint32_t ImGuiRenderer::Impl::UseImage(ImGuiTextureId id, const rendercore::RenderGraph& graph,
+                                            rendercore::RdgTextureId output)
+{
+    const auto found =
+        std::ranges::lower_bound(images, id, {}, [](const Image& image) { return image.source.id; });
+    if (found == images.end() || found->source.id != id)
+    {
+        ReportImage(id, "its id is not registered");
+        return kNoImage;
+    }
+    Image& image = *found;
+    if (!IsRdg(image.source) && image.source.asset == nullptr)
+    {
+        return kNoImage;
+    }
+    if (!image.isUsed)
+    {
+        if (const char* const problem = FindProblem(image.source, graph, output))
+        {
+            ReportImage(id, problem);
+            return kNoImage;
+        }
+        const nvrhi::Format format = IsRdg(image.source)
+            ? graph.GetResources()[ToIndex(image.source.texture)].texture.format
+            : image.source.asset->getDesc().format;
+        const nvrhi::FormatInfo& info = nvrhi::getFormatInfo(format);
+        const bool isLinear = info.isSRGB || info.kind == nvrhi::FormatKind::Float;
+        image.textureFlags =
+            (isLinear ? 0u : kImGuiTextureEncoded) | (image.source.isOpaque ? kImGuiTextureOpaque : 0u);
+        image.isUsed = true;
+    }
+    return static_cast<std::uint32_t>(found - images.begin());
+}
+
+void ImGuiRenderer::Impl::CollectDraws(const ImGuiProxy& proxy, const rendercore::RenderGraph& graph,
+                                       rendercore::RdgTextureId output)
+{
+    const rendercore::RdgTextureDesc& target = graph.GetResources()[ToIndex(output)].texture;
+    const std::uint32_t width = target.width;
+    const std::uint32_t height = target.height;
     draws.clear();
     if (proxy.displaySize.x <= 0.0f || proxy.displaySize.y <= 0.0f)
     {
@@ -245,23 +375,41 @@ void ImGuiRenderer::Impl::CollectDraws(const ImGuiProxy& proxy, std::uint32_t wi
     {
         REALITY_ASSERT(draw.indexCount % 3 == 0
                        && std::uint64_t{draw.firstIndex} + draw.indexCount <= proxy.indices.size());
-        const auto texture = textures.find(draw.texture);
         const glm::vec2 clipMin = (glm::vec2(draw.clip.x, draw.clip.y) - proxy.displayPosition) * pixelsPerUnit;
         const glm::vec2 clipMax = (glm::vec2(draw.clip.z, draw.clip.w) - proxy.displayPosition) * pixelsPerUnit;
         const nvrhi::Rect scissor(ToPixel(clipMin.x, width), ToPixel(clipMax.x, width), ToPixel(clipMin.y, height),
                                   ToPixel(clipMax.y, height));
-        if (texture == textures.end() || draw.indexCount == 0 || scissor.minX >= scissor.maxX
-            || scissor.minY >= scissor.maxY)
+        if (draw.indexCount == 0 || scissor.minX >= scissor.maxX || scissor.minY >= scissor.maxY)
         {
             continue;
         }
+        std::uint32_t image = kNoImage;
+        if (IsExternal(draw.texture))
+        {
+            image = UseImage(draw.texture, graph, output);
+            if (image == kNoImage)
+            {
+                continue;
+            }
+            constants.texture = 0;
+            constants.textureFlags = images[image].textureFlags;
+        }
+        else
+        {
+            const auto texture = textures.find(draw.texture);
+            if (texture == textures.end())
+            {
+                continue;
+            }
+            constants.texture = static_cast<std::uint32_t>(texture->second.index);
+            constants.textureFlags = 0;
+        }
         constants.firstIndex = draw.firstIndex;
-        constants.texture = static_cast<std::uint32_t>(texture->second.index);
-        draws.push_back({scissor, constants, draw.indexCount});
+        draws.push_back({scissor, constants, draw.indexCount, image});
     }
 }
 
-void ImGuiRenderer::Impl::Draw(const rendercore::RdgPassContext& passContext, nvrhi::IBindingSet& set) const
+void ImGuiRenderer::Impl::Draw(const rendercore::RdgPassContext& passContext, nvrhi::IBindingSet& set)
 {
     nvrhi::IFramebuffer& framebuffer = passContext.GetFramebuffer();
     nvrhi::ICommandList& commands = passContext.GetCommandList();
@@ -271,16 +419,39 @@ void ImGuiRenderer::Impl::Draw(const rendercore::RdgPassContext& passContext, nv
     {
         return;
     }
+    // A view for this frame only. Everything that is submitted before its end may use it after Release.
+    for (Image& image : images)
+    {
+        if (image.isUsed)
+        {
+            image.index = context.tables.Add(
+                IsRdg(image.source) ? passContext.GetTexture(image.source.texture) : *image.source.asset);
+        }
+    }
     state.framebuffer = &framebuffer;
     state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
     context.tables.AddSets(state.bindings);
     state.bindings.push_back(&set);
     for (const VisibleDraw& draw : draws)
     {
+        ImGuiConstants constants = draw.constants;
+        if (draw.image != kNoImage)
+        {
+            constants.texture = static_cast<std::uint32_t>(images[draw.image].index);
+            if (images[draw.image].index == rhi::BindlessTextureIndex::Invalid)
+            {
+                continue; // The table is full, which it has logged.
+            }
+        }
         state.viewport.scissorRects[0] = draw.scissor;
         commands.setGraphicsState(state);
-        commands.setPushConstants(&draw.constants, sizeof(draw.constants));
+        commands.setPushConstants(&constants, sizeof(constants));
         commands.draw(nvrhi::DrawArguments().setVertexCount(draw.vertexCount));
+    }
+    for (Image& image : images)
+    {
+        context.tables.Release(image.index);
+        image.index = rhi::BindlessTextureIndex::Invalid;
     }
 }
 
@@ -325,12 +496,13 @@ bool ImGuiRenderer::ApplyTextures(const ImGuiProxy& proxy)
     return false;
 }
 
-void ImGuiRenderer::AddPass(rendercore::RenderGraph& graph, const ImGuiProxy& proxy, rendercore::RdgTextureId output)
+void ImGuiRenderer::AddPass(rendercore::RenderGraph& graph, const ImGuiProxy& proxy, rendercore::RdgTextureId output,
+                            std::span<const ImGuiImage> images)
 {
     Impl& impl = *m_impl;
     impl.bindingSets.BeginFrame();
-    const rendercore::RdgTextureDesc& target = graph.GetResources()[ToIndex(output)].texture;
-    impl.CollectDraws(proxy, target.width, target.height);
+    impl.SetImages(images);
+    impl.CollectDraws(proxy, graph, output);
     if (impl.draws.empty())
     {
         return;
@@ -358,6 +530,17 @@ void ImGuiRenderer::AddPass(rendercore::RenderGraph& graph, const ImGuiProxy& pr
     rendercore::RdgPassBuilder pass = graph.AddPass("ImGui", rendercore::RdgPassKind::Raster);
     pass.Read(vertices, rendercore::RdgAccess::NonPixelShaderRead);
     pass.Read(indices, rendercore::RdgAccess::NonPixelShaderRead);
+    for (auto image = impl.images.begin(); image != impl.images.end(); ++image)
+    {
+        // Several ids may show the same texture.
+        const bool isDeclared = std::any_of(impl.images.begin(), image, [&](const Image& other) {
+            return other.isUsed && other.source.texture == image->source.texture;
+        });
+        if (image->isUsed && IsRdg(image->source) && !isDeclared)
+        {
+            pass.Read(image->source.texture, rendercore::RdgAccess::PixelShaderRead);
+        }
+    }
     pass.Color({.texture = output, .load = rendercore::RdgLoad::Keep});
     pass.Execute([&impl, set](const rendercore::RdgPassContext& context) { impl.Draw(context, *set); });
 }

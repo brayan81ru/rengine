@@ -350,6 +350,12 @@ void SceneRenderer::AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui,
     impl.ui->AddPass(graph, impl.uiDraws, output);
 }
 
+nvrhi::ITexture* SceneRenderer::FindTexture(core::AssetId id) const noexcept
+{
+    const GpuTexture* const texture = m_impl->resources->GetTextures().Find(id);
+    return texture != nullptr ? texture->texture.Get() : nullptr;
+}
+
 const SceneRendererStats& SceneRenderer::GetStats() const noexcept
 {
     return m_impl->stats;
