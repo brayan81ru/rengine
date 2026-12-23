@@ -16,6 +16,7 @@ struct ScanResult
     std::vector<std::string> fonts; // .ttf and .otf.
     std::vector<std::string> scenes; // .rscene and .rprefab.
     std::vector<std::string> materials; // .rmaterial and .rmatinst.
+    std::vector<std::string> imports; // .rimport.
 };
 
 } // namespace reality::cooker

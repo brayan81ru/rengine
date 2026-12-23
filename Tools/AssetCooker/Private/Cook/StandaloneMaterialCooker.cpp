@@ -4,6 +4,7 @@
 #include <Material/MaterialValidator.h>
 #include <Output/LogicalPath.h>
 
+#include <RealityCore/Formats/CorePbrMaterial.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -107,8 +108,11 @@ bool BindTextures(const SourceMaterial& source, const core::MaterialShaderDesc& 
             break;
         }
         }
-        // Which channels a shader reads is not known: all of them.
-        library.Require(result.source, result.variant, false);
+        // Which channels a shader reads is not known, except for the occlusion of Core_PBR, which is only the red one:
+        // as in a model, so that an imported material cooks the same textures.
+        const bool singleChannel = shader.m_name == core::CorePbrMaterial::kShader &&
+                                   texture.name == core::CorePbrMaterial::kOcclusionTexture;
+        library.Require(result.source, result.variant, singleChannel);
         bound.push_back(std::move(result));
     }
     return isValid;

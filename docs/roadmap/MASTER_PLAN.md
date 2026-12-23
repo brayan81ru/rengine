@@ -605,7 +605,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 **Los materiales son assets** (decisión del autor, 2026-12-23): Master e Instance se tratan como cualquier otro asset, igual que en Unreal y Unity: fuente propio, `AssetId` y entrada en el manifiesto, carga y liberación por el sistema de assets, referencias desde mallas y escenas, y en el editor se crean, se buscan, se asignan, se editan, se guardan y se recargan.
 
-**Orden (decisión del autor, 2026-12-23):** primero un PBR correcto y después las sombras. La fase se cierra con 8.1 a 8.4 (con su push y CI). Los tickets 8.5 a 8.11 se aplazan hasta después de la Fase 9.
+**Orden (decisión del autor, 2026-12-23):** primero un PBR correcto y después las sombras; avanzar en features del motor y dejar los detalles de gestión de assets para el editor. Tras 8.2b se hace push y CI y se pasa a las sombras (ver el orden en la Fase 9). Después vienen 8.4 y 8.3 (el grafo, junto con el editor). Los tickets 8.5 a 8.11 se aplazan hasta después de la Fase 9.
 
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
 - Estado: Hecho | Agente: `reality-architect`, `graphics-shader-eng` | Módulo: RealityCore, RealityRenderer
@@ -624,10 +624,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: 1000 instancias sin pipelines adicionales. Un material y una instancia creados solo con archivos de texto se cocinan y se ven en Sandbox.
 
 ### Ticket 8.2b — Importar un modelo como assets propios
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 8.2 | Spec: §10 (R10.22)
 - Alcance: paso de importación de glTF/GLB (y OBJ), distinto del cocinado, que escribe junto al modelo sus fuentes editables, `<modelo>/Materials/*.rmaterial` y `<modelo>/Textures/*`, y `<fichero>.rimport` con el material de cada hueco de la malla. El cocinado usa esos assets y la malla cocinada los referencia por `AssetId`. Reimportar actualiza la geometría sin sobrescribir lo que ya existe: los huecos nuevos crean material y los desaparecidos se avisan. Un hueco puede reasignarse a cualquier material. La lógica vive en el cooker para que la reutilicen la línea de comandos y el editor (E.17).
 - Archivos principales: `Tools/AssetCooker/Import`
+- Hecho: `AssetCooker --source <dir> --import <modelo>` (`ModelAssetImporter`, formato en `docs/formats/rimport.md`). Tests en `Tests/AssetCooker/ImportTest.cpp`: el cocinado tras importar da las mismas texturas byte a byte y los mismos materiales salvo las rutas; no comparado en GPU. Linux y macOS pendientes de CI.
 - Aceptación: importar un GLB con texturas embebidas deja materiales y texturas organizados y la malla se ve igual; editar un material y reimportar conserva la edición; reasignar un hueco se refleja al cocinar.
 
 ### Ticket 8.3 — Material Graph sobre los shaders base
@@ -695,7 +696,13 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ## Fase 9 — Luces, sombras, cámaras, sondas y decals
 
-**Orden:** las sombras van primero (9.1, 9.4, 9.5 y 9.6) y después el resto. El 9.10 depende del 8.6, así que se hace después de él.
+**Orden (decisión del autor, 2026-12-23):** primero las cascadas del Sol con PCSS (9.4 y 9.6), después las luces point y spot y sus sombras (9.1 y 9.5) y, por último, las sombras por ray tracing (10.1, 10.2, 12.1 y 10.3). Luego el resto de la fase. El 9.10 depende del 8.6, así que se hace después de él.
+
+**Calidad de sombras (exigencia del autor, 2026-12-23):** son un elemento clave del motor: estables, óptimas, físicamente correctas y con calidad visual AAA. Vale para 9.4, 9.5 y 9.6. No habrá sombras de contacto en espacio de pantalla (decisión del autor): el detalle donde los objetos se apoyan lo resuelven los propios mapas de sombra.
+- **Estables:** ningún borde parpadea ni repta al mover o girar la cámara, sin depender de TAA. Cascadas de tamaño fijo (esfera envolvente) alineadas a la rejilla de texels, transición suave entre cascadas y patrones de filtrado que no cambian entre frames. Se comprueba con secuencias de cámara en tests de GPU.
+- **Correctas:** sin acné, peter-panning ni fugas de luz (bias por pendiente y por normal en unidades de texel); la penumbra sale del tamaño de la fuente (diámetro angular del Sol, radio de la luz) y crece con la distancia al oclusor; se compara con una referencia por trazado de rayos en CPU.
+- **Óptimas:** culling en GPU por cascada y por cara, caché de lo estático, y presupuesto de GPU medido y publicado en cada ticket a 1080p.
+- **Visibles:** vistas de depuración (cascadas, texels, penumbra) y una escena de Sandbox pensada para revisar sombras a corta, media y larga distancia.
 
 ### Ticket 9.1 — Luces point y spot
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
@@ -720,21 +727,21 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 9.4 — CSM direccional
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 7.2, 9.1 | Spec: §7 (R7.8, R7.7, R7.10)
+- Depende de: 7.2 | Spec: §7 (R7.8, R7.7, R7.10)
 - Alcance: hasta 4 cascadas, resoluciones 1024 a 8192, estabilización, hard shadows y CVars.
 - Archivos principales: `RealityRenderer/Shadows`
 - Aceptación: sin shimmering al mover la cámara; visualización de cascadas.
 
 ### Ticket 9.5 — Sombras de point y spot
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 9.1, 9.4 | Spec: §7 (R7.7, R7.10)
+- Depende de: 9.1, 9.6 | Spec: §7 (R7.7, R7.10)
 - Alcance: atlas de sombras y caché según Movilidad.
 - Archivos principales: `RealityRenderer/Shadows`
 - Aceptación: luces estáticas no redibujan cada frame.
 
 ### Ticket 9.6 — Filtros PCF y PCSS
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 9.5 | Spec: §7 (R7.11, R7.12)
+- Depende de: 9.4 | Spec: §7 (R7.11, R7.12)
 - Alcance: selector Hard/PCF/PCSS con parámetros por CVar.
 - Archivos principales: `Shaders/Shadows`
 - Aceptación: sin acné ni peter-panning en la escena de prueba.
@@ -785,7 +792,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 10.3 — RT Shadows
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 10.2, 9.6 | Spec: §7 (R7.9)
+- Depende de: 10.2, 9.6, 12.1 | Spec: §7 (R7.9)
 - Alcance: sombras trazadas con denoiser espacio-temporal.
 - Archivos principales: `Shaders/RayTracing/Shadows`
 - Aceptación: sin ruido ni ghosting según métrica de referencia; fallback a CSM.

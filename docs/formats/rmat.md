@@ -4,7 +4,7 @@ Magic `RMAT`, versión 1. Contenedor, versionado y validación común: [README.m
 
 Un material nombra un shader registrado y da valores a sus parámetros y texturas, también por nombre. No contiene el layout de constantes del shader: el renderer lo resuelve al cargar, así que cambiar el shader no obliga a recocinar materiales.
 
-Un `.rmat` es un **master** o una **instancia**. Sale de un modelo (glTF u OBJ, siempre un master de `Core_PBR` con todos sus parámetros) o de un archivo escrito a mano, [`.rmaterial` o `.rmatinst`](rmaterial.md).
+Un `.rmat` es un **master** o una **instancia**. Sale de un modelo (glTF u OBJ, siempre un master de `Core_PBR` con todos sus parámetros) o de un archivo [`.rmaterial` o `.rmatinst`](rmaterial.md), escrito a mano o creado al [importar un modelo](rimport.md).
 
 ## Secciones
 

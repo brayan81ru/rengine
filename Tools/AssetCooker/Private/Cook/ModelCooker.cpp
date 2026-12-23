@@ -35,8 +35,8 @@ std::size_t TriangleCount(const LodData& lod) noexcept
 } // namespace
 
 std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
-                                             const CookSettings& settings, TextureLibrary& textures,
-                                             CookReport& report)
+                                             const CookSettings& settings, const ImportFile* importFile,
+                                             TextureLibrary& textures, CookReport& report)
 {
     std::optional<ImportedModel> model = SceneImporter::Import(sourceRoot, source, settings, report);
     if (!model)
@@ -77,7 +77,26 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
     {
         const std::optional<ImportedMaterial>& material = model->parts[i].material;
         MeshSlot slot;
-        if (material)
+        if (importFile != nullptr)
+        {
+            const ImportSlot* const assigned = importFile->Find(model->parts[i].key);
+            if (assigned == nullptr)
+            {
+                report.AddWarning("the slot of the material \"" + model->parts[i].key.name.value_or("") +
+                                  "\" is not in the .rimport: it has the default material. Import the model again");
+            }
+            else if (!assigned->material.empty())
+            {
+                slot.material = core::AssetId::FromPath(assigned->material);
+                meshAsset.dependencies.push_back(slot.material);
+                cooked.assignedMaterials.push_back(assigned->material);
+            }
+            if (material)
+            {
+                slot.name = material->name;
+            }
+        }
+        else if (material)
         {
             const std::string fileName = LogicalPath::UniqueFileName(material->name, material->sourceIndex, usedNames);
             PendingMaterial pending;

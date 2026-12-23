@@ -1,6 +1,6 @@
 # Fuentes `.rmaterial` y `.rmatinst`
 
-Materiales escritos a mano, sin depender de un glTF u OBJ, como en Unreal y Unity. Son archivos JSON en UTF-8 dentro del directorio de fuentes; el cooker los convierte en [`.rmat`](rmat.md). El runtime nunca los lee.
+Materiales escritos a mano, sin depender de un glTF u OBJ, como en Unreal y Unity, o creados al [importar un modelo](rimport.md). Son archivos JSON en UTF-8 dentro del directorio de fuentes; el cooker los convierte en [`.rmat`](rmat.md). El runtime nunca los lee.
 
 | Fuente | Qué es | Salida |
 |---|---|---|

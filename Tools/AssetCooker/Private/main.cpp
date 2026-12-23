@@ -2,6 +2,7 @@
 #include <Cook/CookCommandLine.h>
 #include <Cook/CookSettingsCVars.h>
 #include <Cook/Cooker.h>
+#include <Import/ModelAssetImporter.h>
 
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Config/CVarCommandLine.h>
@@ -49,7 +50,35 @@ int main()
     }
 
     cooker::CookReport report;
-    const bool succeeded = cooker::Cooker::Run(*request, cooker::CookSettingsCVars::Read(), report);
+    const cooker::CookSettings settings = cooker::CookSettingsCVars::Read();
+    bool succeeded = true;
+    if (request->imports.empty())
+    {
+        succeeded = cooker::Cooker::Run(*request, settings, report);
+    }
+    // Each model on its own: one that fails does not stop the others.
+    for (const std::string& model : request->imports)
+    {
+        cooker::CookReport importReport;
+        const auto imported =
+            cooker::ModelAssetImporter::Import(request->sourceDirectory, model, settings, importReport);
+        for (const std::string& warning : importReport.GetWarnings())
+        {
+            std::fprintf(stderr, "warning: %s\n", warning.c_str());
+        }
+        for (const std::string& message : importReport.GetErrors())
+        {
+            std::fprintf(stderr, "error: %s\n", message.c_str());
+        }
+        if (imported)
+        {
+            for (const std::string& file : imported->writtenFiles)
+            {
+                std::printf("wrote %s\n", file.c_str());
+            }
+        }
+        succeeded = succeeded && imported.has_value();
+    }
     for (const std::string& warning : report.GetWarnings())
     {
         std::fprintf(stderr, "warning: %s\n", warning.c_str());

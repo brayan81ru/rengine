@@ -5,6 +5,7 @@
 #include <Cook/SceneFileCooker.h>
 #include <Cook/SourceScanner.h>
 #include <Cook/StandaloneMaterialCooker.h>
+#include <Import/ImportFile.h>
 #include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
@@ -49,6 +50,51 @@ bool WriteAsset(const std::filesystem::path& root, const std::string& path, cons
     }
     report.AddError("cannot write \"" + path + "\" in the output directory");
     return false;
+}
+
+// The .rimport of a model, if it has one. False, with the reason in the report, if it cannot be used.
+bool ReadImport(const std::filesystem::path& sourceRoot, const ScanResult& sources, const SourceFile& model,
+                const CookSettings& settings, std::optional<ImportFile>& importFile, CookReport& report)
+{
+    const std::string path = model.relativePath + std::string(ImportFile::kExtension);
+    if (!std::binary_search(sources.imports.begin(), sources.imports.end(), path))
+    {
+        return true;
+    }
+    report.SetContext(path);
+    const auto relative = core::Paths::FromUtf8(path);
+    std::error_code error;
+    const std::uintmax_t size = relative ? std::filesystem::file_size(sourceRoot / *relative, error) : 0;
+    const auto text = relative && !error && size <= settings.maxSourceBytes
+                          ? core::FileSystem::ReadBinary(sourceRoot / *relative)
+                          : std::nullopt;
+    if (!text)
+    {
+        report.AddError("cannot read the file, or it is larger than sys.Cooker.MaxSourceFileMB");
+        return false;
+    }
+    importFile = ImportFile::Read(*text, report);
+    return importFile.has_value();
+}
+
+// The materials that the .rimport of the models name must be among those of the run.
+void CheckAssignedMaterials(const std::vector<std::pair<std::string, std::string>>& assigned,
+                            const std::vector<PendingMaterial>& materials, CookReport& report)
+{
+    std::set<std::string_view> paths;
+    for (const PendingMaterial& material : materials)
+    {
+        paths.insert(material.path);
+    }
+    for (const auto& [model, path] : assigned)
+    {
+        if (!paths.contains(path))
+        {
+            report.SetContext(model + std::string(ImportFile::kExtension));
+            report.AddError("the material \"" + path + "\" does not exist (paths are case sensitive)");
+        }
+    }
+    report.SetContext({});
 }
 
 // The .rmat of a material, now that its textures have their paths.
@@ -119,13 +165,33 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     TextureLibrary textures(sourceRoot, sources.images, settings);
     std::vector<CookedAsset> assets;
     std::vector<PendingMaterial> materials;
+    std::vector<std::pair<std::string, std::string>> assigned; // Model and material that its .rimport names.
+    for (const std::string& path : sources.imports)
+    {
+        const std::string_view model = std::string_view(path).substr(0, path.size() - ImportFile::kExtension.size());
+        if (std::none_of(sources.models.begin(), sources.models.end(),
+                         [model](const SourceFile& source) { return source.relativePath == model; }))
+        {
+            report.AddWarning("\"" + path + "\" has no model with that name: it is ignored");
+        }
+    }
     for (const SourceFile& source : sources.models)
     {
+        std::optional<ImportFile> importFile;
+        if (!ReadImport(sourceRoot, sources, source, settings, importFile, report))
+        {
+            continue;
+        }
         report.SetContext(source.relativePath);
         try
         {
-            if (std::optional<CookedModel> model = ModelCooker::Cook(sourceRoot, source, settings, textures, report))
+            if (std::optional<CookedModel> model = ModelCooker::Cook(sourceRoot, source, settings,
+                                                                     importFile ? &*importFile : nullptr, textures, report))
             {
+                for (std::string& material : model->assignedMaterials)
+                {
+                    assigned.emplace_back(source.relativePath, std::move(material));
+                }
                 assets.push_back(std::move(model->mesh));
                 std::move(model->materials.begin(), model->materials.end(), std::back_inserter(materials));
             }
@@ -138,6 +204,10 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     report.SetContext({});
     // After the models: an instance may name one of their materials, and use one of their embedded textures.
     StandaloneMaterialCooker::Cook(sourceRoot, sources.materials, settings, *shaders, textures, materials, report);
+    if (!report.HasErrors())
+    {
+        CheckAssignedMaterials(assigned, materials, report);
+    }
     // Compressing is the slow part: not worth it if the run already failed.
     if (report.HasErrors())
     {

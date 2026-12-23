@@ -27,6 +27,16 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
             }
             continue;
         }
+        if (argument == "--import")
+        {
+            if (i + 1 >= arguments.size() || arguments[i + 1].empty() || arguments[i + 1].starts_with("--"))
+            {
+                error = argument + " needs a model";
+                return std::nullopt;
+            }
+            request.imports.push_back(arguments[++i]);
+            continue;
+        }
         if (argument != "--source" && argument != "--output")
         {
             error = "unknown argument \"" + argument + "\"";
@@ -47,9 +57,14 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
         target = *path;
         ++i;
     }
-    if (request.sourceDirectory.empty() || request.outputDirectory.empty())
+    if (!request.imports.empty() && !request.outputDirectory.empty())
     {
-        error = "--source and --output are required";
+        error = "--import and --output cannot be used together";
+        return std::nullopt;
+    }
+    if (request.sourceDirectory.empty() || (request.outputDirectory.empty() && request.imports.empty()))
+    {
+        error = "--source and --output (or --import) are required";
         return std::nullopt;
     }
     return request;
@@ -59,7 +74,10 @@ const char* CookCommandLine::Usage() noexcept
 {
     return "AssetCooker --source <dir> --output <dir> [--cvar name=value]...\n"
            "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory and\n"
-           "writes Assets.rmanifest.";
+           "writes Assets.rmanifest.\n"
+           "AssetCooker --source <dir> --import <model>... [--cvar name=value]...\n"
+           "Imports .glb or .obj models of the source directory, by their relative paths: writes their materials,\n"
+           "textures and <model>.rimport next to them, without replacing materials or textures. Nothing is cooked.";
 }
 
 } // namespace reality::cooker

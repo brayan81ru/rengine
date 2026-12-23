@@ -51,6 +51,23 @@ TEST_CASE("The command line tool cooks a directory, and twice the same bytes")
     CHECK(first.ReadOutput() == second.ReadOutput());
 }
 
+TEST_CASE("The command line tool imports models without cooking")
+{
+    CookFixture fixture;
+    fixture.Write("Grid.glb", TestModels::Grid());
+    const std::string source = Utf8(fixture.GetSource());
+    const ProcessResult imported = Run({"--source", source, "--import", "Grid.glb"});
+    INFO(imported.output);
+    CHECK(imported.exitCode == 0);
+    CHECK(imported.output.find("wrote Grid.glb.rimport") != std::string::npos);
+    CHECK(std::filesystem::is_regular_file(fixture.GetSource() / "Grid.glb.rimport"));
+    CHECK(fixture.ReadOutput().empty());
+
+    CHECK(Run({"--source", source, "--import", "Missing.glb"}).exitCode == 1);
+    CHECK(Run({"--source", source, "--import"}).exitCode == 2);
+    CHECK(Run({"--source", source, "--import", "Grid.glb", "--output", Utf8(fixture.GetOutput())}).exitCode == 2);
+}
+
 TEST_CASE("The command line tool reports failures with its exit code")
 {
     CookFixture fixture;

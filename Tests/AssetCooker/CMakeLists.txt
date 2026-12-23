@@ -14,6 +14,7 @@ reality_add_test(AssetCooker
     FontTest.cpp
     GlbBuilder.cpp
     GlbCookTest.cpp
+    ImportTest.cpp
     LodTest.cpp
     MaterialSourceTest.cpp
     ObjCookTest.cpp

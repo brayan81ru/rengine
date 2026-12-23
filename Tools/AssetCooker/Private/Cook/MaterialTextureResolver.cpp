@@ -1,9 +1,8 @@
 #include <Cook/MaterialTextureResolver.h>
 
+#include <Material/CorePbrSlot.h>
 #include <Output/LogicalPath.h>
 #include <Texture/ImageDecoder.h>
-
-#include <RealityCore/Formats/CorePbrMaterial.h>
 
 #include <utility>
 
@@ -51,8 +50,6 @@ std::optional<std::size_t> MaterialTextureResolver::FindSource(const std::string
 
 std::vector<BoundTexture> MaterialTextureResolver::Resolve(const ImportedMaterial& material, CookReport& report)
 {
-    using core::CorePbrMaterial;
-
     std::vector<BoundTexture> bound;
     for (const ImportedTexture& texture : material.textures)
     {
@@ -63,6 +60,7 @@ std::vector<BoundTexture> MaterialTextureResolver::Resolve(const ImportedMateria
         }
         BoundTexture result;
         result.source = *source;
+        result.name = CorePbrSlot::GetTextureName(texture.slot);
         result.addressU = texture.addressU;
         result.addressV = texture.addressV;
         result.filter = texture.filter;
@@ -71,22 +69,16 @@ std::vector<BoundTexture> MaterialTextureResolver::Resolve(const ImportedMateria
         switch (texture.slot)
         {
         case MaterialTextureSlot::BaseColor:
-            result.name = CorePbrMaterial::kBaseColorTexture;
-            break;
         case MaterialTextureSlot::Emissive:
-            result.name = CorePbrMaterial::kEmissiveTexture;
             break;
         case MaterialTextureSlot::MetallicRoughness:
-            result.name = CorePbrMaterial::kMetallicRoughnessTexture;
             result.variant = TextureVariant::Data;
             break;
         case MaterialTextureSlot::Occlusion:
-            result.name = CorePbrMaterial::kOcclusionTexture;
             result.variant = TextureVariant::Data;
             singleChannel = true;
             break;
         case MaterialTextureSlot::Normal:
-            result.name = CorePbrMaterial::kNormalTexture;
             result.variant = TextureVariant::Normal;
             break;
         case MaterialTextureSlot::Bump:
@@ -101,7 +93,6 @@ std::vector<BoundTexture> MaterialTextureResolver::Resolve(const ImportedMateria
                 }
                 continue;
             }
-            result.name = CorePbrMaterial::kNormalTexture;
             result.variant = TextureVariant::Normal;
             break;
         }

@@ -9,7 +9,7 @@
 namespace reality::cooker
 {
 
-// AssetCooker --source <dir> --output <dir> [--cvar name=value]... | --help
+// AssetCooker --source <dir> (--output <dir> | --import <model>...) [--cvar name=value]... | --help
 // "--cvar" is read by core::CVarCommandLine; here it is only skipped.
 class CookCommandLine
 {

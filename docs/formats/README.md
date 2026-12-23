@@ -7,6 +7,7 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 | `.rmesh` | Malla con LODs | [rmesh.md](rmesh.md) |
 | `.rmat` | Material | [rmat.md](rmat.md) |
 | `.rmaterial`, `.rmatinst` | Fuentes de texto de un material, no son salida del cooker | [rmaterial.md](rmaterial.md) |
+| `.rimport` | Material de cada hueco de un modelo importado, no es salida del cooker | [rimport.md](rimport.md) |
 | `.dds` | Textura | [dds.md](dds.md) |
 | `.rfont` | Fuente MSDF | [rfont.md](rfont.md) |
 | `.rscene`, `.rprefab` | Escena y prefab | [rscene.md](rscene.md) |
@@ -56,7 +57,7 @@ Una ruta lógica válida:
 
 ASCII evita que el mismo nombre dé dos ids según cómo normalice Unicode cada sistema. El cooker falla con un mensaje claro si una ruta no es válida, si dos rutas tienen el mismo id o si un id es cero. El cooker y el runtime comparten la comprobación (`AssetPath`).
 
-Si un archivo fuente produce varios assets, los secundarios van en una carpeta con su nombre: `Characters/Hero.glb` da `Characters/Hero.rmesh` y `Characters/Hero/Body.rmat`.
+Si un archivo fuente produce varios assets, los secundarios van en una carpeta con su nombre: `Characters/Hero.glb` da `Characters/Hero.rmesh` y `Characters/Hero/Body.rmat`. Un modelo importado ([rimport.md](rimport.md)) no los genera: sus materiales y texturas son fuentes propias en `Characters/Hero/Materials/` y `Characters/Hero/Textures/`.
 
 ### Nombres de las texturas
 

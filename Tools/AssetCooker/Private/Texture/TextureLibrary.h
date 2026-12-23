@@ -40,6 +40,9 @@ public:
     // depend on the uses, since the cooker chooses the file of each one. Empty, with an error, if there is none.
     std::optional<std::size_t> FindByAssetPath(std::string_view assetPath, CookReport& report) const;
 
+    // The path of a source without extension, which names its textures.
+    const std::string& GetStem(std::size_t source) const { return m_sources[source].stem; }
+
     // A new source from the bytes of an image inside a model. outputStem: its path without ".dds".
     std::size_t AddEmbedded(std::string outputStem, std::vector<std::byte> data);
 

@@ -283,6 +283,16 @@ std::optional<ImportedModel> SceneImporter::Import(const std::filesystem::path& 
         }
     }
 
+    // Of each material, among those with its name.
+    std::vector<std::uint32_t> occurrences(scene->mNumMaterials, 0);
+    std::map<std::string, std::uint32_t> names;
+    for (unsigned int i = 0; i < scene->mNumMaterials; ++i)
+    {
+        aiString name;
+        scene->mMaterials[i]->Get(AI_MATKEY_NAME, name);
+        occurrences[i] = names[name.C_Str()]++;
+    }
+
     for (auto& [materialIndex, corners] : parts)
     {
         if (corners.empty())
@@ -308,6 +318,8 @@ std::optional<ImportedModel> SceneImporter::Import(const std::filesystem::path& 
                 {
                     return std::nullopt;
                 }
+                part.key.name = part.material->name;
+                part.key.occurrence = occurrences[materialIndex];
             }
         }
         model.parts.push_back(std::move(part));
