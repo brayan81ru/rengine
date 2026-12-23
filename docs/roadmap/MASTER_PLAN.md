@@ -600,6 +600,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ## Fase 8 — Materiales y shaders core
 
+**Orden (decisión del autor, 2026-12-23):** primero un PBR correcto y después las sombras. La fase se cierra con 8.1 a 8.4 (con su push y CI). Los tickets 8.5 a 8.11 se aplazan hasta después de la Fase 9.
+
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
 - Estado: Hecho | Agente: `reality-architect`, `graphics-shader-eng` | Módulo: RealityCore, RealityRenderer
 - Depende de: 7.6, 6.2 | Spec: §6 (R6.1, R6.25)
@@ -680,6 +682,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ## Fase 9 — Luces, sombras, cámaras, sondas y decals
 
+**Orden:** las sombras van primero (9.1, 9.4, 9.5 y 9.6) y después el resto. El 9.10 depende del 8.6, así que se hace después de él.
+
 ### Ticket 9.1 — Luces point y spot
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 7.6 | Spec: §7 (R7.3, R7.6, R7.1, R7.7)
@@ -689,8 +693,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ### Ticket 9.2 — Luz rectangular LTC
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 9.1 | Spec: §7 (R7.5)
-- Alcance: RectangleLightComponent con LUTs LTC.
+- Depende de: 9.1, 9.5 | Spec: §7 (R7.5, R7.7)
+- Alcance: sombras de la luz rectangular sobre el sistema del 9.5; RectangleLightComponent con LUTs LTC.
 - Archivos principales: `Shaders/Lighting/LTC`
 - Aceptación: comparación con integración de referencia.
 
@@ -708,9 +712,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityRenderer/Shadows`
 - Aceptación: sin shimmering al mover la cámara; visualización de cascadas.
 
-### Ticket 9.5 — Sombras de point, spot y rect
+### Ticket 9.5 — Sombras de point y spot
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 9.3, 9.4 | Spec: §7 (R7.7, R7.10)
+- Depende de: 9.1, 9.4 | Spec: §7 (R7.7, R7.10)
 - Alcance: atlas de sombras y caché según Movilidad.
 - Archivos principales: `RealityRenderer/Shadows`
 - Aceptación: luces estáticas no redibujan cada frame.
