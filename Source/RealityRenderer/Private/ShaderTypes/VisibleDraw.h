@@ -11,7 +11,7 @@ namespace reality::renderer
 struct VisibleDraw
 {
     std::uint32_t instance = 0; // Of GpuInstanceData.
-    std::uint32_t material = 0; // Of MaterialData.
+    std::uint32_t material = 0; // MaterialInstance::block.
     std::uint32_t lod = 0; // Of GpuLodData.
 };
 

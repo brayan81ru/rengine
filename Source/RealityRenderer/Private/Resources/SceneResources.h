@@ -1,16 +1,22 @@
 #pragma once
 
 #include "GpuScene/MeshTables.h"
-#include "Resources/MaterialResources.h"
+#include "Material/MaterialLibrary.h"
 #include "Resources/TextureResources.h"
 
 #include <RealityRHI/Resources/ResourceUploader.h>
 
 #include <memory>
 
+namespace reality::core
+{
+class MaterialShaderRegistry;
+}
+
 namespace reality::renderer
 {
 
+class MaterialPrograms;
 struct RendererContext;
 struct SceneAssetUpdates;
 
@@ -21,7 +27,10 @@ class SceneResources
 {
 public:
     // nullptr, with the reason logged, if the buffer of materials or a table of meshes could not be created.
-    static std::unique_ptr<SceneResources> Create(const RendererContext& context);
+    // registry and programs: see MaterialLibrary::Create.
+    static std::unique_ptr<SceneResources> Create(const RendererContext& context,
+                                                  const core::MaterialShaderRegistry& registry,
+                                                  MaterialPrograms& programs);
 
     SceneResources(const SceneResources&) = delete;
     SceneResources& operator=(const SceneResources&) = delete;
@@ -31,7 +40,7 @@ public:
     bool Apply(const SceneAssetUpdates& updates);
 
     const TextureResources& GetTextures() const noexcept { return m_textures; }
-    const MaterialResources& GetMaterials() const noexcept { return m_materials; }
+    const MaterialLibrary& GetMaterials() const noexcept { return *m_materials; }
     const MeshTables& GetMeshes() const noexcept { return *m_meshes; }
 
 private:
@@ -39,8 +48,9 @@ private:
 
     rhi::ResourceUploader m_uploader;
     TextureResources m_textures;
-    MaterialResources m_materials;
-    std::unique_ptr<MeshTables> m_meshes; // Filled by Create.
+    // Filled by Create.
+    std::unique_ptr<MaterialLibrary> m_materials;
+    std::unique_ptr<MeshTables> m_meshes;
 };
 
 } // namespace reality::renderer

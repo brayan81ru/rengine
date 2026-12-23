@@ -9,8 +9,10 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace reality::rendercore
 {
@@ -20,13 +22,15 @@ class RenderGraph;
 namespace reality::renderer
 {
 
+class MaterialPrograms;
 struct GBuffer;
 struct LightingInputs;
 struct RendererContext;
 
-// Lights the G-buffer with Core_PBR: adds to sceneColor, where there is geometry, the light of the directional,
+// Lights the G-buffer: adds to sceneColor, where there is geometry, the light of the directional,
 // point and spot lights and of the environment. A triangle that covers the image, with a read-only depth test that
-// rejects the sky, and additive blending. There are no shadows yet.
+// rejects the sky, and additive blending. There are no shadows yet. One for each shading model of MaterialPrograms that the
+// scene uses, with the shader of its base, which discards the pixels of the others. What follows is the one of Core_PBR.
 //
 // The BRDF is the standard model of Filament with high quality, in Shaders/Core_PBR/Brdf.hlsli. A surface is shaded as
 // a dielectric and as a metal, and the light of both is interpolated with metallic, for lights and environment.
@@ -50,8 +54,10 @@ struct RendererContext;
 class LightingPass
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. view: FrameBuffers::GetViewBuffer.
-    static std::unique_ptr<LightingPass> Create(const RendererContext& context, nvrhi::IBuffer& view);
+    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready: they
+    // have no fallback. view: FrameBuffers::GetViewBuffer. programs: only used here.
+    static std::unique_ptr<LightingPass> Create(const RendererContext& context, nvrhi::IBuffer& view,
+                                                const MaterialPrograms& programs);
 
     LightingPass(const LightingPass&) = delete;
     LightingPass& operator=(const LightingPass&) = delete;
@@ -61,7 +67,9 @@ public:
     static LightingConstants MakeConstants(std::span<const DirectionalLightProxy> lights, float exposure);
 
     // At most once for each graph. Without a valid LightingInputs::lightGrid it declares nothing.
-    void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs);
+    // shadingModels: those that the pixels may have, without repetitions. See MaterialPrograms::GetShadingModel.
+    void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs,
+                 std::span<const std::uint32_t> shadingModels);
 
 private:
     LightingPass(const RendererContext& context, nvrhi::IBuffer& view) noexcept;
@@ -70,8 +78,9 @@ private:
     nvrhi::BufferHandle m_viewBuffer;
     LightingBindings::Resources m_resources;
     nvrhi::BindingLayoutHandle m_layout; // Its set comes from the BindingSetCache: the G-buffer is transient.
-    rendercore::GraphicsPipelineId m_pipeline = rendercore::GraphicsPipelineId::Invalid;
+    std::vector<rendercore::GraphicsPipelineId> m_pipelines; // By shading model.
     // Until the graph is executed.
+    std::vector<std::uint32_t> m_shadingModels;
     LightingConstants m_lighting;
     EnvironmentConstants m_environment;
 };

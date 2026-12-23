@@ -62,6 +62,10 @@ add_library(RealityCore STATIC
     Private/Log/FileLogSink.cpp
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
+    Private/Material/CoreMaterialShaders.cpp
+    Private/Material/MaterialLayout.cpp
+    Private/Material/MaterialParameterCode.cpp
+    Private/Material/MaterialShaderRegistry.cpp
     Private/Math/Aabb.cpp
     Private/Math/ColorText.cpp
     Private/Math/Exposure.cpp
@@ -195,6 +199,7 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MaterialFilter.h
         Public/RealityCore/Formats/MaterialFormat.h
         Public/RealityCore/Formats/MaterialInfo.h
+        Public/RealityCore/Formats/MaterialOption.h
         Public/RealityCore/Formats/MaterialParameter.h
         Public/RealityCore/Formats/MaterialParameterType.h
         Public/RealityCore/Formats/MaterialSection.h
@@ -217,6 +222,17 @@ target_sources(RealityCore
         Public/RealityCore/Formats/SceneSection.h
         Public/RealityCore/Input/CursorShape.h
         Public/RealityCore/Input/ICursor.h
+        Public/RealityCore/Material/CoreMaterialShaders.h
+        Public/RealityCore/Material/MaterialLayout.h
+        Public/RealityCore/Material/MaterialOptionDesc.h
+        Public/RealityCore/Material/MaterialParameterCode.h
+        Public/RealityCore/Material/MaterialParameterDesc.h
+        Public/RealityCore/Material/MaterialShaderDesc.h
+        Public/RealityCore/Material/MaterialShaderRegistry.h
+        Public/RealityCore/Material/MaterialTextureDesc.h
+        Public/RealityCore/Material/MaterialTextureUsage.h
+        Public/RealityCore/Material/ShaderBaseDesc.h
+        Public/RealityCore/Material/SurfaceFieldDesc.h
         Public/RealityCore/Math/ColorText.h
         Public/RealityCore/Math/Exposure.h
         Public/RealityCore/NodeGraph/CodeNumber.h

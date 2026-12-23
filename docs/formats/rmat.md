@@ -29,6 +29,7 @@ Los nombres están en `CorePbrMaterial.h`. Significado y valores por defecto de 
 | `BaseColorFactor` | Float4 | 1, 1, 1, 1 | RGB lineal y alfa |
 | `MetallicFactor` | Float | 1 | |
 | `RoughnessFactor` | Float | 1 | Rugosidad perceptual |
+| `Reflectance` | Float | 0.5 | Reflectancia de los dieléctricos, como en Filament: F0 = 0.16 · reflectance². glTF no la da |
 | `NormalScale` | Float | 1 | Escala X e Y |
 | `OcclusionStrength` | Float | 1 | |
 | `EmissiveFactor` | Float3 | 0, 0, 0 | cd/m². `emissiveFactor * emissiveStrength` |

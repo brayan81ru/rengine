@@ -5,6 +5,7 @@
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "RendererFixture.h"
 
+#include "CoreMaterials.h"
 #include "Culling/CpuCulling.h"
 #include "Culling/CullingReadback.h"
 #include "Culling/CullingSettings.h"
@@ -68,7 +69,7 @@ struct CullingFixture
         : f(device)
         , bindingSets(device)
         , context{device, f.pipelines, *f.tables, f.samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
         , buffers(renderer::FrameBuffers::Create(context))
         , gpuScene(renderer::GpuScene::Create(context))
         , bindings(renderer::SceneBindings::Create(context))
@@ -221,6 +222,7 @@ struct CullingFixture
     }
 
     SceneFixture f;
+    CoreMaterials materials;
     rendercore::BindingSetCache bindingSets;
     renderer::RendererContext context;
     std::unique_ptr<renderer::SceneResources> resources;

@@ -217,8 +217,8 @@ TEST_CASE("CpuCulling: 10000 instances need the commands of 10")
         }
         f.Update();
         CHECK(f.GetDraws().size() == static_cast<std::size_t>(instances) * 2);
-        std::size_t calls = 0; // Of IndirectMeshPass: one for each variant.
-        for (const DrawBatches::Range& range : f.gpuScene->GetBatches().GetVariantRanges())
+        std::size_t calls = 0; // Of IndirectMeshPass: one for each bucket.
+        for (const DrawBatches::Range& range : f.gpuScene->GetBatches().GetBucketRanges())
         {
             calls += range.count != 0 ? 1u : 0u;
         }

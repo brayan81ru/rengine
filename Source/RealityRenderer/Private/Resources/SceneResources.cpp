@@ -38,16 +38,17 @@ std::uint64_t GetMaxPendingBytes()
 SceneResources::SceneResources(const RendererContext& context)
     : m_uploader(context.device)
     , m_textures(context)
-    , m_materials(context)
 {
 }
 
-std::unique_ptr<SceneResources> SceneResources::Create(const RendererContext& context)
+std::unique_ptr<SceneResources> SceneResources::Create(const RendererContext& context,
+                                                       const core::MaterialShaderRegistry& registry,
+                                                       MaterialPrograms& programs)
 {
     std::unique_ptr<SceneResources> resources(new SceneResources(context));
     resources->m_meshes = MeshTables::Create(context);
-    if (!resources->m_meshes || !resources->m_materials.Create(resources->m_uploader)
-        || !resources->m_uploader.Submit())
+    resources->m_materials = MaterialLibrary::Create(context, registry, programs, resources->m_uploader);
+    if (!resources->m_meshes || !resources->m_materials || !resources->m_uploader.Submit())
     {
         return nullptr;
     }
@@ -62,7 +63,7 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
     }
     for (const core::AssetId id : updates.releasedMaterials)
     {
-        m_materials.Release(id);
+        m_materials->Release(id);
     }
     for (const core::AssetId id : updates.releasedTextures)
     {
@@ -94,7 +95,7 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
         REALITY_ASSERT(view != nullptr);
         if (view != nullptr)
         {
-            m_materials.Load(material.GetId(), *view, m_textures);
+            m_materials->Load(material.GetId(), *view, m_textures);
         }
     }
     for (const core::AssetHandle<core::MeshView>& mesh : updates.loadedMeshes)
@@ -108,7 +109,7 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
         }
     }
 
-    isSubmitted = m_materials.Upload(m_uploader) && isSubmitted;
+    isSubmitted = m_materials->Upload(m_uploader) && isSubmitted;
     return m_uploader.Submit() && isSubmitted;
 }
 

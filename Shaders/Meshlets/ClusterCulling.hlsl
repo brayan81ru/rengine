@@ -22,14 +22,13 @@
 [[vk::binding(24, SCENE_PASS_SET)]] RWStructuredBuffer<ClusterWorkItem> g_Deferred; // Of FirstCS.
 [[vk::binding(25, SCENE_PASS_SET)]] RWStructuredBuffer<WorkQueueHeader> g_DeferredHeader; // Of FirstCS.
 
-// What the threads of a group count, so that each group adds to the buffers once.
+// What the threads of a group count, so that each group adds to g_Counters once. The buckets grow with the materials, and
+// a group does not know which ones it has: each cluster adds to g_BucketCounts.
 groupshared uint gs_Culled;
 groupshared uint gs_Occluded;
 groupshared uint gs_Visible;
 groupshared uint gs_Triangles;
 groupshared uint gs_Dropped;
-groupshared uint gs_BucketClusters[CLUSTER_BUCKET_COUNT];
-groupshared uint gs_BucketTriangles[CLUSTER_BUCKET_COUNT];
 
 struct Candidate
 {
@@ -58,7 +57,7 @@ bool LoadCandidate(uint index, out Candidate candidate)
         return false;
     }
     candidate.bucket = g_InstanceDraws[draw].bucket;
-    if (candidate.bucket >= CLUSTER_BUCKET_COUNT) // INSTANCE_DRAW_NOT_OPAQUE.
+    if (candidate.bucket >= g_Limits.bucketCount) // Also INSTANCE_DRAW_NOT_OPAQUE.
     {
         return false;
     }
@@ -117,8 +116,8 @@ void AddVisible(Candidate candidate)
     g_Visible[place] = candidate.item;
     const uint triangles = GetClusterTriangleCount(candidate.cluster);
     InterlockedAdd(gs_Triangles, triangles);
-    InterlockedAdd(gs_BucketClusters[candidate.bucket], 1u);
-    InterlockedAdd(gs_BucketTriangles[candidate.bucket], triangles);
+    InterlockedAdd(g_BucketCounts[candidate.bucket].clusters, 1u);
+    InterlockedAdd(g_BucketCounts[candidate.bucket].triangles, triangles);
 }
 
 void ClearCounts(uint thread)
@@ -130,11 +129,6 @@ void ClearCounts(uint thread)
         gs_Visible = 0;
         gs_Triangles = 0;
         gs_Dropped = 0;
-    }
-    if (thread < CLUSTER_BUCKET_COUNT)
-    {
-        gs_BucketClusters[thread] = 0;
-        gs_BucketTriangles[thread] = 0;
     }
 }
 
@@ -155,11 +149,6 @@ void AddCounts(uint thread)
         {
             InterlockedAdd(g_Counters[0].droppedItems, gs_Dropped);
         }
-    }
-    if (thread < CLUSTER_BUCKET_COUNT && gs_BucketClusters[thread] != 0)
-    {
-        InterlockedAdd(g_BucketCounts[thread].clusters, gs_BucketClusters[thread]);
-        InterlockedAdd(g_BucketCounts[thread].triangles, gs_BucketTriangles[thread]);
     }
 }
 

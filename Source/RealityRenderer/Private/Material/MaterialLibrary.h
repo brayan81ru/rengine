@@ -27,8 +27,7 @@ class MaterialPrograms;
 class TextureResources;
 struct RendererContext;
 
-// The materials of the assets, by id: masters, instances and their blocks, all in one raw buffer. It takes the place of
-// MaterialResources, with the same rules for uploads and for reusing what is released.
+// The materials of the assets, by id: masters, instances and their blocks, all in one raw buffer.
 //
 // The first block is the default material, which has the program of core::CorePbrMaterial::kShader: a dielectric of base
 // color 0.5, perceptual roughness 0.5 and metallic 0.

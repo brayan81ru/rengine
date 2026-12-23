@@ -16,13 +16,13 @@ class SamplerCache;
 namespace reality::renderer
 {
 
-// Everything that a material can ask of a sampler, as an index that materials keep, see MaterialData::samplers, and the
+// Everything that a material can ask of a sampler, as an index that materials keep, see MaterialTextureReference, and the
 // samplers that the shaders need for it, in an array. Bindless tables do not accept samplers, see rhi::BindlessTables.
 //
 // Vulkan only guarantees 16 samplers for each stage (maxPerStageDescriptorSamplers), and that is what MoltenVK has, so
 // there is not one for each index: an index below kNearestSampler is the one of its sampler, and all the others use
 // kNearestSampler. The shader applies their address modes to the coordinates, which without filtering between texels
-// gives the same texel. See SampleMaterial in Shaders/Scene/SceneBindings.hlsli.
+// gives the same texel. See SampleMaterialTexture in Shaders/Scene/SceneBindings.hlsli.
 //
 // Ownership: SceneBindings. Threads: the Render Thread; GetIndex is safe from any thread.
 class MaterialSamplers

@@ -5,6 +5,9 @@
 #include "GpuScene/MeshTables.h"
 #include "GpuScene/SceneBindings.h"
 #include "GpuScene/SceneBufferIds.h"
+#include "Material/MaterialProgram.h"
+#include "Material/MaterialPrograms.h"
+#include "Material/ProgramStatus.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
@@ -14,6 +17,7 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/ShaderBaseDesc.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
@@ -29,6 +33,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <span>
+#include <type_traits>
 
 namespace reality::renderer
 {
@@ -41,9 +46,19 @@ static_assert(shaderlayout::GBuffer::Mesh::DrawListConstants::Matches<DrawListCo
 // The least that Vulkan guarantees for maxDrawIndirectCount with multiDrawIndirect.
 constexpr std::uint32_t kMaxDrawCount = 65535;
 
-rendercore::ShaderKey GetShader(const char* entry, nvrhi::ShaderType stage)
+// The pipelines of a bucket: the program, or the fallback, and the variant.
+struct BucketPipelines
 {
-    return {"GBuffer/Mesh", entry, stage, {}};
+    const MeshPipelineSet& set;
+    std::uint32_t variant;
+};
+
+BucketPipelines GetBucketPipelines(const MeshPassPipelines& pipelines, const MaterialPrograms& programs,
+                                   std::uint32_t bucket)
+{
+    const auto program = static_cast<MaterialProgramId>(bucket / MeshPipelineVariant::kCount);
+    return {pipelines.programs[static_cast<std::size_t>(programs.GetUsable(program))],
+            bucket % MeshPipelineVariant::kCount};
 }
 
 // The culling and the front faces of a variant.
@@ -97,13 +112,14 @@ nvrhi::BindingLayoutHandle IndirectMeshPass::CreateLayout(const RendererContext&
     return GpuFactory::CreateLayout(context.device, desc);
 }
 
-MeshPipelineDesc IndirectMeshPass::MakeDepthDesc(const MeshPipelineVariant& variant)
+MeshPipelineDesc IndirectMeshPass::MakeDepthDesc(const MeshPipelineVariant& variant, const MaterialProgram& program)
 {
     MeshPipelineDesc desc;
     desc.variant = variant;
+    desc.vertexShader = program.shaderBase->m_vertexShader;
     if (variant.isMasked)
     {
-        desc.pixelShader = GetShader("maskedPS", nvrhi::ShaderType::Pixel);
+        desc.pixelShader = rendercore::ShaderKey{program.shader, "maskedPS", nvrhi::ShaderType::Pixel, program.options};
     }
     // Depth is reversed: the nearest is the greatest.
     desc.renderState.depthStencilState.depthTestEnable = true;
@@ -112,62 +128,73 @@ MeshPipelineDesc IndirectMeshPass::MakeDepthDesc(const MeshPipelineVariant& vari
     return desc;
 }
 
-bool IndirectMeshPass::CreatePipelines(const RendererContext& context, const SceneBindings& bindings,
-                                       const nvrhi::BindingLayoutHandle& instanceLayout,
-                                       const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineDesc& desc,
-                                       MeshPipelineSet& pipelines)
+void IndirectMeshPass::RequestPipelines(const RendererContext& context, const SceneBindings& bindings,
+                                        const MeshPassPipelines& layouts, const MeshPipelineDesc& desc, bool isBlocking,
+                                        MeshPipelineSet& pipelines)
 {
-    rendercore::GraphicsPipelineRequest request;
-    request.vertexShader = GetShader("mainVS", nvrhi::ShaderType::Vertex);
-    request.pixelShader = desc.pixelShader;
-    request.renderState = desc.renderState;
-    SetRasterState(desc.variant, request.renderState);
-    context.tables.AddLayouts(request.bindingLayouts);
-    request.bindingLayouts.push_back(bindings.GetLayout());
-    request.bindingLayouts.push_back(instanceLayout);
-    request.framebufferInfo = desc.framebufferInfo;
+    const auto request = [&](const auto& pipeline) {
+        return isBlocking ? context.pipelines.RequestNow(pipeline) : context.pipelines.Request(pipeline);
+    };
+    rendercore::GraphicsPipelineRequest graphics;
+    graphics.vertexShader = {desc.vertexShader, "mainVS", nvrhi::ShaderType::Vertex, {}};
+    graphics.pixelShader = desc.pixelShader;
+    graphics.renderState = desc.renderState;
+    SetRasterState(desc.variant, graphics.renderState);
+    context.tables.AddLayouts(graphics.bindingLayouts);
+    graphics.bindingLayouts.push_back(bindings.GetLayout());
+    graphics.bindingLayouts.push_back(layouts.instanceLayout);
+    graphics.framebufferInfo = desc.framebufferInfo;
 
     const std::uint32_t variant = desc.variant.ToIndex();
-    const rendercore::GraphicsPipelineId instances = context.pipelines.RequestNow(request);
-    pipelines.instances[variant] = instances;
-    bool isReady = context.pipelines.GetStatus(instances) == rendercore::PipelineStatus::Ready;
+    pipelines.instances[variant] = request(graphics);
 
     // The same for the clusters, with the faces that cullMode leaves.
-    request.vertexShader = GetShader("clusterVS", nvrhi::ShaderType::Vertex);
-    request.bindingLayouts.back() = clusterLayout;
-    const auto createClusterPipelines = [&](nvrhi::RasterCullMode cullMode, rendercore::GraphicsPipelineId& indices,
-                                            rendercore::MeshletPipelineId& meshes) {
-        request.renderState.rasterState.cullMode = cullMode;
-        indices = context.pipelines.RequestNow(request);
-        isReady = context.pipelines.GetStatus(indices) == rendercore::PipelineStatus::Ready && isReady;
+    graphics.vertexShader.entry = "clusterVS";
+    graphics.bindingLayouts.back() = layouts.clusterLayout;
+    const auto requestClusters = [&](nvrhi::RasterCullMode cullMode, rendercore::GraphicsPipelineId& indices,
+                                     rendercore::MeshletPipelineId& meshes) {
+        graphics.renderState.rasterState.cullMode = cullMode;
+        indices = request(graphics);
         if (!context.device.GetCaps().Has(rhi::DeviceFeature::MeshShader))
         {
             return;
         }
         rendercore::MeshletPipelineRequest meshlets;
-        meshlets.meshShader = GetShader("clusterMS", nvrhi::ShaderType::Mesh);
-        meshlets.pixelShader = request.pixelShader;
-        meshlets.renderState = request.renderState;
-        meshlets.bindingLayouts = request.bindingLayouts;
-        meshlets.framebufferInfo = request.framebufferInfo;
-        meshes = context.pipelines.RequestNow(meshlets);
-        isReady = context.pipelines.GetStatus(meshes) == rendercore::PipelineStatus::Ready && isReady;
+        meshlets.meshShader = {desc.vertexShader, "clusterMS", nvrhi::ShaderType::Mesh, {}};
+        meshlets.pixelShader = graphics.pixelShader;
+        meshlets.renderState = graphics.renderState;
+        meshlets.bindingLayouts = graphics.bindingLayouts;
+        meshlets.framebufferInfo = graphics.framebufferInfo;
+        meshes = request(meshlets);
     };
     const bool isInTwoParts = desc.variant.isTwoSided && !desc.framebufferInfo.colorFormats.empty();
-    createClusterPipelines(isInTwoParts ? nvrhi::RasterCullMode::Back : request.renderState.rasterState.cullMode,
-                           pipelines.clusterIndices[variant], pipelines.clusterMeshes[variant]);
+    requestClusters(isInTwoParts ? nvrhi::RasterCullMode::Back : graphics.renderState.rasterState.cullMode,
+                    pipelines.clusterIndices[variant], pipelines.clusterMeshes[variant]);
     if (isInTwoParts)
     {
-        createClusterPipelines(nvrhi::RasterCullMode::Front, pipelines.clusterBackIndices[variant],
-                               pipelines.clusterBackMeshes[variant]);
+        requestClusters(nvrhi::RasterCullMode::Front, pipelines.clusterBackIndices[variant],
+                        pipelines.clusterBackMeshes[variant]);
     }
-    if (!isReady)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the meshes for the variant {} could not be created",
-                    variant);
-        return false;
-    }
-    return true;
+}
+
+rendercore::PipelineStatus IndirectMeshPass::GetStatus(const RendererContext& context, const MeshPipelineSet& pipelines)
+{
+    auto status = rendercore::PipelineStatus::Ready;
+    const auto add = [&](const auto& ids) {
+        for (const auto id : ids)
+        {
+            if (id != std::remove_cvref_t<decltype(id)>::Invalid)
+            {
+                status = ProgramStatus::Combine(status, context.pipelines.GetStatus(id));
+            }
+        }
+    };
+    add(pipelines.instances);
+    add(pipelines.clusterIndices);
+    add(pipelines.clusterMeshes);
+    add(pipelines.clusterBackIndices);
+    add(pipelines.clusterBackMeshes);
+    return status;
 }
 
 void IndirectMeshPass::DeclareReads(rendercore::RdgPassBuilder& pass, const SceneBufferIds& sceneBuffers,
@@ -196,9 +223,9 @@ void IndirectMeshPass::DeclareReads(rendercore::RdgPassBuilder& pass, const Scen
 }
 
 void IndirectMeshPass::Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                            const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& instanceLayout,
-                            const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineSet& pipelines,
-                            const GpuScene& scene, const MeshTables& meshes, const SceneDrawLists& lists)
+                            const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                            const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                            const SceneDrawLists& lists)
 {
     if (bindings.Get() == nullptr)
     {
@@ -206,17 +233,17 @@ void IndirectMeshPass::Draw(const rendercore::RdgPassContext& pass, const Render
     }
     if (lists.HasInstances())
     {
-        DrawInstances(pass, context, bindings, instanceLayout, pipelines, scene, meshes, lists.instances);
+        DrawInstances(pass, context, bindings, pipelines, programs, scene, meshes, lists.instances);
     }
     if (lists.HasClusters())
     {
-        DrawClusters(pass, context, bindings, clusterLayout, pipelines, lists.clusters);
+        DrawClusters(pass, context, bindings, pipelines, programs, scene, lists.clusters);
     }
 }
 
 void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                                     const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
-                                     const MeshPipelineSet& pipelines, const GpuScene& scene, const MeshTables& meshes,
+                                     const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                                     const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
                                      const InstanceDrawLists& lists)
 {
     nvrhi::IBuffer& commandBuffer = pass.GetBuffer(lists.commands);
@@ -232,7 +259,7 @@ void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, con
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(kVisibleDrawsSlot, &visibleDraws))
         .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(DrawListConstants)));
-    nvrhi::IBindingSet* const set = context.bindingSets.Get(setDesc, *layout);
+    nvrhi::IBindingSet* const set = context.bindingSets.Get(setDesc, *pipelines.instanceLayout);
     if (set == nullptr)
     {
         return;
@@ -249,17 +276,23 @@ void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, con
     state.indexBuffer =
         nvrhi::IndexBufferBinding().setBuffer(meshes.GetIndexBuffer()).setFormat(nvrhi::Format::R32_UINT);
     state.indirectParams = &commandBuffer;
-    for (std::uint32_t variant = 0; variant < MeshPipelineVariant::kCount; ++variant)
+    const std::span<const DrawBatches::Range> ranges = batches.GetBucketRanges();
+    for (std::uint32_t bucket = 0; bucket < ranges.size(); ++bucket)
     {
-        const DrawBatches::Range& range = batches.GetVariantRanges()[variant];
-        nvrhi::IGraphicsPipeline* const pipeline = context.pipelines.Get(pipelines.instances[variant]);
-        if (range.count == 0 || pipeline == nullptr)
+        const DrawBatches::Range& range = ranges[bucket];
+        if (range.count == 0)
+        {
+            continue;
+        }
+        const BucketPipelines used = GetBucketPipelines(pipelines, programs, bucket);
+        nvrhi::IGraphicsPipeline* const pipeline = GetPipeline(context, used.set.instances[used.variant]);
+        if (pipeline == nullptr)
         {
             continue;
         }
         state.pipeline = pipeline;
         commands.setGraphicsState(state);
-        const DrawListConstants constants{variant};
+        const DrawListConstants constants{bucket};
         commands.setPushConstants(&constants, sizeof(constants));
         for (std::uint32_t drawn = 0; drawn < range.count; drawn += kMaxDrawCount)
         {
@@ -272,14 +305,15 @@ void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, con
 }
 
 void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                                    const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
-                                    const MeshPipelineSet& pipelines, const ClusterDrawLists& lists)
+                                    const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                                    const MaterialPrograms& programs, const GpuScene& scene,
+                                    const ClusterDrawLists& lists)
 {
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(kVisibleClustersSlot, &pass.GetBuffer(lists.clusters)))
         .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(kBucketsSlot, &pass.GetBuffer(lists.buckets)))
         .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(DrawListConstants)));
-    nvrhi::IBindingSet* const set = context.bindingSets.Get(setDesc, *layout);
+    nvrhi::IBindingSet* const set = context.bindingSets.Get(setDesc, *pipelines.clusterLayout);
     if (set == nullptr)
     {
         return;
@@ -288,7 +322,8 @@ void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, cons
     nvrhi::ICommandList& commands = pass.GetCommandList();
     nvrhi::IFramebuffer& framebuffer = pass.GetFramebuffer();
     nvrhi::IBuffer& arguments = pass.GetBuffer(lists.arguments);
-    // The CPU does not know which variants have clusters: without them, the call draws nothing.
+    // The CPU only knows which buckets may have clusters: without them, the call draws nothing.
+    const std::span<const DrawBatches::Range> ranges = scene.GetBatches().GetBucketRanges();
     if (lists.backend == ClusterBackend::MeshShader)
     {
         nvrhi::MeshletState state;
@@ -298,21 +333,26 @@ void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, cons
         state.bindings.push_back(bindings.Get());
         state.bindings.push_back(set);
         state.indirectParams = &arguments;
-        for (std::uint32_t variant = 0; variant < MeshPipelineVariant::kCount; ++variant)
+        for (std::uint32_t bucket = 0; bucket < ranges.size(); ++bucket)
         {
-            // The back faces first, if they go apart.
-            for (const auto* const ids : {&pipelines.clusterBackMeshes, &pipelines.clusterMeshes})
+            if (ranges[bucket].count == 0)
             {
-                state.pipeline = GetPipeline(context, (*ids)[variant]);
+                continue;
+            }
+            const BucketPipelines used = GetBucketPipelines(pipelines, programs, bucket);
+            // The back faces first, if they go apart.
+            for (const auto* const ids : {&used.set.clusterBackMeshes, &used.set.clusterMeshes})
+            {
+                state.pipeline = GetPipeline(context, (*ids)[used.variant]);
                 if (state.pipeline == nullptr)
                 {
                     continue;
                 }
                 commands.setMeshletState(state);
-                const DrawListConstants constants{variant};
+                const DrawListConstants constants{bucket};
                 commands.setPushConstants(&constants, sizeof(constants));
                 commands.dispatchMeshIndirect(
-                    variant * static_cast<std::uint32_t>(sizeof(nvrhi::DispatchIndirectArguments)), 1);
+                    bucket * static_cast<std::uint32_t>(sizeof(nvrhi::DispatchIndirectArguments)), 1);
             }
         }
         return;
@@ -327,20 +367,25 @@ void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, cons
     state.indexBuffer =
         nvrhi::IndexBufferBinding().setBuffer(&pass.GetBuffer(lists.indices)).setFormat(nvrhi::Format::R32_UINT);
     state.indirectParams = &arguments;
-    for (std::uint32_t variant = 0; variant < MeshPipelineVariant::kCount; ++variant)
+    for (std::uint32_t bucket = 0; bucket < ranges.size(); ++bucket)
     {
-        for (const auto* const ids : {&pipelines.clusterBackIndices, &pipelines.clusterIndices})
+        if (ranges[bucket].count == 0)
         {
-            state.pipeline = GetPipeline(context, (*ids)[variant]);
+            continue;
+        }
+        const BucketPipelines used = GetBucketPipelines(pipelines, programs, bucket);
+        for (const auto* const ids : {&used.set.clusterBackIndices, &used.set.clusterIndices})
+        {
+            state.pipeline = GetPipeline(context, (*ids)[used.variant]);
             if (state.pipeline == nullptr)
             {
                 continue;
             }
             commands.setGraphicsState(state);
-            const DrawListConstants constants{variant};
+            const DrawListConstants constants{bucket};
             commands.setPushConstants(&constants, sizeof(constants));
             commands.drawIndexedIndirect(
-                variant * static_cast<std::uint32_t>(sizeof(nvrhi::DrawIndexedIndirectArguments)), 1);
+                bucket * static_cast<std::uint32_t>(sizeof(nvrhi::DrawIndexedIndirectArguments)), 1);
         }
     }
 }

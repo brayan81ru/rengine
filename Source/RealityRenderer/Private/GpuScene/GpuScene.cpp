@@ -2,8 +2,8 @@
 
 #include "GpuScene/MeshTables.h"
 #include "GpuScene/ProxyMaterials.h"
+#include "Material/MaterialLibrary.h"
 #include "RendererContext.h"
-#include "Resources/MaterialResources.h"
 #include "Resources/SceneResources.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -216,20 +216,21 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                 {
                     const std::uint32_t submeshIndex = lod.firstSubmesh + i;
                     const core::MeshSubmesh& submesh = mesh->submeshes[submeshIndex];
-                    const GpuMaterial material =
+                    const MaterialInstance material =
                         resources.GetMaterials().Find(ProxyMaterials::Get(scene, proxy, submesh.m_materialSlot));
                     InstanceDrawData draw;
-                    draw.material = material.index;
+                    draw.material = material.block;
                     if (material.blendMode != core::MaterialBlendMode::Blend)
                     {
                         DrawBatchKey key;
                         key.firstIndex = lod.firstIndex + submesh.m_firstIndex;
                         key.indexCount = submesh.m_indexCount;
+                        key.program = material.program;
                         key.variant.isMasked = material.blendMode == core::MaterialBlendMode::Masked;
                         key.variant.isTwoSided = material.isTwoSided;
                         key.variant.isMirrored = instance.isMirrored;
                         draw.batch = m_batches.Add(key);
-                        draw.bucket = key.variant.ToIndex();
+                        draw.bucket = key.GetBucket();
                     }
                     WriteElement(*m_draws, object.firstDraw + submeshIndex, draw);
                 }

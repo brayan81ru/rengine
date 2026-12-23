@@ -1,11 +1,9 @@
 #pragma once
 
-#include "Deferred/MeshPipelineVariant.h"
 #include "GpuScene/DrawBatchKey.h"
 
 #include <nvrhi/nvrhi.h>
 
-#include <array>
 #include <cstdint>
 #include <map>
 #include <span>
@@ -42,7 +40,7 @@ public:
     void Remove(std::uint32_t batch);
 
     // Places the commands and their ranges, if something was added or removed since the last call: true then. Ordered by
-    // variant and then by firstIndex, so that the result does not depend on the order of the calls to Add.
+    // bucket and then by firstIndex, so that the result does not depend on the order of the calls to Add.
     bool Update();
 
     // The results of the last Update.
@@ -50,8 +48,9 @@ public:
     // instanceCount is 0 and startInstanceLocation is the first VisibleDraw of its range, which has room for every
     // instance of the batch.
     std::span<const nvrhi::DrawIndexedIndirectArguments> GetCommands() const noexcept { return m_commands; }
-    // Those of a variant, by MeshPipelineVariant::ToIndex: one call to drawIndexedIndirect.
-    const std::array<Range, MeshPipelineVariant::kCount>& GetVariantRanges() const noexcept { return m_variantRanges; }
+    // Those of each bucket, by DrawBatchKey::GetBucket, up to the last one with commands: one call to
+    // drawIndexedIndirect. An empty one has no instances at all, neither as clusters.
+    std::span<const Range> GetBucketRanges() const noexcept { return m_bucketRanges; }
     // By id. Those that are not in use have any value.
     std::span<const std::uint32_t> GetCommandIndices() const noexcept { return m_commandIndices; }
     std::uint32_t GetVisibleCapacity() const noexcept { return m_visibleCapacity; } // VisibleDraw of all of them.
@@ -63,13 +62,13 @@ private:
         std::uint32_t useCount = 0; // 0: the id is free.
     };
 
-    using SortKey = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>; // Variant, firstIndex and indexCount.
+    using SortKey = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>; // Bucket, firstIndex and indexCount.
 
     std::map<SortKey, std::uint32_t> m_ids;
     std::vector<Batch> m_batches; // By id.
     std::vector<std::uint32_t> m_freeIds;
     std::vector<nvrhi::DrawIndexedIndirectArguments> m_commands;
-    std::array<Range, MeshPipelineVariant::kCount> m_variantRanges{};
+    std::vector<Range> m_bucketRanges;
     std::vector<std::uint32_t> m_commandIndices;
     std::uint32_t m_visibleCapacity = 0;
     bool m_isChanged = false;

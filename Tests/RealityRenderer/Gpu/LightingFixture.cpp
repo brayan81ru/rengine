@@ -8,8 +8,8 @@
 
 using namespace reality;
 
-LightingFixture::LightingFixture(rhi::Device& usedDevice, std::uint32_t size)
-    : RendererFixture(usedDevice, nvrhi::Format::RGBA32_FLOAT, size, size)
+LightingFixture::LightingFixture(rhi::Device& usedDevice, std::uint32_t size, RegisterShaders registerShaders)
+    : RendererFixture(usedDevice, nvrhi::Format::RGBA32_FLOAT, size, size, registerShaders)
 {
 }
 

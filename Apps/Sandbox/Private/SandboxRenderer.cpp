@@ -6,6 +6,8 @@
 #include "SandboxShaders.h"
 
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/CoreMaterialShaders.h>
+#include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
@@ -50,8 +52,12 @@ std::unique_ptr<SandboxRenderer> SandboxRenderer::Create(rhi::Device& device, nv
         return nullptr;
     }
     renderer->m_shaders = std::make_unique<SandboxShaders>(device, shaderDirectory, workers);
+    renderer->m_materialShaders = std::make_unique<core::MaterialShaderRegistry>();
+    core::CoreMaterialShaders::Register(*renderer->m_materialShaders);
+    renderer->m_materialShaders->Freeze();
     renderer->m_scene = renderer::SceneRenderer::Create(device, renderer->m_shaders->GetPipelines(),
-                                                        *renderer->m_tables, *renderer->m_samplers, colorFormat);
+                                                        *renderer->m_tables, *renderer->m_samplers,
+                                                        *renderer->m_materialShaders, colorFormat);
     renderer->m_imgui = renderer::ImGuiRenderer::Create(device, renderer->m_shaders->GetPipelines(),
                                                         *renderer->m_tables, *renderer->m_samplers, colorFormat);
     renderer->m_capture = std::make_unique<FrameCapture>(device);

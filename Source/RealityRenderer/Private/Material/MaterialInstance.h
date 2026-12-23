@@ -10,7 +10,7 @@ namespace reality::renderer
 {
 
 // What is needed to draw with a material: what MaterialLibrary::Find gives, for masters too, which are their own first
-// instance. It takes the place of GpuMaterial. All but the block is the one of its master.
+// instance. All but the block is the one of its master.
 struct MaterialInstance
 {
     // The address of its block in the buffer of materials over core::MaterialLayout::kBlockAlignment: the material of

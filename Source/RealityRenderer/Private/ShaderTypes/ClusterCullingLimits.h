@@ -30,6 +30,7 @@ struct ClusterCullingLimits
     std::uint32_t triangleCapacity = 0;
 
     std::uint32_t options = 0;
+    std::uint32_t bucketCount = 0; // DrawBatchKey::GetBucket is lower.
 };
 
 static_assert(sizeof(ClusterCullingLimits) <= 128); // What Vulkan guarantees.

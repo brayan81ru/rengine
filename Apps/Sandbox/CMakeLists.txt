@@ -35,6 +35,8 @@ add_custom_target(SandboxData
     COMMAND "${CMAKE_COMMAND}" -E make_directory
         "$<TARGET_FILE_DIR:Sandbox>/Shaders" "$<TARGET_FILE_DIR:Sandbox>/Config"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Core_PBR" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Core_PBR"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Core_UI" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Core_UI"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Culling" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Culling"
@@ -52,6 +54,8 @@ add_custom_target(SandboxData
         "${REALITY_SHADER_OUTPUT_DIR}/ImGui" "$<TARGET_FILE_DIR:Sandbox>/Shaders/ImGui"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Lighting" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Lighting"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Material" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Material"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Meshlets" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Meshlets"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different

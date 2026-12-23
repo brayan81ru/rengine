@@ -17,6 +17,7 @@
 
 namespace reality::core
 {
+class MaterialShaderRegistry;
 class ThreadPool;
 }
 
@@ -111,6 +112,7 @@ private:
     std::unique_ptr<rhi::SamplerCache> m_samplers;
     std::unique_ptr<rhi::BindlessTables> m_tables;
     std::unique_ptr<SandboxShaders> m_shaders;
+    std::unique_ptr<core::MaterialShaderRegistry> m_materialShaders;
     std::unique_ptr<renderer::SceneRenderer> m_scene;
     std::unique_ptr<renderer::ImGuiRenderer> m_imgui;
     std::unique_ptr<FrameCapture> m_capture;

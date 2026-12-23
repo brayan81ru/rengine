@@ -9,7 +9,7 @@ namespace reality::renderer
 // ViewConstants.
 struct DrawListConstants
 {
-    std::uint32_t bucket = 0; // MeshPipelineVariant::ToIndex. Only the mesh shader uses it, to find its clusters.
+    std::uint32_t bucket = 0; // DrawBatchKey::GetBucket. Only the mesh shader uses it, to find its clusters.
 };
 
 } // namespace reality::renderer

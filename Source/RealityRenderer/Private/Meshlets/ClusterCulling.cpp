@@ -94,8 +94,6 @@ constexpr std::uint32_t kTriangleCountersSlot = kTriangleClustersSlot + 5;
 constexpr std::uint32_t kPushConstantsSlot = SceneBindings::kFirstPassSlot + 10; // In all of them.
 
 // The constants of the shaders with the same names.
-constexpr std::uint32_t kBucketCount = MeshPipelineVariant::kCount;
-static_assert(kBucketCount == 8, "Change CLUSTER_BUCKET_COUNT of ClusterQueue.hlsli");
 static_assert(MeshPipelineVariant{false, true, false}.ToIndex() == 2, "Change CLUSTER_BUCKET_TWO_SIDED");
 static_assert(ClusterDrawLists::kGroupsX == 32768, "Change CLUSTER_GROUPS_X of ClusterQueue.hlsli");
 static_assert(core::MeshClusterFormat::kMaxVertices == 64 && core::MeshClusterFormat::kMaxTriangles == 124
@@ -262,7 +260,8 @@ bool ClusterCulling::SetState(const RdgPassContext& pass, rendercore::ComputePip
 ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const SceneBufferIds& sceneBuffers,
                                            const InstanceDrawLists& instances, const CullingView& view,
                                            const MeshletSettings& settings, CullingPhase phase, const HzbView& hzb,
-                                           const ClusterDrawLists* first, std::uint32_t nodeDepth,
+                                           const ClusterDrawLists* first, std::uint32_t bucketCount,
+                                           std::uint32_t nodeDepth,
                                            RdgBufferId counters)
 {
     REALITY_ASSERT_MSG((phase == CullingPhase::Second) == (first != nullptr), "The lists of the first phase");
@@ -290,6 +289,7 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
     data.limits.visibleCapacity = settings.maxVisible;
     data.limits.deferredCapacity = settings.maxCandidates;
     data.limits.triangleCapacity = settings.maxTriangles;
+    data.limits.bucketCount = bucketCount;
     data.limits.options = (settings.isConeCulling ? ClusterCullingLimits::kOptionCone : 0u)
         | (isMeshShader ? ClusterCullingLimits::kOptionMeshShader : 0u);
 
@@ -327,15 +327,15 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
         lists.deferredClustersHeader = createHeader("Clusters.DeferredHeader");
     }
     const RdgBufferId bucketCounts =
-        graph.CreateBuffer("Clusters.BucketCounts", MakeBufferDesc(kBucketCount, sizeof(ClusterBucketCount)));
+        graph.CreateBuffer("Clusters.BucketCounts", MakeBufferDesc(bucketCount, sizeof(ClusterBucketCount)));
     lists.clusters =
         graph.CreateBuffer("Clusters.Visible", MakeBufferDesc(settings.maxVisible, sizeof(ClusterWorkItem)));
-    lists.buckets = graph.CreateBuffer("Clusters.Buckets", MakeBufferDesc(kBucketCount, sizeof(glm::uvec2)));
+    lists.buckets = graph.CreateBuffer("Clusters.Buckets", MakeBufferDesc(bucketCount, sizeof(glm::uvec2)));
     const std::size_t argumentsSize =
         isMeshShader ? sizeof(nvrhi::DispatchIndirectArguments) : sizeof(nvrhi::DrawIndexedIndirectArguments);
     lists.arguments = graph.CreateBuffer(
         "Clusters.Arguments",
-        MakeBufferDesc(kBucketCount * static_cast<std::uint32_t>(argumentsSize / sizeof(std::uint32_t)),
+        MakeBufferDesc(bucketCount * static_cast<std::uint32_t>(argumentsSize / sizeof(std::uint32_t)),
                        sizeof(std::uint32_t)));
     cleared.bucketCounts = bucketCounts;
     cleared.arguments = lists.arguments;

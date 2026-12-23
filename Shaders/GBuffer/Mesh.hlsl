@@ -1,10 +1,8 @@
 // The meshes in every raster pass, see renderer::IndirectMeshPass and renderer::DeferredGeometry. The vertices come from
-// mainVS for the LODs and, for the clusters, from clusterVS or clusterMS; they go alone or with maskedPS for the depth,
-// and with gbufferPS for the G-buffer.
-#include "GBuffer/GBuffer.hlsli"
+// mainVS for the LODs and, for the clusters, from clusterVS or clusterMS. The pixel shaders are those of the materials:
+// Material/SurfacePasses.hlsli.
 #include "Meshlets/ClusterQueue.hlsli"
 #include "Scene/Draw.hlsli"
-#include "Scene/MeshSurface.hlsli"
 #include "Scene/MeshVertex.hlsli"
 
 [[vk::binding(16, SCENE_PASS_SET)]] StructuredBuffer<VisibleDraw> g_VisibleDraws;
@@ -64,21 +62,4 @@ void clusterMS(uint3 group : SV_GroupID, uint thread : SV_GroupIndex,
     {
         triangles[i] = UnpackClusterTriangle(BINDLESS_BUFFER(buffer).Load(cluster.trianglesOffset + i * 4));
     }
-}
-
-// Only for masked materials. The test of depth of the G-buffer pass rejects what is discarded here.
-void maskedPS(MeshVaryings input)
-{
-    const MaterialData material = g_Materials[input.material];
-    if (GetBaseColor(material, input).a < material.alphaCutoff)
-    {
-        discard;
-    }
-}
-
-GBufferTargets gbufferPS(MeshVaryings input, bool isFrontFace : SV_IsFrontFace)
-{
-    const MaterialData material = g_Materials[input.material];
-    return EncodeGBuffer(GetSurface(material, input, GetBaseColor(material, input).rgb, isFrontFace),
-                         GetEmission(material, input));
 }

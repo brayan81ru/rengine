@@ -1,7 +1,10 @@
 #pragma once
 
 #include "Deferred/MeshPipelineDesc.h"
+#include "Deferred/MeshPassPipelines.h"
 #include "Deferred/MeshPipelineSet.h"
+
+#include <RealityRenderCore/Shaders/PipelineStatus.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -17,23 +20,27 @@ namespace reality::renderer
 {
 
 class GpuScene;
+class MaterialPrograms;
 class MeshTables;
 class SceneBindings;
 struct ClusterDrawLists;
 struct InstanceDrawLists;
+struct MaterialProgram;
 struct RendererContext;
 struct SceneBufferIds;
 struct SceneDrawLists;
 
-// What every raster pass that draws the scene shares, with the shaders of Shaders/GBuffer: the vertex shader for LODs,
-// the one for ClusterBackend::IndexBuffer and the mesh shader.
+// What every raster pass that draws the scene shares. The vertices, of core::ShaderBaseDesc::m_vertexShader, have three
+// entry points: the vertex shader for LODs, the one for ClusterBackend::IndexBuffer and the mesh shader. The pixel shaders
+// are those of the materials, see Shaders/Material/SurfacePasses.hlsli.
 //
 // The three give the pixel shader the same varyings, from the same functions of Shaders/Scene/MeshVertex.hlsli; the
 // material is one of them, not interpolated, so its textures are read with NonUniformResourceIndex. The position is
 // precise and Invariant: two passes over the same lists have exactly the same depth.
 //
-// The calls of the CPU do not depend on the number of instances: for each variant, one drawIndexedIndirect with all its
-// commands and one more for its clusters, or two in the two-sided ones, see MeshPipelineSet. So at most 20 for each list.
+// The calls of the CPU do not depend on the number of instances: for each bucket that some of them uses, see
+// DrawBatchKey::GetBucket, one drawIndexedIndirect with all its commands and one more for its clusters, or two in the
+// two-sided ones, see MeshPipelineSet. So at most 20 for each list and program.
 //
 // Stateless. Threads: the Render Thread.
 class IndirectMeshPass
@@ -53,14 +60,16 @@ public:
 
     // The state for a pass that writes only the depth, which starts at 0: the nearest, with the holes of masked
     // materials. Without the format of the target.
-    static MeshPipelineDesc MakeDepthDesc(const MeshPipelineVariant& variant);
+    static MeshPipelineDesc MakeDepthDesc(const MeshPipelineVariant& variant, const MaterialProgram& program);
 
-    // Creates the pipelines of a variant, all those that the device can use, and blocks until they are ready. false,
-    // with the reason logged, if one failed.
-    static bool CreatePipelines(const RendererContext& context, const SceneBindings& bindings,
-                                const nvrhi::BindingLayoutHandle& instanceLayout,
-                                const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineDesc& desc,
-                                MeshPipelineSet& pipelines);
+    // Requests the pipelines of a variant, all those that the device can use. layouts: those of the pass. isBlocking:
+    // see IMaterialPass::AddProgram.
+    static void RequestPipelines(const RendererContext& context, const SceneBindings& bindings,
+                                 const MeshPassPipelines& layouts, const MeshPipelineDesc& desc, bool isBlocking,
+                                 MeshPipelineSet& pipelines);
+
+    // Of all the pipelines of the set, see ProgramStatus.
+    static rendercore::PipelineStatus GetStatus(const RendererContext& context, const MeshPipelineSet& pipelines);
 
     // Everything that Draw reads, in a pass that is being declared. Nothing if both lists are Invalid.
     static void DeclareReads(rendercore::RdgPassBuilder& pass, const SceneBufferIds& sceneBuffers,
@@ -70,19 +79,19 @@ public:
     // Instances and clusters with ClusterBackend::MeshShader must not be in the same pass, nor in passes that the graph
     // may merge: NVRHI restarts the render pass between them, without a barrier.
     static void Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                     const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& instanceLayout,
-                     const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineSet& pipelines,
-                     const GpuScene& scene, const MeshTables& meshes, const SceneDrawLists& lists);
+                     const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                     const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                     const SceneDrawLists& lists);
 
 private:
     // The two parts of Draw, with lists that are not Invalid.
     static void DrawInstances(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                              const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
-                              const MeshPipelineSet& pipelines, const GpuScene& scene, const MeshTables& meshes,
+                              const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                              const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
                               const InstanceDrawLists& lists);
     static void DrawClusters(const rendercore::RdgPassContext& pass, const RendererContext& context,
-                             const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
-                             const MeshPipelineSet& pipelines, const ClusterDrawLists& lists);
+                             const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                             const MaterialPrograms& programs, const GpuScene& scene, const ClusterDrawLists& lists);
 };
 
 } // namespace reality::renderer

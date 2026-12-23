@@ -4,12 +4,14 @@
 #include "Deferred/IndirectMeshPass.h"
 #include "Deferred/SceneDrawLists.h"
 #include "GpuScene/SceneBufferIds.h"
+#include "Material/MaterialProgram.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/JumpFloodConstants.h"
 #include "ShaderTypes/OutlineConstants.h"
 
+#include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -127,9 +129,10 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSelectionDepthSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)));
     pass->m_compositeLayout = GpuFactory::CreateLayout(context.device, compositeLayout);
-    pass->m_instanceLayout = IndirectMeshPass::CreateLayout(context, false);
-    pass->m_clusterLayout = IndirectMeshPass::CreateLayout(context, true);
-    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_instanceLayout || !pass->m_clusterLayout)
+    pass->m_selectionPipelines.instanceLayout = IndirectMeshPass::CreateLayout(context, false);
+    pass->m_selectionPipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_selectionPipelines.instanceLayout ||
+        !pass->m_selectionPipelines.clusterLayout)
     {
         return nullptr;
     }
@@ -140,28 +143,6 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         isReady = isReady && context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready;
         return id;
     };
-
-    for (const bool isMasked : {false, true})
-    {
-        for (const bool isTwoSided : {false, true})
-        {
-            for (const bool isMirrored : {false, true})
-            {
-                const MeshPipelineVariant variant{isMasked, isTwoSided, isMirrored};
-                MeshPipelineDesc description = IndirectMeshPass::MakeDepthDesc(variant);
-                nvrhi::DepthStencilState& state = description.renderState.depthStencilState;
-                state.stencilEnable = true;
-                state.stencilRefValue = kSelectedStencil;
-                state.frontFaceStencil.passOp = nvrhi::StencilOp::Replace;
-                state.backFaceStencil.passOp = nvrhi::StencilOp::Replace;
-                description.framebufferInfo.setDepthFormat(kSelectionFormat);
-                isReady = IndirectMeshPass::CreatePipelines(context, bindings, pass->m_instanceLayout,
-                                                            pass->m_clusterLayout, description,
-                                                            pass->m_selectionPipelines)
-                    && isReady;
-            }
-        }
-    }
 
     rendercore::GraphicsPipelineRequest seed = MakeFullscreenRequest("Outline/JumpFlood", "seedPS");
     nvrhi::DepthStencilState& seedState = seed.renderState.depthStencilState;
@@ -196,7 +177,38 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
     return pass;
 }
 
-void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
+void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+{
+    REALITY_ASSERT(static_cast<std::size_t>(id) == m_selectionPipelines.programs.size());
+    MeshPipelineSet& pipelines = m_selectionPipelines.programs.emplace_back();
+    for (const bool isMasked : {false, true})
+    {
+        for (const bool isTwoSided : {false, true})
+        {
+            for (const bool isMirrored : {false, true})
+            {
+                MeshPipelineDesc description =
+                    IndirectMeshPass::MakeDepthDesc({isMasked, isTwoSided, isMirrored}, program);
+                nvrhi::DepthStencilState& state = description.renderState.depthStencilState;
+                state.stencilEnable = true;
+                state.stencilRefValue = kSelectedStencil;
+                state.frontFaceStencil.passOp = nvrhi::StencilOp::Replace;
+                state.backFaceStencil.passOp = nvrhi::StencilOp::Replace;
+                description.framebufferInfo.setDepthFormat(kSelectionFormat);
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_selectionPipelines, description, isBlocking,
+                                                   pipelines);
+            }
+        }
+    }
+}
+
+rendercore::PipelineStatus OutlinePass::GetProgramStatus(MaterialProgramId id) const
+{
+    return IndirectMeshPass::GetStatus(m_context, m_selectionPipelines.programs[static_cast<std::size_t>(id)]);
+}
+
+void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
+                            const MaterialPrograms& programs, const GpuScene& scene,
                             const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
                             const OutlineSettings& settings, rendercore::RdgTextureId output)
 {
@@ -227,9 +239,8 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
         pass.Flags(flags);
         IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
         pass.Depth({.texture = selection, .load = load, .clearDepth = 0.0f, .clearStencil = 0});
-        pass.Execute([this, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
-            IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout,
-                                   m_selectionPipelines, scene, meshes, part);
+        pass.Execute([this, &programs, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
+            IndirectMeshPass::Draw(context, m_context, m_bindings, m_selectionPipelines, programs, scene, meshes, part);
         });
     };
     addSelectionPass("OutlineSelection", lists.GetInstances(), RdgLoad::Clear, rendercore::RdgPassFlags::None);

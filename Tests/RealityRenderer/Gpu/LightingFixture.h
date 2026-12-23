@@ -13,7 +13,8 @@
 // The light of each pixel of a SceneRenderer, with linear tone mapping.
 struct LightingFixture : RendererFixture
 {
-    explicit LightingFixture(reality::rhi::Device& usedDevice, std::uint32_t size = 64);
+    explicit LightingFixture(reality::rhi::Device& usedDevice, std::uint32_t size = 64,
+                             RegisterShaders registerShaders = nullptr);
 
     void RenderLight(reality::renderer::TonemapMode mode = reality::renderer::TonemapMode::Linear);
 

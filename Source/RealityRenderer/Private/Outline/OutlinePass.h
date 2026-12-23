@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Deferred/MeshPipelineSet.h"
+#include "Deferred/MeshPassPipelines.h"
+#include "Material/IMaterialPass.h"
 #include "Outline/OutlineSettings.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
@@ -25,6 +26,7 @@ namespace reality::renderer
 {
 
 class GpuScene;
+class MaterialPrograms;
 class MeshTables;
 class SceneBindings;
 struct GBuffer;
@@ -52,7 +54,7 @@ struct SceneDrawLists;
 // Golus, "The Quest for Very Wide Outlines", 2020, for the use of the stencil and the distance.
 //
 // Ownership: SceneRenderer. Threads: the Render Thread.
-class OutlinePass
+class OutlinePass final : public IMaterialPass
 {
 public:
     // Vulkan does not require this one but either it or D24S8. Every GPU that the engine accepts is expected to have it.
@@ -65,17 +67,21 @@ public:
     // false, logged, if the device cannot draw to and sample the formats. SceneRenderer then goes on without outline.
     static bool IsSupported(const rhi::Device& device);
 
-    // nullptr, with the reason logged, if something could not be created.
+    // Without the pipelines of the meshes, which MaterialPrograms adds. nullptr, with the reason logged, if something
+    // could not be created.
     static std::unique_ptr<OutlinePass> Create(const RendererContext& context, const SceneBindings& bindings,
                                                nvrhi::Format outputFormat);
 
     OutlinePass(const OutlinePass&) = delete;
     OutlinePass& operator=(const OutlinePass&) = delete;
 
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+
     // Nothing is declared without lists or without thickness. After DeferredGeometry.
-    // lists: of CullingView::ForSelection. scene and meshes must not change until the graph has been executed, and
+    // lists: of CullingView::ForSelection. programs: where this pass was added. It, scene and meshes must not change until the graph has been executed, and
     // neither the set of the bindings. output: its contents are kept.
-    void AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
+    void AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const MaterialPrograms& programs, const GpuScene& scene,
                    const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
                    const OutlineSettings& settings, rendercore::RdgTextureId output);
 
@@ -87,9 +93,7 @@ private:
     nvrhi::Format m_outputFormat;
     nvrhi::BindingLayoutHandle m_jumpFloodLayout;
     nvrhi::BindingLayoutHandle m_compositeLayout;
-    nvrhi::BindingLayoutHandle m_instanceLayout; // IndirectMeshPass::CreateLayout.
-    nvrhi::BindingLayoutHandle m_clusterLayout;
-    MeshPipelineSet m_selectionPipelines;
+    MeshPassPipelines m_selectionPipelines;
     rendercore::GraphicsPipelineId m_seedPipeline = rendercore::GraphicsPipelineId::Invalid;
     rendercore::GraphicsPipelineId m_jumpFloodPipeline = rendercore::GraphicsPipelineId::Invalid;
     rendercore::GraphicsPipelineId m_compositePipeline = rendercore::GraphicsPipelineId::Invalid;

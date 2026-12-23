@@ -62,11 +62,12 @@ public:
     // Declares the passes of a phase of a view. view, phase, hzb and counters: those given to InstanceCulling.
     // - instances: what it returned for that phase.
     // - first: the lists of the phase First of the same view. Only for Second.
+    // - bucketCount: DrawBatchKey::GetBucket of every instance is lower.
     // - nodeDepth: MeshTables::GetMaxNodeDepth. With 0, or without a list of instances, everything is Invalid.
     ClusterDrawLists AddPasses(rendercore::RenderGraph& graph, const SceneBufferIds& sceneBuffers,
                                const InstanceDrawLists& instances, const CullingView& view,
                                const MeshletSettings& settings, CullingPhase phase, const HzbView& hzb,
-                               const ClusterDrawLists* first, std::uint32_t nodeDepth,
+                               const ClusterDrawLists* first, std::uint32_t bucketCount, std::uint32_t nodeDepth,
                                rendercore::RdgBufferId counters);
 
 private:

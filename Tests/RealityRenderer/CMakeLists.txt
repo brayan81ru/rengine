@@ -14,7 +14,8 @@ reality_add_test(RealityRenderer
     LightingConstantsTest.cpp
     LodMetricTest.cpp
     MaterialBuilder.cpp
-    MaterialResourcesTest.cpp
+    MaterialLibraryTest.cpp
+    MaterialProgramsTest.cpp
     MeshTablesTest.cpp
     MeshletSettingsTest.cpp
     OutlineSettingsTest.cpp
@@ -23,6 +24,7 @@ reality_add_test(RealityRenderer
     RangeAllocatorTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
+    TestMaterialShaders.cpp
     TextLayoutTest.cpp
     TranslucentDrawListTest.cpp
     UiDrawListTest.cpp
@@ -36,6 +38,9 @@ reality_add_test(RealityRenderer
     ../RealityCore/ScopedLogSink.cpp
     ../RealityCore/TestAssets.cpp
 )
+
+# The generated code of the test shaders is compared with its description.
+target_compile_definitions(RealityRendererTests PRIVATE REALITY_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders")
 
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRendererGpuTests
@@ -56,6 +61,7 @@ add_executable(RealityRendererGpuTests
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp
+    Gpu/MaterialShadersGpuTest.cpp
     Gpu/MeshSource.cpp
     Gpu/MeshletsGpuTest.cpp
     Gpu/OcclusionGpuTest.cpp
@@ -67,6 +73,7 @@ add_executable(RealityRendererGpuTests
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp
+    TestMaterialShaders.cpp
     UiFont.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AssetImage.cpp

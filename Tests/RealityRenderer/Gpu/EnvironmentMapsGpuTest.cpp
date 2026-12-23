@@ -5,6 +5,7 @@
 #include "EquirectImage.h"
 #include "SceneFixture.h"
 
+#include "CoreMaterials.h"
 #include "Environment/EnvironmentMaps.h"
 #include "RendererContext.h"
 #include "Resources/GpuFactory.h"
@@ -48,7 +49,7 @@ struct MapsFixture : SceneFixture
         : SceneFixture(usedDevice)
         , bindingSets(usedDevice)
         , context{usedDevice, pipelines, *tables, samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
         , maps(renderer::EnvironmentMaps::Create(context))
     {
         REQUIRE(resources);
@@ -132,6 +133,7 @@ struct MapsFixture : SceneFixture
         return result;
     }
 
+    CoreMaterials materials;
     rendercore::BindingSetCache bindingSets;
     renderer::RendererContext context;
     std::unique_ptr<renderer::SceneResources> resources;

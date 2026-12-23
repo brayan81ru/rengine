@@ -29,7 +29,7 @@ struct RendererContext;
 //   7  StructuredBuffer<GpuCluster>
 //   8  StructuredBuffer<GpuClusterGroup>
 //   9  StructuredBuffer<GpuClusterNode>
-//   10 StructuredBuffer<MaterialData>
+//   10 ByteAddressBuffer                  blocks of MaterialLibrary
 //   11 SamplerState[MaterialSamplers::kCount]
 //
 // Visible to all the stages. What only one pass needs goes in a set of its own, the next one, with slots from

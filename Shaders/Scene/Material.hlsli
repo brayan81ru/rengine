@@ -1,40 +1,28 @@
 #ifndef REALITY_SCENE_MATERIAL_HLSLI
 #define REALITY_SCENE_MATERIAL_HLSLI
 
-// ShaderTypes/MaterialData.h, where each field is explained: the build fails if their layouts differ.
-struct MaterialData
+// The start of the block of every material: ShaderTypes/MaterialBlockHeader.h, where each field is explained. It is read
+// from a raw buffer, so the build cannot compare the layouts: MaterialShadersGpuTest does it.
+struct MaterialBlockHeader
 {
-    float4 baseColorFactor;
-    float3 emissiveFactor;
-    float alphaCutoff;
-    float metallicFactor;
-    float roughnessFactor;
-    float reflectance;
-    float normalScale;
-    float occlusionStrength;
     uint flags;
-    uint baseColorTexture;
-    uint metallicRoughnessTexture;
-    uint normalTexture;
-    uint occlusionTexture;
-    uint emissiveTexture;
-    uint samplers;
+    float alphaCutoff;
+    uint shadingModel;
+    uint reserved;
 };
 
-// The constants of MaterialData, MaterialTextureSlot and MaterialSamplers.
+// The constants of MaterialBlockHeader, core::MaterialLayout, MaterialTextureReference and MaterialSamplers.
 static const uint MATERIAL_FLAG_MASKED = 1u << 0;
 static const uint MATERIAL_FLAG_TWO_SIDED = 1u << 1;
+static const uint MATERIAL_FLAG_DITHERED = 1u << 2;
 
-static const uint MATERIAL_SAMPLER_BITS = 5;
-static const uint MATERIAL_TEX_COORD_SET_SHIFT = 25;
+static const uint MATERIAL_BLOCK_ALIGNMENT = 16;
 
-static const uint MATERIAL_SLOT_BASE_COLOR = 0;
-static const uint MATERIAL_SLOT_METALLIC_ROUGHNESS = 1;
-static const uint MATERIAL_SLOT_NORMAL = 2;
-static const uint MATERIAL_SLOT_OCCLUSION = 3;
-static const uint MATERIAL_SLOT_EMISSIVE = 4;
+static const uint MATERIAL_TEXTURE_INDEX_BITS = 26;
+static const uint MATERIAL_TEXTURE_SAMPLER_BITS = 5;
+static const uint MATERIAL_TEXTURE_TEX_COORD_SET_SHIFT = 31;
 
-// An index of samplers below MATERIAL_NEAREST_SAMPLER is that of its sampler. The others share that one.
+// A sampler index below MATERIAL_NEAREST_SAMPLER is that of its sampler. The others share that one.
 static const uint MATERIAL_ADDRESS_MODE_COUNT = 3;
 static const uint MATERIAL_NEAREST_SAMPLER = 9;
 static const uint MATERIAL_SAMPLER_COUNT = 10;
@@ -43,15 +31,19 @@ static const uint MATERIAL_SAMPLER_COUNT = 10;
 static const uint MATERIAL_ADDRESS_REPEAT = 0;
 static const uint MATERIAL_ADDRESS_MIRRORED_REPEAT = 1;
 
-uint GetMaterialSampler(MaterialData material, uint slot)
+// A texture of a material, for SampleMaterialTexture.
+struct MaterialTexture
 {
-    return (material.samplers >> (slot * MATERIAL_SAMPLER_BITS)) & ((1u << MATERIAL_SAMPLER_BITS) - 1u);
-}
+    uint reference; // MaterialTextureReference.
+    float4 defaultValue; // What it gives if the material does not have it.
+};
 
-// texCoords: the first set in xy and the second one in zw.
-float2 GetMaterialTexCoords(MaterialData material, uint slot, float4 texCoords)
+MaterialTexture MakeMaterialTexture(uint reference, float4 defaultValue)
 {
-    return ((material.samplers >> (MATERIAL_TEX_COORD_SET_SHIFT + slot)) & 1u) != 0 ? texCoords.zw : texCoords.xy;
+    MaterialTexture materialTexture;
+    materialTexture.reference = reference;
+    materialTexture.defaultValue = defaultValue;
+    return materialTexture;
 }
 
 // The coordinate in [0, 1] whose texel, with a nearest filter that clamps, is the one of texCoord with the mode.

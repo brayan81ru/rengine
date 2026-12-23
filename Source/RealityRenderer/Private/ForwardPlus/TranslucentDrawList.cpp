@@ -92,8 +92,10 @@ void TranslucentDrawList::Build(const SceneProxy& scene, const GpuScene& gpuScen
             draw.firstIndex = lod.firstIndex + submesh.m_firstIndex;
             draw.indexCount = submesh.m_indexCount;
             draw.distance = GetDistance(instance, translations[slot], submesh);
-            draw.isTwoSided =
-                resources.GetMaterials().Find(ProxyMaterials::Get(scene, proxy, submesh.m_materialSlot)).isTwoSided;
+            const MaterialInstance material =
+                resources.GetMaterials().Find(ProxyMaterials::Get(scene, proxy, submesh.m_materialSlot));
+            draw.program = material.program;
+            draw.isTwoSided = material.isTwoSided;
             draw.isMirrored = instance.orientation < 0.0f;
         }
     }

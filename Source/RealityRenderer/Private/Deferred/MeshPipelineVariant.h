@@ -5,12 +5,12 @@
 namespace reality::renderer
 {
 
-// What makes the pipeline of a mesh different from the one of another.
+// What makes the pipeline of a mesh different from the one of another with the same material shader.
 struct MeshPipelineVariant
 {
     static constexpr std::uint32_t kCount = 8;
 
-    bool isMasked = false; // The depth prepass needs a pixel shader.
+    bool isMasked = false; // It discards: the depth prepass needs a pixel shader.
     bool isTwoSided = false; // Without culling.
     bool isMirrored = false; // MeshInstance::isMirrored: front faces are clockwise.
 

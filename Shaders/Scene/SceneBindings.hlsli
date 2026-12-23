@@ -23,22 +23,37 @@
 [[vk::binding(7, SCENE_SET)]] StructuredBuffer<GpuCluster> g_Clusters;
 [[vk::binding(8, SCENE_SET)]] StructuredBuffer<GpuClusterGroup> g_ClusterGroups;
 [[vk::binding(9, SCENE_SET)]] StructuredBuffer<GpuClusterNode> g_ClusterNodes;
-[[vk::binding(10, SCENE_SET)]] StructuredBuffer<MaterialData> g_Materials;
+[[vk::binding(10, SCENE_SET)]] ByteAddressBuffer g_Materials; // Blocks, see MaterialBlockHeader.
 [[vk::binding(11, SCENE_SET)]] SamplerState g_MaterialSamplers[MATERIAL_SAMPLER_COUNT];
 
 // One draw has instances with different materials, so everything that comes from them needs NonUniformResourceIndex.
 // Within a triangle, and so within a quad of pixels, the material is the same: texture reads inside of an if that
 // depends on it have valid derivatives.
 
-// fallback, if the material does not have the texture.
-float4 SampleMaterial(MaterialData material, uint slot, uint texture, float4 texCoords, float4 fallback)
+// block: the address of the material in g_Materials, in bytes.
+MaterialBlockHeader LoadMaterialHeader(uint block)
 {
+    const uint4 words = g_Materials.Load4(block);
+    MaterialBlockHeader header;
+    header.flags = words.x;
+    header.alphaCutoff = asfloat(words.y);
+    header.shadingModel = words.z;
+    header.reserved = words.w;
+    return header;
+}
+
+// The only way in which a material reads a texture. texCoords: the first set in xy and the second one in zw, as in
+// MaterialInput; which one is used is of each material.
+float4 SampleMaterialTexture(MaterialTexture materialTexture, float4 texCoords)
+{
+    const uint reference = materialTexture.reference;
+    const uint texture = reference & ((1u << MATERIAL_TEXTURE_INDEX_BITS) - 1u);
     if (texture == BINDLESS_INVALID_INDEX)
     {
-        return fallback;
+        return materialTexture.defaultValue;
     }
-    const uint index = GetMaterialSampler(material, slot);
-    const float2 uv = GetMaterialTexCoords(material, slot, texCoords);
+    const uint index = (reference >> MATERIAL_TEXTURE_INDEX_BITS) & ((1u << MATERIAL_TEXTURE_SAMPLER_BITS) - 1u);
+    const float2 uv = (reference >> MATERIAL_TEXTURE_TEX_COORD_SET_SHIFT) != 0 ? texCoords.zw : texCoords.xy;
     if (index < MATERIAL_NEAREST_SAMPLER)
     {
         return BINDLESS_TEXTURE_2D(texture).Sample(g_MaterialSamplers[NonUniformResourceIndex(index)], uv);

@@ -8,6 +8,11 @@
 
 #include <memory>
 
+namespace reality::core
+{
+class MaterialShaderRegistry;
+}
+
 namespace reality::rendercore
 {
 class PipelineLibrary;
@@ -86,11 +91,14 @@ class SceneRenderer
 {
 public:
     // nullptr, with the reason logged, if something could not be created: a shader, a pipeline, a format. It blocks
-    // until the pipelines are ready.
+    // until the pipelines are ready, except those of a material shader that fails, which is drawn in grey.
+    // registry: the material shaders that the scene can use. Frozen, and with those of core::CoreMaterialShaders. A
+    // shader base with core::ShaderBaseDesc::m_hasCustomData is not supported yet: nullptr.
     // outputFormat: of the texture that AddPasses writes, such as Swapchain::GetFormat. sRGB formats are written with
     // linear values; for any other, the shader applies the curve of sRGB.
     static std::unique_ptr<SceneRenderer> Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                  rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
+                                                 const core::MaterialShaderRegistry& registry,
                                                  nvrhi::Format outputFormat);
     ~SceneRenderer();
 

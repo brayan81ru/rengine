@@ -1,7 +1,6 @@
 #include "Resources/MaterialSamplers.h"
 
 #include "RendererLogCategories.h"
-#include "ShaderTypes/MaterialData.h"
 
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Resources/SamplerCache.h>
@@ -13,7 +12,6 @@ namespace
 
 constexpr float kBestAnisotropy = 16.0f; // rhi::SamplerCache limits it to what is allowed.
 
-static_assert(MaterialSamplers::kIndexCount <= (1u << MaterialData::kSamplerBits));
 static_assert(static_cast<std::uint32_t>(core::MaterialFilter::Linear) == 0, "The linear ones have the first indices");
 
 nvrhi::SamplerAddressMode ToNvrhi(core::MaterialAddressMode mode) noexcept

@@ -12,6 +12,8 @@ using namespace reality::renderer;
 namespace
 {
 
+constexpr MaterialProgramId kFirst{0};
+constexpr MaterialProgramId kSecond{1};
 constexpr MeshPipelineVariant kOpaque{};
 constexpr MeshPipelineVariant kMirrored{false, false, true};
 constexpr MeshPipelineVariant kMasked{true, false, false};
@@ -29,9 +31,10 @@ void CheckCommand(const DrawBatches& batches, std::uint32_t id, const DrawBatchK
 
 } // namespace
 
-TEST_CASE("DrawBatches: a command for each key, ordered by variant and index, whatever the order of the calls")
+TEST_CASE("DrawBatches: a command for each key, ordered by pipeline and index, whatever the order of the calls")
 {
-    const std::vector<DrawBatchKey> keys{{30, 6, kMasked}, {60, 3, kOpaque}, {30, 6, kOpaque}, {0, 9, kMirrored}};
+    const std::vector<DrawBatchKey> keys{
+        {30, 6, kFirst, kMasked}, {60, 3, kFirst, kOpaque}, {30, 6, kFirst, kOpaque}, {0, 9, kFirst, kMirrored}};
     DrawBatches batches;
     CHECK_FALSE(batches.Update());
     CHECK(batches.GetCommands().empty());
@@ -51,20 +54,41 @@ TEST_CASE("DrawBatches: a command for each key, ordered by variant and index, wh
     CheckCommand(batches, ids[1], keys[1], 3);
     CheckCommand(batches, ids[3], keys[3], 4);
     CheckCommand(batches, ids[0], keys[0], 5);
-    for (std::uint32_t variant = 0; variant < MeshPipelineVariant::kCount; ++variant)
+    REQUIRE(batches.GetBucketRanges().size() == 5); // Up to the masked one.
+    for (std::uint32_t bucket = 0; bucket < 5; ++bucket)
     {
-        const DrawBatches::Range range = batches.GetVariantRanges()[variant];
-        CAPTURE(variant);
-        CHECK(range.count == (variant == 0 ? 2u : variant == 1 || variant == 4 ? 1u : 0u));
-        CHECK((range.count == 0 || range.first == (variant == 0 ? 0u : variant == 1 ? 2u : 3u)));
+        const DrawBatches::Range range = batches.GetBucketRanges()[bucket];
+        CAPTURE(bucket);
+        CHECK(range.count == (bucket == 0 ? 2u : bucket == 1 || bucket == 4 ? 1u : 0u));
+        CHECK((range.count == 0 || range.first == (bucket == 0 ? 0u : bucket == 1 ? 2u : 3u)));
     }
+}
+
+TEST_CASE("DrawBatches: the same mesh with another material shader is another command, after all those of the first")
+{
+    DrawBatches batches;
+    const DrawBatchKey second{0, 3, kSecond, kOpaque};
+    const DrawBatchKey first{0, 3, kFirst, kMasked};
+    CHECK(second.GetBucket() == MeshPipelineVariant::kCount);
+    const std::uint32_t secondId = batches.Add(second);
+    const std::uint32_t firstId = batches.Add(first);
+    CHECK(firstId != secondId);
+    REQUIRE(batches.Update());
+    CheckCommand(batches, firstId, first, 0);
+    CheckCommand(batches, secondId, second, 1);
+    REQUIRE(batches.GetBucketRanges().size() == MeshPipelineVariant::kCount + 1);
+    CHECK(batches.GetBucketRanges()[MeshPipelineVariant::kCount].first == 1);
+    CHECK(batches.GetBucketRanges()[MeshPipelineVariant::kCount].count == 1);
+    batches.Remove(secondId);
+    REQUIRE(batches.Update());
+    CHECK(batches.GetBucketRanges().size() == kMasked.ToIndex() + 1);
 }
 
 TEST_CASE("DrawBatches: the ids stay while they are in use")
 {
     DrawBatches batches;
-    const DrawBatchKey late{100, 3, kOpaque};
-    const DrawBatchKey early{0, 3, kOpaque};
+    const DrawBatchKey late{100, 3, kFirst, kOpaque};
+    const DrawBatchKey early{0, 3, kFirst, kOpaque};
     const std::uint32_t lateId = batches.Add(late);
     REQUIRE(batches.Update());
     CHECK(batches.GetCommandIndices()[lateId] == 0);
@@ -82,9 +106,9 @@ TEST_CASE("DrawBatches: the ids stay while they are in use")
     REQUIRE(batches.Update());
     CHECK(batches.GetCommands().size() == 1);
     CheckCommand(batches, lateId, late, 0);
-    CHECK(batches.Add({50, 3, kMasked}) == earlyId); // It was free.
+    CHECK(batches.Add({50, 3, kFirst, kMasked}) == earlyId); // It was free.
     REQUIRE(batches.Update());
-    CHECK(batches.GetVariantRanges()[kMasked.ToIndex()].first == 1);
+    CHECK(batches.GetBucketRanges()[kMasked.ToIndex()].first == 1);
 
     batches.Remove(lateId);
     const ScopedAssertRecorder asserts;
@@ -103,7 +127,7 @@ TEST_CASE("DrawBatches: 10000 instances have the commands of 10")
         DrawBatches batches;
         for (std::uint32_t i = 0; i < instances; ++i)
         {
-            batches.Add({(i % 5) * 30, 30, i % 2 == 0 ? kOpaque : kMasked});
+            batches.Add({(i % 5) * 30, 30, kFirst, i % 2 == 0 ? kOpaque : kMasked});
         }
         batches.Update();
         CHECK(batches.GetVisibleCapacity() == instances);

@@ -36,6 +36,8 @@ add_library(RealityRenderer STATIC
     Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingBindings.cpp
     Private/Lighting/LightingPass.cpp
+    Private/Material/MaterialLibrary.cpp
+    Private/Material/MaterialPrograms.cpp
     Private/Meshlets/ClusterCulling.cpp
     Private/Meshlets/MeshletSettings.cpp
     Private/Outline/OutlinePass.cpp
@@ -44,7 +46,6 @@ add_library(RealityRenderer STATIC
     Private/RendererLogCategories.cpp
     Private/Resources/DynamicBuffer.cpp
     Private/Resources/GpuFactory.cpp
-    Private/Resources/MaterialResources.cpp
     Private/Resources/MaterialSamplers.cpp
     Private/Resources/SceneResources.cpp
     Private/Resources/TextureFormat.cpp

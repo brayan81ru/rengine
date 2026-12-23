@@ -3,6 +3,8 @@
 #include "../../RealityRHI/Gpu/ScopedCVar.h"
 #include "SceneFixture.h"
 
+#include <RealityCore/Material/CoreMaterialShaders.h>
+#include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
@@ -17,14 +19,32 @@
 // The frames of a SceneRenderer, read back.
 struct RendererFixture : SceneFixture
 {
+    // Adds material shaders to those of the engine.
+    using RegisterShaders = void (*)(reality::core::MaterialShaderRegistry& registry);
+
     explicit RendererFixture(reality::rhi::Device& usedDevice, nvrhi::Format format = nvrhi::Format::SRGBA8_UNORM,
-                             std::uint32_t outputSize = 64, std::uint32_t imageSize = 64)
+                             std::uint32_t outputSize = 64, std::uint32_t imageSize = 64,
+                             RegisterShaders registerShaders = nullptr)
         : SceneFixture(usedDevice, imageSize)
+        , materialShaders(MakeMaterialShaders(registerShaders))
         , target(CreateTarget({outputSize, outputSize}, format))
-        , sceneRenderer(reality::renderer::SceneRenderer::Create(usedDevice, pipelines, *tables, samplers, format))
+        , sceneRenderer(reality::renderer::SceneRenderer::Create(usedDevice, pipelines, *tables, samplers,
+                                                                    *materialShaders, format))
     {
         REQUIRE(target);
         REQUIRE(sceneRenderer);
+    }
+
+    static std::unique_ptr<reality::core::MaterialShaderRegistry> MakeMaterialShaders(RegisterShaders registerShaders)
+    {
+        auto registry = std::make_unique<reality::core::MaterialShaderRegistry>();
+        reality::core::CoreMaterialShaders::Register(*registry);
+        if (registerShaders != nullptr)
+        {
+            registerShaders(*registry);
+        }
+        registry->Freeze();
+        return registry;
     }
 
     // In the format of the target.
@@ -49,6 +69,7 @@ struct RendererFixture : SceneFixture
         return {target->getDesc().width, target->getDesc().height, RenderBytes(view)};
     }
 
+    std::unique_ptr<reality::core::MaterialShaderRegistry> materialShaders;
     nvrhi::TextureHandle target;
     std::unique_ptr<reality::renderer::SceneRenderer> sceneRenderer;
 };

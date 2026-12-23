@@ -15,7 +15,7 @@ struct MeshVaryings
     float4 tangent : TANGENT; // w: the sign of the bitangent.
     float4 texCoords : TEXCOORD0; // Both sets.
     float4 color : COLOR0;
-    nointerpolation uint material : MATERIAL; // Of g_Materials.
+    nointerpolation uint material : MATERIAL; // Its address in g_Materials / MATERIAL_BLOCK_ALIGNMENT.
 };
 
 // Strides of docs/formats/rmesh.md.

@@ -1,9 +1,8 @@
 #pragma once
 
-#include "Deferred/MeshPipelineSet.h"
+#include "Deferred/MeshPassPipelines.h"
 #include "Deferred/SceneDrawLists.h"
-
-#include <nvrhi/nvrhi.h>
+#include "Material/IMaterialPass.h"
 
 #include <array>
 #include <memory>
@@ -18,6 +17,7 @@ namespace reality::renderer
 {
 
 class GpuScene;
+class MaterialPrograms;
 class MeshTables;
 class SceneBindings;
 struct GBuffer;
@@ -35,27 +35,30 @@ struct SceneBufferIds;
 //   depth(first, clear) -> HzbPass -> culling of the second phase -> depth(second) -> G-buffer(first and second)
 //
 // Ownership: SceneRenderer. Threads: the Render Thread.
-class DeferredGeometry
+class DeferredGeometry final : public IMaterialPass
 {
 public:
-    // It blocks until all the pipelines are created, because there is no fallback for them. nullptr, with the reason
-    // logged, if one failed.
+    // Without pipelines, which MaterialPrograms adds. nullptr, with the reason logged, if something could not be created.
     static std::unique_ptr<DeferredGeometry> Create(const RendererContext& context, const SceneBindings& bindings);
 
     DeferredGeometry(const DeferredGeometry&) = delete;
     DeferredGeometry& operator=(const DeferredGeometry&) = delete;
 
-    // scene and meshes must not change until the graph has been executed, and neither the set of the bindings.
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+
+    // programs: where this pass was added. It, scene and meshes must not change until the graph has been executed, and
+    // neither the set of the bindings.
     // isFirst: clears the depth to 0. Otherwise it keeps what there is. Without lists it only clears.
     // Here and in the next one, the clusters go in a pass of their own, see SceneDrawLists.
-    void AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
-                      const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
-                      bool isFirst);
+    void AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const MaterialPrograms& programs,
+                      const GpuScene& scene, const MeshTables& meshes, const SceneBufferIds& sceneBuffers,
+                      const SceneDrawLists& lists, bool isFirst);
 
     // Once for each graph. phases: every list whose depth was drawn, one or two (asserted: at most two). It clears
     // sceneColor to 0 and discards the previous contents of the other targets.
-    void AddGBufferPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
-                        const MeshTables& meshes, const SceneBufferIds& sceneBuffers,
+    void AddGBufferPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const MaterialPrograms& programs,
+                        const GpuScene& scene, const MeshTables& meshes, const SceneBufferIds& sceneBuffers,
                         std::span<const SceneDrawLists> phases);
 
 private:
@@ -63,10 +66,8 @@ private:
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
-    nvrhi::BindingLayoutHandle m_instanceLayout; // IndirectMeshPass::CreateLayout.
-    nvrhi::BindingLayoutHandle m_clusterLayout;
-    MeshPipelineSet m_depthPipelines;
-    MeshPipelineSet m_gbufferPipelines;
+    MeshPassPipelines m_depthPipelines;
+    MeshPassPipelines m_gbufferPipelines; // With the same layouts.
     std::array<SceneDrawLists, 2> m_gbufferPhases; // Until the graph is executed: they do not fit in its function.
 };
 

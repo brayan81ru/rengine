@@ -13,9 +13,9 @@ struct InstanceDrawData
 {
     static constexpr std::uint32_t kNotOpaque = 0xFFFFFFFF; // Its material blends: only ForwardPass draws it.
 
-    std::uint32_t material = 0; // Of MaterialData.
+    std::uint32_t material = 0; // MaterialInstance::block.
     std::uint32_t batch = kNotOpaque; // Of DrawBatches.
-    std::uint32_t bucket = kNotOpaque; // MeshPipelineVariant::ToIndex.
+    std::uint32_t bucket = kNotOpaque; // DrawBatchKey::GetBucket.
 };
 
 static_assert(sizeof(InstanceDrawData) == 12);

@@ -2,6 +2,7 @@
 
 #include <RealityCore/Assert/Assert.h>
 
+#include <cstddef>
 #include <limits>
 
 namespace reality::renderer
@@ -10,7 +11,7 @@ namespace reality::renderer
 std::uint32_t DrawBatches::Add(const DrawBatchKey& key)
 {
     m_isChanged = true;
-    const auto [entry, isNew] = m_ids.try_emplace(SortKey(key.variant.ToIndex(), key.firstIndex, key.indexCount), 0u);
+    const auto [entry, isNew] = m_ids.try_emplace(SortKey(key.GetBucket(), key.firstIndex, key.indexCount), 0u);
     if (isNew)
     {
         if (m_freeIds.empty())
@@ -42,7 +43,7 @@ void DrawBatches::Remove(std::uint32_t batch)
     --removed.useCount;
     if (removed.useCount == 0)
     {
-        m_ids.erase(SortKey(removed.key.variant.ToIndex(), removed.key.firstIndex, removed.key.indexCount));
+        m_ids.erase(SortKey(removed.key.GetBucket(), removed.key.firstIndex, removed.key.indexCount));
         m_freeIds.push_back(batch);
     }
 }
@@ -56,13 +57,18 @@ bool DrawBatches::Update()
     m_isChanged = false;
     m_commands.clear();
     m_commandIndices.resize(m_batches.size());
-    m_variantRanges = {};
+    m_bucketRanges.clear();
     std::uint32_t visibleCapacity = 0;
     for (const auto& [key, id] : m_ids) // Already in order.
     {
         const Batch& batch = m_batches[id];
         const auto index = static_cast<std::uint32_t>(m_commands.size());
-        Range& range = m_variantRanges[batch.key.variant.ToIndex()];
+        const std::uint32_t bucket = batch.key.GetBucket();
+        if (bucket >= m_bucketRanges.size())
+        {
+            m_bucketRanges.resize(std::size_t{bucket} + 1);
+        }
+        Range& range = m_bucketRanges[bucket];
         if (range.count == 0)
         {
             range.first = index;

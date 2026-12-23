@@ -25,11 +25,15 @@
 #include "Hzb/HzbView.h"
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
+#include "Material/IMaterialPass.h"
+#include "Material/MaterialProgram.h"
+#include "Material/MaterialPrograms.h"
 #include "Meshlets/ClusterCulling.h"
 #include "Meshlets/MeshletSettings.h"
 #include "Outline/OutlinePass.h"
 #include "Outline/OutlineSettings.h"
 #include "RendererContext.h"
+#include "RendererLogCategories.h"
 #include "Resources/SceneResources.h"
 #include "Tonemap/TonemapPass.h"
 #include "UI/UiDrawList.h"
@@ -37,6 +41,8 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/Math/Frustum.h>
 #include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRHI/Device/Device.h>
@@ -53,6 +59,7 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace reality::renderer
 {
@@ -91,6 +98,41 @@ bool IsSelectionInView(const SceneProxy& scene, const RelativeScene& relative)
     return std::ranges::any_of(relative.GetMeshes(), [&](const MeshInstance& instance) {
         return scene.meshes[instance.proxyIndex].isSelected && frustum.Intersects(instance.bounds);
     });
+}
+
+bool IsSupported(const core::MaterialShaderRegistry& registry)
+{
+    for (const core::ShaderBaseDesc* const base : registry.GetShaderBases())
+    {
+        if (base->m_hasCustomData)
+        {
+            REALITY_LOG(LogRenderer, Error, "The shader base {} writes custom data, which is not supported yet",
+                        base->m_name);
+            return false;
+        }
+    }
+    return true;
+}
+
+// Those of the opaque objects of the scene, visible or not. The standard one is always there.
+std::vector<std::uint32_t> GetShadingModels(const DrawBatches& batches, const MaterialPrograms& programs)
+{
+    std::vector<std::uint32_t> models{MaterialPrograms::kStandardShadingModel};
+    const std::span<const DrawBatches::Range> ranges = batches.GetBucketRanges();
+    for (std::uint32_t bucket = 0; bucket < ranges.size(); ++bucket)
+    {
+        if (ranges[bucket].count == 0)
+        {
+            continue;
+        }
+        const auto program = static_cast<MaterialProgramId>(bucket / MeshPipelineVariant::kCount);
+        const std::uint32_t model = programs.GetShadingModel(*programs.Get(programs.GetUsable(program)).shaderBase);
+        if (std::ranges::find(models, model) == models.end())
+        {
+            models.push_back(model);
+        }
+    }
+    return models;
 }
 
 GpuCullingStats MakeStats(const CullingCounters& counters) noexcept
@@ -146,6 +188,7 @@ struct SceneRenderer::Impl
                                        first != nullptr ? &first->instances : nullptr, counters);
         lists.clusters = clusterCulling->AddPasses(graph, sceneBuffers, lists.instances, view, meshlets, phase, hzbView,
                                                    first != nullptr ? &first->clusters : nullptr,
+                                                   programs->GetCount() * MeshPipelineVariant::kCount,
                                                    resources->GetMeshes().GetMaxNodeDepth(), counters);
         return lists;
     }
@@ -154,7 +197,6 @@ struct SceneRenderer::Impl
     RendererContext context; // The parts below refer to it.
     CullingReadback cullingReadback;
 
-    std::unique_ptr<SceneResources> resources;
     std::unique_ptr<FrameBuffers> frameBuffers;
     std::unique_ptr<GpuScene> gpuScene;
     std::unique_ptr<SceneBindings> sceneBindings;
@@ -165,15 +207,17 @@ struct SceneRenderer::Impl
     std::unique_ptr<CpuCulling> mainCpuCulling;
     std::unique_ptr<CpuCulling> selectionCpuCulling;
     std::unique_ptr<DeferredGeometry> geometry;
+    std::unique_ptr<ForwardPass> forward;
+    std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
+    std::unique_ptr<MaterialPrograms> programs; // Of the three passes above.
+    std::unique_ptr<SceneResources> resources; // Its materials request programs.
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<DfgLut> dfg;
     std::unique_ptr<EnvironmentMaps> environment;
     std::unique_ptr<LightGrid> lightGrid;
     std::unique_ptr<LightingPass> lighting;
     std::unique_ptr<SkyPass> sky;
-    std::unique_ptr<ForwardPass> forward;
     std::unique_ptr<TonemapPass> tonemap;
-    std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
     std::unique_ptr<GizmoPass> gizmos;
     std::unique_ptr<UiPass> ui;
 
@@ -194,21 +238,21 @@ SceneRenderer::~SceneRenderer() = default;
 
 std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                      rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
+                                                     const core::MaterialShaderRegistry& registry,
                                                      nvrhi::Format outputFormat)
 {
-    if (!GBuffer::IsSupported(device))
+    if (!GBuffer::IsSupported(device) || !IsSupported(registry))
     {
         return nullptr;
     }
     auto impl = std::make_unique<Impl>(device, pipelines, tables, samplers);
     const RendererContext& context = impl->context;
-    impl->resources = SceneResources::Create(context);
     impl->frameBuffers = FrameBuffers::Create(context);
     impl->gpuScene = GpuScene::Create(context);
     impl->sceneBindings = SceneBindings::Create(context);
     impl->mainCpuCulling = CpuCulling::Create(context);
     impl->selectionCpuCulling = CpuCulling::Create(context);
-    if (!impl->resources || !impl->frameBuffers || !impl->gpuScene || !impl->sceneBindings || !impl->mainCpuCulling
+    if (!impl->frameBuffers || !impl->gpuScene || !impl->sceneBindings || !impl->mainCpuCulling
         || !impl->selectionCpuCulling)
     {
         return nullptr;
@@ -220,22 +264,15 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     {
         return nullptr;
     }
+
+    // The passes that draw with the shaders of the materials, those shaders, and then the materials.
     impl->geometry = DeferredGeometry::Create(context, *impl->sceneBindings);
-    impl->debugView = DebugViewPass::Create(context, outputFormat);
-    impl->dfg = DfgLut::Create(context);
-    impl->environment = EnvironmentMaps::Create(context);
-    impl->lightGrid = LightGrid::Create(context);
-    impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer());
-    impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->forward = ForwardPass::Create(context, *impl->sceneBindings);
-    impl->tonemap = TonemapPass::Create(context, outputFormat);
-    impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
-    impl->ui = UiPass::Create(context, outputFormat);
-    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
-        || !impl->lighting || !impl->sky || !impl->forward || !impl->tonemap || !impl->gizmos || !impl->ui)
+    if (!impl->geometry || !impl->forward)
     {
         return nullptr;
     }
+    std::vector<IMaterialPass*> materialPasses{impl->geometry.get(), impl->forward.get()};
     if (OutlinePass::IsSupported(device))
     {
         impl->outline = OutlinePass::Create(context, *impl->sceneBindings, outputFormat);
@@ -243,6 +280,28 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
         {
             return nullptr;
         }
+        materialPasses.push_back(impl->outline.get());
+    }
+    impl->programs = MaterialPrograms::Create(registry, materialPasses);
+    if (!impl->programs)
+    {
+        return nullptr;
+    }
+    impl->resources = SceneResources::Create(context, registry, *impl->programs);
+
+    impl->debugView = DebugViewPass::Create(context, outputFormat);
+    impl->dfg = DfgLut::Create(context);
+    impl->environment = EnvironmentMaps::Create(context);
+    impl->lightGrid = LightGrid::Create(context);
+    impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer(), *impl->programs);
+    impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
+    impl->tonemap = TonemapPass::Create(context, outputFormat);
+    impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
+    impl->ui = UiPass::Create(context, outputFormat);
+    if (!impl->resources || !impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
+        || !impl->lighting || !impl->sky || !impl->tonemap || !impl->gizmos || !impl->ui)
+    {
+        return nullptr;
     }
     return std::unique_ptr<SceneRenderer>(new SceneRenderer(std::move(impl)));
 }
@@ -272,6 +331,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     const CameraProxy& camera = *scene.camera;
     REALITY_ASSERT(!camera.extent.IsEmpty());
     impl.bindingSets.BeginFrame();
+    impl.programs->Update();
 
     const RelativeCamera& relativeCamera = impl.relative.GetCamera();
     const MeshTables& meshes = impl.resources->GetMeshes();
@@ -312,18 +372,20 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     }
 
     const GBuffer gbuffer = GBuffer::Create(graph, camera.extent);
-    impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, lists, true);
+    impl.geometry->AddDepthPass(graph, gbuffer, *impl.programs, *impl.gpuScene, meshes, sceneBuffers, lists, true);
     if (isOcclusionCulling)
     {
         const HzbView hzb = impl.hzb->AddPasses(graph, gbuffer.depth);
-        phases[1] = impl.AddCullingPhase(graph, sceneBuffers, view, meshlets, CullingPhase::Second, hzb, &lists, counters);
-        impl.geometry->AddDepthPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, phases[1], false);
+        phases[1] = impl.AddCullingPhase(graph, sceneBuffers, view, meshlets, CullingPhase::Second, hzb, &lists,
+                                          counters);
+        impl.geometry->AddDepthPass(graph, gbuffer, *impl.programs, *impl.gpuScene, meshes, sceneBuffers, phases[1],
+                                    false);
     }
     if (!settings.isOnCpu)
     {
         impl.cullingReadback.AddCopyPass(graph, counters);
     }
-    impl.geometry->AddGBufferPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, phases);
+    impl.geometry->AddGBufferPass(graph, gbuffer, *impl.programs, *impl.gpuScene, meshes, sceneBuffers, phases);
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
     impl.stats.punctualLights = 0;
     impl.stats.translucentDraws = 0;
@@ -344,13 +406,13 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         inputs.lightGrid = impl.lightGrid->AddPasses(graph, scene, relativeCamera, camera.nearPlane, camera.extent,
                                                      LightGridSettings::FromCVars());
         impl.stats.punctualLights = impl.lightGrid->GetLightCount();
-        impl.lighting->AddPass(graph, gbuffer, inputs);
+        impl.lighting->AddPass(graph, gbuffer, inputs, GetShadingModels(impl.gpuScene->GetBatches(), *impl.programs));
         impl.sky->AddPass(graph, gbuffer, inputs.environment);
         if (canDraw && CVarTranslucents.Get())
         {
             impl.translucentDraws.Build(scene, *impl.gpuScene, meshes, *impl.resources, view);
             const std::span<const TranslucentDraw> draws = impl.translucentDraws.GetDraws();
-            impl.forward->AddPass(graph, gbuffer, meshes, sceneBuffers, inputs, draws);
+            impl.forward->AddPass(graph, gbuffer, *impl.programs, meshes, sceneBuffers, inputs, draws);
             impl.stats.translucentDraws = static_cast<std::uint32_t>(draws.size());
         }
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
@@ -364,7 +426,8 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
             const SceneDrawLists selection =
                 impl.AddCulling(graph, scene, sceneBuffers, view.ForSelection(), meshlets, settings.isOnCpu,
                                 *impl.selectionCpuCulling, rendercore::RdgBufferId::Invalid);
-            impl.outline->AddPasses(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, selection, outline, output);
+            impl.outline->AddPasses(graph, gbuffer, *impl.programs, *impl.gpuScene, meshes, sceneBuffers, selection,
+                                    outline, output);
         }
     }
     impl.gizmoDraws.Build(scene.debugDraw, core::WorldOrigin(impl.relative.GetCamera().origin));

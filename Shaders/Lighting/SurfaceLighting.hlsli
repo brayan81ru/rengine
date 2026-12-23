@@ -25,11 +25,9 @@
 // highlights do not fit in the target. fragment: the pixel in xy, as SV_Position, and the depth of the surface in z.
 float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment)
 {
-    // Where the ray of the pixel crosses the near plane, of depth 1: see ViewConstants::inverseViewProjection.
-    const float2 ndc = fragment.xy * view.inverseExtent * float2(2.0, -2.0) + float2(-1.0, 1.0);
-    const float4 ray = mul(view.inverseViewProjection, float4(ndc, 1.0, 1.0));
+    const float4 ray = GetPixelRay(view, fragment.xy);
     const float3 v = -normalize(ray.xyz);
-    const float3 position = ray.xyz / (ray.w * fragment.z);
+    const float3 position = GetPositionOnRay(ray, fragment.z);
 
     const BrdfParameters brdf =
         MakeBrdfParameters(surface.baseColor, surface.metallic, surface.reflectance, surface.roughness);

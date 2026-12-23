@@ -601,11 +601,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 8 — Materiales y shaders core
 
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
-- Estado: En curso | Agente: `reality-architect`, `graphics-shader-eng` | Módulo: RealityCore, RealityRenderer
+- Estado: Hecho | Agente: `reality-architect`, `graphics-shader-eng` | Módulo: RealityCore, RealityRenderer
 - Depende de: 7.6, 6.2 | Spec: §6 (R6.1, R6.25)
 - Alcance: contratos de Shader Base, Master, Instance y registro extensible. Cada Shader Base define la estructura de superficie que rellena un material, escrito a mano o generado por un grafo.
 - Archivos principales: `RealityCore/Material`, `RealityRenderer/Material`, `docs/architecture/materials.md`
-- Hecho: los contratos (`.h` y documento), sin compilar todavía. Falta que `graphics-shader-eng` implemente el registro, el bloque de materiales, las variantes por pase y el paso de `Core_PBR` a este sistema, según «Integración en el código actual» del documento.
+- Hecho: `Core_PBR` pasa por el registro. Dos shaders que solo registran los tests (`Shaders/Test/Flat`, con su propia base, y `Shaders/Test/Stripes`) se ven bien en todos los pases sin tocar el renderer. Las 14 capturas de Sandbox son idénticas a las de antes. Pendiente en 8.2: `Parent` y `Options` en `.rmat`.
 - Aceptación: registrar un shader de prueba sin tocar el renderer; la imagen de `Core_PBR` no cambia.
 
 ### Ticket 8.2 — Material Master e Instance bindless

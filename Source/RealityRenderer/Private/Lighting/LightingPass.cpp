@@ -2,15 +2,18 @@
 
 #include "Deferred/GBuffer.h"
 #include "Lighting/LightingInputs.h"
+#include "Material/MaterialPrograms.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/LightGridConstants.h"
+#include "ShaderTypes/LightingPassConstants.h"
 #include "ShaderTypes/PunctualLightData.h"
 #include "ShaderTypes/ViewConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/ShaderBaseDesc.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
@@ -35,12 +38,14 @@ static_assert(shaderlayout::Lighting::DeferredLighting::LightingConstants::Match
 static_assert(shaderlayout::Lighting::DeferredLighting::EnvironmentConstants::Matches<EnvironmentConstants>());
 static_assert(shaderlayout::Lighting::DeferredLighting::LightGridConstants::Matches<LightGridConstants>());
 static_assert(shaderlayout::Lighting::DeferredLighting::PunctualLightData::Matches<PunctualLightData>());
+static_assert(shaderlayout::Lighting::DeferredLighting::LightingPassConstants::Matches<LightingPassConstants>());
 
-// The bindings of Shaders/Lighting/DeferredLighting.hlsl. The textures of the G-buffer go from kFirstTextureSlot.
+// The bindings of Shaders/Lighting/DeferredLighting.hlsli. The textures of the G-buffer go from kFirstTextureSlot.
 constexpr std::uint32_t kViewSlot = 0;
 constexpr std::uint32_t kFirstTextureSlot = 1;
 constexpr std::uint32_t kTextureCount = 4;
 constexpr std::uint32_t kLightingSlot = kFirstTextureSlot + kTextureCount;
+constexpr std::uint32_t kPushConstantsSlot = kLightingSlot + LightingBindings::kSlotCount;
 
 std::array<rendercore::RdgTextureId, kTextureCount> GetTextures(const GBuffer& gbuffer) noexcept
 {
@@ -65,7 +70,8 @@ LightingPass::LightingPass(const RendererContext& context, nvrhi::IBuffer& view)
 {
 }
 
-std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& context, nvrhi::IBuffer& view)
+std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& context, nvrhi::IBuffer& view,
+                                                   const MaterialPrograms& programs)
 {
     std::unique_ptr<LightingPass> pass(new LightingPass(context, view));
     pass->m_resources = LightingBindings::CreateResources(context);
@@ -77,6 +83,7 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
         desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kFirstTextureSlot + i));
     }
     LightingBindings::AddLayoutItems(desc, kLightingSlot);
+    desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(LightingPassConstants)));
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
     if (!pass->m_resources.IsValid() || !pass->m_layout)
     {
@@ -85,7 +92,6 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
 
     rendercore::GraphicsPipelineRequest request;
     request.vertexShader = {"Lighting/DeferredLighting", "mainVS", nvrhi::ShaderType::Vertex, {}};
-    request.pixelShader = rendercore::ShaderKey{"Lighting/DeferredLighting", "mainPS", nvrhi::ShaderType::Pixel, {}};
     request.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
     // The triangle is at depth 0, infinity: it is only nearer than nothing, so Less keeps the pixels with geometry.
     request.renderState.depthStencilState.depthTestEnable = true;
@@ -99,11 +105,16 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
         .setDestBlendAlpha(nvrhi::BlendFactor::One);
     request.bindingLayouts.push_back(pass->m_layout);
     request.framebufferInfo.addColorFormat(GBuffer::kSceneColorFormat).setDepthFormat(GBuffer::kDepthFormat);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
+    for (const core::ShaderBaseDesc* const base : programs.GetShadingModels())
     {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the lighting could not be created");
-        return nullptr;
+        request.pixelShader = rendercore::ShaderKey{base->m_lightingShader, "mainPS", nvrhi::ShaderType::Pixel, {}};
+        const rendercore::GraphicsPipelineId pipeline = context.pipelines.RequestNow(request);
+        pass->m_pipelines.push_back(pipeline);
+        if (context.pipelines.GetStatus(pipeline) != rendercore::PipelineStatus::Ready)
+        {
+            REALITY_LOG(LogRenderer, Error, "The pipeline of the lighting of {} could not be created", base->m_name);
+            return nullptr;
+        }
     }
     return pass;
 }
@@ -154,13 +165,15 @@ LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightPr
     return constants;
 }
 
-void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs)
+void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs,
+                           std::span<const std::uint32_t> shadingModels)
 {
     REALITY_ASSERT(inputs.lightGrid.IsValid());
     if (!inputs.lightGrid.IsValid())
     {
         return;
     }
+    m_shadingModels.assign(shadingModels.begin(), shadingModels.end());
     m_lighting = MakeConstants(inputs.directionalLights, inputs.exposure);
     m_environment = inputs.environment;
 
@@ -182,9 +195,9 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
             desc.addItem(nvrhi::BindingSetItem::Texture_SRV(slot++, &context.GetTexture(texture)));
         }
         LightingBindings::AddSetItems(desc, kLightingSlot, context, m_resources, lighting);
+        desc.addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(LightingPassConstants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
-        nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_pipeline);
-        if (set == nullptr || pipeline == nullptr)
+        if (set == nullptr)
         {
             return;
         }
@@ -194,12 +207,21 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
         commands.writeBuffer(m_resources.environment, &m_environment, sizeof(m_environment));
         nvrhi::IFramebuffer& framebuffer = context.GetFramebuffer();
         nvrhi::GraphicsState state;
-        state.pipeline = pipeline;
         state.framebuffer = &framebuffer;
         state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
         state.bindings.push_back(set);
-        commands.setGraphicsState(state);
-        commands.draw(nvrhi::DrawArguments().setVertexCount(3));
+        for (const std::uint32_t shadingModel : m_shadingModels)
+        {
+            state.pipeline = m_context.pipelines.Get(m_pipelines[shadingModel]);
+            if (state.pipeline == nullptr)
+            {
+                continue;
+            }
+            commands.setGraphicsState(state);
+            const LightingPassConstants constants{shadingModel};
+            commands.setPushConstants(&constants, sizeof(constants));
+            commands.draw(nvrhi::DrawArguments().setVertexCount(3));
+        }
     });
 }
 

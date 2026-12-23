@@ -10,7 +10,7 @@
 namespace reality::renderer
 {
 
-// The pipelines with which a raster pass draws SceneDrawLists, by MeshPipelineVariant::ToIndex. All with the same pixel
+// The pipelines with which a raster pass draws the materials of a program in SceneDrawLists, by MeshPipelineVariant::ToIndex. All with the same pixel
 // shader and state: only what comes before the rasterizer is different. See IndirectMeshPass.
 struct MeshPipelineSet
 {

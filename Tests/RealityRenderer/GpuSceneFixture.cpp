@@ -7,7 +7,7 @@ using namespace reality::renderer;
 using core::AssetId;
 
 GpuSceneFixture::GpuSceneFixture()
-    : resources(SceneResources::Create(context.Get()))
+    : resources(SceneResources::Create(context.Get(), materials.registry, *materials.programs))
     , gpuScene(GpuScene::Create(context.Get()))
     , culling(CpuCulling::Create(context.Get()))
 {
@@ -96,9 +96,12 @@ std::vector<GpuSceneFixture::Draw> GpuSceneFixture::GetDraws() const
 {
     std::vector<Draw> draws;
     const DrawBatches& batches = gpuScene->GetBatches();
-    for (std::uint32_t variant = 0; variant < MeshPipelineVariant::kCount; ++variant)
+    constexpr auto kFirstBucket = static_cast<std::uint32_t>(CoreMaterials::kCorePbr) * MeshPipelineVariant::kCount;
+    for (std::uint32_t bucket = 0; bucket < batches.GetBucketRanges().size(); ++bucket)
     {
-        const DrawBatches::Range& range = batches.GetVariantRanges()[variant];
+        const DrawBatches::Range& range = batches.GetBucketRanges()[bucket];
+        REQUIRE((range.count == 0 || bucket >= kFirstBucket));
+        const std::uint32_t variant = bucket % MeshPipelineVariant::kCount;
         for (const auto& command : culling->GetCommands().subspan(range.first, range.count))
         {
             for (const VisibleDraw& visible :
@@ -114,7 +117,7 @@ std::vector<GpuSceneFixture::Draw> GpuSceneFixture::GetDraws() const
 
 std::uint32_t GpuSceneFixture::IndexOf(AssetId material) const
 {
-    return resources->GetMaterials().Find(material).index;
+    return resources->GetMaterials().Find(material).block;
 }
 
 const GpuMesh& GpuSceneFixture::GetMesh(AssetId mesh) const

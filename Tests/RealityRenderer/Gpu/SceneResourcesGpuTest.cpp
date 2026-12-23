@@ -2,12 +2,15 @@
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "SceneFixture.h"
 
+#include "CoreMaterials.h"
 #include "RendererContext.h"
 #include "Resources/MaterialSamplers.h"
 #include "Resources/SceneResources.h"
-#include "ShaderTypes/MaterialTextureSlot.h"
+#include "ShaderTypes/MaterialBlockHeader.h"
+#include "ShaderTypes/MaterialTextureReference.h"
 
 #include <RealityCore/Formats/DdsHeaderDxt10.h>
+#include <RealityCore/Material/MaterialLayout.h>
 #include <RealityRHI/Resources/BufferReadback.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 
@@ -16,10 +19,31 @@
 using namespace reality;
 using core::AssetId;
 using core::DxgiFormat;
-using renderer::MaterialData;
+using renderer::MaterialBlockHeader;
+using renderer::MaterialTextureReference;
 
 namespace
 {
+
+// The block of Core_PBR, as core::MaterialLayout places its values.
+struct CorePbrBlock
+{
+    MaterialBlockHeader header;
+    glm::vec4 baseColorFactor;
+    float metallicFactor;
+    float roughnessFactor;
+    float reflectance;
+    float normalScale;
+    float occlusionStrength;
+    glm::vec3 emissiveFactor;
+    std::uint32_t baseColorTexture;
+    std::uint32_t metallicRoughnessTexture;
+    std::uint32_t normalTexture;
+    std::uint32_t occlusionTexture;
+    std::uint32_t emissiveTexture;
+    std::uint32_t padding[3];
+};
+static_assert(sizeof(CorePbrBlock) == 96);
 
 struct ResourcesFixture : SceneFixture
 {
@@ -27,7 +51,7 @@ struct ResourcesFixture : SceneFixture
         : SceneFixture(usedDevice)
         , bindingSets(usedDevice)
         , context{usedDevice, pipelines, *tables, samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
     {
         REQUIRE(resources);
     }
@@ -38,23 +62,25 @@ struct ResourcesFixture : SceneFixture
         scene.assets.Clear();
     }
 
-    MaterialData Read(std::uint32_t index)
+    CorePbrBlock Read(std::uint32_t block)
     {
         rhi::BufferReadback readback(device);
         commands->open();
         REQUIRE(readback.Record(*commands, *resources->GetMaterials().GetBuffer(),
-                                nvrhi::BufferRange(index * sizeof(MaterialData), sizeof(MaterialData))));
+                                nvrhi::BufferRange(std::uint64_t{block} * core::MaterialLayout::kBlockAlignment,
+                                                   sizeof(CorePbrBlock))));
         commands->close();
         device.GetNvrhi().executeCommandList(commands);
         readback.MarkSubmitted(nvrhi::CommandQueue::Graphics);
         REQUIRE(device.WaitIdle());
-        MaterialData data;
+        CorePbrBlock data;
         REQUIRE(readback.Read(std::as_writable_bytes(std::span(&data, 1))));
         return data;
     }
 
-    MaterialData Read(AssetId id) { return Read(resources->GetMaterials().Find(id).index); }
+    CorePbrBlock Read(AssetId id) { return Read(resources->GetMaterials().Find(id).block); }
 
+    CoreMaterials materials;
     rendercore::BindingSetCache bindingSets;
     renderer::RendererContext context;
     std::unique_ptr<renderer::SceneResources> resources;
@@ -62,11 +88,11 @@ struct ResourcesFixture : SceneFixture
 
 } // namespace
 
-TEST_CASE("SceneResources: the materials in the buffer, also after it grows and an index is used again")
+TEST_CASE("SceneResources: the materials in the buffer, also after it grows and a block is used again")
 {
     RunValidated([](rhi::Device& device) {
         ResourcesFixture f(device);
-        const MaterialData byDefault = f.Read(0);
+        const CorePbrBlock byDefault = f.Read(0);
         CHECK(byDefault.baseColorFactor == glm::vec4(0.5f, 0.5f, 0.5f, 1.0f));
         CHECK(byDefault.roughnessFactor == 0.5f);
         CHECK(byDefault.metallicFactor == 0.0f);
@@ -84,27 +110,29 @@ TEST_CASE("SceneResources: the materials in the buffer, also after it grows and 
                                                        .Texture("OcclusionTexture", texture,
                                                                 core::MaterialFilter::Nearest, 1));
         f.Apply();
-        const MaterialData defaults = f.Read(empty);
+        const CorePbrBlock defaults = f.Read(empty);
         CHECK(defaults.baseColorFactor == glm::vec4(1.0f));
         CHECK(defaults.emissiveFactor == glm::vec3(0.0f));
         CHECK(defaults.metallicFactor == 1.0f);
         CHECK(defaults.roughnessFactor == 1.0f);
         CHECK(defaults.normalScale == 1.0f);
         CHECK(defaults.occlusionStrength == 1.0f);
-        CHECK(defaults.alphaCutoff == 0.5f);
-        CHECK(defaults.flags == 0);
+        CHECK(defaults.reflectance == 0.5f);
+        CHECK(defaults.header.alphaCutoff == 0.5f);
+        CHECK(defaults.header.flags == 0);
+        CHECK(defaults.header.shadingModel == 0);
         CHECK(defaults.baseColorTexture == 0);
 
-        const MaterialData data = f.Read(full);
+        const CorePbrBlock data = f.Read(full);
         const renderer::GpuTexture* const gpuTexture = f.resources->GetTextures().Find(texture);
         REQUIRE(gpuTexture != nullptr);
         CHECK(data.emissiveFactor == glm::vec3(1.0f, 2.0f, 3.0f));
-        CHECK(data.flags == (MaterialData::kFlagMasked | MaterialData::kFlagTwoSided));
-        CHECK(data.baseColorTexture == static_cast<std::uint32_t>(gpuTexture->index));
-        CHECK(data.occlusionTexture == data.baseColorTexture);
+        CHECK(data.header.flags == (MaterialBlockHeader::kFlagMasked | MaterialBlockHeader::kFlagTwoSided));
+        constexpr std::uint32_t kNearest = 9; // The sampler that repeats, with the filter Nearest.
+        CHECK(data.baseColorTexture == MaterialTextureReference::Make(gpuTexture->index, kNearest, 0).value);
+        CHECK(data.occlusionTexture == MaterialTextureReference::Make(gpuTexture->index, kNearest, 1).value);
         CHECK(data.emissiveTexture == 0);
         CHECK(data.normalTexture == 0);
-        CHECK(data.samplers == (9u | (9u << 15) | (1u << 28))); // Both with the filter Nearest.
 
         const auto addNumbered = [&](int number) {
             return f.AddMaterial("Numbered" + std::to_string(number),
@@ -127,13 +155,13 @@ TEST_CASE("SceneResources: the materials in the buffer, also after it grows and 
         CHECK(f.Read(0).roughnessFactor == 0.5f);
         CHECK(f.Read(full).emissiveFactor.y == 2.0f);
 
-        // In the same frame, the index of the one that goes is for the one that comes.
-        const std::uint32_t index = f.resources->GetMaterials().Find(ids[5]).index;
+        // In the same frame, the block of the one that goes is for the one that comes.
+        const std::uint32_t block = f.resources->GetMaterials().Find(ids[5]).block;
         f.scene.assets.releasedMaterials.push_back(ids[5]);
         const AssetId next = addNumbered(1000);
         f.Apply();
-        CHECK(f.resources->GetMaterials().Find(next).index == index);
-        CHECK(f.Read(index).roughnessFactor == 1000.0f);
+        CHECK(f.resources->GetMaterials().Find(next).block == block);
+        CHECK(f.Read(block).roughnessFactor == 1000.0f);
     });
 }
 

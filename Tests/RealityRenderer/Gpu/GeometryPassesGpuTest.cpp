@@ -2,6 +2,7 @@
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "SceneFixture.h"
 
+#include "CoreMaterials.h"
 #include "Culling/CpuCulling.h"
 #include "Culling/CullingSettings.h"
 #include "Culling/CullingView.h"
@@ -12,6 +13,7 @@
 #include "Deferred/SceneDrawLists.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/SceneBindings.h"
+#include "Material/IMaterialPass.h"
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
 
@@ -24,6 +26,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <array>
 #include <cstring>
 #include <span>
 
@@ -55,12 +58,10 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
         SceneFixture f(device, kSize);
         rendercore::BindingSetCache bindingSets(device);
         const renderer::RendererContext context{device, f.pipelines, *f.tables, f.samplers, bindingSets};
-        const auto resources = renderer::SceneResources::Create(context);
         const auto buffers = renderer::FrameBuffers::Create(context);
         const auto gpuScene = renderer::GpuScene::Create(context);
         const auto bindings = renderer::SceneBindings::Create(context);
         const auto culling = renderer::CpuCulling::Create(context);
-        REQUIRE(resources);
         REQUIRE(buffers);
         REQUIRE(gpuScene);
         REQUIRE(bindings);
@@ -68,6 +69,12 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
         const auto passes = renderer::DeferredGeometry::Create(context, *bindings);
         const auto depthView = renderer::DebugViewPass::Create(context, nvrhi::Format::R32_FLOAT);
         REQUIRE(passes);
+        const std::array<renderer::IMaterialPass*, 1> materialPasses{passes.get()};
+        const CoreMaterials coreMaterials(materialPasses);
+        REQUIRE(coreMaterials.programs);
+        const auto resources =
+            renderer::SceneResources::Create(context, coreMaterials.registry, *coreMaterials.programs);
+        REQUIRE(resources);
         REQUIRE(depthView);
 
         // Many small triangles, with 16-bit and 32-bit indices, that cross each other in every variant.
@@ -138,8 +145,9 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
                     renderer::SceneDrawLists lists;
                     lists.instances = culling->AddUploadPasses(graph);
                     const renderer::GBuffer gbuffer = renderer::GBuffer::Create(graph, f.scene.camera->extent);
-                    passes->AddDepthPass(graph, gbuffer, *gpuScene, meshes, sceneBuffers, lists, true);
-                    passes->AddGBufferPass(graph, gbuffer, *gpuScene, meshes, sceneBuffers, std::span(&lists, 1));
+                    passes->AddDepthPass(graph, gbuffer, *coreMaterials.programs, *gpuScene, meshes, sceneBuffers, lists, true);
+                    passes->AddGBufferPass(graph, gbuffer, *coreMaterials.programs, *gpuScene, meshes, sceneBuffers,
+                                           std::span(&lists, 1));
 
                     // Drawn, not copied: the RDG does not wait for the store of a read-only depth attachment when it
                     // changes the layout for a copy, which synchronization validation reports.

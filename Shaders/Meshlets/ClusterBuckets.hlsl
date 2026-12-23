@@ -19,7 +19,7 @@ void BucketCS()
 {
     uint firstCluster = 0;
     uint firstTriangle = 0;
-    for (uint bucket = 0; bucket < CLUSTER_BUCKET_COUNT; ++bucket)
+    for (uint bucket = 0; bucket < g_Limits.bucketCount; ++bucket)
     {
         const ClusterBucketCount count = g_BucketCounts[bucket];
         g_Buckets[bucket] = uint2(firstCluster, count.clusters);

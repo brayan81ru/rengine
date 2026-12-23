@@ -16,8 +16,7 @@ struct ClusterBucketCount
     uint triangles;
 };
 
-static const uint CLUSTER_BUCKET_COUNT = 8; // MeshPipelineVariant::kCount.
-static const uint CLUSTER_BUCKET_TWO_SIDED = 2; // The bit of MeshPipelineVariant::ToIndex.
+static const uint CLUSTER_BUCKET_TWO_SIDED = 2; // The bit of MeshPipelineVariant::ToIndex, the lowest ones.
 static const uint CLUSTER_GROUPS_X = 32768; // ClusterDrawLists::kGroupsX.
 
 // ClusterBackend::IndexBuffer: an index is the place of the cluster in the list and the vertex in it.
@@ -39,6 +38,7 @@ struct ClusterCullingLimits
     uint deferredCapacity;
     uint triangleCapacity;
     uint options;
+    uint bucketCount;
 };
 
 // The constants of ClusterCullingLimits.

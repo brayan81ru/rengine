@@ -47,6 +47,7 @@ void EvaluateMaterial(MaterialInput input, MaterialParameters parameters, inout 
 | `MaterialSurface MakeDefaultMaterialSurface()` | Los valores por defecto de la descripción |
 | `GBufferTargets EncodeMaterialSurface(MaterialInput input, MaterialBlockHeader header, MaterialSurface surface)` | Pasa la normal a espacio de mundo, la invierte en las caras traseras si el material es de dos caras y escribe el G-Buffer. Con `m_hasCustomData` devuelve `GBufferCustomTargets` |
 | `float3 ShadeMaterialSurface(MaterialInput input, MaterialBlockHeader header, MaterialSurface surface)` | Emisión y luz, sin multiplicar por la opacidad. Solo con `m_canBlend` |
+| `#define SURFACE_NO_BLEND` | Solo sin `m_canBlend`: `SurfacePasses.hlsli` no declara `forwardPS`, y el build no lo compila |
 
 ### Lo que hace `SurfacePasses.hlsli`
 
@@ -64,7 +65,7 @@ Los tres llaman a la misma función, y el descarte está escrito una sola vez. P
 
 `MaterialInput` da, ya interpolados: los dos juegos de coordenadas de textura, el color de vértice, la normal y la tangente de mundo, la posición relativa a la cámara, la dirección hacia la cámara, el píxel y si es una cara frontal.
 
-- Las texturas se muestrean solo con `SampleMaterialTexture`, nunca con `Sample`. Así la misma función servirá en Ray Tracing (Ticket 10.2), donde no hay derivadas.
+- Las texturas se muestrean solo con `SampleMaterialTexture(parameters.MiTextura, input.texCoords)`, nunca con `Sample`. `texCoords` lleva los dos juegos (`xy` y `zw`), y la referencia de la textura dice cuál usa. Así la misma función servirá en Ray Tracing (Ticket 10.2), donde no hay derivadas.
 - `surface.normal` está en espacio tangente, con +Y arriba.
 - `surface.emission` está en cd/m², sin la exposición.
 - No declara bindings, no descarta y no lee el G-Buffer ni las luces.
@@ -103,9 +104,11 @@ Mientras falte un pipeline de una variante en cualquier pase, sus objetos usan l
 
 Los shaders de iluminación no tienen respaldo: se crean al inicio.
 
-## Integración en el código actual
+## Integración en el código
 
-| Qué hay | En qué se convierte |
+Hecha en 8.1. Un ejemplo completo de shader ajeno al renderer está en `Shaders/Test/Flat` y `Shaders/Test/Stripes`, con su registro en `Tests/RealityRenderer/TestMaterialShaders.cpp`.
+
+| Qué había | En qué se convirtió |
 |---|---|
 | `MaterialResources`, `GpuMaterial` | `MaterialLibrary`, `MaterialInstance` |
 | `MaterialData`, `MaterialTextureSlot` | `MaterialBlockHeader`, `MaterialTextureReference` y `MaterialParameters.hlsli` |
@@ -115,8 +118,6 @@ Los shaders de iluminación no tienen respaldo: se crean al inicio.
 | `DrawBatchKey` | Añade la variante de material, y es lo primero por lo que se ordena |
 | `DeferredGeometry`, `ForwardPass`, `OutlinePass` | Implementan `IMaterialPass`, con pipelines por variante |
 | `SceneRenderer::Create` | Recibe `const core::MaterialShaderRegistry&` |
-
-La imagen de `Core_PBR` no debe cambiar.
 
 ## Por decidir en su ticket
 

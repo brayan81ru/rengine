@@ -60,7 +60,7 @@ TEST_CASE("GpuScene: matrices, also mirrored and with scales of zero")
         const GpuInstanceData& instance = f.GetInstance(0);
         const glm::vec4& translation = f.gpuScene->GetTranslations()[f.gpuScene->GetProxySlots()[0]];
         CHECK(instance.orientation == (test.isMirrored ? -1.0f : 1.0f));
-        CHECK(f.gpuScene->GetDraws()[instance.firstDraw].bucket == (test.isMirrored ? 1u : 0u));
+        CHECK(f.gpuScene->GetDraws()[instance.firstDraw].bucket == (test.isMirrored ? 9u : 8u));
         CHECK(translation.w == 0.0f);
         const double largest = std::max({std::abs(test.scale.x), std::abs(test.scale.y), std::abs(test.scale.z)});
         CHECK(instance.maxScale == doctest::Approx(largest));
@@ -122,9 +122,9 @@ TEST_CASE("GpuScene: only what changes is different")
     f.Update();
     const GpuInstanceData& changed = f.GetInstance(3);
     CHECK(f.gpuScene->GetDraws()[changed.firstDraw].material == f.IndexOf(f.twoSided));
-    CHECK(f.gpuScene->GetDraws()[changed.firstDraw].bucket == 2);
+    CHECK(f.gpuScene->GetDraws()[changed.firstDraw].bucket == 10);
     CHECK(f.gpuScene->GetDraws()[changed.firstDraw + 1].material == f.IndexOf(f.masked));
-    CHECK(f.gpuScene->GetDraws()[changed.firstDraw + 1].bucket == 4);
+    CHECK(f.gpuScene->GetDraws()[changed.firstDraw + 1].bucket == 12);
 
     // Selected and mirrored.
     f.scene.meshes[4].isSelected = true;
@@ -132,7 +132,7 @@ TEST_CASE("GpuScene: only what changes is different")
     f.Update();
     CHECK(f.GetInstance(4).flags == (GpuInstanceData::kFlagActive | GpuInstanceData::kFlagSelected));
     CHECK(f.GetInstance(4).orientation == -1.0f);
-    CHECK(f.gpuScene->GetDraws()[f.GetInstance(4).firstDraw].bucket == 1);
+    CHECK(f.gpuScene->GetDraws()[f.GetInstance(4).firstDraw].bucket == 9);
 }
 
 TEST_CASE("GpuScene: a still scene allocates nothing")

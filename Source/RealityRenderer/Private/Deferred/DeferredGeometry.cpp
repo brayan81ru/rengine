@@ -3,15 +3,18 @@
 #include "Deferred/GBuffer.h"
 #include "Deferred/IndirectMeshPass.h"
 #include "GpuScene/SceneBufferIds.h"
+#include "Material/MaterialProgram.h"
+#include "Material/ProgramStatus.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/ShaderBaseDesc.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <utility>
 
 namespace reality::renderer
 {
@@ -26,13 +29,18 @@ std::unique_ptr<DeferredGeometry> DeferredGeometry::Create(const RendererContext
                                                            const SceneBindings& bindings)
 {
     std::unique_ptr<DeferredGeometry> geometry(new DeferredGeometry(context, bindings));
-    geometry->m_instanceLayout = IndirectMeshPass::CreateLayout(context, false);
-    geometry->m_clusterLayout = IndirectMeshPass::CreateLayout(context, true);
-    if (!geometry->m_instanceLayout || !geometry->m_clusterLayout)
-    {
-        return nullptr;
-    }
-    bool isReady = true;
+    geometry->m_depthPipelines.instanceLayout = IndirectMeshPass::CreateLayout(context, false);
+    geometry->m_depthPipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    geometry->m_gbufferPipelines = geometry->m_depthPipelines;
+    return geometry->m_depthPipelines.instanceLayout && geometry->m_depthPipelines.clusterLayout ? std::move(geometry)
+                                                                                                 : nullptr;
+}
+
+void DeferredGeometry::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+{
+    REALITY_ASSERT(static_cast<std::size_t>(id) == m_depthPipelines.programs.size());
+    MeshPipelineSet& depthPipelines = m_depthPipelines.programs.emplace_back();
+    MeshPipelineSet& gbufferPipelines = m_gbufferPipelines.programs.emplace_back();
     for (const bool isMasked : {false, true})
     {
         for (const bool isTwoSided : {false, true})
@@ -40,17 +48,16 @@ std::unique_ptr<DeferredGeometry> DeferredGeometry::Create(const RendererContext
             for (const bool isMirrored : {false, true})
             {
                 const MeshPipelineVariant variant{isMasked, isTwoSided, isMirrored};
-                MeshPipelineDesc depth = IndirectMeshPass::MakeDepthDesc(variant);
+                MeshPipelineDesc depth = IndirectMeshPass::MakeDepthDesc(variant, program);
                 depth.framebufferInfo.setDepthFormat(GBuffer::kDepthFormat);
-                isReady = IndirectMeshPass::CreatePipelines(context, bindings, geometry->m_instanceLayout,
-                                                            geometry->m_clusterLayout, depth,
-                                                            geometry->m_depthPipelines)
-                    && isReady;
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_depthPipelines, depth, isBlocking,
+                                                   depthPipelines);
 
                 MeshPipelineDesc gbuffer;
                 gbuffer.variant = variant;
+                gbuffer.vertexShader = program.shaderBase->m_vertexShader;
                 gbuffer.pixelShader =
-                    rendercore::ShaderKey{"GBuffer/Mesh", "gbufferPS", nvrhi::ShaderType::Pixel, {}};
+                    rendercore::ShaderKey{program.shader, "gbufferPS", nvrhi::ShaderType::Pixel, program.options};
                 gbuffer.renderState.depthStencilState.depthTestEnable = true;
                 gbuffer.renderState.depthStencilState.depthWriteEnable = false;
                 // Where a masked material was discarded, the depth is that of what is behind, which GreaterOrEqual
@@ -59,24 +66,23 @@ std::unique_ptr<DeferredGeometry> DeferredGeometry::Create(const RendererContext
                 gbuffer.renderState.depthStencilState.depthFunc =
                     isMasked ? nvrhi::ComparisonFunc::Equal : nvrhi::ComparisonFunc::GreaterOrEqual;
                 gbuffer.framebufferInfo = GBuffer::GetFramebufferInfo();
-                isReady = IndirectMeshPass::CreatePipelines(context, bindings, geometry->m_instanceLayout,
-                                                            geometry->m_clusterLayout, gbuffer,
-                                                            geometry->m_gbufferPipelines)
-                    && isReady;
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_gbufferPipelines, gbuffer, isBlocking,
+                                                   gbufferPipelines);
             }
         }
     }
-    if (!isReady)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the geometry passes could not be created");
-        return nullptr;
-    }
-    return geometry;
 }
 
-void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
-                                    const MeshTables& meshes, const SceneBufferIds& sceneBuffers,
-                                    const SceneDrawLists& lists, bool isFirst)
+rendercore::PipelineStatus DeferredGeometry::GetProgramStatus(MaterialProgramId id) const
+{
+    const auto place = static_cast<std::size_t>(id);
+    return ProgramStatus::Combine(IndirectMeshPass::GetStatus(m_context, m_depthPipelines.programs[place]),
+                                  IndirectMeshPass::GetStatus(m_context, m_gbufferPipelines.programs[place]));
+}
+
+void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
+                                    const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                                    const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists, bool isFirst)
 {
     using rendercore::RdgLoad;
     const auto addPass = [&](const char* name, const SceneDrawLists& part, RdgLoad load, rendercore::RdgPassFlags flags) {
@@ -84,9 +90,8 @@ void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffe
         pass.Flags(flags);
         IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
         pass.Depth({.texture = gbuffer.depth, .load = load, .clearDepth = 0.0f});
-        pass.Execute([this, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
-            IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout, m_depthPipelines,
-                                   scene, meshes, part);
+        pass.Execute([this, &programs, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
+            IndirectMeshPass::Draw(context, m_context, m_bindings, m_depthPipelines, programs, scene, meshes, part);
         });
     };
     if (isFirst || lists.HasInstances())
@@ -101,7 +106,8 @@ void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffe
     }
 }
 
-void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
+void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
+                                      const MaterialPrograms& programs, const GpuScene& scene,
                                       const MeshTables& meshes, const SceneBufferIds& sceneBuffers,
                                       std::span<const SceneDrawLists> phases)
 {
@@ -126,11 +132,10 @@ void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuf
                     .load = isOfClusters ? RdgLoad::Keep : RdgLoad::Clear,
                     .clearColor = nvrhi::Color(0.0f)});
         pass.Depth({.texture = gbuffer.depth, .load = RdgLoad::Keep, .isReadOnly = true});
-        pass.Execute([this, &scene, &meshes, isOfClusters](const rendercore::RdgPassContext& context) {
+        pass.Execute([this, &programs, &scene, &meshes, isOfClusters](const rendercore::RdgPassContext& context) {
             for (const SceneDrawLists& lists : m_gbufferPhases)
             {
-                IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout,
-                                       m_gbufferPipelines, scene, meshes,
+                IndirectMeshPass::Draw(context, m_context, m_bindings, m_gbufferPipelines, programs, scene, meshes,
                                        isOfClusters ? lists.GetClusters() : lists.GetInstances());
             }
         });

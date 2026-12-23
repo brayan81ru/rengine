@@ -2,7 +2,7 @@
 //
 //   baseColor   SRGBA8_UNORM    base color, linear here                  occlusion
 //   normal      RG16_UNORM      octahedral normal * 0.5 + 0.5
-//   surface     RGBA8_UNORM     roughness    metallic     reflectance   0, free: the kind of shading
+//   surface     RGBA8_UNORM     roughness    metallic     reflectance   shading model / 255
 //   depth       D32             reversed and infinite: 0 where there is no geometry, and there the rest is undefined
 //   sceneColor  RGBA16_FLOAT    luminance with the exposure              1
 //
@@ -34,13 +34,14 @@ struct GBufferTargets
 // finite 16-bit float, 65504: an infinity would become NaN when it is filtered.
 static const float GBUFFER_MAX_LUMINANCE = 32752.0;
 
-// luminance: emitted, with the exposure. The formats limit the rest to [0, 1].
-GBufferTargets EncodeGBuffer(Surface surface, float3 luminance)
+// luminance: emitted, with the exposure. shadingModel: MaterialBlockHeader::shadingModel. The formats limit the rest to
+// [0, 1].
+GBufferTargets EncodeGBuffer(Surface surface, float3 luminance, uint shadingModel)
 {
     GBufferTargets targets;
     targets.baseColor = float4(surface.baseColor, surface.occlusion);
     targets.normal = EncodeOctahedral(surface.normal) * 0.5 + 0.5;
-    targets.surface = float4(surface.roughness, surface.metallic, surface.reflectance, 0.0);
+    targets.surface = float4(surface.roughness, surface.metallic, surface.reflectance, shadingModel / 255.0);
     targets.sceneColor = float4(min(luminance, GBUFFER_MAX_LUMINANCE), 1.0);
     return targets;
 }
@@ -56,6 +57,12 @@ Surface DecodeGBuffer(float4 baseColor, float2 normal, float4 surface)
     result.metallic = surface.g;
     result.reflectance = surface.b;
     return result;
+}
+
+// surface: what is read from the texture.
+uint DecodeShadingModel(float4 surface)
+{
+    return uint(round(surface.a * 255.0));
 }
 
 #endif // REALITY_GBUFFER_GBUFFER_HLSLI

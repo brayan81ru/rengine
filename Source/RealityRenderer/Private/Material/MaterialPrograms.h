@@ -10,6 +10,7 @@
 namespace reality::core
 {
 class MaterialShaderRegistry;
+struct MaterialShaderDesc;
 struct ShaderBaseDesc;
 }
 
@@ -49,6 +50,10 @@ public:
     static std::unique_ptr<MaterialPrograms> Create(const core::MaterialShaderRegistry& registry,
                                                     std::span<IMaterialPass* const> passes);
     ~MaterialPrograms();
+
+    // The one of a material shader with the default values of its options. shader: valid for the registry.
+    static MaterialProgram MakeDefaultProgram(const core::MaterialShaderRegistry& registry,
+                                              const core::MaterialShaderDesc& shader);
 
     MaterialPrograms(const MaterialPrograms&) = delete;
     MaterialPrograms& operator=(const MaterialPrograms&) = delete;

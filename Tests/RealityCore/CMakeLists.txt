@@ -18,6 +18,9 @@ reality_add_test(RealityCore
     FontViewTest.cpp
     LooseAssetSourceTest.cpp
     ManifestViewTest.cpp
+    MaterialLayoutTest.cpp
+    MaterialParameterCodeTest.cpp
+    MaterialShaderRegistryTest.cpp
     MaterialViewTest.cpp
     MeshViewTest.cpp
     TestAssets.cpp
@@ -94,6 +97,9 @@ target_include_directories(RealityCoreTests PRIVATE "${PROJECT_SOURCE_DIR}/Sourc
 
 # The .ini files shipped with the engine are tested too.
 target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config")
+
+# The generated code that is committed with the shaders is compared with its description.
+target_compile_definitions(RealityCoreTests PRIVATE REALITY_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders")
 
 # The program that the tests of PlatformProcess run.
 add_executable(RealityCoreProcessProbe ProcessProbe.cpp)

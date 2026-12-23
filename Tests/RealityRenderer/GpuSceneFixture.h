@@ -2,6 +2,7 @@
 
 #include "../RealityCore/FakeAssetSource.h"
 #include "../RealityCore/TestAssets.h"
+#include "CoreMaterials.h"
 #include "Culling/CpuCulling.h"
 #include "Culling/CullingView.h"
 #include "FakeRendererContext.h"
@@ -43,7 +44,7 @@ struct GpuSceneFixture
     // The draws of the results of the culling, in the order of the commands.
     struct Draw
     {
-        std::uint32_t variant = 0;
+        std::uint32_t variant = 0; // All of Core_PBR.
         std::uint32_t firstIndex = 0;
         std::uint32_t slot = 0;
         std::uint32_t material = 0;
@@ -56,6 +57,7 @@ struct GpuSceneFixture
     const reality::renderer::GpuMesh& GetMesh(reality::core::AssetId mesh) const;
 
     FakeRendererContext context;
+    CoreMaterials materials;
     std::unique_ptr<reality::renderer::SceneResources> resources;
     std::unique_ptr<reality::renderer::GpuScene> gpuScene;
     std::unique_ptr<reality::renderer::CpuCulling> culling;
