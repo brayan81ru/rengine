@@ -13,7 +13,6 @@ void ControlsHelp::Log()
 {
     static constexpr std::string_view kLines[] = {
         "Controls (keyboard | mouse | gamepad):",
-        "  3D scene / 2D view    Tab             |               | press right stick",
         "  Fullscreen            F11, Alt+Enter  |               | Y (north)",
         "  VSync off/on/mailbox  V               |               | X (west)",
         "  Show this list        F1              |               | Back",
@@ -29,13 +28,6 @@ void ControlsHelp::Log()
         "  Debug view            F2              |               | B (east)",
         "  Outline next object   O               |               | d-pad right",
         "  Night / day           N               |               | d-pad up",
-        "2D view:",
-        "  Background hue        Left/Right      | right drag X  | left stick X",
-        "  Background brightness Up/Down         | right drag Y  | left stick Y",
-        "  Move image            W A S D         | left drag     | right stick",
-        "  Scale image           Z / X           | wheel         | left / right trigger",
-        "  Select texture        Q / E           | click on it   | LB / RB, d-pad left/right",
-        "  Reset                 R               |               | A (south)",
     };
     for (const std::string_view line : kLines)
     {

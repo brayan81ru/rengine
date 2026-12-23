@@ -67,7 +67,7 @@ rhi::SwapchainStatus SandboxFrameRenderer::DrawAndPresent(const SandboxProxy& pr
         const auto timings = m_renderer.GetGpuTimings();
         m_frameStats.gpu.assign(timings.begin(), timings.end());
         m_exchange.Publish(m_frameStats);
-        if (isDrawn && proxy.state.view == SandboxView::Scene && proxy.scene.camera)
+        if (isDrawn && proxy.scene.camera)
         {
             const renderer::SceneRendererStats& stats = m_renderer.GetSceneStats();
             m_draws.store(stats.draws);

@@ -43,7 +43,6 @@ core::CVar<std::int32_t> CVarIdleSleep("sys.Sandbox.IdleSleep", 10,
 core::CVar<float> CVarMaxTimeStep("sys.Sandbox.MaxTimeStep", 0.1f, "Longest frame time used, in seconds.");
 core::CVar<float> CVarTitleInterval("sys.Sandbox.TitleInterval", 0.1f,
                                     "Seconds between updates of the window title.");
-core::CVar<std::int32_t> CVarView("sys.Sandbox.View", 0, "Shown at the start: 0 the 3D scene, 1 the 2D view.");
 core::CVar<bool> CVarRequireScene("sys.Sandbox.RequireScene", false,
                                   "Fails if no frame showed the 3D scene, for unattended runs.");
 
@@ -104,9 +103,6 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     {
         m_scene->RegisterCommands(m_tools->GetCommands());
     }
-    const bool is2D = !m_scene || CVarView.Get() == static_cast<std::int32_t>(SandboxView::Overlay2D);
-    m_controller = std::make_unique<SandboxController>(m_renderer->GetTextureCount(),
-                                                       is2D ? SandboxView::Overlay2D : SandboxView::Scene);
 
     StatusReport::LogCapabilities(device.GetCaps());
     StatusReport::LogSettings(m_registry);
@@ -213,7 +209,7 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     const bool wasConsoleOpen = m_tools->IsConsoleOpen();
     m_tools->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed});
 
-    if (isCloseRequested || !ProcessInput(seconds, wasConsoleOpen))
+    if (isCloseRequested || !ProcessInput(wasConsoleOpen))
     {
         // The frame of Dear ImGui is closed, although nothing draws it.
         m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed, nullptr, std::nullopt, m_proxies.Write(frame).imgui);
@@ -228,20 +224,13 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     }
 
     SandboxProxy& proxy = m_proxies.Write(frame);
-    proxy.windowSize = window.GetSize();
     proxy.framebufferSize = window.GetFramebufferSize();
-    proxy.state = m_controller->GetState();
     std::optional<SelectionLabel> label;
     if (m_scene)
     {
         m_scene->Update(now, seconds);
-        // Without an extent in the 2D view: the assets go on loading, and there is no camera.
-        const bool isScene = proxy.state.view == SandboxView::Scene;
-        m_scene->Extract(isScene ? proxy.framebufferSize : rhi::Extent2D{}, proxy.scene);
-        if (isScene)
-        {
-            label = m_scene->GetSelection();
-        }
+        m_scene->Extract(proxy.framebufferSize, proxy.scene);
+        label = m_scene->GetSelection();
     }
     // After the extraction: the debug text uses the camera of this frame.
     m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed,
@@ -249,7 +238,7 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     return true;
 }
 
-bool SandboxApplication::ProcessInput(float seconds, bool wasConsoleOpen)
+bool SandboxApplication::ProcessInput(bool wasConsoleOpen)
 {
     for (std::size_t slot = 0; slot < core::InputSystem::kMaxGamepads; ++slot)
     {
@@ -264,7 +253,7 @@ bool SandboxApplication::ProcessInput(float seconds, bool wasConsoleOpen)
     }
 
     rhi::Window& window = m_graphics->GetWindow();
-    SandboxCommands commands = m_controller->Update(*m_input, window.GetSize(), seconds);
+    SandboxCommands commands = SandboxController::Read(*m_input);
     if (wasConsoleOpen && m_input->WasKeyPressed(core::Key::Escape))
     {
         commands.quit = false;
@@ -284,7 +273,6 @@ bool SandboxApplication::ProcessInput(float seconds, bool wasConsoleOpen)
     }
     if (m_scene)
     {
-        m_scene->SetCameraControl(m_controller->GetState().view == SandboxView::Scene);
         if (commands.resetCamera)
         {
             m_scene->ResetCamera();
@@ -349,14 +337,10 @@ void SandboxApplication::UpdateTitle()
     }
     m_nextTitle = now + std::chrono::duration_cast<Clock::duration>(
                             std::chrono::duration<float>(std::max(CVarTitleInterval.Get(), 0.0f)));
-    const SandboxState& state = m_controller->GetState();
     const rhi::DeviceCaps& caps = m_graphics->GetDevice().GetCaps();
     std::string title =
-        state.view == SandboxView::Scene
-            ? StatusReport::MakeSceneTitle(caps, m_frameRenderer->GetDraws(), m_frameRenderer->GetTriangles(),
-                                           DebugViewControl::GetName(m_registry), GetVSync())
-            : StatusReport::MakeTitle(caps, state, m_renderer->GetTextureCount(),
-                                      m_renderer->GetTextureIndex(state.selected), GetVSync());
+        StatusReport::MakeSceneTitle(caps, m_frameRenderer->GetDraws(), m_frameRenderer->GetTriangles(),
+                                     DebugViewControl::GetName(m_registry), GetVSync());
     if (title != m_title)
     {
         m_title = std::move(title);

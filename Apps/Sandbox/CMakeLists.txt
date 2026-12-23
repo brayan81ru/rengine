@@ -3,20 +3,16 @@
 add_executable(Sandbox
     Private/AssetReport.cpp
     Private/AssetShowcase.cpp
-    Private/BackgroundColor.cpp
     Private/ControlsHelp.cpp
     Private/DebugViewControl.cpp
     Private/FrameCapture.cpp
     Private/GraphicsContext.cpp
     Private/Main.cpp
-    Private/ProceduralTexture.cpp
-    Private/QuadRenderer.cpp
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
     Private/SandboxFrameRenderer.cpp
     Private/SandboxGizmos.cpp
     Private/SandboxHud.cpp
-    Private/SandboxLayout.cpp
     Private/SandboxLights.cpp
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp
@@ -28,24 +24,16 @@ add_executable(Sandbox
     Private/SceneBuilder.cpp
     Private/SceneSettings.cpp
     Private/StatusReport.cpp
-    Private/TextureGallery.cpp
 )
 target_include_directories(Sandbox PRIVATE Private)
 target_compile_features(Sandbox PRIVATE cxx_std_20)
 reality_target_defaults(Sandbox)
 reality_link_layers(Sandbox)
-# The C++ structs of the shaders are checked against the layouts that the shader cooker reads.
-target_link_libraries(Sandbox PRIVATE RealityShaderLayouts)
-
 # The files read at run time go next to the executable, so that it finds them without paths of the build
 # machine. A target of its own, so that a change of a shader or an .ini is copied without relinking.
 add_custom_target(SandboxData
     COMMAND "${CMAKE_COMMAND}" -E make_directory
-        "$<TARGET_FILE_DIR:Sandbox>/Shaders/Sandbox" "$<TARGET_FILE_DIR:Sandbox>/Config"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${REALITY_SHADER_OUTPUT_DIR}/Sandbox/Quad.mainVS.spv"
-        "${REALITY_SHADER_OUTPUT_DIR}/Sandbox/Quad.mainPS.spv"
-        "$<TARGET_FILE_DIR:Sandbox>/Shaders/Sandbox"
+        "$<TARGET_FILE_DIR:Sandbox>/Shaders" "$<TARGET_FILE_DIR:Sandbox>/Config"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Core_UI" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Core_UI"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different

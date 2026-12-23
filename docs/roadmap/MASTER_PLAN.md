@@ -39,7 +39,7 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 
 | Fase | Qué se ve en Sandbox |
 |---|---|
-| 2 | Ventana, GPU y capacidades detectadas, color y texturas bindless controlados con teclado, ratón y gamepad (incluye lo de la Fase 1: CVars, `.ini`, `--cvar`) |
+| 2 | Ventana, GPU y capacidades detectadas, controles de teclado y gamepad (incluye lo de la Fase 1: CVars, `.ini`, `--cvar`). La demo 2D de color y miniaturas de esta fase se retiró |
 | 3 | Pases del RDG sobre Render Thread |
 | 4 | Assets cocinados y sus datos en el log |
 | 5 | Primera malla PBR con cámara |
@@ -67,12 +67,16 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 
 | Acción | Teclado | Ratón | Gamepad |
 |---|---|---|---|
-| Tono del fondo | Izquierda/Derecha | Arrastrar con el derecho (horizontal) | Stick izquierdo X |
-| Brillo del fondo | Arriba/Abajo | Arrastrar con el derecho (vertical) | Stick izquierdo Y |
-| Mover la imagen | W A S D | Arrastrar con el izquierdo | Stick derecho |
-| Escalar la imagen | Z / X | Rueda | Gatillos |
-| Elegir textura | Q / E | Clic en la miniatura | LB / RB, cruceta |
-| Restablecer | R | | A (sur) |
+| Mirar | | Arrastrar con el derecho | Stick derecho |
+| Moverse | W A S D | (con el derecho pulsado) | Stick izquierdo |
+| Bajar / subir | Q / E | (con el derecho pulsado) | Gatillos |
+| Más rápido | Shift izquierdo | (con el derecho pulsado) | LB |
+| Restablecer la cámara | R | | A (sur) |
+| Vista de depuración | F2 | | B (este) |
+| Outline del siguiente objeto | O | | Cruceta derecha |
+| Noche / día | N | | Cruceta arriba |
+| Estadísticas | F3 | Su botón | |
+| Consola | Tecla sobre Tab | | |
 | Pantalla completa | F11, Alt+Enter | | Y (norte) |
 | VSync (no, sí, mailbox) | V | | X (oeste) |
 | Lista de controles | F1 | | Back |
@@ -81,11 +85,11 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
-- `sys.Sandbox.Night=false`: arranca de día. De noche (por defecto) se ven las luces puntuales y focales; en la escena 3D, la tecla N o la cruceta arriba cambia entre ambos.
+- `sys.Sandbox.Night=false`: arranca de día. De noche (por defecto) se ven las luces puntuales y focales; la tecla N o la cruceta arriba cambia entre ambos.
 - `sys.Sandbox.Lights.Count=1024`: número de luces de la escena (256 por defecto); también `.Intensity`, `.Range` y `.Speed`.
 - `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
 - `r.RenderThread.BufferCount=3`: triple buffer de proxies entre el Game Thread y el Render Thread (2 por defecto); absorbe fotogramas irregulares a cambio de un fotograma más de latencia.
-- `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`, `sys.Sandbox.Background.Hue=120`, `sys.Sandbox.Texture.Count=32`.
+- `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`.
 
 Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 sin sistema de ventanas o GPU compatible.
 

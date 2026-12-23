@@ -81,20 +81,10 @@ void StatusReport::LogSettings(const core::CVarRegistry& registry)
     }
 }
 
-std::string StatusReport::MakeTitle(const rhi::DeviceCaps& caps, const SandboxState& state,
-                                    std::uint32_t textureCount, std::uint32_t textureIndex, std::int32_t vsync)
-{
-    return std::format("Reality Sandbox | {} | 2D view, Tab: 3D scene | RT {} | mesh {} | texture {}/{} (bindless {}) | hue {:.0f} "
-                       "brightness {:.2f} | vsync {}",
-                       caps.gpu.name, YesNo(caps.Has(rhi::DeviceFeature::RayQuery)),
-                       YesNo(caps.Has(rhi::DeviceFeature::MeshShader)), state.selected + 1, textureCount,
-                       textureIndex, state.hue, state.brightness, VSyncName(vsync));
-}
-
 std::string StatusReport::MakeSceneTitle(const rhi::DeviceCaps& caps, std::uint32_t draws, std::uint64_t triangles,
                                          std::string_view debugView, std::int32_t vsync)
 {
-    return std::format("Reality Sandbox | {} | 3D scene, Tab: 2D view | right drag + WASD/QE: camera | F2: {} | "
+    return std::format("Reality Sandbox | {} | right drag + WASD/QE: camera | F2: {} | "
                        "F1: help | {} draws, {} triangles | vsync {}",
                        caps.gpu.name, debugView, draws, triangles, VSyncName(vsync));
 }

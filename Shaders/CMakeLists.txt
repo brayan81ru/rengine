@@ -19,8 +19,8 @@ reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mai
     DEFINES TINT=0 SCALE=1)
 reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
     DEFINES TINT=1 SCALE=2)
-reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE vs_6_6 ENTRY mainVS)
-reality_compile_shader(SOURCE Sandbox/Quad.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Test/Quad.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Test/Quad.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Culling/InstanceCulling.hlsl PROFILE cs_6_6 ENTRY AllCS)
 reality_compile_shader(SOURCE Culling/InstanceCulling.hlsl PROFILE cs_6_6 ENTRY FirstCS)
 reality_compile_shader(SOURCE Culling/InstanceCulling.hlsl PROFILE cs_6_6 ENTRY DeferredCS)

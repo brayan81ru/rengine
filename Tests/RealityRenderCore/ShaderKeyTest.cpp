@@ -36,7 +36,7 @@ TEST_CASE("Shader permutations are sorted by name whatever the order of the call
     b.Set("FOG", 0);
     CHECK_FALSE(a == b);
 
-    CHECK(Key("Sandbox/Quad", "mainPS").ToString() == "Sandbox/Quad.mainPS");
+    CHECK(Key("Test/Quad", "mainPS").ToString() == "Test/Quad.mainPS");
     CHECK(Key("A", "main", ShaderPermutation().Set("FOG", 1)).ToString() == "A.main.FOG-1");
 }
 
@@ -53,8 +53,8 @@ TEST_CASE("The name of a shader macro must be an identifier")
 TEST_CASE("ShaderDirectory refuses keys that would leave its folder")
 {
     const ShaderDirectory directory("Root");
-    CHECK(directory.GetFile(Key("Sandbox/Quad", "mainVS")) ==
-          std::filesystem::path("Root") / "Sandbox/Quad.mainVS.spv");
+    CHECK(directory.GetFile(Key("Test/Quad", "mainVS")) ==
+          std::filesystem::path("Root") / "Test/Quad.mainVS.spv");
 
     for (const ShaderKey& key :
          {Key(""), Key("/etc/passwd"), Key("C:/Windows/x"), Key("../x"), Key("a/../../x"), Key("a\\b"),

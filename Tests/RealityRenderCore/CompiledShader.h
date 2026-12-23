@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-// The SPIR-V that the build wrote for a shader, such as "Sandbox/Quad.mainVS".
+// The SPIR-V that the build wrote for a shader, such as "Test/Quad.mainVS".
 inline std::vector<std::byte> ReadShader(const std::string& name)
 {
     auto code = reality::core::FileSystem::ReadBinary(std::string(REALITY_SHADER_OUTPUT_DIR "/") + name + ".spv");

@@ -33,7 +33,6 @@ namespace reality::sandbox
 
 class AssetShowcase;
 class GraphicsContext;
-class SandboxController;
 class SandboxFrameRenderer;
 class SandboxPaths;
 class SandboxRenderer;
@@ -44,7 +43,6 @@ class SandboxTools;
 // what it decides into a proxy; a RenderThread draws it. The tools of SandboxTools see the input first.
 //
 // CVars:
-// - sys.Sandbox.View: what is shown at the start: 0 the 3D scene, 1 the 2D view. Tab toggles them.
 // - sys.Sandbox.RequireScene: fails if no frame showed the 3D scene, for unattended runs.
 // - sys.Sandbox.ExitAfterFrames: quits after that many frames, for unattended runs. 0: never.
 // - sys.Sandbox.IdleSleep: milliseconds of pause of a frame that cannot be presented.
@@ -74,7 +72,7 @@ private:
     // Between BeginFrame and EndFrame: the input and the proxy of the frame. false to quit.
     bool UpdateFrame(const rendercore::RenderFrame& frame);
     // wasConsoleOpen: at the start of the frame, so that the Escape that closes it does not quit too.
-    bool ProcessInput(float seconds, bool wasConsoleOpen);
+    bool ProcessInput(bool wasConsoleOpen);
     void CycleVSync();
     void ToggleStats();
     void UpdateTitle();
@@ -99,7 +97,6 @@ private:
     std::unique_ptr<SandboxScene> m_scene;
     // After the scene: its handles are released before the loader is destroyed.
     rendercore::ProxyBuffer<SandboxProxy> m_proxies;
-    std::unique_ptr<SandboxController> m_controller;
     SandboxExitCode m_exitCode = SandboxExitCode::Success;
     Clock::time_point m_previousFrame;
     Clock::time_point m_nextTitle;

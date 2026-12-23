@@ -80,9 +80,9 @@ TEST_CASE("ShaderCommandLine: permutations are sorted by name and only well form
     const std::vector<std::string> layouts = {"layouts", "--spirv-val", "v", "--target-env", "vulkan1.3",
                                               "--header", "h.h", "--stamp", "s", "a.spv", "--name"};
     std::vector<std::string> good = layouts;
-    good.push_back("Sandbox/Quad");
+    good.push_back("Test/Quad");
     CHECK(ShaderCommandLine::Parse(good, error));
-    for (const char* name : {"../Quad", "Sandbox//Quad", "/Quad", "Sandbox/Quad.hlsl", "C:/Quad"})
+    for (const char* name : {"../Quad", "Test//Quad", "/Quad", "Test/Quad.hlsl", "C:/Quad"})
     {
         CAPTURE(name);
         std::vector<std::string> bad = layouts;

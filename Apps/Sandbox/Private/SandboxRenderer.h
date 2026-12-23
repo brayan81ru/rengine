@@ -1,7 +1,5 @@
 #pragma once
 
-#include "SandboxState.h"
-
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRenderCore/RDG/RdgCompiledGraph.h>
 #include <RealityRenderCore/RDG/RdgGroupTiming.h>
@@ -55,22 +53,16 @@ namespace reality::sandbox
 {
 
 class FrameCapture;
-class QuadRenderer;
 class SandboxShaders;
-class TextureGallery;
 struct SandboxProxy;
 
-// Draws a frame of the demo with a render graph. In the 3D view, renderer::SceneRenderer declares its passes over
-// the back buffer. In the 2D view there are two: the background color, the selected texture and the row of all of
-// them into a transient texture, and its copy to the back buffer. The 2D of SceneProxy::ui goes on top, then the
-// capture of the frame, and last Dear ImGui.
+// Draws a frame of the demo with a render graph: renderer::SceneRenderer declares its passes over the back buffer,
+// the 2D of SceneProxy::ui goes on top, then the capture of the frame, and last Dear ImGui.
 //
-// CVar sys.Sandbox.Thumbnail.Border: white frame of the selected thumbnail, as a fraction of it. Those of
-// FrameCapture save a frame to a file.
+// The CVars of FrameCapture save a frame to a file.
 //
 // Lifetime: the Device and the ThreadPool must outlive it.
 // Threads: the thread that submits to the Device, which is the Render Thread while there is one.
-// GetTextureCount and GetTextureIndex are fixed by Create and safe from any thread.
 class SandboxRenderer
 {
 public:
@@ -82,10 +74,6 @@ public:
 
     SandboxRenderer(const SandboxRenderer&) = delete;
     SandboxRenderer& operator=(const SandboxRenderer&) = delete;
-
-    std::uint32_t GetTextureCount() const noexcept;
-    // Bindless index of a texture of the gallery.
-    std::uint32_t GetTextureIndex(std::uint32_t number) const;
 
     // After every successful FramesInFlight::Begin.
     void BeginFrame(const rhi::FramesInFlight& frames);
@@ -103,7 +91,7 @@ public:
     // reason logged, if the frame could not be drawn; the back buffer is then only cleared.
     bool Draw(const rhi::Swapchain& swapchain, const SandboxProxy& proxy);
 
-    // Of the last 3D frame.
+    // Of the last frame.
     const renderer::SceneRendererStats& GetSceneStats() const noexcept;
 
     // Writes the capture if one is pending. Call it with the GPU idle before closing.
@@ -117,17 +105,12 @@ private:
 
     void DeclarePasses(const rhi::Swapchain& swapchain, const SandboxProxy& proxy, bool isCaptured);
     void DeclareScene(const SandboxProxy& proxy, rendercore::RdgTextureId target);
-    void Declare2D(rhi::Extent2D windowSize, const SandboxState& state, rendercore::RdgTextureId target);
-    void Draw2D(nvrhi::ICommandList& commands, nvrhi::IFramebuffer& framebuffer, rhi::Extent2D windowSize,
-                   const SandboxState& state);
 
     rhi::Device& m_device;
     // Declaration order matters: they are destroyed in reverse order.
     std::unique_ptr<rhi::SamplerCache> m_samplers;
     std::unique_ptr<rhi::BindlessTables> m_tables;
-    std::unique_ptr<TextureGallery> m_gallery;
     std::unique_ptr<SandboxShaders> m_shaders;
-    std::unique_ptr<QuadRenderer> m_quads;
     std::unique_ptr<renderer::SceneRenderer> m_scene;
     std::unique_ptr<renderer::ImGuiRenderer> m_imgui;
     std::unique_ptr<FrameCapture> m_capture;

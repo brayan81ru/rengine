@@ -55,7 +55,7 @@ TEST_CASE("HlslCompiler: the result is byte for byte the one of the build")
         {"Test/BindlessTest", "main", nvrhi::ShaderType::Compute, {}},
         {"Test/RdgTest", "FullscreenVS", nvrhi::ShaderType::Vertex, {}},
         {"Test/RdgTest", "SamplePS", nvrhi::ShaderType::Pixel, {}},
-        {"Sandbox/Quad", "mainPS", nvrhi::ShaderType::Pixel, {}},
+        {"Test/Quad", "mainPS", nvrhi::ShaderType::Pixel, {}},
         {"Test/PermutationTest", "mainVS", nvrhi::ShaderType::Vertex,
          ShaderPermutation().Set("TINT", 0).Set("SCALE", 1)},
         {"Test/PermutationTest", "mainVS", nvrhi::ShaderType::Vertex,

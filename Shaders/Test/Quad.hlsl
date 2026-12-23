@@ -1,7 +1,7 @@
-// A textured rectangle of Apps/Sandbox, with the texture chosen by its bindless index.
+// A textured rectangle with the texture chosen by its bindless index. For the tests of shader compilation and
+// reflection.
 #include "Bindless/Bindless.hlsli"
 
-// QuadConstants in QuadRenderer.cpp: the build fails if their layouts differ.
 struct Quad
 {
     float4 rect; // Normalized device coordinates: left, top, width, height (downwards).

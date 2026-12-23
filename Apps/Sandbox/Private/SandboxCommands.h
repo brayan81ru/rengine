@@ -3,7 +3,7 @@
 namespace reality::sandbox
 {
 
-// What the input of a frame asks of the application, beyond changing SandboxState.
+// What the input of a frame asks of the application, from its keys and buttons.
 struct SandboxCommands
 {
     bool quit = false;
@@ -11,7 +11,6 @@ struct SandboxCommands
     bool cycleVSync = false;
     bool printControls = false;
     bool toggleStats = false;
-    // Only in the 3D scene.
     bool resetCamera = false;
     bool cycleDebugView = false;
     bool selectNext = false;

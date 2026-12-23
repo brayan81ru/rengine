@@ -51,7 +51,7 @@ bool IsRejected(std::span<const std::byte> spirv)
 
 TEST_CASE("Reflection of the shaders of the Sandbox")
 {
-    const ShaderReflection vertex = Reflect("Sandbox/Quad.mainVS");
+    const ShaderReflection vertex = Reflect("Test/Quad.mainVS");
     CHECK(vertex.entry == "mainVS");
     CHECK(vertex.stage == nvrhi::ShaderType::Vertex);
     CHECK(vertex.bindings.empty());
@@ -59,7 +59,7 @@ TEST_CASE("Reflection of the shaders of the Sandbox")
     CHECK(vertex.vertexInputLocations.empty()); // SV_VertexID is a built-in.
     CHECK(vertex.threadGroupSize == std::array<std::uint32_t, 3>{});
 
-    const ShaderReflection pixel = Reflect("Sandbox/Quad.mainPS");
+    const ShaderReflection pixel = Reflect("Test/Quad.mainPS");
     CHECK(pixel.stage == nvrhi::ShaderType::Pixel);
     CHECK(pixel.pushConstantBytes == 24);
     CHECK(Unnamed(pixel.bindings) ==
@@ -112,7 +112,7 @@ TEST_CASE("Reflection of vertex inputs, in each permutation")
 
 TEST_CASE("Truncated SPIR-V is rejected at any length")
 {
-    for (const char* name : {"Sandbox/Quad.mainVS", "Sandbox/Quad.mainPS", "Test/BindlessTest.main",
+    for (const char* name : {"Test/Quad.mainVS", "Test/Quad.mainPS", "Test/BindlessTest.main",
                              "Test/RdgTest.CompositePS", "Test/PermutationTest.mainVS.SCALE-1.TINT-0"})
     {
         CAPTURE(name);
