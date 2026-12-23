@@ -85,7 +85,7 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
-- `sys.Sandbox.Night=true`: arranca de noche, donde se ven las luces puntuales y focales. Por defecto es de día; la tecla N o la cruceta arriba cambia entre ambos.
+- `sys.Sandbox.Night=true`: arranca de noche, donde se ven las luces puntuales y focales, entre ellas una lámpara quieta de cada preset (con `sys.Sandbox.Lights.Count=0` se ven solas). Por defecto es de día; la tecla N o la cruceta arriba cambia entre ambos.
 - `sys.Sandbox.Sun.Elevation=12`: altura del Sol en grados; también `.Azimuth`. Las flechas lo mueven, a `.Speed` grados por segundo.
 - `sys.Sandbox.Motion.Speed=0`: detiene la barra que gira y la bola que cruza.
 - `r.Debug.View=9` a `12`: cascadas, texels, penumbra y visibilidad de las sombras (F2 pasa por todas).
@@ -708,10 +708,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - **Visibles:** vistas de depuración (cascadas, texels, penumbra) y una escena de Sandbox pensada para revisar sombras a corta, media y larga distancia.
 
 ### Ticket 9.1 — Luces point y spot
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 7.6 | Spec: §7 (R7.3, R7.6, R7.1, R7.7)
 - Alcance: componentes con lumen/candela, atenuación de Filament, presets y CastShadows.
 - Archivos principales: `RealityEngine/Light, Shaders/Lighting`
+- Hecho: `PointLightComponent` y `SpotLightComponent` (lumen o candela como en Filament, radio de fuente, `CastShadows`), `LightPresets`, reflexión y escena, y extracción a `PunctualLightProxy`, que ya lleva lo que necesita 9.5. En GPU, la iluminancia medida en una pared difiere de la analítica menos de un 0,1 %. Los shaders no cambian. Aún sin sombras (9.5). Linux y macOS, en la CI de la fase.
 - Aceptación: iluminancia medida coincide con el cálculo analítico.
 
 ### Ticket 9.2 — Luz rectangular LTC

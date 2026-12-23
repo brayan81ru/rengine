@@ -462,7 +462,7 @@ Qué mirar: con la vista de texels, el ajedrez queda clavado al suelo al volar. 
 
 ## Lo que viene después
 
-- **9.1 y 9.5 (point y spot).** `ShadowDepthPass`, los `*Settings` de filtro y bias, `ShadowFilter.hlsli` y los flags de movilidad valen tal cual. Cambia cómo se obtiene el radio: `radio de la fuente * (receptor - oclusor) / oclusor`. Necesitan un atlas (`ShadowDepthTarget` gana un rectángulo e `IndirectMeshPass::Draw` un viewport), más vistas de culling por frame, y un tamaño de fuente en `PunctualLightProxy`. No usan la máscara: son muchas, y se evalúan en el bucle de luces.
+- **9.1 y 9.5 (point y spot).** `ShadowDepthPass`, los `*Settings` de filtro y bias, `ShadowFilter.hlsli` y los flags de movilidad valen tal cual. Cambia cómo se obtiene el radio: `radio de la fuente * (receptor - oclusor) / oclusor`. Necesitan un atlas (`ShadowDepthTarget` gana un rectángulo e `IndirectMeshPass::Draw` un viewport), más vistas de culling por frame, y el tamaño de fuente. `PunctualLightProxy` ya lo da (9.1): `sourceRadius`, `isCastingShadows`, `isMovable` y `objectId`, estable entre frames, para la caché. No usan la máscara: son muchas, y se evalúan en el bucle de luces.
 - **10.3 (rayos).** Escribe la textura de `ShadowMaskPass` con el mismo significado. Los translúcidos siguen con las cascadas, y sin soporte de RT todo sigue como aquí. `SunVisibilityReference` sirve de referencia para los dos.
 - **11.8 (niebla).** Lee `ShadowView` con el filtro Hard.
 

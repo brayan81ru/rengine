@@ -5,6 +5,9 @@
 #include <RealityEngine/Camera/CameraOptics.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Light/PointLightComponent.h>
+#include <RealityEngine/Light/PunctualPhotometry.h>
+#include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/World.h>
@@ -120,6 +123,46 @@ void ExtractDirectionalLights(const World& world, renderer::SceneProxy& proxy)
     }
 }
 
+// What point and spot lights share.
+template <typename Light>
+renderer::PunctualLightProxy& AddPunctualLight(const Light& light, Entity entity, const core::WorldTransform& transform,
+                                               const TransformComponent& local, renderer::SceneProxy& proxy)
+{
+    renderer::PunctualLightProxy& result = proxy.punctualLights.emplace_back();
+    result.position = transform.m_position;
+    result.color = NotNegative(light.m_color);
+    result.intensity = PunctualPhotometry::GetCandelas(light);
+    result.range = NotNegative(light.m_range);
+    result.sourceRadius = NotNegative(light.m_sourceRadius);
+    result.isCastingShadows = light.m_castShadows;
+    result.isMovable = local.GetMobility() == Mobility::Movable;
+    result.objectId = static_cast<std::uint64_t>(entity);
+    return result;
+}
+
+void ExtractPunctualLights(const World& world, renderer::SceneProxy& proxy)
+{
+    for (const auto [entity, light, transform, local] :
+         world.GetRegistry()
+             .view<const PointLightComponent, const WorldTransformComponent, const TransformComponent>()
+             .each())
+    {
+        AddPunctualLight(light, entity, transform.Get(), local, proxy).type = renderer::PunctualLightType::Point;
+    }
+    for (const auto [entity, light, transform, local] :
+         world.GetRegistry()
+             .view<const SpotLightComponent, const WorldTransformComponent, const TransformComponent>()
+             .each())
+    {
+        renderer::PunctualLightProxy& result = AddPunctualLight(light, entity, transform.Get(), local, proxy);
+        result.type = renderer::PunctualLightType::Spot;
+        result.direction =
+            glm::vec3(glm::normalize(transform.Get().m_rotation * glm::dvec3(0.0, 0.0, -1.0)));
+        result.innerAngle = glm::radians(PunctualPhotometry::GetInnerAngle(light));
+        result.outerAngle = glm::radians(PunctualPhotometry::GetOuterAngle(light));
+    }
+}
+
 void ExtractEnvironment(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
 {
     const auto view = world.GetRegistry().view<const EnvironmentComponent>();
@@ -153,6 +196,7 @@ void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D ex
     // Also without a camera: what is in the scene stays loaded while the window is minimized.
     ExtractMeshes(world, m_assets, proxy);
     ExtractDirectionalLights(world, proxy);
+    ExtractPunctualLights(world, proxy);
     ExtractEnvironment(world, m_assets, proxy);
 }
 

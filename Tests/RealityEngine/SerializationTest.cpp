@@ -3,6 +3,8 @@
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Light/PointLightComponent.h>
+#include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/Reflection/EngineTypes.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/World.h>
@@ -70,6 +72,42 @@ TEST_CASE("Engine components survive a round trip through an archive")
     CHECK(loadedLight.m_color == light.m_color);
     CHECK(loadedLight.m_illuminance == 10.0f);
     CHECK_FALSE(loadedLight.m_castShadows);
+
+    const PointLightComponent point{.m_color = {1.0f, 0.5f, 0.25f},
+                                    .m_intensity = 42.0f,
+                                    .m_unit = LightUnit::Candela,
+                                    .m_range = 3.0f,
+                                    .m_sourceRadius = 0.2f,
+                                    .m_castShadows = false};
+    PointLightComponent loadedPoint;
+    REQUIRE(serializer.Read(serializer.Write(point).value(), loadedPoint) == core::ArchiveReadResult::Success);
+    CHECK(loadedPoint.m_color == point.m_color);
+    CHECK(loadedPoint.m_intensity == 42.0f);
+    CHECK(loadedPoint.m_unit == LightUnit::Candela);
+    CHECK(loadedPoint.m_range == 3.0f);
+    CHECK(loadedPoint.m_sourceRadius == 0.2f);
+    CHECK_FALSE(loadedPoint.m_castShadows);
+
+    const SpotLightComponent spot{.m_color = {0.25f, 0.5f, 1.0f},
+                                  .m_intensity = 7.0f,
+                                  .m_unit = LightUnit::Candela,
+                                  .m_range = 4.0f,
+                                  .m_sourceRadius = 0.3f,
+                                  .m_innerAngle = 10.0f,
+                                  .m_outerAngle = 20.0f,
+                                  .m_isFocused = false,
+                                  .m_castShadows = false};
+    SpotLightComponent loadedSpot;
+    REQUIRE(serializer.Read(serializer.Write(spot).value(), loadedSpot) == core::ArchiveReadResult::Success);
+    CHECK(loadedSpot.m_color == spot.m_color);
+    CHECK(loadedSpot.m_intensity == 7.0f);
+    CHECK(loadedSpot.m_unit == LightUnit::Candela);
+    CHECK(loadedSpot.m_range == 4.0f);
+    CHECK(loadedSpot.m_sourceRadius == 0.3f);
+    CHECK(loadedSpot.m_innerAngle == 10.0f);
+    CHECK(loadedSpot.m_outerAngle == 20.0f);
+    CHECK_FALSE(loadedSpot.m_isFocused);
+    CHECK_FALSE(loadedSpot.m_castShadows);
 
     const EnvironmentComponent environment{.m_skyTexture = core::AssetId::FromPath("Sky.dds"),
                                            .m_skyColor = {0.5f, 0.25f, 1.0f},

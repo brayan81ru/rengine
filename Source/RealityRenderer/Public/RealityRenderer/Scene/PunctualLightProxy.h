@@ -3,11 +3,13 @@
 #include <RealityCore/Math/Glm.h>
 #include <RealityRenderer/Scene/PunctualLightType.h>
 
+#include <cstdint>
+
 namespace reality::renderer
 {
 
-// A light with a position and no size, as the Render Thread sees it. See SceneProxy. The components that fill it,
-// with lumens and presets, are of the Ticket 9.1.
+// A point or a spot light, as the Render Thread sees it. See SceneProxy. It is shaded as a point; the size of its source
+// is for its shadows. The components that fill it are engine::PointLightComponent and SpotLightComponent.
 //
 // Attenuation of Filament: illuminance = intensity * window / max(distance^2, 0.01^2), with
 // window = saturate(1 - (distance / range)^4)^2, which makes it zero at the range. For a spot, also times
@@ -25,6 +27,12 @@ struct PunctualLightProxy
     float innerAngle = 0.0f;
     float outerAngle = 0.785398f;
     PunctualLightType type = PunctualLightType::Point;
+
+    // For its shadows, which are of the Ticket 9.5: nothing reads them yet.
+    float sourceRadius = 0.0f; // Meters, not negative: radius of what emits, which gives the size of the penumbras.
+    bool isCastingShadows = true;
+    bool isMovable = true; // false: it does not move, so what it sees of the static scene can be kept between frames.
+    std::uint64_t objectId = 0; // The same in every frame: identifies the light, such as for its cached shadow map.
 };
 
 } // namespace reality::renderer

@@ -119,6 +119,7 @@ void SandboxScene::LoadScene(const std::filesystem::path& file)
     {
         return;
     }
+    m_lights.Reset(m_loop->GetWorld());
     FindEntities();
     const engine::Entity entity = m_file->GetIds().Find(selected);
     const auto found = std::ranges::find(m_entities.props, entity, &SceneProp::entity);
@@ -205,9 +206,9 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
     m_file->Update();
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
     m_motion.Update(m_loop->GetWorld(), m_entities, seconds);
+    m_lights.Update(m_loop->GetWorld(), seconds);
     m_loop->Tick(now);
     m_seconds = seconds;
-    m_lights.Update(seconds);
     m_materials.Update(seconds);
     const std::optional<SelectionLabel> selection = GetSelection();
     m_gizmos.Update(seconds, selection ? std::optional(selection->position) : std::nullopt);
@@ -218,7 +219,6 @@ void SandboxScene::Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy)
     m_extractor->Extract(m_loop->GetWorld(), m_entities.camera, extent, proxy);
     if (!extent.IsEmpty())
     {
-        m_lights.CopyTo(proxy.punctualLights);
         m_gizmos.CopyTo(proxy.debugDraw);
         m_extractor->ExtractUi(m_hud->Build(extent, m_seconds), proxy);
     }

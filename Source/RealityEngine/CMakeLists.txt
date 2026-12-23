@@ -12,6 +12,8 @@ add_library(RealityEngine STATIC
     Private/ImGui/ImGuiImages.cpp
     Private/ImGui/ImGuiInputFilter.cpp
     Private/ImGui/ImGuiSession.cpp
+    Private/Light/LightPresets.cpp
+    Private/Light/PunctualPhotometry.cpp
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/MaterialParameters.cpp
     Private/RenderBridge/RenderAssets.cpp
@@ -67,6 +69,14 @@ target_sources(RealityEngine
         Public/RealityEngine/ImGui/ImGuiSession.h
         Public/RealityEngine/ImGui/ImGuiSessionDesc.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
+        Public/RealityEngine/Light/DirectionalLightPreset.h
+        Public/RealityEngine/Light/LightPresets.h
+        Public/RealityEngine/Light/LightUnit.h
+        Public/RealityEngine/Light/PointLightComponent.h
+        Public/RealityEngine/Light/PointLightPreset.h
+        Public/RealityEngine/Light/PunctualPhotometry.h
+        Public/RealityEngine/Light/SpotLightComponent.h
+        Public/RealityEngine/Light/SpotLightPreset.h
         Public/RealityEngine/Reflection/EngineTypes.h
         Public/RealityEngine/RenderBridge/MaterialParameters.h
         Public/RealityEngine/RenderBridge/MeshComponent.h

@@ -143,6 +143,104 @@ TEST_CASE("Punctual lights: 256 of them give the light of Filament, on opaque an
     });
 }
 
+// The acceptance of the Ticket 9.1. The illuminance that reaches a wall is measured from the image, dividing the
+// luminance by what 1 lux gives in the BRDF of Filament, and compared with photometry: E = I * cos / d^2, with the
+// intensity from the lumens. How the components get their candelas is of Tests/RealityEngine.
+TEST_CASE("Punctual lights: the illuminance measured on a wall is the analytic one")
+{
+    RunValidated([](rhi::Device& device) {
+        constexpr std::uint32_t kSize = 256;
+        constexpr double kExposure = 1.0 / 64.0;
+        constexpr double kPi = std::numbers::pi;
+        constexpr double kFlux = 800.0; // Lumens.
+        LightingFixture f(device, kSize);
+        f.SetExposure(kExposure);
+        FilamentReference::Material reference;
+        reference.baseColor = glm::dvec3(1.0);
+        reference.metallic = 0.0;
+        reference.roughness = 1.0;
+        const auto makeMaterial = [&](MaterialBlendMode mode) {
+            MaterialBuilder builder;
+            builder.Blend(mode)
+                .Parameter("BaseColorFactor", {1.0f, 1.0f, 1.0f, 1.0f})
+                .Parameter("MetallicFactor", {0.0f})
+                .Parameter("RoughnessFactor", {1.0f});
+            return builder;
+        };
+        const AssetId opaque = f.AddMaterial("Opaque", makeMaterial(MaterialBlendMode::Opaque));
+        const AssetId blend = f.AddMaterial("Blend", makeMaterial(MaterialBlendMode::Blend));
+        f.AddInstance(f.AddMesh("Quad", MeshSource::Quad()), opaque, {0.0, 0.0, -4.0}).world.m_scale = glm::dvec3(4.0);
+
+        struct Case
+        {
+            std::string_view name;
+            PunctualLightType type;
+            double candelas;
+            double height; // Meters from the wall.
+        };
+        const double cosOuter = std::cos(kPi / 4.0);
+        const Case cases[] = {
+            {"point, 800 lm at 1 m", PunctualLightType::Point, kFlux / (4.0 * kPi), 1.0},
+            {"point, 800 lm at 2 m", PunctualLightType::Point, kFlux / (4.0 * kPi), 2.0},
+            {"spot, 800 lm in 45 degrees", PunctualLightType::Spot, kFlux / (2.0 * kPi * (1.0 - cosOuter)), 2.0},
+            {"spot, 800 lm not focused", PunctualLightType::Spot, kFlux / kPi, 2.0},
+        };
+        for (const AssetId material : {opaque, blend})
+        {
+            f.scene.materials[0] = material;
+            for (const Case& test : cases)
+            {
+                CAPTURE(test.name);
+                f.scene.punctualLights.clear();
+                PunctualLightProxy& light = f.scene.punctualLights.emplace_back();
+                light.type = test.type;
+                light.position = {0.0, 0.0, -4.0 + test.height};
+                light.direction = glm::vec3(0.0f, 0.0f, -1.0f);
+                light.intensity = static_cast<float>(test.candelas);
+                light.innerAngle = static_cast<float>(kPi / 6.0);
+                light.outerAngle = static_cast<float>(kPi / 4.0);
+                f.RenderLight();
+
+                double largest = 0.0;
+                double center = 0.0;
+                for (std::uint32_t y = 16; y < kSize; y += 16)
+                {
+                    for (std::uint32_t x = 16; x < kSize; x += 16)
+                    {
+                        const glm::dvec3 position((x + 0.5) / kSize * 8.0 - 4.0, 4.0 - (y + 0.5) / kSize * 8.0, -4.0);
+                        const glm::dvec3 n(0.0, 0.0, 1.0);
+                        const glm::dvec3 v = -glm::normalize(position);
+                        glm::dvec3 toLight;
+                        const double expected = GetIlluminance(light, position, toLight) * toLight.z;
+                        const double roughness = FilamentReference::GetRoughness(reference.roughness);
+                        const double dfg = FilamentReference::IntegrateDfg(glm::dot(n, v), roughness * roughness).y;
+                        const double perLux =
+                            FilamentReference::ShadeMixture(reference, dfg, n, v, toLight).g / toLight.z;
+                        const double measured = f.At(x, y).g / kExposure / perLux;
+                        if (expected < 1.0) // Lux. Out of the cone, or almost: the absolute error.
+                        {
+                            CHECK(std::abs(measured - expected) < 0.1);
+                        }
+                        else
+                        {
+                            largest = std::max(largest, std::abs(measured / expected - 1.0));
+                        }
+                        if (x == kSize / 2 && y == kSize / 2)
+                        {
+                            center = measured;
+                        }
+                    }
+                }
+                const double nadir = test.candelas / (test.height * test.height);
+                MESSAGE(test.name, ": ", center, " lux in the center, ", nadir,
+                        " under the light; largest error ", largest);
+                CHECK(largest < 0.02);
+                CHECK(center == doctest::Approx(nadir).epsilon(0.02));
+            }
+        }
+    });
+}
+
 TEST_CASE("Punctual lights: the grid changes no pixel, wherever the camera goes")
 {
     RunValidated([](rhi::Device& device) {

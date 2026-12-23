@@ -9,6 +9,7 @@ reality_add_test(RealityCore
     ArrayAccessTest.cpp
     AssetContainerTest.cpp
     AssetContainerWriterTest.cpp
+    ColorTemperatureTest.cpp
     ColorTextTest.cpp
     DebugDrawQueueTest.cpp
     DebugShapesTest.cpp

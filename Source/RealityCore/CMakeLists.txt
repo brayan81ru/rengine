@@ -67,6 +67,7 @@ add_library(RealityCore STATIC
     Private/Material/MaterialParameterCode.cpp
     Private/Material/MaterialShaderRegistry.cpp
     Private/Math/Aabb.cpp
+    Private/Math/ColorTemperature.cpp
     Private/Math/ColorText.cpp
     Private/Math/Exposure.cpp
     Private/Math/Frustum.cpp
@@ -233,6 +234,7 @@ target_sources(RealityCore
         Public/RealityCore/Material/MaterialTextureUsage.h
         Public/RealityCore/Material/ShaderBaseDesc.h
         Public/RealityCore/Material/SurfaceFieldDesc.h
+        Public/RealityCore/Math/ColorTemperature.h
         Public/RealityCore/Math/ColorText.h
         Public/RealityCore/Math/Exposure.h
         Public/RealityCore/NodeGraph/CodeNumber.h

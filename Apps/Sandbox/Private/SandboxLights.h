@@ -1,17 +1,19 @@
 #pragma once
 
+#include <RealityEngine/Scene/Entity.h>
+
 #include <vector>
 
-namespace reality::renderer
+namespace reality::engine
 {
-struct PunctualLightProxy;
+class World;
 }
 
 namespace reality::sandbox
 {
 
-// Colored point and spot lights that move in circles over the floor, one of every four a spot from above. They go
-// directly to the proxy: their components are of the Ticket 9.1.
+// Colored point and spot lights that move in circles over the floor, one of every four a spot from above. They are
+// entities with their components and a tag, without shadows. The still lamps of the presets are of SceneBuilder.
 //
 // CVars, read by every call:
 // - sys.Sandbox.Lights.Count: from 0 to 1024. Defaults to 256.
@@ -23,13 +25,14 @@ namespace reality::sandbox
 class SandboxLights
 {
 public:
-    // Once per frame.
-    void Update(float seconds);
+    // Once per frame, before the world transforms are updated: creates or destroys lights and moves them.
+    void Update(engine::World& world, float seconds);
 
-    // Adds the lights.
-    void CopyTo(std::vector<renderer::PunctualLightProxy>& lights) const;
+    // After a scene is loaded: destroys those that came with it, because Update makes them again.
+    void Reset(engine::World& world);
 
 private:
+    std::vector<engine::Entity> m_entities;
     double m_time = 0.0; // Seconds of movement.
 };
 

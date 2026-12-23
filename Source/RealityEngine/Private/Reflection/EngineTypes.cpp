@@ -7,6 +7,9 @@
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Light/LightUnit.h>
+#include <RealityEngine/Light/PointLightComponent.h>
+#include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Serialization/ComponentRegistry.h>
 #include <RealityEngine/Serialization/EntityReference.h>
@@ -32,6 +35,9 @@ void EngineTypes::Register(core::TypeRegistry& registry)
         .Value("Static", Mobility::Static)
         .Value("Stationary", Mobility::Stationary)
         .Value("Movable", Mobility::Movable);
+    core::EnumBuilder<LightUnit>(registry, "LightUnit")
+        .Value("Lumen", LightUnit::Lumen)
+        .Value("Candela", LightUnit::Candela);
     core::TypeBuilder<Tag>(registry, "Tag").Property<&Tag::m_value>("Value");
     core::TypeBuilder<SceneEntityId>(registry, "SceneEntityId").Property<&SceneEntityId::m_value>("Value");
     core::TypeBuilder<EntityReference>(registry, "EntityReference").Property<&EntityReference::m_id>("Id");
@@ -52,6 +58,23 @@ void EngineTypes::Register(core::TypeRegistry& registry)
         .Property<&DirectionalLightComponent::m_illuminance>("Illuminance")
         .Property<&DirectionalLightComponent::m_angularRadius>("AngularRadius")
         .Property<&DirectionalLightComponent::m_castShadows>("CastShadows");
+    core::TypeBuilder<PointLightComponent>(registry, "PointLightComponent")
+        .Property<&PointLightComponent::m_color>("Color")
+        .Property<&PointLightComponent::m_intensity>("Intensity")
+        .Property<&PointLightComponent::m_unit>("Unit")
+        .Property<&PointLightComponent::m_range>("Range")
+        .Property<&PointLightComponent::m_sourceRadius>("SourceRadius")
+        .Property<&PointLightComponent::m_castShadows>("CastShadows");
+    core::TypeBuilder<SpotLightComponent>(registry, "SpotLightComponent")
+        .Property<&SpotLightComponent::m_color>("Color")
+        .Property<&SpotLightComponent::m_intensity>("Intensity")
+        .Property<&SpotLightComponent::m_unit>("Unit")
+        .Property<&SpotLightComponent::m_range>("Range")
+        .Property<&SpotLightComponent::m_sourceRadius>("SourceRadius")
+        .Property<&SpotLightComponent::m_innerAngle>("InnerAngle")
+        .Property<&SpotLightComponent::m_outerAngle>("OuterAngle")
+        .Property<&SpotLightComponent::m_isFocused>("IsFocused")
+        .Property<&SpotLightComponent::m_castShadows>("CastShadows");
     core::TypeBuilder<EnvironmentComponent>(registry, "EnvironmentComponent")
         .Property<&EnvironmentComponent::m_skyTexture>("SkyTexture")
         .Property<&EnvironmentComponent::m_skyColor>("SkyColor")
@@ -72,6 +95,8 @@ void EngineTypes::RegisterComponents(ComponentRegistry& components, core::TypeRe
     components.Register<DirectionalLightComponent>(registry);
     components.Register<EnvironmentComponent>(registry);
     components.Register<MeshComponent>(registry);
+    components.Register<PointLightComponent>(registry);
+    components.Register<SpotLightComponent>(registry);
     components.Register<TagComponent>(registry);
 }
 

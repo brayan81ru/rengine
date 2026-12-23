@@ -2,6 +2,8 @@
 #include <RealityEngine/Camera/CameraOptics.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Light/PointLightComponent.h>
+#include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
@@ -259,6 +261,66 @@ TEST_CASE("SceneExtractor: directional lights")
     CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(0.25f)));
 }
 
+TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
+{
+    ExtractorFixture f;
+    const Entity bulb = f.AddEntity({1'000'000.5, 2.0, -3.0});
+    f.world.GetRegistry().emplace<PointLightComponent>(bulb);
+    const Entity spot = f.world.Create();
+    TransformDesc desc;
+    desc.m_local.m_rotation = glm::angleAxis(glm::radians(-90.0), glm::dvec3(1.0, 0.0, 0.0));
+    desc.m_local.m_scale = glm::dvec3(5.0);
+    desc.m_mobility = Mobility::Static;
+    REQUIRE(f.world.GetTransforms().Add(spot, desc) == TransformResult::Success);
+    auto& cone = f.world.GetRegistry().emplace<SpotLightComponent>(spot);
+    cone.m_unit = LightUnit::Candela;
+    cone.m_intensity = 120.0f;
+    cone.m_innerAngle = 60.0f; // Over the outer one.
+    cone.m_outerAngle = 40.0f;
+    cone.m_sourceRadius = 0.1f;
+    cone.m_castShadows = false;
+    f.world.GetRegistry().emplace<PointLightComponent>(f.world.Create()); // Without transform.
+
+    f.Extract({0, 0}); // Also without camera.
+    REQUIRE(f.proxy.punctualLights.size() == 2);
+    const auto& point = f.proxy.punctualLights[0];
+    CHECK(point.type == reality::renderer::PunctualLightType::Point);
+    CHECK(point.position == glm::dvec3(1'000'000.5, 2.0, -3.0));
+    CHECK(point.intensity == doctest::Approx(800.0 / (4.0 * 3.14159265358979)));
+    CHECK(point.color == glm::vec3(1.0f));
+    CHECK(point.range == 10.0f);
+    CHECK(point.sourceRadius == 0.03f);
+    CHECK(point.isCastingShadows);
+    CHECK(point.isMovable);
+    CHECK(point.objectId == static_cast<std::uint64_t>(bulb));
+
+    const auto& second = f.proxy.punctualLights[1];
+    CHECK(second.type == reality::renderer::PunctualLightType::Spot);
+    CHECK(second.intensity == 120.0f);
+    CHECK(second.direction.y == doctest::Approx(-1.0f));
+    CHECK(glm::length(second.direction) == doctest::Approx(1.0f));
+    CHECK(second.outerAngle == doctest::Approx(glm::radians(40.0f)));
+    CHECK(second.innerAngle == second.outerAngle);
+    CHECK(second.sourceRadius == 0.1f);
+    CHECK_FALSE(second.isCastingShadows);
+    CHECK_FALSE(second.isMovable);
+    CHECK(second.objectId == static_cast<std::uint64_t>(spot));
+
+    // What is not valid gives nothing to draw, and no light stays behind.
+    auto& light = f.world.GetRegistry().get<PointLightComponent>(bulb);
+    light.m_color = glm::vec3(0.5f, -1.0f, std::numeric_limits<float>::quiet_NaN());
+    light.m_intensity = -1.0f;
+    light.m_range = std::numeric_limits<float>::infinity();
+    light.m_sourceRadius = -0.5f;
+    f.world.Destroy(spot);
+    f.Extract();
+    REQUIRE(f.proxy.punctualLights.size() == 1);
+    CHECK(f.proxy.punctualLights[0].color == glm::vec3(0.5f, 0.0f, 0.0f));
+    CHECK(f.proxy.punctualLights[0].intensity == 0.0f);
+    CHECK(f.proxy.punctualLights[0].range == 0.0f);
+    CHECK(f.proxy.punctualLights[0].sourceRadius == 0.0f);
+}
+
 TEST_CASE("SceneExtractor: without the component there is no environment")
 {
     ExtractorFixture f;
@@ -433,6 +495,8 @@ TEST_CASE("SceneExtractor: a steady scene allocates nothing")
     for (int i = 0; i < 100; ++i)
     {
         f.AddMesh(f.mesh);
+        f.world.GetRegistry().emplace<PointLightComponent>(f.AddEntity());
+        f.world.GetRegistry().emplace<SpotLightComponent>(f.AddEntity());
     }
     f.world.GetRegistry().emplace<DirectionalLightComponent>(f.AddEntity());
     f.world.GetRegistry().emplace<EnvironmentComponent>(f.world.Create()).m_skyTexture = f.texture;

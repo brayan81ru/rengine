@@ -5,6 +5,7 @@
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
+#include <RealityEngine/Light/LightPresets.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/World.h>
 
@@ -174,6 +175,36 @@ void AddRoom(engine::World& world)
     add({0.0, 0.5 * (kDoorHeight + kRoomHeight), kHalf}, {kDoorWidth, kRoomHeight - kDoorHeight}, 180.0);
 }
 
+// A still lamp that looks from position to target.
+template <typename Light>
+void AddLamp(engine::World& world, const Light& light, const glm::dvec3& position, const glm::dvec3& target)
+{
+    core::WorldTransform transform;
+    transform.m_position = position;
+    const glm::dvec3 forward = glm::normalize(target - position);
+    // Straight down, the up of the world gives no orientation.
+    const glm::dvec3 up = std::abs(forward.y) > 0.99 ? glm::dvec3(0.0, 0.0, -1.0) : glm::dvec3(0.0, 1.0, 0.0);
+    transform.m_rotation = glm::quatLookAt(forward, up);
+    world.GetRegistry().emplace<Light>(AddEntity(world, transform, engine::Mobility::Static), light);
+}
+
+// One lamp of each preset, to be seen at night.
+void AddLamps(engine::World& world)
+{
+    using engine::LightPresets;
+    using engine::PointLightPreset;
+    using engine::SpotLightPreset;
+    // Over the plate and the chair, inside of the room and next to the fence.
+    AddLamp(world, LightPresets::Make(PointLightPreset::Candle), {5.9, 0.25, 3.6}, {});
+    AddLamp(world, LightPresets::Make(PointLightPreset::Bulb60W), kRoom + glm::dvec3(0.0, 2.6, 0.0), {});
+    AddLamp(world, LightPresets::Make(PointLightPreset::Bulb40W), {-7.0, 2.2, -1.5}, {});
+    AddLamp(world, LightPresets::Make(PointLightPreset::Bulb100W), {9.6, 2.4, -1.4}, {});
+    AddLamp(world, LightPresets::Make(SpotLightPreset::StreetLamp), {0.0, 5.0, 4.0}, {0.0, 0.0, 3.5});
+    AddLamp(world, LightPresets::Make(SpotLightPreset::Downlight), {-4.8, 3.4, 0.4}, {-4.8, 0.0, 0.2});
+    AddLamp(world, LightPresets::Make(SpotLightPreset::Flashlight), {2.8, 1.4, 4.6}, {0.6, 2.0, -2.0});
+    AddLamp(world, LightPresets::Make(SpotLightPreset::CarHeadlight), {-3.0, 0.7, 4.2}, {-11.0, 0.0, 2.0});
+}
+
 void AddShadowProps(engine::World& world)
 {
     for (const Block& block : kBlocks)
@@ -214,6 +245,7 @@ SceneEntities SceneBuilder::Build(engine::World& world)
     ground.m_scale = {400.0, 1.0, 400.0};
     AddMesh(world, "Props/Ground.rmesh", ground);
     AddShadowProps(world);
+    AddLamps(world);
     SceneEntities entities;
     entities.spinner =
         AddMesh(world, "Props/Block.rmesh", GetTransform(Block{{-7.5, 1.25, 1.0}, {2.6, 0.1, 0.15}}), {},
