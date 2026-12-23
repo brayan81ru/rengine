@@ -9,8 +9,10 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -29,8 +31,9 @@ struct RendererContext;
 
 // Lights the G-buffer: adds to sceneColor, where there is geometry, the light of the directional,
 // point and spot lights and of the environment. A triangle that covers the image, with a read-only depth test that
-// rejects the sky, and additive blending. There are no shadows yet. One for each shading model of MaterialPrograms that the
-// scene uses, with the shader of its base, which discards the pixels of the others. What follows is the one of Core_PBR.
+// rejects the sky, and additive blending. The Sun is multiplied by LightingInputs::sunVisibility. One for each shading
+// model of MaterialPrograms that the scene uses, with the shader of its base, which discards the pixels of the others.
+// What follows is the one of Core_PBR.
 //
 // The BRDF is the standard model of Filament with high quality, in Shaders/Core_PBR/Brdf.hlsli. A surface is shaded as
 // a dielectric and as a metal, and the light of both is interpolated with metallic, for lights and environment.
@@ -62,9 +65,11 @@ public:
     LightingPass(const LightingPass&) = delete;
     LightingPass& operator=(const LightingPass&) = delete;
 
+    // shadowed: the place in lights of LightingConstants::shadowedDirectionalLight.
     // The first LightingConstants::kMaxDirectionalLights of the lights with illuminance, from the brightest: those of
     // equal illuminance, in their order. It is logged once if there are more. A pure function.
-    static LightingConstants MakeConstants(std::span<const DirectionalLightProxy> lights, float exposure);
+    static LightingConstants MakeConstants(std::span<const DirectionalLightProxy> lights, float exposure,
+                                           std::optional<std::size_t> shadowed);
 
     // At most once for each graph. Without a valid LightingInputs::lightGrid it declares nothing.
     // shadingModels: those that the pixels may have, without repetitions. See MaterialPrograms::GetShadingModel.

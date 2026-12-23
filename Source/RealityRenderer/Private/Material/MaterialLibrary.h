@@ -68,6 +68,10 @@ public:
     // not have the parameter, or with another type: ignored, and logged as a warning once for each load and name.
     void ChangeParameter(const MaterialParameterChange& change);
 
+    // Changes every time that ChangeParameter does something to a Masked material: its holes may be others, so what was
+    // drawn with them and is kept, such as the shadow maps, is outdated.
+    std::uint32_t GetMaskVersion() const noexcept;
+
     // Does nothing if it is not there, because its load failed. Its instances must have been released before (asserted).
     void Release(core::AssetId id);
 

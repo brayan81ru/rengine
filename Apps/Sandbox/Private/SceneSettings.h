@@ -14,7 +14,7 @@ namespace reality::sandbox
 // runs. The values are physical, as in Filament: a sunny day with its sunny 16 exposure, and a night with that of a dark
 // street, where the point and spot lights are seen.
 //
-// - sys.Sandbox.Night: which of the two. Defaults to true.
+// - sys.Sandbox.Night: which of the two. Defaults to false.
 // - sys.Sandbox.Sun.Illuminance: lux.
 // - sys.Sandbox.Sun.Azimuth: degrees from +Z, behind the initial camera, towards +X, its right.
 // - sys.Sandbox.Sun.Elevation: degrees above the horizon.
@@ -29,6 +29,9 @@ public:
 
     // Does not allocate.
     static void Apply(engine::World& world, const SceneEntities& entities);
+
+    // Adds degrees to sys.Sandbox.Sun.Azimuth and .Elevation, the second one from -5 to 90.
+    static void MoveSun(float azimuth, float elevation);
 
     // Changes sys.Sandbox.Night.
     static void ToggleNight();

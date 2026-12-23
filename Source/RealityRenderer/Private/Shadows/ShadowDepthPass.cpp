@@ -1,0 +1,121 @@
+#include "Shadows/ShadowDepthPass.h"
+
+#include "Deferred/IndirectMeshPass.h"
+#include "Deferred/SceneDrawLists.h"
+#include "GpuScene/SceneBindings.h"
+#include "GpuScene/SceneBufferIds.h"
+#include "Material/MaterialProgram.h"
+#include "RendererContext.h"
+#include "Resources/GpuFactory.h"
+#include "ShaderTypes/ViewConstants.h"
+#include "Shadows/ShadowDepthTarget.h"
+#include "Shadows/ShadowMaps.h"
+
+#include <RealityCore/Assert/Assert.h>
+#include <RealityRHI/Swapchain/FramesInFlight.h>
+#include <RealityRenderCore/RDG/RdgPassContext.h>
+#include <RealityRenderCore/RDG/RenderGraph.h>
+
+#include <nvrhi/utils.h>
+
+#include <cstddef>
+#include <utility>
+
+namespace reality::renderer
+{
+namespace
+{
+
+// The instances and the clusters of each call are two passes, and each one writes the constants.
+constexpr std::uint32_t kWritesPerFrame = 2 * ShadowDepthPass::kMaxPassesPerFrame;
+
+ViewConstants MakeViewConstants(const glm::mat4& viewProjection, float resolution)
+{
+    ViewConstants view;
+    view.viewProjection = viewProjection;
+    view.inverseViewProjection = glm::mat4(glm::inverse(glm::dmat4(viewProjection)));
+    view.extent = glm::vec2(resolution);
+    view.inverseExtent = 1.0f / view.extent;
+    return view;
+}
+
+} // namespace
+
+ShadowDepthPass::ShadowDepthPass(const RendererContext& context) noexcept
+    : m_context(context)
+{
+}
+
+ShadowDepthPass::~ShadowDepthPass() = default;
+
+std::unique_ptr<ShadowDepthPass> ShadowDepthPass::Create(const RendererContext& context)
+{
+    std::unique_ptr<ShadowDepthPass> pass(new ShadowDepthPass(context));
+    pass->m_viewBuffer = GpuFactory::CreateBuffer(
+        context.device, nvrhi::utils::CreateVolatileConstantBufferDesc(
+                            static_cast<std::uint32_t>(sizeof(ViewConstants)), "Shadow view",
+                            (rhi::FramesInFlight::kMaxCount + 1) * kWritesPerFrame));
+    pass->m_bindings = SceneBindings::Create(context);
+    pass->m_pipelines.instanceLayout = IndirectMeshPass::CreateLayout(context, false);
+    pass->m_pipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    const bool isReady = pass->m_viewBuffer && pass->m_bindings && pass->m_pipelines.instanceLayout
+        && pass->m_pipelines.clusterLayout;
+    return isReady ? std::move(pass) : nullptr;
+}
+
+void ShadowDepthPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+{
+    REALITY_ASSERT(static_cast<std::size_t>(id) == m_pipelines.programs.size());
+    MeshPipelineSet& pipelines = m_pipelines.programs.emplace_back();
+    for (std::uint32_t i = 0; i < MeshPipelineVariant::kCount; ++i)
+    {
+        // The two-sided and the mirrored ones are the same pipeline as the others: PipelineLibrary creates it once.
+        MeshPipelineDesc desc = IndirectMeshPass::MakeDepthDesc(MeshPipelineVariant::FromIndex(i), program);
+        desc.framebufferInfo.setDepthFormat(ShadowMaps::kFormat);
+        desc.isDrawingBothFaces = true;
+        IndirectMeshPass::RequestPipelines(m_context, *m_bindings, m_pipelines, desc, isBlocking, pipelines);
+    }
+}
+
+rendercore::PipelineStatus ShadowDepthPass::GetProgramStatus(MaterialProgramId id) const
+{
+    return IndirectMeshPass::GetStatus(m_context, m_pipelines.programs[static_cast<std::size_t>(id)]);
+}
+
+bool ShadowDepthPass::Update(const GpuScene& scene, const MeshTables& meshes, nvrhi::IBuffer& materials)
+{
+    return m_bindings->Update(*m_viewBuffer, scene, meshes, materials);
+}
+
+void ShadowDepthPass::AddPasses(rendercore::RenderGraph& graph, const ShadowDepthTarget& target,
+                                const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                                const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists)
+{
+    using rendercore::RdgLoad;
+    const std::uint32_t index = m_nextPass;
+    m_nextPass = (m_nextPass + 1) % kMaxPassesPerFrame;
+    m_viewProjections[index] = target.viewProjection;
+
+    const auto addPass = [&](const char* name, const SceneDrawLists& part, RdgLoad load, rendercore::RdgPassFlags flags) {
+        rendercore::RdgPassBuilder pass = graph.AddPass(name, rendercore::RdgPassKind::Raster);
+        pass.Flags(flags);
+        IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
+        pass.Depth({.texture = target.texture, .load = load, .clearDepth = 0.0f, .firstSlice = target.slice});
+        pass.Execute([this, &programs, &scene, &meshes, part, index](const rendercore::RdgPassContext& context) {
+            const float resolution = static_cast<float>(context.GetFramebuffer().getFramebufferInfo().width);
+            const ViewConstants view = MakeViewConstants(m_viewProjections[index], resolution);
+            context.GetCommandList().writeBuffer(m_viewBuffer, &view, sizeof(view));
+            IndirectMeshPass::Draw(context, m_context, *m_bindings, m_pipelines, programs, scene, meshes, part);
+        });
+    };
+    if (target.load != RdgLoad::Keep || lists.HasInstances())
+    {
+        addPass("ShadowDepth", lists.GetInstances(), target.load, rendercore::RdgPassFlags::None);
+    }
+    if (lists.HasClusters())
+    {
+        addPass("ShadowDepth.Clusters", lists.GetClusters(), RdgLoad::Keep, lists.GetClusterPassFlags());
+    }
+}
+
+} // namespace reality::renderer

@@ -409,6 +409,24 @@ TEST_CASE("MaterialLibrary: changes of parameters, seen by the instances that do
     CHECK(f.library->GetCount() == 0);
 }
 
+TEST_CASE("MaterialLibrary: the changes of the holes are counted")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder()));
+    REQUIRE(f.Load(2, MaterialBuilder().Blend(MaterialBlendMode::Masked)));
+    REQUIRE(f.Load(3, MaterialBuilder().Parent(AssetId{2})));
+    const std::uint32_t version = f.library->GetMaskVersion();
+    f.Change(1, "RoughnessFactor", 0.25f);
+    f.Change(2, "NoSuchParameter", 0.25f);
+    CHECK(f.library->GetMaskVersion() == version);
+    f.Change(2, "RoughnessFactor", 0.25f);
+    CHECK(f.library->GetMaskVersion() == version + 1);
+    f.Change(3, "RoughnessFactor", 0.5f);
+    CHECK(f.library->GetMaskVersion() == version + 2);
+    f.Reset(3, "RoughnessFactor");
+    CHECK(f.library->GetMaskVersion() == version + 3);
+}
+
 TEST_CASE("MaterialLibrary: a change that the shader does not have is ignored, and logged once")
 {
     MaterialFixture f;

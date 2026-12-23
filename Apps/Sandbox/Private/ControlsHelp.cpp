@@ -28,6 +28,7 @@ void ControlsHelp::Log()
         "  Debug view            F2              |               | B (east)",
         "  Outline next object   O               |               | d-pad right",
         "  Night / day           N               |               | d-pad up",
+        "  Move the Sun          arrows          |               |",
     };
     for (const std::string_view line : kLines)
     {

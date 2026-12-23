@@ -3,10 +3,13 @@
 #include "Environment/EnvironmentTextures.h"
 #include "ForwardPlus/LightGridView.h"
 #include "ShaderTypes/EnvironmentConstants.h"
+#include "Shadows/ShadowView.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
 #include <RealityRenderer/Scene/DirectionalLightProxy.h>
 
+#include <cstddef>
+#include <optional>
 #include <span>
 
 namespace reality::renderer
@@ -26,6 +29,11 @@ struct LightingInputs
 
     // Of LightGrid. Required, also when there are no lights.
     LightGridView lightGrid;
+
+    // Which of directionalLights has shadows, and they. Both are required, also without shadows.
+    std::optional<std::size_t> shadowedLight;
+    rendercore::RdgTextureId sunVisibility = rendercore::RdgTextureId::Invalid; // Of ShadowMaskPass, for the G-buffer.
+    ShadowView shadows; // Of CascadedShadows, for the translucent surfaces.
 };
 
 } // namespace reality::renderer

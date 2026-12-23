@@ -185,6 +185,11 @@ MaterialProgramId MaterialPrograms::GetUsable(MaterialProgramId id) const noexce
     return m_impl->entries[ToPlace(id)].status == PipelineStatus::Ready ? id : MaterialProgramId::Fallback;
 }
 
+std::uint32_t MaterialPrograms::GetReadyCount() const noexcept
+{
+    return static_cast<std::uint32_t>(m_impl->readyCount);
+}
+
 const MaterialProgram& MaterialPrograms::Get(MaterialProgramId id) const noexcept
 {
     REALITY_ASSERT(ToPlace(id) < m_impl->entries.size());

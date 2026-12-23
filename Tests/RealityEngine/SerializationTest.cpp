@@ -64,11 +64,12 @@ TEST_CASE("Engine components survive a round trip through an archive")
     CHECK(loadedCamera.m_focalLength == 50.0f);
     CHECK(loadedCamera.m_nearPlane == 0.25f);
 
-    const DirectionalLightComponent light{.m_color = {0.5f, 0.25f, 1.0f}, .m_illuminance = 10.0f};
+    const DirectionalLightComponent light{.m_color = {0.5f, 0.25f, 1.0f}, .m_illuminance = 10.0f, .m_castShadows = false};
     DirectionalLightComponent loadedLight;
     REQUIRE(serializer.Read(serializer.Write(light).value(), loadedLight) == core::ArchiveReadResult::Success);
     CHECK(loadedLight.m_color == light.m_color);
     CHECK(loadedLight.m_illuminance == 10.0f);
+    CHECK_FALSE(loadedLight.m_castShadows);
 
     const EnvironmentComponent environment{.m_skyTexture = core::AssetId::FromPath("Sky.dds"),
                                            .m_skyColor = {0.5f, 0.25f, 1.0f},
@@ -84,10 +85,12 @@ TEST_CASE("Engine components survive a round trip through an archive")
 
     const MeshComponent mesh{.m_mesh = core::AssetId::FromPath("A.rmesh"),
                              .m_materials = {core::AssetId{}, core::AssetId::FromPath("B.rmat")},
-                             .m_isVisible = false};
+                             .m_isVisible = false,
+                             .m_castShadows = false};
     MeshComponent loadedMesh;
     REQUIRE(serializer.Read(serializer.Write(mesh).value(), loadedMesh) == core::ArchiveReadResult::Success);
     CHECK(loadedMesh.m_mesh == mesh.m_mesh);
     CHECK(loadedMesh.m_materials == mesh.m_materials);
     CHECK_FALSE(loadedMesh.m_isVisible);
+    CHECK_FALSE(loadedMesh.m_castShadows);
 }

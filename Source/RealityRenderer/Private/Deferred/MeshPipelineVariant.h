@@ -20,6 +20,12 @@ struct MeshPipelineVariant
         return (isMasked ? 4u : 0u) + (isTwoSided ? 2u : 0u) + (isMirrored ? 1u : 0u);
     }
 
+    // index: in [0, kCount).
+    static constexpr MeshPipelineVariant FromIndex(std::uint32_t index) noexcept
+    {
+        return {(index & 4u) != 0, (index & 2u) != 0, (index & 1u) != 0};
+    }
+
     bool operator==(const MeshPipelineVariant&) const = default;
 };
 

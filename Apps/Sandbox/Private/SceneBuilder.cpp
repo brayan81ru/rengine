@@ -10,6 +10,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <cmath>
 #include <string_view>
 
 namespace reality::sandbox
@@ -64,6 +65,60 @@ const Prop kGlass[] = {
     {"Props/GlassBall.rmesh", {2.9, 0.4, 2.1}, 0.8, 0.0},
 };
 
+// Boxes to look at their shadows. Each one stands where docs/architecture/shadows.md says why.
+struct Block
+{
+    glm::dvec3 position;
+    glm::dvec3 size;
+    double yaw = 0.0; // Degrees.
+    double pitch = 0.0;
+};
+
+const Block kBlocks[] = {
+    // Contact: a chair, and a plate of 5 mm.
+    {{6.4, 0.46, 3.0}, {0.46, 0.04, 0.46}, 30.0},
+    {{6.23, 0.225, 3.02}, {0.04, 0.45, 0.04}, 30.0},
+    {{6.42, 0.225, 2.83}, {0.04, 0.45, 0.04}, 30.0},
+    {{6.38, 0.225, 3.17}, {0.04, 0.45, 0.04}, 30.0},
+    {{6.57, 0.225, 2.98}, {0.04, 0.45, 0.04}, 30.0},
+    {{6.29, 0.75, 2.81}, {0.46, 0.55, 0.03}, 30.0},
+    {{5.4, 0.0025, 3.4}, {0.3, 0.005, 0.2}, 15.0},
+    // Penumbra: a post of 6 m, and a tower of 60 m.
+    {{-9.0, 3.0, 2.5}, {0.12, 6.0, 0.12}},
+    {{-34.0, 30.0, -24.0}, {7.0, 60.0, 7.0}, 20.0},
+    {{-14.0, 0.5, -54.0}, {1.0, 1.0, 1.0}, 10.0},
+    {{-10.0, 1.0, -57.0}, {0.3, 2.0, 0.3}},
+    {{-3.0, 0.75, -66.0}, {1.5, 1.5, 1.5}, 40.0},
+    {{4.0, 1.5, -72.0}, {0.2, 3.0, 0.2}},
+    // Grazing angles: a ramp that the light almost does not see, and a wall nearly parallel to it.
+    {{14.0, 1.2, -9.0}, {4.0, 0.2, 6.0}, -35.0, -38.0},
+    {{5.5, 1.5, -15.0}, {0.25, 3.0, 7.0}, -33.0},
+};
+
+// The post of the bar that turns.
+const Block kSpinnerPost{{-7.5, 0.6, 1.0}, {0.1, 1.2, 0.1}};
+
+// A room of panels with only one side, which looks inwards, with a door towards the camera.
+constexpr glm::dvec3 kRoom(-15.0, 0.0, -9.0);
+constexpr double kRoomSize = 5.0;
+constexpr double kRoomHeight = 3.0;
+constexpr double kDoorWidth = 1.2;
+
+// Rows of posts up to the end of the shadows.
+constexpr double kRowLength = 200.0;
+constexpr double kRowStep = 8.0;
+constexpr double kRowDistance = 18.0;
+
+core::WorldTransform GetTransform(const Block& block)
+{
+    core::WorldTransform transform;
+    transform.m_position = block.position;
+    transform.m_rotation = glm::angleAxis(glm::radians(block.yaw), glm::dvec3(0.0, 1.0, 0.0))
+        * glm::angleAxis(glm::radians(block.pitch), glm::dvec3(1.0, 0.0, 0.0));
+    transform.m_scale = block.size;
+    return transform;
+}
+
 core::WorldTransform GetTransform(const Prop& prop)
 {
     core::WorldTransform transform;
@@ -73,18 +128,20 @@ core::WorldTransform GetTransform(const Prop& prop)
     return transform;
 }
 
-engine::Entity AddEntity(engine::World& world, const core::WorldTransform& transform)
+engine::Entity AddEntity(engine::World& world, const core::WorldTransform& transform,
+                         engine::Mobility mobility = engine::Mobility::Movable)
 {
     const engine::Entity entity = world.Create();
     // Cannot fail: a new entity without a parent.
-    static_cast<void>(world.GetTransforms().Add(entity, {.m_local = transform}));
+    static_cast<void>(world.GetTransforms().Add(entity, {.m_local = transform, .m_mobility = mobility}));
     return entity;
 }
 
+// Static: the shadow maps keep what does not move.
 engine::Entity AddMesh(engine::World& world, std::string_view path, const core::WorldTransform& transform,
-                       std::string_view material = {})
+                       std::string_view material = {}, engine::Mobility mobility = engine::Mobility::Static)
 {
-    const engine::Entity entity = AddEntity(world, transform);
+    const engine::Entity entity = AddEntity(world, transform, mobility);
     engine::MeshComponent& mesh = world.GetRegistry().emplace<engine::MeshComponent>(entity);
     mesh.m_mesh = core::AssetId::FromPath(path);
     if (!material.empty())
@@ -92,6 +149,52 @@ engine::Entity AddMesh(engine::World& world, std::string_view path, const core::
         mesh.m_materials = {core::AssetId::FromPath(material)};
     }
     return entity;
+}
+
+void AddRoom(engine::World& world)
+{
+    // center: from the middle of the floor. yaw: of the side that is seen, 0 is +Z.
+    const auto add = [&](const glm::dvec3& center, const glm::dvec2& size, double yaw) {
+        AddMesh(world, "Props/Panel.rmesh", GetTransform(Block{kRoom + center, {size, 1.0}, yaw}));
+    };
+    constexpr double kHalf = 0.5 * kRoomSize;
+    constexpr double kMiddle = 0.5 * kRoomHeight;
+    constexpr double kDoorHeight = 2.1;
+    constexpr double kSide = 0.5 * (kRoomSize - kDoorWidth);
+    add({0.0, kMiddle, -kHalf}, {kRoomSize, kRoomHeight}, 0.0);
+    add({-kHalf, kMiddle, 0.0}, {kRoomSize, kRoomHeight}, 90.0);
+    add({kHalf, kMiddle, 0.0}, {kRoomSize, kRoomHeight}, -90.0);
+    // The roof has thickness: from above, where the camera starts, it could not be seen.
+    AddMesh(world, "Props/Block.rmesh",
+            GetTransform(Block{kRoom + glm::dvec3(0.0, kRoomHeight + 0.1, 0.0), {kRoomSize + 0.5, 0.2, kRoomSize + 0.5}}));
+    for (const double side : {-1.0, 1.0})
+    {
+        add({side * 0.5 * (kDoorWidth + kSide), kMiddle, kHalf}, {kSide, kRoomHeight}, 180.0);
+    }
+    add({0.0, 0.5 * (kDoorHeight + kRoomHeight), kHalf}, {kDoorWidth, kRoomHeight - kDoorHeight}, 180.0);
+}
+
+void AddShadowProps(engine::World& world)
+{
+    for (const Block& block : kBlocks)
+    {
+        AddMesh(world, "Props/Block.rmesh", GetTransform(block));
+    }
+    AddMesh(world, "Props/Block.rmesh", GetTransform(kSpinnerPost));
+    AddMesh(world, "Props/Ball.rmesh", GetTransform(Prop{{}, {11.5, 2.5, -17.0}, 5.0, 0.0}));
+    // Holes: a fence and trees.
+    AddMesh(world, "Props/Fence.rmesh", GetTransform(Prop{{}, {8.2, 0.0, 0.6}, 1.0, -20.0}));
+    AddMesh(world, "Props/Tree.rmesh", GetTransform(Prop{{}, {10.5, 0.0, -3.0}, 1.0, 0.0}));
+    AddMesh(world, "Props/Tree.rmesh", GetTransform(Prop{{}, {-12.0, 0.0, -26.0}, 1.6, 70.0}));
+    AddMesh(world, "Props/Tree.rmesh", GetTransform(Prop{{}, {21.0, 0.0, -34.0}, 1.8, 140.0}));
+    AddRoom(world);
+    for (double distance = kRowStep; distance <= kRowLength; distance += kRowStep)
+    {
+        for (const double side : {-kRowDistance, kRowDistance})
+        {
+            AddMesh(world, "Props/Block.rmesh", GetTransform(Block{{side, 1.5, -distance}, {0.25, 3.0, 0.25}}));
+        }
+    }
 }
 
 } // namespace
@@ -107,10 +210,16 @@ core::WorldTransform SceneBuilder::GetCameraPose()
 
 SceneEntities SceneBuilder::Build(engine::World& world)
 {
-    core::WorldTransform floor;
-    floor.m_scale = {24.0, 1.0, 24.0};
-    AddMesh(world, "Props/Floor.rmesh", floor);
+    core::WorldTransform ground;
+    ground.m_scale = {400.0, 1.0, 400.0};
+    AddMesh(world, "Props/Ground.rmesh", ground);
+    AddShadowProps(world);
     SceneEntities entities;
+    entities.spinner =
+        AddMesh(world, "Props/Block.rmesh", GetTransform(Block{{-7.5, 1.25, 1.0}, {2.6, 0.1, 0.15}}), {},
+                engine::Mobility::Movable);
+    entities.walker = AddMesh(world, "Props/Ball.rmesh", GetTransform(Prop{{}, {0.0, 0.4, 3.9}, 0.8, 0.0}), {},
+                              engine::Mobility::Movable);
     for (const Prop& prop : kProps)
     {
         entities.props.push_back({AddMesh(world, prop.mesh, GetTransform(prop), prop.material), prop.mesh});

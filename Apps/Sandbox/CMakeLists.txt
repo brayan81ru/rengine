@@ -16,6 +16,7 @@ add_executable(Sandbox
     Private/SandboxLights.cpp
     Private/SandboxLog.cpp
     Private/SandboxMaterials.cpp
+    Private/SandboxMotion.cpp
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
     Private/SandboxScene.cpp
@@ -61,6 +62,8 @@ add_custom_target(SandboxData
         "${REALITY_SHADER_OUTPUT_DIR}/Meshlets" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Meshlets"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Outline" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Outline"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/Shadows" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Shadows"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different

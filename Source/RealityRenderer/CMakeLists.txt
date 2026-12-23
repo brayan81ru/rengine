@@ -52,6 +52,17 @@ add_library(RealityRenderer STATIC
     Private/Resources/TextureFormat.cpp
     Private/Resources/TextureResources.cpp
     Private/Scene/RelativeScene.cpp
+    Private/Shadows/CascadeCache.cpp
+    Private/Shadows/CascadeLayout.cpp
+    Private/Shadows/CascadeSettings.cpp
+    Private/Shadows/CascadedShadows.cpp
+    Private/Shadows/LightBasis.cpp
+    Private/Shadows/ShadowBiasSettings.cpp
+    Private/Shadows/ShadowDebugPass.cpp
+    Private/Shadows/ShadowDepthPass.cpp
+    Private/Shadows/ShadowFilterSettings.cpp
+    Private/Shadows/ShadowMaps.cpp
+    Private/Shadows/ShadowMaskPass.cpp
     Private/Tonemap/TonemapPass.cpp
     Private/UI/TextLayout.cpp
     Private/UI/UiDrawList.cpp
@@ -76,6 +87,7 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Renderer/SceneDebugView.h
         Public/RealityRenderer/Renderer/SceneRenderer.h
         Public/RealityRenderer/Renderer/SceneRendererStats.h
+        Public/RealityRenderer/Renderer/ShadowFilter.h
         Public/RealityRenderer/Renderer/TonemapMode.h
         Public/RealityRenderer/Scene/CameraProxy.h
         Public/RealityRenderer/Scene/DirectionalLightProxy.h

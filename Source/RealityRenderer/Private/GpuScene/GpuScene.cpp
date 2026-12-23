@@ -100,6 +100,16 @@ void SetTransform(const MeshInstance& mesh, const core::Aabb& localBounds, GpuIn
     data.maxScale = std::max({glm::length(x), glm::length(y), glm::length(z)});
 }
 
+// Which of the two, or none. hasOpaque: what blends casts no shadow.
+std::uint32_t GetCasterFlags(const MeshProxy& proxy, bool hasOpaque) noexcept
+{
+    if (!proxy.isCastingShadows || !hasOpaque)
+    {
+        return 0;
+    }
+    return proxy.isMovable ? GpuInstanceData::kFlagMovableCaster : GpuInstanceData::kFlagStaticCaster;
+}
+
 } // namespace
 
 GpuScene::GpuScene(const RendererContext& context)
@@ -124,12 +134,31 @@ std::unique_ptr<GpuScene> GpuScene::Create(const RendererContext& context)
     return isReady ? std::move(scene) : nullptr;
 }
 
+void GpuScene::AddStaticChange(const MeshProxy& proxy)
+{
+    if (m_staticChanges.isEverything)
+    {
+        return;
+    }
+    if (m_staticChanges.spheres.size() == StaticCasterChanges::kMaxSpheres)
+    {
+        m_staticChanges.isEverything = true;
+        return;
+    }
+    const core::WorldTransform& world = proxy.world;
+    const glm::dvec3 center = world.m_scale * glm::dvec3(proxy.localBounds.GetCenter());
+    m_staticChanges.spheres.push_back({world.m_position + world.m_rotation * center,
+                                       glm::length(world.m_scale * glm::dvec3(proxy.localBounds.GetExtents()))});
+}
+
 void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, const SceneResources& resources,
                       bool isUsingClusters)
 {
     const bool isRefreshing = m_isInvalid || isUsingClusters != m_isUsingClusters;
     m_isInvalid = false;
     m_isUsingClusters = isUsingClusters;
+    m_staticChanges.isEverything = isRefreshing;
+    m_staticChanges.spheres.clear();
     ++m_frame;
     m_proxySlots.assign(scene.meshes.size(), kNoSlot);
 
@@ -181,12 +210,16 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
         const bool wasMirrored = !isNew && GetInstances()[object.slot].orientation < 0.0f;
         const bool hasNewDraws = isRefreshing || isNew || proxy.mesh.m_value != previous.mesh.m_value
             || instance.isMirrored != wasMirrored || !HasSameMaterials(scene, proxy, object.materials);
-        const bool isChanged = hasNewDraws || proxy.isSelected != previous.isSelected
-            || proxy.world.m_rotation != previous.world.m_rotation || proxy.world.m_scale != previous.world.m_scale
+        const bool isReshaped = hasNewDraws || proxy.world.m_rotation != previous.world.m_rotation
+            || proxy.world.m_scale != previous.world.m_scale
             || proxy.localBounds.GetMin() != previous.localBounds.GetMin()
             || proxy.localBounds.GetMax() != previous.localBounds.GetMax();
+        const bool isChanged = isReshaped || proxy.isSelected != previous.isSelected
+            || proxy.isCastingShadows != previous.isCastingShadows || proxy.isMovable != previous.isMovable;
+        const bool isMoved = isReshaped || proxy.world.m_position != previous.world.m_position;
+        const MeshProxy before = previous;
         object.proxy = proxy;
-        if (!isChanged)
+        if (!isChanged && !isMoved)
         {
             continue;
         }
@@ -199,6 +232,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                 object.materials[slot] = ProxyMaterials::Get(scene, proxy, slot);
             }
 
+            object.hasOpaque = false;
             collectBatches(object);
             const auto drawCount = static_cast<std::uint32_t>(mesh->submeshes.size());
             if (drawCount != object.drawCount)
@@ -222,6 +256,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                     draw.material = material.block;
                     if (material.blendMode != core::MaterialBlendMode::Blend)
                     {
+                        object.hasOpaque = true;
                         DrawBatchKey key;
                         key.firstIndex = lod.firstIndex + submesh.m_firstIndex;
                         key.indexCount = submesh.m_indexCount;
@@ -238,12 +273,29 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
             removeBatches(); // After adding the new ones, so that those that are in both keep their id.
         }
 
+        const std::uint32_t casterFlags = GetCasterFlags(proxy, object.hasOpaque);
+        const bool isCasterChanged = isMoved || casterFlags != object.casterFlags;
+        if (isCasterChanged && object.casterFlags == GpuInstanceData::kFlagStaticCaster)
+        {
+            AddStaticChange(before);
+        }
+        if (isCasterChanged && casterFlags == GpuInstanceData::kFlagStaticCaster)
+        {
+            AddStaticChange(proxy);
+        }
+        object.casterFlags = casterFlags;
+        if (!isChanged)
+        {
+            continue;
+        }
+
         GpuInstanceData data;
         SetTransform(instance, proxy.localBounds, data);
         data.mesh = mesh->index;
         data.firstDraw = object.firstDraw;
         data.flags = GpuInstanceData::kFlagActive | (proxy.isSelected ? GpuInstanceData::kFlagSelected : 0u)
-            | (isUsingClusters && mesh->HasClusters() ? GpuInstanceData::kFlagClusters : 0u);
+            | (isUsingClusters && mesh->HasClusters() ? GpuInstanceData::kFlagClusters : 0u)
+            | casterFlags;
         WriteElement(*m_instances, object.slot, data);
     }
 
@@ -256,6 +308,10 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
             {
                 ++entry;
                 continue;
+            }
+            if (object.casterFlags == GpuInstanceData::kFlagStaticCaster)
+            {
+                AddStaticChange(object.proxy);
             }
             collectBatches(object);
             removeBatches();

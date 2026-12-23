@@ -22,6 +22,9 @@ struct MeshPipelineDesc
     std::optional<rendercore::ShaderKey> pixelShader; // Nothing for depth only.
     nvrhi::RenderState renderState = rendercore::GraphicsPipelineRequest::GetDefaultRenderState();
     nvrhi::FramebufferInfo framebufferInfo;
+    // Also if the variant is not two-sided: the shadows, see ShadowDepthPass. The pixel shader must not depend on which
+    // one is the front: all of them count as counterclockwise.
+    bool isDrawingBothFaces = false;
 };
 
 } // namespace reality::renderer

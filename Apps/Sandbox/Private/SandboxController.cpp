@@ -20,6 +20,11 @@ SandboxCommands SandboxController::Read(const core::InputSystem& input)
     commands.cycleDebugView = input.WasKeyPressed(Key::F2);
     commands.selectNext = input.WasKeyPressed(Key::O);
     commands.toggleNight = input.WasKeyPressed(Key::N);
+    const auto axis = [&](Key negative, Key positive) {
+        return (input.IsKeyDown(positive) ? 1.0f : 0.0f) - (input.IsKeyDown(negative) ? 1.0f : 0.0f);
+    };
+    commands.sunAzimuth = axis(Key::Left, Key::Right);
+    commands.sunElevation = axis(Key::Down, Key::Up);
 
     for (std::size_t slot = 0; slot < core::InputSystem::kMaxGamepads; ++slot)
     {

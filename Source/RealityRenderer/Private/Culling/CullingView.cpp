@@ -34,6 +34,20 @@ CullingView CullingView::ForSelection() const noexcept
     return view;
 }
 
+CullingView CullingView::ForShadowMap(const glm::mat4& viewProjection, float maxError, std::uint32_t requiredFlags,
+                                      const CullingSettings& settings, bool isUsingClusters) noexcept
+{
+    CullingView view;
+    view.viewProjection = viewProjection;
+    view.errorScale = kFarthest / maxError;
+    view.minDistance = kFarthest;
+    view.forcedLod = settings.forcedLod;
+    view.requiredFlags = requiredFlags;
+    view.isFrustumCulling = settings.isFrustumCulling;
+    view.isUsingClusters = isUsingClusters;
+    return view;
+}
+
 CullingConstants CullingView::MakeConstants(std::uint32_t slotCount, const HzbView& hzb,
                                             bool isDeferring) const noexcept
 {

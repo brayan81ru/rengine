@@ -25,10 +25,14 @@ struct LightingPassConstants
 #define LIGHTING_BINDING 5
 #include "Lighting/SurfaceLighting.hlsli"
 
+// Of renderer::ShadowMaskPass, after those of renderer::LightingBindings.
+[[vk::binding(14, 0)]] Texture2D<float> g_SunVisibility;
+
 struct LitPixel
 {
     Surface surface;
     float3 fragment; // The pixel in xy, as SV_Position, and its depth in z.
+    float sunVisibility; // For ShadeSurface.
 };
 
 // Discards the pixel if it is of another shading model.
@@ -43,6 +47,7 @@ LitPixel LoadLitPixel(FullscreenVaryings input)
     LitPixel pixel;
     pixel.surface = DecodeGBuffer(g_BaseColor.Load(texel), g_Normal.Load(texel), surface);
     pixel.fragment = float3(input.position.xy, g_Depth.Load(texel));
+    pixel.sunVisibility = g_SunVisibility.Load(texel);
     return pixel;
 }
 

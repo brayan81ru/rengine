@@ -37,6 +37,18 @@ Reglas, que el lector comprueba (`InvalidFile`):
 
 Guardar el mismo contenido da los mismos bytes en todas las plataformas: las raíces se ordenan por id, los números se guardan por sus bits y los ids de una escena no dependen del orden de creación.
 
+### Sombras
+
+Dos valores de la escena deciden qué proyecta sombra y cuánto cuesta (ver [shadows.md](../architecture/shadows.md)):
+
+| Valor | Dónde | Efecto |
+|---|---|---|
+| `CastShadows` | `MeshComponent` | Si la malla proyecta sombra. Sus materiales Blend no lo hacen nunca |
+| `CastShadows` | `DirectionalLightComponent` | Si la luz da sombra. Solo la tiene la más brillante de las que lo piden |
+| Movilidad | Transform de la entidad | La sombra de lo que es `Static` o `Stationary` se guarda entre frames. Moverlo sigue siendo correcto, pero obliga a redibujarla. La de lo `Movable` se dibuja en cada frame |
+
+Un archivo anterior a `CastShadows` no tiene la propiedad y toma su valor por defecto, `true`.
+
 ## Identidad y referencias
 
 Cada entidad guardada tiene un `SceneEntityId` que no cambia. Un componente referencia a otra entidad solo con `EntityReference`; el cargador lo encuentra también dentro de arrays y structs.

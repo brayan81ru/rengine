@@ -30,6 +30,10 @@ struct SceneRendererStats
     std::uint32_t punctualLights = 0; // Point and spot lights that can be seen, and are in the grid.
     std::uint32_t translucentDraws = 0; // Submeshes that blend. Those of two sides are drawn twice.
 
+    // Shadow maps of the Sun drawn in this frame: again, what does not move, and over it, what does.
+    std::uint32_t staticShadowCascades = 0;
+    std::uint32_t movableShadowCascades = 0;
+
     bool operator==(const SceneRendererStats&) const = default;
 };
 

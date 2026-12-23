@@ -176,6 +176,7 @@ struct MaterialLibrary::Impl
     std::unordered_map<std::uint64_t, Material> materials; // By the value of the id.
     RangeAllocator ranges{kInitialCapacity}; // In units.
     std::vector<std::byte> data; // A copy of the buffer, as far as it is used.
+    std::uint32_t maskVersion = 0; // See GetMaskVersion.
     std::map<std::uint32_t, std::uint32_t> changedBlocks; // Units by first unit. Not of what was released.
 };
 
@@ -279,6 +280,7 @@ void MaterialLibrary::ChangeParameter(const MaterialParameterChange& change)
         return;
     }
 
+    impl.maskVersion += material->GetInstance().blendMode == core::MaterialBlendMode::Masked ? 1u : 0u;
     material->isChanged[index] = !change.isReset;
     std::vector<std::byte> value;
     if (change.isReset)
@@ -300,6 +302,11 @@ void MaterialLibrary::ChangeParameter(const MaterialParameterChange& change)
             impl.SetValue(*instance, index, value);
         }
     }
+}
+
+std::uint32_t MaterialLibrary::GetMaskVersion() const noexcept
+{
+    return m_impl->maskVersion;
 }
 
 void MaterialLibrary::Release(core::AssetId id)

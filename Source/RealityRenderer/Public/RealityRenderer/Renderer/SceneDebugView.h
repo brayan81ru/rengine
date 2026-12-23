@@ -20,7 +20,17 @@ enum class SceneDebugView : std::int32_t
     Occlusion = 6,
     Emissive = 7, // As a color, with the exposure, clamped to 1.
     Depth = 8,    // Of the depth buffer: 1 at the near plane, 0 at infinity.
+    // Of the shadow of the Sun, over the base color. See ShadowDebugPass, in this module.
+    ShadowCascades = 9,    // A color for each cascade, mixed where the image mixes them. Grey: without shadows.
+    ShadowTexels = 10,     // A chessboard with the texels of the maps. It must stay fixed to the world.
+    ShadowPenumbra = 11,   // Black where the hard filter gives shadow. The radius of the others is of the Ticket 9.6.
+    ShadowVisibility = 12, // How much of the Sun is seen: 0 none, 1 all.
     Count
 };
+
+constexpr bool IsShadowView(SceneDebugView view) noexcept
+{
+    return view >= SceneDebugView::ShadowCascades && view <= SceneDebugView::ShadowVisibility;
+}
 
 } // namespace reality::renderer

@@ -6,6 +6,7 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "ShaderTypes/GpuInstanceData.h"
 #include "ShaderTypes/InstanceDrawData.h"
+#include "Shadows/StaticCasterChanges.h"
 
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityCore/Math/Glm.h>
@@ -70,6 +71,9 @@ public:
     // By the place in SceneProxy::meshes. kNoSlot if its mesh is not in the GPU.
     std::span<const std::uint32_t> GetProxySlots() const noexcept { return m_proxySlots; }
 
+    // Of the last Update, for the shadow maps that are kept.
+    const StaticCasterChanges& GetStaticCasterChanges() const noexcept { return m_staticChanges; }
+
     // What the GPU has, for the CPU, such as CpuCulling. Valid until the next Update. By slot, except the draws.
     std::span<const GpuInstanceData> GetInstances() const noexcept;
     std::span<const glm::vec4> GetTranslations() const noexcept;
@@ -91,10 +95,15 @@ private:
         std::uint32_t slot = 0;
         std::uint32_t firstDraw = 0;
         std::uint32_t drawCount = 0;
+        std::uint32_t casterFlags = 0; // Those of GpuInstanceData about shadows.
+        bool hasOpaque = false; // Some submesh does not blend.
         std::uint64_t lastFrame = 0; // The last Update in which it was in the scene.
     };
 
     explicit GpuScene(const RendererContext& context);
+
+    // proxy: where it is seen now, or where it was.
+    void AddStaticChange(const MeshProxy& proxy);
 
     const RendererContext& m_context;
     // Filled by Create: an object that exists has all of them.
@@ -109,6 +118,7 @@ private:
     DrawBatches m_batches;
     std::vector<std::uint32_t> m_proxySlots;
     std::vector<std::uint32_t> m_unusedBatches; // Of the object being changed by Update. Kept for its memory.
+    StaticCasterChanges m_staticChanges;
     std::uint64_t m_frame = 0;
     bool m_isUsingClusters = false;
     bool m_isInvalid = false;

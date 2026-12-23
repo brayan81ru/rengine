@@ -51,7 +51,8 @@ const renderer::UiProxy& SandboxHud::Build(rhi::Extent2D extent, float seconds)
     renderer::TextStyle hint;
     hint.size = size * 0.75f;
     hint.color = {1.0f, 0.6f, 0.1f, 1.0f};
-    renderer::TextLayout::Append(*font, "N: night/day   O: outline   F3: statistics   key above Tab: console",
+    renderer::TextLayout::Append(*font, "N: night/day   arrows: Sun   F2: views   O: outline   F3: statistics   "
+                                 "key above Tab: console",
                                  {textLeft, bottom - size * 0.9f}, hint, m_ui);
     return m_ui;
 }

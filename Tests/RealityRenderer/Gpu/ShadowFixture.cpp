@@ -1,0 +1,225 @@
+#include "ShadowFixture.h"
+
+#include "Culling/CullingSettings.h"
+#include "Culling/InstanceCulling.h"
+#include "Deferred/FrameBuffers.h"
+#include "GpuScene/GpuScene.h"
+#include "GpuScene/SceneBindings.h"
+#include "GpuScene/SceneBufferIds.h"
+#include "Meshlets/ClusterCulling.h"
+#include "Meshlets/MeshletSettings.h"
+#include "Resources/GpuFactory.h"
+#include "Resources/SceneResources.h"
+#include "ShaderTypes/ShadowConstants.h"
+#include "Shadows/CascadedShadowsInputs.h"
+#include "Shadows/ShadowDepthPass.h"
+
+#include <RealityRHI/Device/Device.h>
+#include <RealityRHI/Resources/BufferReadback.h>
+#include <RealityRenderCore/RDG/RdgPassContext.h>
+#include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
+#include <ShaderLayouts/Test/ShadowTest.h>
+
+#include <doctest/doctest.h>
+
+#include <glm/gtc/quaternion.hpp>
+
+#include <array>
+#include <numbers>
+
+using namespace reality;
+using core::AssetId;
+using rendercore::RdgAccess;
+using rendercore::RdgLoad;
+using rendercore::RdgPassKind;
+
+namespace
+{
+
+// Of the shader.
+struct ShadowTestPoint
+{
+    glm::vec3 position{0.0f};
+    std::uint32_t reserved0 = 0;
+    glm::vec3 normal{0.0f};
+    std::uint32_t reserved1 = 0;
+};
+
+namespace generated = shaderlayout::Test::ShadowTest;
+static_assert(generated::ShadowTestPoint::Matches<ShadowTestPoint>());
+static_assert(generated::ShadowTestResult::Matches<ShadowFixture::Result>());
+static_assert(generated::ShadowConstants::Matches<renderer::ShadowConstants>());
+
+nvrhi::BufferHandle CreateBuffer(rhi::Device& device, std::size_t size, std::size_t stride)
+{
+    nvrhi::BufferDesc desc;
+    desc.byteSize = size;
+    desc.structStride = static_cast<std::uint32_t>(stride);
+    desc.canHaveUAVs = true;
+    desc.debugName = "Shadow points";
+    desc.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
+    return renderer::GpuFactory::CreateBuffer(device, desc);
+}
+
+} // namespace
+
+ShadowFixture::ShadowFixture(rhi::Device& usedDevice)
+    : SceneFixture(usedDevice)
+    , bindingSets(usedDevice)
+    , context{usedDevice, pipelines, *tables, samplers, bindingSets}
+    , buffers(renderer::FrameBuffers::Create(context))
+    , gpuScene(renderer::GpuScene::Create(context))
+    , bindings(renderer::SceneBindings::Create(context))
+{
+    REQUIRE(buffers);
+    REQUIRE(gpuScene);
+    REQUIRE(bindings);
+    instanceCulling = renderer::InstanceCulling::Create(context, *bindings);
+    clusterCulling = renderer::ClusterCulling::Create(context, *bindings);
+    depthPass = renderer::ShadowDepthPass::Create(context);
+    REQUIRE(instanceCulling);
+    REQUIRE(clusterCulling);
+    REQUIRE(depthPass);
+    const std::array<renderer::IMaterialPass*, 1> passes{depthPass.get()};
+    materials = std::make_unique<CoreMaterials>(passes);
+    REQUIRE(materials->programs);
+    resources = renderer::SceneResources::Create(context, materials->registry, *materials->programs);
+    shadows = renderer::CascadedShadows::Create(context, *instanceCulling, *clusterCulling, *depthPass);
+    REQUIRE(resources);
+    REQUIRE(shadows);
+
+    nvrhi::SamplerDesc sampler;
+    sampler.setAllFilters(false);
+    sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
+    pointClamp = samplers.Get(sampler);
+    nvrhi::BindingLayoutDesc desc;
+    desc.visibility = nvrhi::ShaderType::Compute;
+    desc.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
+        .addItem(nvrhi::BindingLayoutItem::Sampler(2))
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3))
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(4));
+    layout = renderer::GpuFactory::CreateLayout(usedDevice, desc);
+    REQUIRE(layout);
+    rendercore::ComputePipelineRequest request;
+    request.shader = {"Test/ShadowTest", "mainCS", nvrhi::ShaderType::Compute, {}};
+    request.bindingLayouts.push_back(layout);
+    pipeline = pipelines.Get(pipelines.RequestNow(request));
+    REQUIRE(pipeline);
+}
+
+ShadowFixture::~ShadowFixture() = default;
+
+renderer::MeshProxy& ShadowFixture::AddStatic(AssetId mesh, AssetId material, const glm::dvec3& position,
+                                              const glm::dvec3& scale, const glm::dquat& rotation)
+{
+    renderer::MeshProxy& proxy = AddInstance(mesh, material, position);
+    proxy.world.m_scale = scale;
+    proxy.world.m_rotation = rotation;
+    proxy.isMovable = false;
+    return proxy;
+}
+
+renderer::MeshProxy& ShadowFixture::AddGround(AssetId quad, AssetId material, double halfSize,
+                                              const glm::dvec3& position)
+{
+    return AddStatic(quad, material, position, glm::dvec3(halfSize, halfSize, 1.0),
+                     glm::angleAxis(-0.5 * std::numbers::pi, glm::dvec3(1.0, 0.0, 0.0)));
+}
+
+renderer::DirectionalLightProxy& ShadowFixture::SetSun(const glm::dvec3& toLight)
+{
+    scene.directionalLights.resize(1);
+    renderer::DirectionalLightProxy& light = scene.directionalLights[0];
+    light.direction = -glm::vec3(glm::normalize(toLight));
+    light.illuminance = 1.0f;
+    return light;
+}
+
+std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point> points)
+{
+    std::vector<ShadowTestPoint> data;
+    for (const Point& point : points)
+    {
+        data.push_back({glm::vec3(point.position - scene.camera->position), 0, point.normal, 0});
+    }
+    const nvrhi::BufferHandle input = CreateBuffer(device, data.size() * sizeof(ShadowTestPoint), sizeof(ShadowTestPoint));
+    const nvrhi::BufferHandle output = CreateBuffer(device, data.size() * sizeof(Result), sizeof(Result));
+    REQUIRE(input);
+    REQUIRE(output);
+
+    // They must outlive the execution of the graph.
+    const renderer::CullingSettings culling = renderer::CullingSettings::FromCVars();
+    const renderer::MeshletSettings meshlets = renderer::MeshletSettings::FromCVars(device.GetCaps());
+    renderer::SceneBufferIds ids;
+    std::vector<std::vector<std::byte>> none;
+    RunFrame(
+        [&] {
+            REQUIRE(resources->Apply(scene.assets));
+            if (!scene.assets.loadedMeshes.empty() || !scene.assets.loadedMaterials.empty())
+            {
+                gpuScene->Invalidate();
+            }
+            scene.assets.Clear();
+        },
+        [&](rendercore::RenderGraph& frame) {
+            bindingSets.BeginFrame();
+            materials->programs->Update();
+            REQUIRE(relative.Build(scene));
+            const renderer::MeshTables& meshes = resources->GetMeshes();
+            const bool isUsingClusters = meshlets.isEnabled && culling.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
+            gpuScene->Update(scene, relative, *resources, isUsingClusters);
+            buffers->AddUploadPass(frame, renderer::FrameBuffers::MakeViewConstants(relative.GetCamera(), kNear,
+                                                                                    scene.camera->extent));
+            ids = gpuScene->AddUploadPass(frame);
+            REQUIRE(ids.IsValid());
+            nvrhi::IBuffer& materialBuffer = *resources->GetMaterials().GetBuffer();
+            REQUIRE(bindings->Update(*buffers->GetViewBuffer(), *gpuScene, meshes, materialBuffer));
+            REQUIRE(depthPass->Update(*gpuScene, meshes, materialBuffer));
+            const auto light = renderer::CascadedShadows::FindLight(scene.directionalLights);
+            const renderer::ShadowView view = shadows->AddPasses(
+                frame, {scene, relative, *gpuScene, gpuScene->GetStaticCasterChanges(), ids, meshes,
+                        *materials->programs, culling, meshlets, isUsingClusters, kReceiverError,
+                        light ? &scene.directionalLights[*light] : nullptr});
+            REQUIRE(view.IsValid());
+
+            const rendercore::RdgBufferId pointsId = frame.ImportBuffer("Points", *input);
+            const rendercore::RdgBufferId resultsId = frame.ImportBuffer("Results", *output);
+            frame.AddPass("UploadPoints", RdgPassKind::Copy)
+                .Write(pointsId, RdgAccess::CopyWrite, RdgLoad::Discard)
+                .Execute([&data, pointsId](const rendercore::RdgPassContext& pass) {
+                    pass.GetCommandList().writeBuffer(&pass.GetBuffer(pointsId), data.data(),
+                                                      data.size() * sizeof(ShadowTestPoint));
+                });
+            frame.AddPass("ShadowTest", RdgPassKind::Compute)
+                .Read(view.maps, RdgAccess::NonPixelShaderRead)
+                .Read(pointsId, RdgAccess::NonPixelShaderRead)
+                .Write(resultsId, RdgAccess::Uav, RdgLoad::Discard)
+                .Execute([this, view, pointsId, resultsId, count = data.size()](const rendercore::RdgPassContext& pass) {
+                    nvrhi::BindingSetDesc setDesc;
+                    setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, view.constants))
+                        .addItem(nvrhi::BindingSetItem::Texture_SRV(1, &pass.GetTexture(view.maps)))
+                        .addItem(nvrhi::BindingSetItem::Sampler(2, pointClamp))
+                        .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(3, &pass.GetBuffer(pointsId)))
+                        .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(4, &pass.GetBuffer(resultsId)));
+                    nvrhi::ComputeState state;
+                    state.pipeline = pipeline;
+                    state.bindings.push_back(bindingSets.Get(setDesc, *layout));
+                    pass.GetCommandList().setComputeState(state);
+                    pass.GetCommandList().dispatch(static_cast<std::uint32_t>((count + 63) / 64));
+                });
+        },
+        {}, none);
+
+    const nvrhi::CommandListHandle copy = device.GetNvrhi().createCommandList();
+    rhi::BufferReadback readback(device);
+    copy->open();
+    REQUIRE(readback.Record(*copy, *output, nvrhi::BufferRange(0, data.size() * sizeof(Result))));
+    copy->close();
+    device.GetNvrhi().executeCommandList(copy);
+    readback.MarkSubmitted(nvrhi::CommandQueue::Graphics);
+    REQUIRE(device.WaitIdle());
+    std::vector<Result> results(data.size());
+    REQUIRE(readback.Read(std::as_writable_bytes(std::span(results))));
+    return results;
+}

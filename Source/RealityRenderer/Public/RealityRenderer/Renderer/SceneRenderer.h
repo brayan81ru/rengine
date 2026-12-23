@@ -48,10 +48,10 @@ struct UiProxy;
 //   }
 //
 // Order: upload of the frame, culling, depth prepass, with occlusion the HZB, the culling of what the first one deferred
-// and its depth, G-buffer, grid of lights, lighting, sky, translucent surfaces, tone
+// and its depth, G-buffer, shadow maps of the Sun and their mask, grid of lights, lighting, sky, translucent surfaces, tone
 // mapping, outline of the selection and debug draw. The last two write colors of the screen, so also over the views of
-// r.Debug.View. Depth is reversed and infinite, see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that
-// they fit in 16-bit floats.
+// r.Debug.View. Depth is reversed and infinite, see CameraProxy. Colors are multiplied by the exposure before they are
+// written, as in Filament, so that they fit in 16-bit floats.
 //
 // Materials that blend are drawn over the opaque ones with the same light, from the farthest submesh to the nearest: see
 // ForwardPass and TranslucentDrawList, in this module. They write no depth, hide nothing and are not in the views of
@@ -73,6 +73,9 @@ struct UiProxy;
 // - r.ForwardPlus.Translucents: draws the materials that blend. Defaults to true.
 // - r.ForwardPlus.TileSize, .Slices, .MaxDistance: the shape of the grid of lights, which only changes the time. See
 //   LightGridSettings, in this module.
+// - r.Shadows.*: the shadow of the Sun, see CascadeSettings, ShadowFilterSettings and ShadowBiasSettings, in this
+//   module, and docs/architecture/shadows.md. One of the directional lights has it: the brightest of those that cast
+//   shadows. r.Shadows.Enabled turns it off.
 // - r.Environment.*: see EnvironmentMaps, in this module.
 // - r.Outline.Thickness: pixels of the outline of MeshProxy::isSelected, limited to [0, 64]; 0 disables it. Defaults
 //   to 3.

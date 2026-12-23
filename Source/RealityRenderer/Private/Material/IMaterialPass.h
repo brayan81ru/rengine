@@ -9,8 +9,8 @@ namespace reality::renderer
 
 struct MaterialProgram;
 
-// A raster pass that draws meshes with the shaders of their materials: DeferredGeometry, ForwardPass, OutlinePass and,
-// later, shadows. It keeps its own pipelines for each program, because only it knows its state, layouts and formats.
+// A raster pass that draws meshes with the shaders of their materials: DeferredGeometry, ForwardPass, OutlinePass and
+// ShadowDepthPass. It keeps its own pipelines for each program, because only it knows its state, layouts and formats.
 //
 // Ownership: SceneRenderer. It must outlive the MaterialPrograms where it is added.
 // Threads: the Render Thread.

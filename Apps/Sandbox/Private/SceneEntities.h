@@ -15,6 +15,9 @@ struct SceneEntities
     engine::Entity camera = engine::kNullEntity;
     engine::Entity sun = engine::kNullEntity;
     engine::Entity sky = engine::kNullEntity;
+    // Those that SandboxMotion moves: the only meshes of the scene that are not in a prefab and are Movable.
+    engine::Entity spinner = engine::kNullEntity;
+    engine::Entity walker = engine::kNullEntity;
     std::vector<SceneProp> props; // The meshes that stand on the floor.
 };
 

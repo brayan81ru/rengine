@@ -130,9 +130,81 @@ TEST_CASE("GpuScene: only what changes is different")
     f.scene.meshes[4].isSelected = true;
     f.scene.meshes[4].world.m_scale.x = -1.0;
     f.Update();
-    CHECK(f.GetInstance(4).flags == (GpuInstanceData::kFlagActive | GpuInstanceData::kFlagSelected));
+    CHECK(f.GetInstance(4).flags
+          == (GpuInstanceData::kFlagActive | GpuInstanceData::kFlagSelected | GpuInstanceData::kFlagMovableCaster));
     CHECK(f.GetInstance(4).orientation == -1.0f);
     CHECK(f.gpuScene->GetDraws()[f.GetInstance(4).firstDraw].bucket == 9);
+}
+
+TEST_CASE("GpuScene: what casts shadows, and what changes of the static ones")
+{
+    constexpr std::uint32_t kCasters = GpuInstanceData::kFlagStaticCaster | GpuInstanceData::kFlagMovableCaster;
+    GpuSceneFixture f;
+    f.Add(f.box, f.opaque, f.opaque, {10.0, 0.0, 0.0}).isMovable = false;
+    f.Add(f.box, f.blend, f.masked, {20.0, 0.0, 0.0});
+    f.Add(f.box, f.opaque, f.opaque).isCastingShadows = false;
+    f.Add(f.box, f.blend, f.blend).isMovable = false; // It casts none.
+    // The spheres of a frame, as their x.
+    const auto update = [&f] {
+        f.Update();
+        std::vector<double> places;
+        for (const StaticCasterChanges::Sphere& sphere : f.gpuScene->GetStaticCasterChanges().spheres)
+        {
+            CHECK(sphere.radius == doctest::Approx(std::sqrt(0.75)));
+            places.push_back(sphere.center.x);
+        }
+        return places;
+    };
+    const auto getFlags = [&f](std::size_t proxy) { return f.GetInstance(proxy).flags & kCasters; };
+    f.Update();
+    CHECK(f.gpuScene->GetStaticCasterChanges().isEverything); // The assets have arrived.
+    CHECK(getFlags(0) == GpuInstanceData::kFlagStaticCaster);
+    CHECK(getFlags(1) == GpuInstanceData::kFlagMovableCaster);
+    CHECK(getFlags(2) == 0);
+    CHECK(getFlags(3) == 0);
+
+    CHECK(update().empty());
+    CHECK_FALSE(f.gpuScene->GetStaticCasterChanges().isEverything);
+
+    // The camera, the selection and what moves are not a change.
+    f.scene.camera->position.x += 3.0;
+    f.scene.meshes[0].isSelected = true;
+    f.scene.meshes[1].world.m_position.x = 21.0;
+    f.scene.meshes[3].world.m_position.x = 5.0;
+    CHECK(update().empty());
+
+    // Where it was and where it is.
+    f.scene.meshes[0].world.m_position.x = 11.0;
+    CHECK(update() == std::vector<double>{10.0, 11.0});
+    f.scene.meshes[0].world.m_rotation = glm::angleAxis(0.5, glm::dvec3(0.0, 1.0, 0.0));
+    CHECK(update() == std::vector<double>{11.0, 11.0});
+    f.scene.materials[f.scene.meshes[0].firstMaterial] = f.masked;
+    CHECK(update() == std::vector<double>{11.0, 11.0});
+    f.scene.meshes[0].isMovable = true;
+    CHECK(update() == std::vector<double>{11.0});
+    CHECK(getFlags(0) == GpuInstanceData::kFlagMovableCaster);
+    f.scene.meshes[1].isMovable = false;
+    CHECK(update() == std::vector<double>{21.0});
+    f.scene.meshes[1].isCastingShadows = false;
+    CHECK(update() == std::vector<double>{21.0});
+    CHECK(getFlags(1) == 0);
+    f.scene.meshes[1].isCastingShadows = true;
+    CHECK(update() == std::vector<double>{21.0});
+    f.scene.meshes.erase(f.scene.meshes.begin() + 1);
+    CHECK(update() == std::vector<double>{21.0});
+    CHECK(update().empty());
+
+    for (std::size_t i = 0; i <= StaticCasterChanges::kMaxSpheres; ++i)
+    {
+        f.Add(f.box, f.opaque, f.opaque).isMovable = false;
+    }
+    f.Update();
+    CHECK(f.gpuScene->GetStaticCasterChanges().isEverything);
+    f.Update();
+    CHECK_FALSE(f.gpuScene->GetStaticCasterChanges().isEverything);
+    f.gpuScene->Invalidate();
+    f.Update();
+    CHECK(f.gpuScene->GetStaticCasterChanges().isEverything);
 }
 
 TEST_CASE("GpuScene: a still scene allocates nothing")

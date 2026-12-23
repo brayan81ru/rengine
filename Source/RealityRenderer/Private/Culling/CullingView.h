@@ -15,14 +15,14 @@ struct CullingSettings;
 struct RelativeCamera;
 
 // From where, and with which rules, the objects of GpuScene are chosen. A frame has several: the main view, the selected
-// objects for their outline and, in the future, each shadow map.
+// objects for their outline and each shadow map.
 //
 // The space is always the one relative to the camera of the frame, whatever the view.
 struct CullingView
 {
     glm::mat4 viewProjection{1.0f}; // Relative to clip.
-    float errorScale = 1.0f; // LodMetric::GetErrorScale, for the camera also in shadows: the same detail in both.
-    float minDistance = 0.1f; // Meters. CameraProxy::nearPlane.
+    float errorScale = 1.0f; // LodMetric::GetErrorScale. See ForShadowMap.
+    float minDistance = 0.1f; // Meters. CameraProxy::nearPlane. See ForShadowMap.
     std::int32_t forcedLod = -1; // Negative: by its error.
     std::uint32_t requiredFlags = 0; // Of GpuInstanceData, besides kFlagActive.
     bool isFrustumCulling = true;
@@ -35,6 +35,15 @@ struct CullingView
     // The same view and detail, only for the selected objects and without rejecting what is hidden: those which the
     // outline needs, with exactly the same depth.
     CullingView ForSelection() const noexcept;
+
+    // A shadow map, orthographic or not. viewProjection: from the relative space to the clip space of the map.
+    // maxError: meters that the surface of a mesh may be from its place, whatever its distance: a fraction of a texel. The
+    // detail does not depend on the camera, so a cached map is always right. The shaders are the same: with a
+    // minDistance of kFarthest, every distance is that one, and errorScale is kFarthest / maxError.
+    // requiredFlags: GpuInstanceData::kFlagStaticCaster or kFlagMovableCaster.
+    static constexpr float kFarthest = 1.0e6f; // Meters: farther than anything.
+    static CullingView ForShadowMap(const glm::mat4& viewProjection, float maxError, std::uint32_t requiredFlags,
+                                    const CullingSettings& settings, bool isUsingClusters) noexcept;
 
     // slotCount: GpuScene::GetSlotCount. hzb: ignored if it is not valid. isDeferring: the first of two passes.
     CullingConstants MakeConstants(std::uint32_t slotCount, const HzbView& hzb, bool isDeferring) const noexcept;

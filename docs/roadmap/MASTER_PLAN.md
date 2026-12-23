@@ -85,7 +85,10 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
-- `sys.Sandbox.Night=false`: arranca de día. De noche (por defecto) se ven las luces puntuales y focales; la tecla N o la cruceta arriba cambia entre ambos.
+- `sys.Sandbox.Night=true`: arranca de noche, donde se ven las luces puntuales y focales. Por defecto es de día; la tecla N o la cruceta arriba cambia entre ambos.
+- `sys.Sandbox.Sun.Elevation=12`: altura del Sol en grados; también `.Azimuth`. Las flechas lo mueven, a `.Speed` grados por segundo.
+- `sys.Sandbox.Motion.Speed=0`: detiene la barra que gira y la bola que cruza.
+- `r.Debug.View=9` a `12`: cascadas, texels, penumbra y visibilidad de las sombras (F2 pasa por todas).
 - `sys.Sandbox.Lights.Count=1024`: número de luces de la escena (256 por defecto); también `.Intensity`, `.Range` y `.Speed`.
 - `sys.Sandbox.Materials.PulseSpeed=0`: para la bola cuyo material cambia en ejecución (`Materials/PaintGlow.rmat`); también `.PulseLuminance`.
 - `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
@@ -726,11 +729,12 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: una cookie visible por cada tipo de luz.
 
 ### Ticket 9.4 — CSM direccional
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `reality-architect`, `graphics-shader-eng`, `engine-ecs-anim-eng` (extracción) | Módulo: RealityRenderer, RealityEngine
 - Depende de: 7.2 | Spec: §7 (R7.8, R7.7, R7.10)
-- Alcance: hasta 4 cascadas, resoluciones 1024 a 8192, estabilización, hard shadows y CVars.
-- Archivos principales: `RealityRenderer/Shadows`
-- Aceptación: sin shimmering al mover la cámara; visualización de cascadas.
+- Alcance: hasta 4 cascadas, resoluciones 1024 a 8192, estabilización, caché de lo estático, hard shadows, vistas de depuración y CVars. Proyectan Opaque y Masked; Blend recibe sombra y no la proyecta.
+- Archivos principales: `RealityRenderer/Shadows`, `docs/architecture/shadows.md`
+- Hecho: los seis pasos del documento, con resultados y tiempos publicados en él. Verificado en Windows; Linux y macOS, en la CI de la fase. Quedan para 9.6 la penumbra y la secuencia con la luz en movimiento.
+- Aceptación: sin shimmering al mover o girar la cámara, con los tests de estabilidad del documento y su control negativo; sin acné, peter-panning ni fugas; visualización de cascadas; tiempos de GPU a 1080p publicados.
 
 ### Ticket 9.5 — Sombras de point y spot
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
@@ -742,9 +746,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 9.6 — Filtros PCF y PCSS
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 9.4 | Spec: §7 (R7.11, R7.12)
-- Alcance: selector Hard/PCF/PCSS con parámetros por CVar.
-- Archivos principales: `Shaders/Shadows`
-- Aceptación: sin acné ni peter-panning en la escena de prueba.
+- Alcance: selector Hard/PCF/PCSS con parámetros por CVar, común a todas las luces. Contratos hechos en 9.4.
+- Archivos principales: `Shaders/Shadows`, `docs/architecture/shadows.md`
+- Aceptación: sin acné ni peter-panning en la escena de prueba; penumbra dentro de las tolerancias del documento frente a la referencia en CPU; sin ruido ni parpadeo sin TAA; tiempos de GPU a 1080p publicados.
 
 ### Ticket 9.7 — Viewports, stacking y LayerMask
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine

@@ -24,6 +24,9 @@ struct DirectionalLightComponent
     // Degrees: half of what the disc covers in the sky. Clamped to the limits above when it is used. The one of the
     // Sun, seen from the Earth, goes from 0.526 to 0.545 according to Filament.
     float m_angularRadius = 0.545f;
+
+    // Only one light has shadows in each frame: the brightest of those with this.
+    bool m_castShadows = true;
 };
 
 } // namespace reality::engine

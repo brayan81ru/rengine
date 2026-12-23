@@ -62,10 +62,12 @@ BucketPipelines GetBucketPipelines(const MeshPassPipelines& pipelines, const Mat
 }
 
 // The culling and the front faces of a variant.
-void SetRasterState(const MeshPipelineVariant& variant, nvrhi::RenderState& state) noexcept
+void SetRasterState(const MeshPipelineDesc& desc, nvrhi::RenderState& state) noexcept
 {
-    state.rasterState.cullMode = variant.isTwoSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
-    state.rasterState.frontCounterClockwise = !variant.isMirrored;
+    const bool isDrawingBothFaces = desc.isDrawingBothFaces || desc.variant.isTwoSided;
+    state.rasterState.cullMode = isDrawingBothFaces ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back;
+    // Where nothing asks which one is the front, the mirrored ones share the pipeline of the others.
+    state.rasterState.frontCounterClockwise = desc.isDrawingBothFaces || !desc.variant.isMirrored;
 }
 
 // nullptr also if the id is Invalid.
@@ -139,7 +141,7 @@ void IndirectMeshPass::RequestPipelines(const RendererContext& context, const Sc
     graphics.vertexShader = {desc.vertexShader, "mainVS", nvrhi::ShaderType::Vertex, {}};
     graphics.pixelShader = desc.pixelShader;
     graphics.renderState = desc.renderState;
-    SetRasterState(desc.variant, graphics.renderState);
+    SetRasterState(desc, graphics.renderState);
     context.tables.AddLayouts(graphics.bindingLayouts);
     graphics.bindingLayouts.push_back(bindings.GetLayout());
     graphics.bindingLayouts.push_back(layouts.instanceLayout);

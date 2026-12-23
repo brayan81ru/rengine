@@ -71,7 +71,7 @@ public:
                                rendercore::RdgBufferId counters);
 
 private:
-    static constexpr std::uint32_t kMaxViewsPerFrame = 8; // Calls to AddPasses for each graph.
+    static constexpr std::uint32_t kMaxViewsPerFrame = 16; // Calls to AddPasses for each graph: up to 8 are shadows.
 
     // What all the passes of a call to AddPasses share.
     struct ViewData

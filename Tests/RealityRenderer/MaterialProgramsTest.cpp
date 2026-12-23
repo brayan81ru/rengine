@@ -111,6 +111,7 @@ TEST_CASE("MaterialPrograms: the fallback in every pass until the last pipeline 
     ProgramsFixture f;
     const auto programs = MaterialPrograms::Create(f.registry, f.passes);
     REQUIRE(programs);
+    const std::uint32_t ready = programs->GetReadyCount();
     const MaterialProgramId id = programs->Request(f.MakeOther());
     CHECK(programs->Request(f.MakeOther()) == id);
     CHECK_FALSE(f.first.blocking.back());
@@ -121,7 +122,9 @@ TEST_CASE("MaterialPrograms: the fallback in every pass until the last pipeline 
     CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback);
     f.second.statuses.back() = PipelineStatus::Ready;
     CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback); // Only Update changes it.
+    CHECK(programs->GetReadyCount() == ready);
     programs->Update();
+    CHECK(programs->GetReadyCount() == ready + 1);
     CHECK(programs->GetUsable(id) == id);
 }
 

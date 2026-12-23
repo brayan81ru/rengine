@@ -45,7 +45,8 @@ constexpr std::uint32_t kViewSlot = 0;
 constexpr std::uint32_t kFirstTextureSlot = 1;
 constexpr std::uint32_t kTextureCount = 4;
 constexpr std::uint32_t kLightingSlot = kFirstTextureSlot + kTextureCount;
-constexpr std::uint32_t kPushConstantsSlot = kLightingSlot + LightingBindings::kSlotCount;
+constexpr std::uint32_t kSunVisibilitySlot = kLightingSlot + LightingBindings::kSlotCount;
+constexpr std::uint32_t kPushConstantsSlot = kSunVisibilitySlot + 1;
 
 std::array<rendercore::RdgTextureId, kTextureCount> GetTextures(const GBuffer& gbuffer) noexcept
 {
@@ -83,6 +84,7 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
         desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kFirstTextureSlot + i));
     }
     LightingBindings::AddLayoutItems(desc, kLightingSlot);
+    desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSunVisibilitySlot));
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(LightingPassConstants)));
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
     if (!pass->m_resources.IsValid() || !pass->m_layout)
@@ -119,7 +121,8 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
     return pass;
 }
 
-LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightProxy> lights, float exposure)
+LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightProxy> lights, float exposure,
+                                              std::optional<std::size_t> shadowed)
 {
     // Sorted by insertion: there are very few.
     std::array<const DirectionalLightProxy*, LightingConstants::kMaxDirectionalLights> brightest{};
@@ -160,6 +163,10 @@ LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightPr
     for (std::size_t i = 0; i < count; ++i)
     {
         constants.directionalLights[i] = MakeLight(*brightest[i], exposure);
+        if (shadowed && brightest[i] == &lights[*shadowed])
+        {
+            constants.shadowedDirectionalLight = static_cast<std::uint32_t>(i);
+        }
     }
     constants.directionalLightCount = static_cast<std::uint32_t>(count);
     return constants;
@@ -168,13 +175,13 @@ LightingConstants LightingPass::MakeConstants(std::span<const DirectionalLightPr
 void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const LightingInputs& inputs,
                            std::span<const std::uint32_t> shadingModels)
 {
-    REALITY_ASSERT(inputs.lightGrid.IsValid());
+    REALITY_ASSERT(inputs.lightGrid.IsValid() && inputs.sunVisibility != rendercore::RdgTextureId::Invalid);
     if (!inputs.lightGrid.IsValid())
     {
         return;
     }
     m_shadingModels.assign(shadingModels.begin(), shadingModels.end());
-    m_lighting = MakeConstants(inputs.directionalLights, inputs.exposure);
+    m_lighting = MakeConstants(inputs.directionalLights, inputs.exposure, inputs.shadowedLight);
     m_environment = inputs.environment;
 
     const auto textures = GetTextures(gbuffer);
@@ -184,9 +191,10 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
         pass.Read(texture, rendercore::RdgAccess::PixelShaderRead);
     }
     const LightingBindings::Inputs lighting = LightingBindings::DeclareReads(pass, inputs);
+    pass.Read(inputs.sunVisibility, rendercore::RdgAccess::PixelShaderRead);
     pass.Color({.texture = gbuffer.sceneColor, .load = rendercore::RdgLoad::Keep});
     pass.Depth({.texture = gbuffer.depth, .load = rendercore::RdgLoad::Keep, .isReadOnly = true});
-    pass.Execute([this, textures, lighting](const rendercore::RdgPassContext& context) {
+    pass.Execute([this, textures, lighting, sunVisibility = inputs.sunVisibility](const rendercore::RdgPassContext& context) {
         nvrhi::BindingSetDesc desc;
         desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(kViewSlot, m_viewBuffer));
         std::uint32_t slot = kFirstTextureSlot;
@@ -195,6 +203,7 @@ void LightingPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffe
             desc.addItem(nvrhi::BindingSetItem::Texture_SRV(slot++, &context.GetTexture(texture)));
         }
         LightingBindings::AddSetItems(desc, kLightingSlot, context, m_resources, lighting);
+        desc.addItem(nvrhi::BindingSetItem::Texture_SRV(kSunVisibilitySlot, &context.GetTexture(sunVisibility)));
         desc.addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(LightingPassConstants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
         if (set == nullptr)

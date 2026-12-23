@@ -67,6 +67,9 @@ public:
     // The program itself if all its pipelines are ready, and otherwise Fallback.
     MaterialProgramId GetUsable(MaterialProgramId id) const noexcept;
 
+    // How many are ready. It only grows, and when it does, something that was drawn with the fallback no longer is.
+    std::uint32_t GetReadyCount() const noexcept;
+
     const MaterialProgram& Get(MaterialProgramId id) const noexcept;
     std::uint32_t GetCount() const noexcept; // Ids are in [0, GetCount()).
 

@@ -9,6 +9,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace reality::sandbox
 {
@@ -16,7 +17,7 @@ namespace reality::sandbox
 namespace
 {
 
-core::CVar<bool> CVarNight("sys.Sandbox.Night", true, "Whether it is night in the scene.");
+core::CVar<bool> CVarNight("sys.Sandbox.Night", false, "Whether it is night in the scene.");
 core::CVar<float> CVarSunIlluminance("sys.Sandbox.Sun.Illuminance", 100000.0f, "Illuminance of the Sun, lux.");
 core::CVar<float> CVarSunAzimuth("sys.Sandbox.Sun.Azimuth", -35.0f, "Azimuth of the Sun, degrees.");
 core::CVar<float> CVarSunElevation("sys.Sandbox.Sun.Elevation", 42.0f, "Elevation of the Sun, degrees.");
@@ -62,6 +63,18 @@ void SceneSettings::Apply(engine::World& world, const SceneEntities& entities)
 
     registry.get<engine::EnvironmentComponent>(entities.sky).m_skyIntensity =
         isNight ? CVarNightSkyIntensity.Get() : CVarSkyIntensity.Get();
+}
+
+void SceneSettings::MoveSun(float azimuth, float elevation)
+{
+    if (azimuth != 0.0f)
+    {
+        CVarSunAzimuth.Set(std::remainder(CVarSunAzimuth.Get() + azimuth, 360.0f));
+    }
+    if (elevation != 0.0f)
+    {
+        CVarSunElevation.Set(std::clamp(CVarSunElevation.Get() + elevation, -5.0f, 90.0f));
+    }
 }
 
 void SceneSettings::ToggleNight()

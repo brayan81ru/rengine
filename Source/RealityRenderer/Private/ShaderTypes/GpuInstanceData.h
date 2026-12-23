@@ -17,6 +17,11 @@ struct GpuInstanceData
     static constexpr std::uint32_t kFlagSelected = 1u << 1; // MeshProxy::isSelected.
     // It goes through the clusters, and not through the LODs. See GpuMeshData::firstNode.
     static constexpr std::uint32_t kFlagClusters = 1u << 2;
+    // MeshProxy::isCastingShadows with some submesh that does not blend, by whether it is movable: one of them, or
+    // none. Two flags and not one that means the opposite, because CullingConstants::requiredFlags can only ask for
+    // those that are on.
+    static constexpr std::uint32_t kFlagStaticCaster = 1u << 3;
+    static constexpr std::uint32_t kFlagMovableCaster = 1u << 4;
 
     // Rows of the 3x3 matrix from the space of the mesh to the one of the world; w is 0.
     // relative = float3(dot(localToWorld[0].xyz, p), ...) + translation.

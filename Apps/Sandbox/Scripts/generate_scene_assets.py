@@ -2,11 +2,14 @@
 """Generates the source assets of the 3D scene of Sandbox. Everything is original work of the project.
 
 Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb,
-Props/GlassPanes.glb, Props/GlassBall.glb and Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
+Props/GlassPanes.glb, Props/GlassBall.glb, Props/Ground.glb, Props/Block.glb, Props/Panel.glb, Props/Fence.glb,
+Props/Fence.png, Props/Tree.glb, Props/Leaves.png and Environment/Sky.hdr. The results are committed, so this only
+runs after changing it (standard library only).
 """
 import json
 import math
 import pathlib
+import random
 import struct
 import zlib
 
@@ -59,12 +62,13 @@ def primitive(material):
     return {"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": material}
 
 
-def write_png(path, width, height, rgb):
+def write_png(path, width, height, pixels, channels=3):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    rows = b"".join(b"\0" + bytes(rgb[y * width * 3:(y + 1) * width * 3]) for y in range(height))
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    rows = b"".join(b"\0" + bytes(pixels[y * width * channels:(y + 1) * width * channels]) for y in range(height))
+    color_type = 2 if channels == 3 else 6
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0))
                      + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
@@ -94,6 +98,127 @@ def floor():
         "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0,
         "accessors": accessors,
     }, views)
+
+
+def write_mesh(name, material, shape, texture=None):
+    views, accessors = shape
+    document = {
+        "materials": [material], "meshes": [{"primitives": [primitive(0)]}],
+        "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0, "accessors": accessors,
+    }
+    if texture is not None:
+        document["images"] = [{"uri": texture}]
+        document["textures"] = [{"source": 0}]
+    write_glb(ASSETS / "Props" / name, document, views)
+
+
+def quads(corners):
+    """corners: for each quad, its four corners counterclockwise from the bottom left one, and its texture coordinates or
+    None for the whole texture."""
+    positions, normals, uvs, indices = [], [], [], []
+    for points, coordinates in corners:
+        first = len(positions)
+        side = tuple(b - a for a, b in zip(points[0], points[1]))
+        up = tuple(b - a for a, b in zip(points[0], points[3]))
+        positions += points
+        normals += [normalized(cross(side, up))] * 4
+        uvs += coordinates or [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+        indices += [first, first + 1, first + 2, first, first + 2, first + 3]
+    return geometry(positions, normals, uvs, indices)
+
+
+def ground():
+    """The tiles of the floor, of 2 m, in a square of 1 m that the scene scales to 400."""
+    positions = [(-0.5, 0.0, 0.5), (0.5, 0.0, 0.5), (0.5, 0.0, -0.5), (-0.5, 0.0, -0.5)]
+    uvs = [(0.0, 200.0), (200.0, 200.0), (200.0, 0.0), (0.0, 0.0)]
+    write_mesh("Ground.glb", {"name": "Ground", "pbrMetallicRoughness": {
+        "baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.7}},
+        quads([(positions, uvs)]), "FloorTiles.png")
+
+
+PLASTER = {"name": "Plaster", "pbrMetallicRoughness": {
+    "baseColorFactor": [0.62, 0.58, 0.52, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.85}}
+
+
+def block():
+    """A box of 1 m centered on the origin."""
+    faces = []
+    for axis in range(3):
+        for side in (-0.5, 0.5):
+            corners = []
+            for u, v in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)):
+                corner = [0.0, 0.0, 0.0]
+                corner[axis] = side
+                corner[(axis + 1) % 3] = u if side > 0.0 else -u
+                corner[(axis + 2) % 3] = v
+                corners.append(tuple(corner))
+            faces.append((corners, None))
+    write_mesh("Block.glb", PLASTER, quads(faces))
+
+
+def panel():
+    """A square of 1 m that faces +Z, with only one side."""
+    write_mesh("Panel.glb", PLASTER, quads([([(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.5, 0.5, 0.0), (-0.5, 0.5, 0.0)],
+                                             None)]))
+
+
+def fence():
+    """A wire fence of 2 x 1.5 m on the floor, with holes of 10 cm: masked."""
+    size = 256
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            wire = min((x + y) % 32, (x - y) % 32) < 5
+            pixels += bytes((150, 155, 160, 255 if wire else 0))
+    write_png(ASSETS / "Props" / "Fence.png", size, size, pixels, 4)
+    uvs = [(0.0, 1.875), (2.5, 1.875), (2.5, 0.0), (0.0, 0.0)]
+    write_mesh("Fence.glb", {"name": "Fence", "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True,
+                             "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0,
+                                                      "roughnessFactor": 0.5}},
+               quads([([(-1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.5, 0.0), (-1.0, 1.5, 0.0)], uvs)]), "Fence.png")
+
+
+def tree():
+    """A tree of 5 m: a trunk and a crown of masked leaves, all in one texture whose corner is bark."""
+    size = 256
+    generator = random.Random(94)
+    leaves = [(generator.uniform(24, 232), generator.uniform(24, 232), generator.uniform(0.0, math.pi),
+               generator.uniform(0.7, 1.3)) for _ in range(46)]
+    pixels = bytearray()
+    for y in range(size):
+        for x in range(size):
+            color = (70, 110, 40, 0)
+            for cx, cy, angle, shade in leaves:
+                u = (x - cx) * math.cos(angle) + (y - cy) * math.sin(angle)
+                v = (y - cy) * math.cos(angle) - (x - cx) * math.sin(angle)
+                if (u / 21.0) ** 2 + (v / 9.0) ** 2 < 1.0:
+                    color = (int(70 * shade), int(120 * shade), int(38 * shade), 255)
+            if x < 16 and y < 16:
+                color = (96, 72, 50, 255)
+            pixels += bytes(color)
+    write_png(ASSETS / "Props" / "Leaves.png", size, size, pixels, 4)
+
+    faces = []
+    bark = [(0.02, 0.04), (0.04, 0.04), (0.04, 0.02), (0.02, 0.02)]
+    for i in range(8):
+        a, b = 2.0 * math.pi * i / 8, 2.0 * math.pi * (i + 1) / 8
+        faces.append(([(0.14 * math.sin(a), 0.0, 0.14 * math.cos(a)), (0.14 * math.sin(b), 0.0, 0.14 * math.cos(b)),
+                       (0.07 * math.sin(b), 3.2, 0.07 * math.cos(b)), (0.07 * math.sin(a), 3.2, 0.07 * math.cos(a))],
+                      bark))
+    for _ in range(90):
+        while True:
+            center = tuple(generator.uniform(-1.0, 1.0) for _ in range(3))
+            if sum(c * c for c in center) < 1.0:
+                break
+        center = (center[0] * 1.5, 3.4 + center[1] * 1.3, center[2] * 1.5)
+        side = normalized(tuple(generator.uniform(-1.0, 1.0) for _ in range(3)))
+        up = normalized(cross(side, normalized(tuple(generator.uniform(-1.0, 1.0) for _ in range(3)))))
+        half = generator.uniform(0.35, 0.55)
+        faces.append(([tuple(c + half * (u * s + v * t) for c, s, t in zip(center, side, up))
+                       for u, v in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))], None))
+    write_mesh("Tree.glb", {"name": "Tree", "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True,
+                            "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0,
+                                                     "roughnessFactor": 0.8}}, quads(faces), "Leaves.png")
 
 
 def sphere(rings, segments):
@@ -276,4 +401,9 @@ if __name__ == "__main__":
     knot()
     glass_panes()
     glass_ball()
+    ground()
+    block()
+    panel()
+    fence()
+    tree()
     sky()

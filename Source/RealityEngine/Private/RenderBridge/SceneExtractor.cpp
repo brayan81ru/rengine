@@ -8,6 +8,7 @@
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Transform/TransformComponent.h>
 #include <RealityEngine/Transform/WorldTransformComponent.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
@@ -57,8 +58,10 @@ void ExtractCamera(const World& world, Entity entity, rhi::Extent2D extent, rend
 
 void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
 {
-    for (const auto [entity, mesh, transform] :
-         world.GetRegistry().view<const MeshComponent, const WorldTransformComponent>().each())
+    for (const auto [entity, mesh, transform, local] :
+         world.GetRegistry()
+             .view<const MeshComponent, const WorldTransformComponent, const TransformComponent>()
+             .each())
     {
         if (mesh.m_mesh.m_value == 0)
         {
@@ -92,6 +95,8 @@ void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProx
         result.materialCount = static_cast<std::uint32_t>(info->materials.size());
         result.objectId = static_cast<std::uint64_t>(entity);
         result.isSelected = world.GetRegistry().all_of<SelectedComponent>(entity);
+        result.isCastingShadows = mesh.m_castShadows;
+        result.isMovable = local.GetMobility() == Mobility::Movable;
     }
 }
 
@@ -111,6 +116,7 @@ void ExtractDirectionalLights(const World& world, renderer::SceneProxy& proxy)
         result.color = NotNegative(light.m_color);
         result.illuminance = NotNegative(light.m_illuminance);
         result.angularRadius = glm::radians(angularRadius);
+        result.isCastingShadows = light.m_castShadows;
     }
 }
 

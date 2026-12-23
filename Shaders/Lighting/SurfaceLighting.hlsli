@@ -23,7 +23,8 @@
 
 // The luminance towards the camera, with the exposure, without the emission. At most GBUFFER_MAX_LUMINANCE: strong
 // highlights do not fit in the target. fragment: the pixel in xy, as SV_Position, and the depth of the surface in z.
-float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment)
+// sunVisibility: how much of the light LightingConstants::shadowedDirectionalLight reaches the surface, in [0, 1].
+float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment, float sunVisibility)
 {
     const float4 ray = GetPixelRay(view, fragment.xy);
     const float3 v = -normalize(ray.xyz);
@@ -39,8 +40,9 @@ float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment)
     float3 luminance = 0.0;
     for (uint i = 0; i < min(g_Lighting.directionalLightCount, LIGHTING_MAX_DIRECTIONAL_LIGHTS); ++i)
     {
-        luminance +=
-            ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, reflectance);
+        const float visibility = i == g_Lighting.shadowedDirectionalLight ? sunVisibility : 1.0;
+        luminance += visibility
+            * ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, reflectance);
     }
 
     const uint3 cell = GetLightGridCell(g_LightGrid, uint2(fragment.xy), view.nearPlane / fragment.z);

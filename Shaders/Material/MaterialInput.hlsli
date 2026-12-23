@@ -31,6 +31,13 @@ MaterialInput MakeMaterialInput(MeshVaryings varyings, bool isFrontFace)
     return input;
 }
 
+// The normal of the triangle, in world space and normalized, on the side of the camera. Only in pixel shaders.
+float3 GetGeometricNormal(MaterialInput input)
+{
+    const float3 normal = normalize(cross(ddy(input.position), ddx(input.position)));
+    return dot(normal, input.view) < 0.0 ? -normal : normal;
+}
+
 // The normal of shading, in world space and normalized. It is flipped in the back faces of a two-sided material: the
 // whole normal, after the normal map, as in glTF, so a bump seen from behind is a dent.
 // normal: in tangent space, with +Y up. (0, 0, 1) is the one of the vertices.

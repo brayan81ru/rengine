@@ -43,6 +43,8 @@ bool IsClose(const glm::dvec3& value, const glm::dvec3& expected)
 TEST_CASE("Translucent: with an alpha of 1, the color of an opaque surface with all the lights")
 {
     RunValidated([](rhi::Device& device) {
+        // The translucent ones do not cast: with shadows, only the opaque ones would shade each other.
+        const ScopedCVar shadows("r.Shadows.Enabled", false);
         constexpr int kCount = 5;
         constexpr std::uint32_t kSize = 320;
         LightingFixture f(device, kSize);

@@ -71,8 +71,9 @@ private:
     bool HandleRenderStatus();
     // Between BeginFrame and EndFrame: the input and the proxy of the frame. false to quit.
     bool UpdateFrame(const rendercore::RenderFrame& frame);
-    // wasConsoleOpen: at the start of the frame, so that the Escape that closes it does not quit too.
-    bool ProcessInput(bool wasConsoleOpen);
+    // wasConsoleOpen: at the start of the frame, so that the Escape that closes it does not quit too. seconds: of the
+    // frame, for what moves while a key is down.
+    bool ProcessInput(bool wasConsoleOpen, float seconds);
     void CycleVSync();
     void ToggleStats();
     void UpdateTitle();

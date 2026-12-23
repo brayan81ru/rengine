@@ -21,6 +21,8 @@
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/GameLoop.h>
+#include <RealityEngine/Transform/HierarchyComponent.h>
+#include <RealityEngine/Transform/TransformComponent.h>
 #include <RealityEngine/Transform/WorldTransformComponent.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
@@ -144,6 +146,17 @@ void SandboxScene::FindEntities()
             }
         }
     }
+    // Those of SandboxMotion are the Movable ones without a parent or a child, which the prefabs have.
+    for (const auto [entity, mesh, transform, hierarchy] :
+         registry.view<engine::MeshComponent, engine::TransformComponent, engine::HierarchyComponent>().each())
+    {
+        if (transform.GetMobility() == engine::Mobility::Movable && hierarchy.GetParent() == engine::kNullEntity
+            && hierarchy.GetFirstChild() == engine::kNullEntity)
+        {
+            const bool isSpinner = mesh.m_mesh == core::AssetId::FromPath("Props/Block.rmesh");
+            (isSpinner ? m_entities.spinner : m_entities.walker) = entity;
+        }
+    }
     // Views go backwards.
     std::ranges::reverse(m_entities.props);
 }
@@ -191,6 +204,7 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
 {
     m_file->Update();
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
+    m_motion.Update(m_loop->GetWorld(), m_entities, seconds);
     m_loop->Tick(now);
     m_seconds = seconds;
     m_lights.Update(seconds);

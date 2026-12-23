@@ -31,6 +31,8 @@ struct MeshSource
 
     // From -1 to 1 in X and Y, facing +Z, with +Y of the texture upwards.
     static MeshSource Quad();
+    // From -1 to 1 in each axis, facing outwards.
+    static MeshSource Box();
     // A wavy surface of size x size quads from -1 to 1 in X and Y, facing +Z.
     static MeshSource Waves(std::uint32_t size);
     // Of radius 1, with twice as many columns as rows. Its normals are exact, also when they are interpolated.

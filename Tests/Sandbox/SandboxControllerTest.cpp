@@ -49,6 +49,21 @@ struct Fixture
 
 } // namespace
 
+TEST_CASE("Sandbox: the arrows move the Sun while they are down")
+{
+    Fixture fixture;
+    fixture.KeyDown(Key::Up);
+    fixture.KeyDown(Key::Left);
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        const SandboxCommands commands = fixture.Frame();
+        CHECK(commands.sunElevation == 1.0f);
+        CHECK(commands.sunAzimuth == -1.0f);
+    }
+    fixture.KeyDown(Key::Right);
+    CHECK(fixture.Frame().sunAzimuth == 0.0f);
+}
+
 TEST_CASE("Sandbox: keys ask for commands once")
 {
     Fixture fixture;

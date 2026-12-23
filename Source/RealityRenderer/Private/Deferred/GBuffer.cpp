@@ -19,6 +19,7 @@ GBuffer GBuffer::Create(rendercore::RenderGraph& graph, rhi::Extent2D extent)
         return graph.CreateTexture(name, desc);
     };
     GBuffer gbuffer;
+    gbuffer.extent = extent;
     gbuffer.baseColor = create("GBuffer.BaseColor", kBaseColorFormat);
     gbuffer.normal = create("GBuffer.Normal", kNormalFormat);
     gbuffer.surface = create("GBuffer.Surface", kSurfaceFormat);

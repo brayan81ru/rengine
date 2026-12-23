@@ -141,6 +141,40 @@ TEST_CASE("SceneExtractor: meshes, their materials by slot and the scale that mi
     }
 }
 
+TEST_CASE("SceneExtractor: what casts shadows, and what may move")
+{
+    ExtractorFixture f;
+    const auto add = [&](Mobility mobility, bool isCasting) {
+        const Entity entity = f.world.Create();
+        TransformDesc desc;
+        desc.m_mobility = mobility;
+        REQUIRE(f.world.GetTransforms().Add(entity, desc) == TransformResult::Success);
+        MeshComponent& mesh = f.world.GetRegistry().emplace<MeshComponent>(entity);
+        mesh.m_mesh = f.mesh;
+        mesh.m_castShadows = isCasting;
+        return entity;
+    };
+    const Entity fixed = add(Mobility::Static, true);
+    const Entity stationary = add(Mobility::Stationary, true);
+    const Entity movable = add(Mobility::Movable, true);
+    const Entity without = add(Mobility::Static, false);
+    f.Load();
+    REQUIRE(f.proxy.meshes.size() == 4);
+    for (const auto& mesh : f.proxy.meshes)
+    {
+        CHECK(mesh.isCastingShadows == (mesh.objectId != static_cast<std::uint64_t>(without)));
+        CHECK(mesh.isMovable == (mesh.objectId == static_cast<std::uint64_t>(movable)));
+    }
+    CHECK(fixed != stationary);
+
+    REQUIRE(f.world.GetTransforms().SetMobility(fixed, Mobility::Movable) == TransformResult::Success);
+    f.Extract();
+    for (const auto& mesh : f.proxy.meshes)
+    {
+        CHECK((mesh.objectId != static_cast<std::uint64_t>(fixed) || mesh.isMovable));
+    }
+}
+
 TEST_CASE("SceneExtractor: a hidden mesh, and no camera, keep the assets loaded")
 {
     ScopedRetainedFrames retained(2);
@@ -217,8 +251,11 @@ TEST_CASE("SceneExtractor: directional lights")
     CHECK(f.proxy.directionalLights[0].color == glm::vec3(0.5f, 0.0f, 0.0f));
     CHECK(f.proxy.directionalLights[0].illuminance == 0.0f);
     CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(20.0f)));
+    CHECK(f.proxy.directionalLights[0].isCastingShadows);
     light.m_angularRadius = 0.0f;
+    light.m_castShadows = false;
     f.Extract();
+    CHECK_FALSE(f.proxy.directionalLights[0].isCastingShadows);
     CHECK(f.proxy.directionalLights[0].angularRadius == doctest::Approx(glm::radians(0.25f)));
 }
 

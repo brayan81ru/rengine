@@ -25,6 +25,11 @@ struct MeshProxy
     std::uint64_t objectId = 0;
 
     bool isSelected = false; // Drawn with an outline, see r.Outline.* in SceneRenderer.
+
+    bool isCastingShadows = true; // Its submeshes that blend never do.
+    // Whether its transform changes often. Otherwise its shadow is cached: moving it is right too, but it costs drawing
+    // everything static again in the maps that see it.
+    bool isMovable = true;
 };
 
 } // namespace reality::renderer

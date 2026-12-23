@@ -19,11 +19,13 @@ struct DirectionalLightData
 };
 
 static const uint LIGHTING_MAX_DIRECTIONAL_LIGHTS = 4;
+static const uint LIGHTING_NO_LIGHT = 0xFFFFFFFF;
 
 struct LightingConstants
 {
     DirectionalLightData directionalLights[LIGHTING_MAX_DIRECTIONAL_LIGHTS];
     uint directionalLightCount;
+    uint shadowedDirectionalLight; // The one of the visibility of the Sun, or LIGHTING_NO_LIGHT.
 };
 
 // The direction of the disc of the light that is nearest to the reflection, for both lobes. reflected: normalized.

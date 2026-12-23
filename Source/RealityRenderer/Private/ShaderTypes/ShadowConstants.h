@@ -1,0 +1,59 @@
+#pragma once
+
+#include "ShaderTypes/ShadowCascadeData.h"
+
+#include <RealityCore/Math/Glm.h>
+
+#include <cstdint>
+
+namespace reality::renderer
+{
+
+// The shadows of the Sun in the GPU: ShadowConstants of Shaders/Shadows/ShadowConstants.hlsli, a constant buffer. See
+// ViewConstants, ShadowFilterSettings and ShadowBiasSettings. How they are used is in docs/architecture/shadows.md.
+struct ShadowConstants
+{
+    static constexpr std::uint32_t kMaxCascades = 4; // CascadeSettings::kMaxCount.
+    static constexpr std::uint32_t kMaxSearchSamples = 32; // ShadowFilterSettings::kMaxSearchSamples.
+    static constexpr std::uint32_t kMaxFilterSamples = 64; // ShadowFilterSettings::kMaxFilterSamples.
+
+    // LightBasis.
+    glm::vec3 right{1.0f, 0.0f, 0.0f};
+    float tanAngularRadius = 0.0f; // Of DirectionalLightProxy::angularRadius, half of the disc of the light.
+    glm::vec3 up{0.0f, 0.0f, -1.0f};
+    float resolution = 1.0f; // Texels of the side of a map.
+    glm::vec3 toLight{0.0f, 1.0f, 0.0f};
+    std::uint32_t cascadeCount = 0; // 0: there are no shadows, and nothing else is read.
+
+    ShadowCascadeData cascades[kMaxCascades];
+
+    // Hard: one sample and both radii 0. Pcf: both radii are r.Shadows.PCF.Radius. So only Pcss is another branch.
+    std::uint32_t filter = 0; // ShadowFilter.
+    std::uint32_t searchSampleCount = 0;
+    std::uint32_t filterSampleCount = 1;
+    std::uint32_t isUsingFarLayer = 0;
+
+    float transition = 0.15f; // CascadeSettings::transition.
+    float minRadius = 0.0f; // Texels.
+    float maxRadius = 0.0f;
+    float grazingCosine = 0.05f;
+
+    float depthBias = 0.0f; // Texels, see ShadowBiasSettings.
+    float slopeBias = 0.0f;
+    float normalBias = 0.0f;
+    float maxSlope = 20.0f;
+
+    // Meters for each meter to the camera: how far the surface that is seen may be from the real one, by its level of
+    // detail. The one of the maps is another, and would shade it. On the screen it is r.Mesh.MaxErrorPixels.
+    float receiverError = 0.0f;
+    float reserved0 = 0.0f;
+    float reserved1 = 0.0f;
+    float reserved2 = 0.0f;
+
+    glm::vec4 searchSamples[kMaxSearchSamples] = {}; // ShadowSampleDisk::MakeCentered.
+    glm::vec4 filterSamples[kMaxFilterSamples] = {}; // ShadowSampleDisk::MakeUniform.
+};
+
+static_assert(sizeof(ShadowConstants) == 1776);
+
+} // namespace reality::renderer

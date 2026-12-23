@@ -40,6 +40,7 @@ core::CVar<std::int32_t> CVarExitAfterFrames("sys.Sandbox.ExitAfterFrames", 0,
                                              "Quits after this many frames. 0: never.");
 core::CVar<std::int32_t> CVarIdleSleep("sys.Sandbox.IdleSleep", 10,
                                        "Milliseconds of pause when nothing can be presented.");
+core::CVar<float> CVarSunSpeed("sys.Sandbox.Sun.Speed", 15.0f, "Degrees per second of the Sun with the arrows.");
 core::CVar<float> CVarMaxTimeStep("sys.Sandbox.MaxTimeStep", 0.1f, "Longest frame time used, in seconds.");
 core::CVar<float> CVarTitleInterval("sys.Sandbox.TitleInterval", 0.1f,
                                     "Seconds between updates of the window title.");
@@ -209,7 +210,7 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     const bool wasConsoleOpen = m_tools->IsConsoleOpen();
     m_tools->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed});
 
-    if (isCloseRequested || !ProcessInput(wasConsoleOpen))
+    if (isCloseRequested || !ProcessInput(wasConsoleOpen, seconds))
     {
         // The frame of Dear ImGui is closed, although nothing draws it.
         m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed, nullptr, std::nullopt, m_proxies.Write(frame).imgui);
@@ -238,7 +239,7 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     return true;
 }
 
-bool SandboxApplication::ProcessInput(bool wasConsoleOpen)
+bool SandboxApplication::ProcessInput(bool wasConsoleOpen, float seconds)
 {
     for (std::size_t slot = 0; slot < core::InputSystem::kMaxGamepads; ++slot)
     {
@@ -285,6 +286,8 @@ bool SandboxApplication::ProcessInput(bool wasConsoleOpen)
         {
             SceneSettings::ToggleNight();
         }
+        const float turn = CVarSunSpeed.Get() * seconds;
+        SceneSettings::MoveSun(commands.sunAzimuth * turn, commands.sunElevation * turn);
     }
     if (commands.cycleDebugView)
     {

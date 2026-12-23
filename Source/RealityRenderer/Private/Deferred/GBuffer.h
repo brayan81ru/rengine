@@ -29,8 +29,9 @@ namespace reality::renderer
 //   sceneColor  RGBA16_FLOAT    luminance with the exposure              1
 //
 // The shading model is the one of MaterialPrograms::GetShadingModel: how LightingPass lights the pixel, and what metallic
-// and reflectance mean. Everything is as in the material: roughness is perceptual and has no minimum yet. The normal is the one of shading, in
-// world space, already flipped in back faces. The geometry pass writes the emission in sceneColor, and lighting adds.
+// and reflectance mean. Everything is as in the material: roughness is perceptual and has no minimum yet. The normal is
+// the one of shading, in world space, already flipped in back faces. The geometry pass writes the emission in
+// sceneColor, and lighting adds.
 //
 // Not R11G11B10_FLOAT for sceneColor: its steps, of up to 3 %, are larger than the error allowed in the furnace test.
 //
@@ -49,6 +50,8 @@ struct GBuffer
     rendercore::RdgTextureId surface = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId depth = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId sceneColor = rendercore::RdgTextureId::Invalid;
+
+    rhi::Extent2D extent; // Of all of them, in pixels.
 
     static GBuffer Create(rendercore::RenderGraph& graph, rhi::Extent2D extent);
 

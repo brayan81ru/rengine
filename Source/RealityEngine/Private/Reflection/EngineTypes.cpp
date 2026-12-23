@@ -50,7 +50,8 @@ void EngineTypes::Register(core::TypeRegistry& registry)
     core::TypeBuilder<DirectionalLightComponent>(registry, "DirectionalLightComponent")
         .Property<&DirectionalLightComponent::m_color>("Color")
         .Property<&DirectionalLightComponent::m_illuminance>("Illuminance")
-        .Property<&DirectionalLightComponent::m_angularRadius>("AngularRadius");
+        .Property<&DirectionalLightComponent::m_angularRadius>("AngularRadius")
+        .Property<&DirectionalLightComponent::m_castShadows>("CastShadows");
     core::TypeBuilder<EnvironmentComponent>(registry, "EnvironmentComponent")
         .Property<&EnvironmentComponent::m_skyTexture>("SkyTexture")
         .Property<&EnvironmentComponent::m_skyColor>("SkyColor")
@@ -59,7 +60,8 @@ void EngineTypes::Register(core::TypeRegistry& registry)
     core::TypeBuilder<MeshComponent>(registry, "MeshComponent")
         .Property<&MeshComponent::m_mesh>("Mesh")
         .Property<&MeshComponent::m_materials>("Materials")
-        .Property<&MeshComponent::m_isVisible>("IsVisible");
+        .Property<&MeshComponent::m_isVisible>("IsVisible")
+        .Property<&MeshComponent::m_castShadows>("CastShadows");
 
     SceneSerializer::RegisterTypes(registry);
 }

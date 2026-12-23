@@ -134,6 +134,8 @@ TEST_CASE("Lighting: lights and emission add up, and there is nothing where ther
 TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament, interpolated between both")
 {
     RunValidated([](rhi::Device& device) {
+        // The formulas do not know that at 80 degrees the spheres shade each other.
+        const ScopedCVar shadows("r.Shadows.Enabled", false);
         constexpr int kCount = 11;
         constexpr int kCellSize = 64;
         LightingFixture f(device, kCount * kCellSize);
@@ -142,7 +144,8 @@ TEST_CASE("Lighting: a grid of roughness and metal has the luminance of Filament
         constexpr double kRadius = 0.45;
         f.scene.camera->projection[0][0] = f.scene.camera->projection[1][1] = AsFloat(kFocal);
 
-        const glm::dvec3 baseColor(LightingFixture::FromSrgb(230.0 / 255.0), LightingFixture::FromSrgb(160.0 / 255.0), LightingFixture::FromSrgb(90.0 / 255.0));
+        const glm::dvec3 baseColor(LightingFixture::FromSrgb(230.0 / 255.0), LightingFixture::FromSrgb(160.0 / 255.0),
+                                   LightingFixture::FromSrgb(90.0 / 255.0));
         const AssetId sphere = f.AddMesh("Sphere", MeshSource::Sphere(64));
         for (int row = 0; row < kCount; ++row)
         {

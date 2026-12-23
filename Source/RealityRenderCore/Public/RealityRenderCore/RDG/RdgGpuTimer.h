@@ -27,7 +27,7 @@ namespace reality::rendercore
 //
 // On MoltenVK the times are approximate: Metal only writes timestamps between encoders.
 //
-// NVRHI has 256 timer queries for the whole Device. If they run out, the remaining groups are not measured,
+// There are 1024 timer queries for the whole Device. If they run out, the remaining groups are not measured,
 // with a single warning.
 //
 // CVar r.RDG.GpuTimings, read by every BeginGraph: whether to measure. Defaults to false.

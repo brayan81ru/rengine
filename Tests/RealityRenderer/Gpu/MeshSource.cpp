@@ -131,6 +131,35 @@ MeshSource MeshSource::Quad()
     return mesh;
 }
 
+MeshSource MeshSource::Box()
+{
+    MeshSource mesh;
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        for (const float side : {-1.0f, 1.0f})
+        {
+            glm::vec3 normal(0.0f);
+            normal[axis] = side;
+            glm::vec3 right(0.0f);
+            right[(axis + 1) % 3] = 1.0f;
+            const glm::vec3 up = glm::cross(normal, right);
+            const auto first = static_cast<std::uint32_t>(mesh.vertices.size());
+            for (const Vertex& corner : Quad().vertices)
+            {
+                Vertex& vertex = mesh.vertices.emplace_back(corner);
+                vertex.position = normal + right * corner.position.x + up * corner.position.y;
+                vertex.normal = normal;
+                vertex.tangent = glm::vec4(right, 1.0f);
+            }
+            for (const std::uint32_t index : Quad().indices)
+            {
+                mesh.indices.push_back(first + index);
+            }
+        }
+    }
+    return mesh;
+}
+
 MeshSource MeshSource::Waves(std::uint32_t size)
 {
     MeshSource mesh;

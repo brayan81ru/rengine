@@ -1,4 +1,6 @@
 reality_add_test(RealityRenderer
+    CascadeCacheTest.cpp
+    CascadeLayoutTest.cpp
     CpuCullingTest.cpp
     DrawBatchesTest.cpp
     EnvironmentPrefilterTest.cpp
@@ -70,6 +72,10 @@ add_executable(RealityRendererGpuTests
     Gpu/PunctualLightsGpuTest.cpp
     Gpu/SceneFixture.cpp
     Gpu/SceneResourcesGpuTest.cpp
+    Gpu/ShadowFixture.cpp
+    Gpu/ShadowMaskGpuTest.cpp
+    Gpu/ShadowsGpuTest.cpp
+    Gpu/ShadowStabilityGpuTest.cpp
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp

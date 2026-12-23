@@ -1,5 +1,6 @@
 #include "GpuSceneFixture.h"
 
+#include "Culling/CullingSettings.h"
 #include "Culling/LodMetric.h"
 
 #include <RealityCore/Math/Frustum.h>
@@ -227,4 +228,30 @@ TEST_CASE("CpuCulling: 10000 instances need the commands of 10")
     const auto few = count(10);
     CHECK(few.second == 3);
     CHECK(count(10000) == few);
+}
+
+TEST_CASE("CpuCulling: in a shadow map, the same detail wherever the camera is")
+{
+    GpuSceneFixture f;
+    f.Add(f.box, f.opaque, f.masked);
+    f.scene.meshes[0].isMovable = false;
+    CullingSettings settings;
+    for (const double distance : {1.0, 30.0, 400.0})
+    {
+        CAPTURE(distance);
+        f.scene.camera->position = {0.0, 0.0, distance};
+        // Everything: the distance of the camera is what changes.
+        settings.isFrustumCulling = false;
+        const auto getLod = [&](float maxError) {
+            f.Update(CullingView::ForShadowMap(glm::mat4(1.0f), maxError, GpuInstanceData::kFlagStaticCaster, settings,
+                                               false));
+            REQUIRE_FALSE(f.GetDraws().empty());
+            return f.GetDraws()[0].lod - f.GetMesh(f.box).firstLod;
+        };
+        // The error of its LOD 1 is of 0.5 m.
+        CHECK(getLod(0.499f) == 0);
+        CHECK(getLod(0.501f) == 1);
+    }
+    f.Update(CullingView::ForShadowMap(glm::mat4(1.0f), 1.0f, GpuInstanceData::kFlagMovableCaster, settings, false));
+    CHECK(f.GetDraws().empty());
 }
