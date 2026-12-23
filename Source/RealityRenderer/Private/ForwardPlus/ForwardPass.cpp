@@ -43,7 +43,8 @@ constexpr std::uint32_t kLightingSlot = SceneBindings::kFirstPassSlot;
 constexpr std::uint32_t kShadowConstantsSlot = kLightingSlot + LightingBindings::kSlotCount;
 constexpr std::uint32_t kShadowMapsSlot = kShadowConstantsSlot + 1;
 constexpr std::uint32_t kShadowSamplerSlot = kShadowMapsSlot + 1;
-constexpr std::uint32_t kPushConstantsSlot = kShadowSamplerSlot + 1;
+constexpr std::uint32_t kShadowCeilingsSlot = kShadowSamplerSlot + 1;
+constexpr std::uint32_t kPushConstantsSlot = kShadowCeilingsSlot + 1;
 
 constexpr std::size_t GetPipelineIndex(bool isDrawingBackFaces, bool isMirrored) noexcept
 {
@@ -71,7 +72,8 @@ std::unique_ptr<ForwardPass> ForwardPass::Create(const RendererContext& context,
     LightingBindings::AddLayoutItems(desc, kLightingSlot);
     desc.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(kShadowConstantsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kShadowMapsSlot))
-        .addItem(nvrhi::BindingLayoutItem::Sampler(kShadowSamplerSlot));
+        .addItem(nvrhi::BindingLayoutItem::Sampler(kShadowSamplerSlot))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kShadowCeilingsSlot));
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(VisibleDraw)));
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
     return pass->m_resources.IsValid() && pass->m_pointClamp && pass->m_layout ? std::move(pass) : nullptr;
@@ -145,6 +147,7 @@ void ForwardPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer
     sceneBuffers.DeclareReads(pass, rendercore::RdgAccess::ShaderRead);
     const LightingBindings::Inputs lighting = LightingBindings::DeclareReads(pass, inputs);
     pass.Read(inputs.shadows.maps, rendercore::RdgAccess::PixelShaderRead);
+    pass.Read(inputs.shadows.ceilings, rendercore::RdgAccess::PixelShaderRead);
     pass.Color({.texture = gbuffer.sceneColor, .load = rendercore::RdgLoad::Keep});
     pass.Depth({.texture = gbuffer.depth, .load = rendercore::RdgLoad::Keep, .isReadOnly = true});
     pass.Execute([this, &programs, &meshes, lighting, shadows = inputs.shadows, draws](const rendercore::RdgPassContext& context) {
@@ -152,7 +155,8 @@ void ForwardPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer
         LightingBindings::AddSetItems(desc, kLightingSlot, context, m_resources, lighting);
         desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(kShadowConstantsSlot, shadows.constants))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kShadowMapsSlot, &context.GetTexture(shadows.maps)))
-            .addItem(nvrhi::BindingSetItem::Sampler(kShadowSamplerSlot, m_pointClamp));
+            .addItem(nvrhi::BindingSetItem::Sampler(kShadowSamplerSlot, m_pointClamp))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(kShadowCeilingsSlot, &context.GetTexture(shadows.ceilings)));
         desc.addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(VisibleDraw)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
         if (set == nullptr || m_bindings.Get() == nullptr)

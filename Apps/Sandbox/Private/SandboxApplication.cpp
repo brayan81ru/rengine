@@ -12,6 +12,7 @@
 #include "SandboxScene.h"
 #include "SceneSettings.h"
 #include "SandboxTools.h"
+#include "ShadowFilterControl.h"
 #include "StatusReport.h"
 
 #include <RealityCore/CVar/CVar.h>
@@ -292,6 +293,10 @@ bool SandboxApplication::ProcessInput(bool wasConsoleOpen, float seconds)
     if (commands.cycleDebugView)
     {
         DebugViewControl::Cycle(m_registry);
+    }
+    if (commands.cycleShadowFilter)
+    {
+        ShadowFilterControl::Cycle(m_registry);
     }
     if (commands.printControls)
     {

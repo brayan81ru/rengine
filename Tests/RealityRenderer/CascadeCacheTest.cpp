@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -194,5 +195,112 @@ TEST_CASE("CascadeCache: without it, the same places in every frame")
         const std::span<const CascadeWork> work = f.Update();
         CHECK(std::ranges::all_of(work, &CascadeWork::isDrawingStatic));
         CHECK(std::ranges::equal(work, cached.Update(), {}, &CascadeWork::placement, &CascadeWork::placement));
+    }
+}
+
+TEST_CASE("CascadeCache: only what an object that moves has covered is copied")
+{
+    CacheFixture f;
+    const TexelRect whole{0, 0, f.settings.resolution, f.settings.resolution};
+    // From above, X goes to the right of the map and Z down: see LightBasis. 1 m, with the camera in the middle.
+    const auto getExpected = [&](std::size_t cascade, const glm::vec3& center) {
+        const double texel = f.shapes[cascade].texelSize;
+        const double half = 0.5 * f.settings.resolution;
+        return std::array<double, 4>{(center.x - 0.5) / texel + half, (center.z - 0.5) / texel + half,
+                                     (center.x + 0.5) / texel + half, (center.z + 0.5) / texel + half};
+    };
+    const auto check = [&](const TexelRect& rect, const std::array<double, 4>& expected) {
+        // Everything, and no more than the margin.
+        CHECK(rect.left <= expected[0]);
+        CHECK(rect.top <= expected[1]);
+        CHECK(rect.right >= expected[2]);
+        CHECK(rect.bottom >= expected[3]);
+        CHECK(rect.left > expected[0] - 3.0);
+        CHECK(rect.top > expected[1] - 3.0);
+        CHECK(rect.right < expected[2] + 3.0);
+        CHECK(rect.bottom < expected[3] + 3.0);
+    };
+    const glm::vec3 first(2.0f, 1.0f, -3.0f);
+    const glm::vec3 second(-4.0f, 1.0f, 0.5f);
+
+    // The first time there is no copy at all.
+    f.movable = {BoxAt(first)};
+    for (const CascadeWork& cascade : f.Update())
+    {
+        CHECK(cascade.isDrawingMovable);
+        CHECK(cascade.restored == whole);
+    }
+    // Then, where it was and not where it is.
+    f.movable = {BoxAt(second)};
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        CAPTURE(i);
+        check(f.Update()[i].restored, getExpected(i, i == 0 ? first : second));
+    }
+
+    // While nothing moves the copy is not read, and it still has the last object.
+    f.movable.clear();
+    for (const CascadeWork& cascade : f.Update())
+    {
+        CHECK(!cascade.isDrawingMovable);
+        CHECK(cascade.restored.IsEmpty());
+    }
+    f.movable = {BoxAt(first)};
+    check(f.Update()[0].restored, getExpected(0, second));
+
+    // Two of them: one rectangle around both.
+    f.movable = {BoxAt(first), BoxAt(second)};
+    f.Update();
+    const TexelRect both = f.Update()[0].restored;
+    const std::array<double, 4> a = getExpected(0, first);
+    const std::array<double, 4> b = getExpected(0, second);
+    check(both, {b[0], a[1], a[2], b[3]});
+
+    // A static map that is drawn again leaves nothing of its copy.
+    f.changes.spheres = {{{0.0, 0.0, 0.0}, 0.5}};
+    for (const CascadeWork& cascade : f.Update())
+    {
+        CHECK(cascade.restored == whole);
+    }
+    f.changes.spheres.clear();
+    CHECK(f.Update()[0].restored != whole);
+    f.settings.isCaching = false;
+    CHECK(f.Update()[0].restored == whole);
+
+    // Partly out of the map.
+    f.settings.isCaching = true;
+    f.movable = {BoxAt({static_cast<float>(f.shapes[0].halfExtent), 0.0f, 0.0f})};
+    f.Update();
+    const TexelRect edge = f.Update()[0].restored;
+    CHECK(edge.right == f.settings.resolution);
+    CHECK(edge.left < edge.right);
+}
+
+TEST_CASE("CascadeCache: when the light turns the texels turn around the camera, however far it is")
+{
+    CacheFixture f;
+    f.camera = {1.0e5, 20.0, -7.0e4};
+    f.Update();
+    const auto getTexel = [&](std::size_t cascade, const glm::dvec3& point) {
+        const CascadePlacement placement = f.Update()[cascade].placement;
+        const glm::dvec3 center = CascadeLayout::GetCenter(f.basis, f.shapes[cascade], placement);
+        return glm::dvec2(f.basis.Transform(point) - center) / f.shapes[cascade].texelSize;
+    };
+    const glm::dvec3 point = f.camera + glm::dvec3(2.0, -1.0, 1.0);
+    for (std::size_t cascade = 0; cascade < 4; ++cascade)
+    {
+        f.basis = LightBasis{};
+        glm::dvec2 previous = getTexel(cascade, point);
+        for (int frame = 1; frame < 200; ++frame)
+        {
+            const double angle = glm::radians(0.01 * frame);
+            f.basis = LightBasis::FromDirection(glm::vec3(std::sin(angle), -std::cos(angle), 0.0));
+            const glm::dvec2 texel = getTexel(cascade, point);
+            // 0.01 degrees at 3 m of the camera and at the guard of the cascade, with some room for the whole texels.
+            const glm::dvec2 change = texel - previous - glm::round(texel - previous);
+            const double allowed = glm::radians(0.01) * (3.0 + 2.0 * f.shapes[cascade].guard) / f.shapes[cascade].texelSize;
+            CHECK(glm::length(change) < allowed);
+            previous = texel;
+        }
     }
 }

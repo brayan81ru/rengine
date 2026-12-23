@@ -16,6 +16,7 @@
 [[vk::binding(25, SCENE_PASS_SET)]] ConstantBuffer<ShadowConstants> g_Shadows;
 [[vk::binding(26, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowMaps;
 [[vk::binding(27, SCENE_PASS_SET)]] SamplerState g_PointClamp;
+[[vk::binding(28, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowCeilings;
 
 struct MaterialSurface
 {
@@ -66,7 +67,7 @@ GBufferTargets EncodeMaterialSurface(MaterialInput input, MaterialBlockHeader he
 float3 ShadeMaterialSurface(MaterialInput input, MaterialBlockHeader header, MaterialSurface surface)
 {
     const Surface shaded = GetShadedSurface(input, header, surface);
-    const float sunVisibility = GetSunVisibility(g_Shadows, g_ShadowMaps, g_PointClamp, input.position,
+    const float sunVisibility = GetSunVisibility(g_Shadows, g_ShadowMaps, g_ShadowCeilings, g_PointClamp, input.position,
                                                  GetGeometricNormal(input), shaded.normal);
     return min(surface.emission * g_View.exposure, GBUFFER_MAX_LUMINANCE) +
            ShadeSurface(g_View, shaded, input.fragment, sunVisibility);

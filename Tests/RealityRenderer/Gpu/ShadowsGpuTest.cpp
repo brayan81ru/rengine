@@ -44,7 +44,7 @@ double GetRandom(std::mt19937& random, double low, double high)
 double GetTexelSize(std::size_t cascade)
 {
     const CascadeSettings settings = CascadeSettings::FromCVars(CascadeSettings::kMaxResolution);
-    return renderer::CascadeLayout::MakeShapes(settings, renderer::ShadowFilterSettings::FromCVars().maxRadius)[cascade]
+    return renderer::CascadeLayout::MakeShapes(settings, renderer::ShadowFilterSettings::FromCVars().GetReach())[cascade]
         .texelSize;
 }
 
@@ -415,8 +415,10 @@ TEST_CASE("Shadows: no light gets into a closed room, whose walls have only one 
                         rotation);
         }
         std::mt19937 random(5);
-        for (const bool isInwards : {false, true})
+        for (const int option : {0, 1, 2, 3, 4, 5})
         {
+            const bool isInwards = option % 2 == 1;
+            const ScopedCVar filter("r.Shadows.Filter", std::int32_t{option / 2});
             for (std::size_t i = 0; i < walls.size(); ++i)
             {
                 f.scene.meshes[walls[i]].world.m_rotation = isInwards
@@ -458,7 +460,7 @@ TEST_CASE("Shadows: no light gets into a closed room, whose walls have only one 
                     {
                         leaks += result.visibility > 0.0f ? 1u : 0u;
                     }
-                    MESSAGE("Light at ", degrees, " degrees, ", margin, " texels from the edges: ", leaks,
+                    MESSAGE("Filter ", option / 2, ", light at ", degrees, " degrees, ", margin, " texels from the edges: ", leaks,
                             " points of ", results.size(), " with light");
                     if (margin > 0.0)
                     {
@@ -510,27 +512,41 @@ TEST_CASE("Shadows: no light gets into a room with walls of 10 cm, not even at t
                 points.push_back({center + glm::dvec3(u, v, side * kHalf), glm::vec3(0.0, 0.0, -side)});
             }
         }
-        for (const double degrees : {0.0, 20.0, 48.0, 75.0, 86.0})
+        // Texels that a filter reads around the point, with the bias.
+        constexpr double kFootprint = 2.5;
+        for (const renderer::ShadowFilter filter :
+             {renderer::ShadowFilter::Hard, renderer::ShadowFilter::Pcf, renderer::ShadowFilter::Pcss})
         {
-            CAPTURE(degrees);
-            f.SetSun(FromAngles(glm::radians(degrees), 0.9));
-            const std::vector<Result> results = f.Evaluate(points);
-            std::uint32_t leaks = 0;
-            std::uint32_t inEdges = 0;
-            for (std::size_t i = 0; i < points.size(); ++i)
+            const ScopedCVar filterCVar("r.Shadows.Filter", static_cast<std::int32_t>(filter));
+            const double reach = kFootprint * GetTexelSize(0);
+            for (const double degrees : {0.0, 20.0, 48.0, 75.0, 86.0})
             {
-                // Where the light grazes a surface, its plane goes up many texels for each one, 14 at 4 degrees: next to an
-                // edge, it is over the other side of the wall.
-                const glm::dvec3 distance = glm::dvec3(kHalf) - glm::abs(points[i].position - center);
-                const double second = std::max(std::min(distance.x, distance.y),
-                                               std::min(std::max(distance.x, distance.y), distance.z));
-                const bool isCorner = degrees > 80.0 && second < 0.1;
-                leaks += results[i].visibility > 1.0f / 255.0f && !isCorner ? 1u : 0u;
-                inEdges += results[i].visibility > 1.0f / 255.0f && isCorner ? 1u : 0u;
+                CAPTURE(degrees);
+                const glm::dvec3 toLight = FromAngles(glm::radians(degrees), 0.9);
+                f.SetSun(toLight);
+                const std::vector<Result> results = f.Evaluate(points);
+                std::uint32_t leaks = 0;
+                std::uint32_t inEdges = 0;
+                float brightest = 0.0f;
+                for (std::size_t i = 0; i < points.size(); ++i)
+                {
+                    // Where the light grazes a surface its plane goes up many texels for each one, 14 at 4 degrees. If it
+                    // goes up more than what a wall measures, next to an edge it is over the other side of that wall.
+                    const double cosine = std::max(glm::dot(glm::dvec3(points[i].normal), toLight), 0.01);
+                    const double rise = reach * std::sqrt(1.0 - cosine * cosine) / cosine;
+                    const glm::dvec3 distance = glm::dvec3(kHalf) - glm::abs(points[i].position - center);
+                    const double second = std::max(std::min(distance.x, distance.y),
+                                                   std::min(std::max(distance.x, distance.y), distance.z));
+                    const bool isEdge = rise > 2.0 * kThickness && second < reach / cosine;
+                    const bool isLit = results[i].visibility > 1.0f / 255.0f;
+                    leaks += isLit && !isEdge ? 1u : 0u;
+                    inEdges += isLit && isEdge ? 1u : 0u;
+                    brightest = std::max(brightest, results[i].visibility);
+                }
+                MESSAGE("Filter ", static_cast<int>(filter), ", light at ", degrees, " degrees: ", inEdges, " points of ",
+                        points.size(), " with light next to the edges, of at most ", brightest);
+                CHECK(leaks == 0);
             }
-            MESSAGE("Light at ", degrees, " degrees: ", inEdges, " points of ", points.size(),
-                    " with light next to the edges, of at most ", GetHighest(results));
-            CHECK(leaks == 0);
         }
     });
 }

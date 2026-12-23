@@ -26,6 +26,9 @@ reality_add_test(RealityRenderer
     RangeAllocatorTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
+    ShadowSampleDiskTest.cpp
+    SunVisibilityReference.cpp
+    SunVisibilityReferenceTest.cpp
     TestMaterialShaders.cpp
     TextLayoutTest.cpp
     TranslucentDrawListTest.cpp
@@ -74,11 +77,13 @@ add_executable(RealityRendererGpuTests
     Gpu/SceneResourcesGpuTest.cpp
     Gpu/ShadowFixture.cpp
     Gpu/ShadowMaskGpuTest.cpp
+    Gpu/ShadowPenumbraGpuTest.cpp
     Gpu/ShadowsGpuTest.cpp
     Gpu/ShadowStabilityGpuTest.cpp
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp
+    SunVisibilityReference.cpp
     TestMaterialShaders.cpp
     UiFont.cpp
     # Shared with the RealityCore tests.

@@ -26,6 +26,7 @@ void ControlsHelp::Log()
         "  Faster                Left Shift      | (right held)  | LB",
         "  Reset the camera      R               |               | A (south)",
         "  Debug view            F2              |               | B (east)",
+        "  Shadow filter         F4              |               |",
         "  Outline next object   O               |               | d-pad right",
         "  Night / day           N               |               | d-pad up",
         "  Move the Sun          arrows          |               |",

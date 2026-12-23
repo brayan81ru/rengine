@@ -43,15 +43,20 @@ public:
     // radius[i] = firstDistance * (distance / firstDistance)^(i / (count - 1)); with one cascade, distance.
     // border = ceil(maxFilterRadius) + kFilterMargin texels, and
     // texelSize = 2 * radius * (1 + guard) / (resolution - 2 * border). The guard is never less than one step.
-    // maxFilterRadius: ShadowFilterSettings::maxRadius. Only the first count elements are valid.
+    // maxFilterRadius: ShadowFilterSettings::GetReach. Only the first count elements are valid.
     static Shapes MakeShapes(const CascadeSettings& settings, float maxFilterRadius) noexcept;
 
-    // The nearest one to the camera. camera: world space.
-    static CascadePlacement Place(const LightBasis& basis, const CascadeShape& shape,
-                                  const glm::dvec3& camera) noexcept;
+    // The nearest one to the camera. camera: world space. anchor: CascadePlacement::anchor.
+    static CascadePlacement Place(const LightBasis& basis, const CascadeShape& shape, const glm::dvec3& camera,
+                                  const glm::dvec3& anchor = glm::dvec3(0.0)) noexcept;
 
     // Of the map, in the axes of the light and from the origin of the world. Meters.
-    static glm::dvec3 GetCenter(const CascadeShape& shape, const CascadePlacement& placement) noexcept;
+    static glm::dvec3 GetCenter(const LightBasis& basis, const CascadeShape& shape,
+                                const CascadePlacement& placement) noexcept;
+
+    // The same place in world space: the anchor of the texels of another light that has to look like this one.
+    static glm::dvec3 GetWorldCenter(const LightBasis& basis, const CascadeShape& shape,
+                                     const CascadePlacement& placement) noexcept;
 
     // How much of the guard the camera has used, in the axis where it is more: over 1, the map does not cover the sphere.
     static double GetGuardUse(const LightBasis& basis, const CascadeShape& shape, const CascadePlacement& placement,

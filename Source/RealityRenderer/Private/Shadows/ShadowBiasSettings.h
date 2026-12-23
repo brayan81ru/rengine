@@ -21,7 +21,7 @@ namespace reality::renderer
 //
 // The first and the third add up to at least half a texel along the normal at any angle: what r.Shadows.CSM.MaxErrorTexels
 // lets the mesh of the map be out of its place. The level of detail of the image is ShadowConstants::receiverError. The
-// tests of docs/architecture/shadows.md check them; the Ticket 9.6 does it again with its filters.
+// tests of docs/architecture/shadows.md check them with the three filters.
 //
 // Sources: Isidoro, "Shadow Mapping: GPU-based Tips and Techniques", GDC 2006, for the plane of the receiver; Holbert,
 // "Saying Goodbye to Shadow Acne", GDC 2011, for the offset along the normal.

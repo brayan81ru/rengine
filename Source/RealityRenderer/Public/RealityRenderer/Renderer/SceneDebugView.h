@@ -23,7 +23,7 @@ enum class SceneDebugView : std::int32_t
     // Of the shadow of the Sun, over the base color. See ShadowDebugPass, in this module.
     ShadowCascades = 9,    // A color for each cascade, mixed where the image mixes them. Grey: without shadows.
     ShadowTexels = 10,     // A chessboard with the texels of the maps. It must stay fixed to the world.
-    ShadowPenumbra = 11,   // Black where the hard filter gives shadow. The radius of the others is of the Ticket 9.6.
+    ShadowPenumbra = 11,   // Its radius in texels: black where MinRadius limits it, white where MaxRadius does.
     ShadowVisibility = 12, // How much of the Sun is seen: 0 none, 1 all.
     Count
 };

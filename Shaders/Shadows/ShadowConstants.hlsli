@@ -13,6 +13,10 @@ struct ShadowCascadeData
     uint slice;
 };
 
+// The value of renderer::ShadowFilter that is another algorithm.
+static const uint SHADOW_FILTER_PCSS = 2;
+
+static const uint SHADOW_CEILING_TILE = 64; // ShadowCeilingPass::kTileTexels.
 static const uint SHADOW_MAX_CASCADES = 4;
 static const uint SHADOW_MAX_SEARCH_SAMPLES = 32;
 static const uint SHADOW_MAX_FILTER_SAMPLES = 64;
@@ -39,9 +43,9 @@ struct ShadowConstants
     float normalBias;
     float maxSlope;
     float receiverError;
+    float samplesPerTexel;
     float reserved0;
     float reserved1;
-    float reserved2;
     float4 searchSamples[SHADOW_MAX_SEARCH_SAMPLES];
     float4 filterSamples[SHADOW_MAX_FILTER_SAMPLES];
 };

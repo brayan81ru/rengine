@@ -3,6 +3,7 @@
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
+#include "Shadows/ShadowCeilingPass.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
@@ -19,6 +20,7 @@ ShadowMaps::UpdateResult ShadowMaps::Update(std::uint32_t resolution, std::uint3
     }
     // First, so that both do not need memory at once: the frames that use it keep it alive.
     m_texture = nullptr;
+    m_ceilings = nullptr;
     m_resolution = resolution;
     m_count = count;
     if (count == 0)
@@ -35,8 +37,16 @@ ShadowMaps::UpdateResult ShadowMaps::Update(std::uint32_t resolution, std::uint3
     desc.debugName = "Shadow maps";
     desc.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
     m_texture = GpuFactory::CreateTexture(m_context.device, desc);
-    if (!m_texture)
+    desc.width = resolution / ShadowCeilingPass::kTileTexels;
+    desc.height = desc.width;
+    desc.format = ShadowCeilingPass::kFormat;
+    desc.isRenderTarget = false;
+    desc.isUAV = true;
+    desc.debugName = "Ceilings of the shadow maps";
+    m_ceilings = m_texture ? GpuFactory::CreateTexture(m_context.device, desc) : nullptr;
+    if (!m_ceilings)
     {
+        m_texture = nullptr;
         REALITY_LOG(LogRenderer, Error, "There are no shadows of the Sun: {} maps of {} texels could not be created",
                     2 * count, resolution);
         return UpdateResult::Failed;
@@ -48,6 +58,12 @@ rendercore::RdgTextureId ShadowMaps::Import(rendercore::RenderGraph& graph) cons
 {
     REALITY_ASSERT(m_texture);
     return graph.ImportTexture("ShadowMaps", *m_texture);
+}
+
+rendercore::RdgTextureId ShadowMaps::ImportCeilings(rendercore::RenderGraph& graph) const
+{
+    REALITY_ASSERT(m_ceilings);
+    return graph.ImportTexture("ShadowCeilings", *m_ceilings);
 }
 
 } // namespace reality::renderer

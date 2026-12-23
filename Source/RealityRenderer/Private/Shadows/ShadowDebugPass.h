@@ -21,12 +21,12 @@ struct RendererContext;
 struct ShadowView;
 
 // The views of r.Debug.View about the shadows of the Sun, over the base color. They call the functions of the image, in
-// Shaders/Shadows/CascadedShadows.hlsli, so they show what it really does; none reads the maps until the Ticket 9.6.
-// See docs/architecture/shadows.md for the colors:
+// Shaders/Shadows/CascadedShadows.hlsli, so they show what it really does. See
+// docs/architecture/shadows.md for the colors:
 // - ShadowCascades: the cascade of each pixel, blended where the image blends.
 // - ShadowTexels: the texels of that cascade, as a chessboard fixed to the world.
-// - ShadowPenumbra: the radius of the filter in texels, and where it is limited by MinRadius or MaxRadius. With
-//   the hard filter there is none: black where there is shadow.
+// - ShadowPenumbra: the radius of PCSS in texels, and where it is limited by MinRadius or MaxRadius. With the
+//   other filters there is none: black where there is shadow.
 // - ShadowVisibility: ShadowMaskPass.
 //
 // Ownership: SceneRenderer. Threads: the Render Thread.
@@ -50,6 +50,7 @@ private:
     const RendererContext& m_context;
     nvrhi::BufferHandle m_viewBuffer;
     nvrhi::Format m_outputFormat;
+    nvrhi::SamplerHandle m_pointClamp;
     nvrhi::BindingLayoutHandle m_layout;
     rendercore::GraphicsPipelineId m_pipeline = rendercore::GraphicsPipelineId::Invalid;
 };

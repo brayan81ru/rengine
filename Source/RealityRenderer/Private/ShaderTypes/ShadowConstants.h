@@ -30,7 +30,7 @@ struct ShadowConstants
     // Hard: one sample and both radii 0. Pcf: both radii are r.Shadows.PCF.Radius. So only Pcss is another branch.
     std::uint32_t filter = 0; // ShadowFilter.
     std::uint32_t searchSampleCount = 0;
-    std::uint32_t filterSampleCount = 1;
+    std::uint32_t filterSampleCount = 1; // The most, with Pcss.
     std::uint32_t isUsingFarLayer = 0;
 
     float transition = 0.15f; // CascadeSettings::transition.
@@ -46,12 +46,12 @@ struct ShadowConstants
     // Meters for each meter to the camera: how far the surface that is seen may be from the real one, by its level of
     // detail. The one of the maps is another, and would shade it. On the screen it is r.Mesh.MaxErrorPixels.
     float receiverError = 0.0f;
+    float samplesPerTexel = 0.0f; // ShadowFilterSettings::samplesPerTexel. Only Pcss.
     float reserved0 = 0.0f;
     float reserved1 = 0.0f;
-    float reserved2 = 0.0f;
 
-    glm::vec4 searchSamples[kMaxSearchSamples] = {}; // ShadowSampleDisk::MakeCentered.
-    glm::vec4 filterSamples[kMaxFilterSamples] = {}; // ShadowSampleDisk::MakeUniform.
+    glm::vec4 searchSamples[kMaxSearchSamples] = {}; // ShadowSampleDisk::MakeSearch.
+    glm::vec4 filterSamples[kMaxFilterSamples] = {}; // ShadowSampleDisk::MakeSpiral.
 };
 
 static_assert(sizeof(ShadowConstants) == 1776);

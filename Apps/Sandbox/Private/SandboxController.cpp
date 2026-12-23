@@ -18,6 +18,7 @@ SandboxCommands SandboxController::Read(const core::InputSystem& input)
     commands.toggleStats = input.WasKeyPressed(Key::F3);
     commands.resetCamera = input.WasKeyPressed(Key::R);
     commands.cycleDebugView = input.WasKeyPressed(Key::F2);
+    commands.cycleShadowFilter = input.WasKeyPressed(Key::F4);
     commands.selectNext = input.WasKeyPressed(Key::O);
     commands.toggleNight = input.WasKeyPressed(Key::N);
     const auto axis = [&](Key negative, Key positive) {

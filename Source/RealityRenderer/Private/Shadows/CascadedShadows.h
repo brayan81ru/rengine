@@ -28,6 +28,7 @@ namespace reality::renderer
 
 class ClusterCulling;
 class InstanceCulling;
+class ShadowCeilingPass;
 class ShadowDepthPass;
 struct CascadeSettings;
 struct CascadedShadowsInputs;
@@ -37,7 +38,9 @@ struct RendererContext;
 // order, so that the lists of the culling of one can take the memory of the previous one:
 //
 //   static, if it is outdated:   culling of kFlagStaticCaster  -> clear the static slice   -> draw
-//   what moves, if there is any: culling of kFlagMovableCaster -> copy to the other slice  -> draw over the copy
+//   what moves, if there is any: culling of kFlagMovableCaster -> restore the other slice   -> draw over it
+//
+// And, for PCSS, the ceilings of what has changed in all of them: see ShadowCeilingPass.
 //
 // The views are CullingView::ForShadowMap: the detail comes from the texel of the cascade and not from the camera, so a
 // cached map is right wherever the camera is, and the shadow does not change with the level of detail of the object.
@@ -57,6 +60,8 @@ public:
     // nullptr, with the reason logged, if something could not be created.
     static std::unique_ptr<CascadedShadows> Create(const RendererContext& context, InstanceCulling& instanceCulling,
                                                    ClusterCulling& clusterCulling, ShadowDepthPass& depthPass);
+
+    ~CascadedShadows();
 
     CascadedShadows(const CascadedShadows&) = delete;
     CascadedShadows& operator=(const CascadedShadows&) = delete;
@@ -80,18 +85,20 @@ private:
 
     // Draws what the cache says, and fills m_constants.
     void AddCascades(rendercore::RenderGraph& graph, const CascadedShadowsInputs& inputs, const CascadeSettings& settings,
-                     rendercore::RdgTextureId maps);
+                     const ShadowView& view);
 
     const RendererContext& m_context;
     InstanceCulling& m_instanceCulling;
     ClusterCulling& m_clusterCulling;
     ShadowDepthPass& m_depthPass;
     ShadowMaps m_maps;
+    std::unique_ptr<ShadowCeilingPass> m_ceilingPass; // Filled by Create.
     CascadeCache m_cache;
     nvrhi::TextureHandle m_noMaps; // 1x1, for the frames without shadows.
     nvrhi::BufferHandle m_constantsBuffer; // Volatile, ShadowConstants.
     ShadowConstants m_constants; // Until the graph is executed.
     std::int32_t m_forcedLod = -1; // Of what is in the maps.
+    bool m_hasCeilings = false; // Only PCSS reads them.
     std::vector<core::Aabb> m_movableBounds; // Kept for its memory.
     Stats m_stats;
 };

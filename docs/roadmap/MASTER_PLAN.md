@@ -744,10 +744,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: luces estáticas no redibujan cada frame.
 
 ### Ticket 9.6 — Filtros PCF y PCSS
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 9.4 | Spec: §7 (R7.11, R7.12)
 - Alcance: selector Hard/PCF/PCSS con parámetros por CVar, común a todas las luces. Contratos hechos en 9.4.
 - Archivos principales: `Shaders/Shadows`, `docs/architecture/shadows.md`
+- Hecho: PCSS por defecto, con capa lejana y mapa de techos, y PCF y Hard por `r.Shadows.Filter`. También la secuencia con la luz en movimiento y la copia parcial de 9.4. Resultados, tiempos, límites y cambios de contrato, en el documento. Verificado en Windows; Linux y macOS, en la CI de la fase. Falta medir en una GPU de gama media.
 - Aceptación: sin acné ni peter-panning en la escena de prueba; penumbra dentro de las tolerancias del documento frente a la referencia en CPU; sin ruido ni parpadeo sin TAA; tiempos de GPU a 1080p publicados.
 
 ### Ticket 9.7 — Viewports, stacking y LayerMask

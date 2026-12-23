@@ -58,11 +58,13 @@ add_library(RealityRenderer STATIC
     Private/Shadows/CascadedShadows.cpp
     Private/Shadows/LightBasis.cpp
     Private/Shadows/ShadowBiasSettings.cpp
+    Private/Shadows/ShadowCeilingPass.cpp
     Private/Shadows/ShadowDebugPass.cpp
     Private/Shadows/ShadowDepthPass.cpp
     Private/Shadows/ShadowFilterSettings.cpp
     Private/Shadows/ShadowMaps.cpp
     Private/Shadows/ShadowMaskPass.cpp
+    Private/Shadows/ShadowSampleDisk.cpp
     Private/Tonemap/TonemapPass.cpp
     Private/UI/TextLayout.cpp
     Private/UI/UiDrawList.cpp

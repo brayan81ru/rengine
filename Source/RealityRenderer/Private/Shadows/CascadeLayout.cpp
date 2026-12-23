@@ -16,6 +16,14 @@ double GetStep(const CascadeShape& shape) noexcept
     return shape.texelSize * CascadeLayout::kSnapTexels;
 }
 
+// From the anchor, in the axes of the light.
+glm::dvec3 GetOffset(const CascadeShape& shape, const CascadePlacement& placement) noexcept
+{
+    return glm::dvec3(static_cast<double>(placement.x), static_cast<double>(placement.y),
+                      static_cast<double>(placement.z))
+        * GetStep(shape);
+}
+
 } // namespace
 
 CascadeLayout::Shapes CascadeLayout::MakeShapes(const CascadeSettings& settings, float maxFilterRadius) noexcept
@@ -40,24 +48,30 @@ CascadeLayout::Shapes CascadeLayout::MakeShapes(const CascadeSettings& settings,
     return shapes;
 }
 
-CascadePlacement CascadeLayout::Place(const LightBasis& basis, const CascadeShape& shape,
-                                      const glm::dvec3& camera) noexcept
+CascadePlacement CascadeLayout::Place(const LightBasis& basis, const CascadeShape& shape, const glm::dvec3& camera,
+                                      const glm::dvec3& anchor) noexcept
 {
-    const glm::dvec3 steps = basis.Transform(camera) / GetStep(shape);
-    return {std::llround(steps.x), std::llround(steps.y), std::llround(steps.z)};
+    const glm::dvec3 steps = basis.Transform(camera - anchor) / GetStep(shape);
+    return {std::llround(steps.x), std::llround(steps.y), std::llround(steps.z), anchor};
 }
 
-glm::dvec3 CascadeLayout::GetCenter(const CascadeShape& shape, const CascadePlacement& placement) noexcept
+glm::dvec3 CascadeLayout::GetCenter(const LightBasis& basis, const CascadeShape& shape,
+                                    const CascadePlacement& placement) noexcept
 {
-    return glm::dvec3(static_cast<double>(placement.x), static_cast<double>(placement.y),
-                      static_cast<double>(placement.z))
-        * GetStep(shape);
+    return basis.Transform(placement.anchor) + GetOffset(shape, placement);
+}
+
+glm::dvec3 CascadeLayout::GetWorldCenter(const LightBasis& basis, const CascadeShape& shape,
+                                         const CascadePlacement& placement) noexcept
+{
+    const glm::dvec3 offset = GetOffset(shape, placement);
+    return placement.anchor + basis.right * offset.x + basis.up * offset.y + basis.toLight * offset.z;
 }
 
 double CascadeLayout::GetGuardUse(const LightBasis& basis, const CascadeShape& shape,
                                   const CascadePlacement& placement, const glm::dvec3& camera) noexcept
 {
-    const glm::dvec3 offset = glm::abs(basis.Transform(camera) - GetCenter(shape, placement));
+    const glm::dvec3 offset = glm::abs(basis.Transform(camera) - GetCenter(basis, shape, placement));
     return std::max({offset.x, offset.y, offset.z}) / shape.guard;
 }
 
@@ -65,7 +79,7 @@ glm::mat4 CascadeLayout::MakeViewProjection(const LightBasis& basis, const Casca
                                             const CascadePlacement& placement, float casterDistance,
                                             const glm::dvec3& origin) noexcept
 {
-    const glm::dvec3 center = GetCenter(shape, placement) - basis.Transform(origin);
+    const glm::dvec3 center = GetCenter(basis, shape, placement) - basis.Transform(origin);
     const double scale = 1.0 / shape.halfExtent;
     const double depthScale = 1.0 / (static_cast<double>(casterDistance) + 2.0 * shape.halfExtent);
     const glm::dmat4 rows(glm::dvec4(basis.right * scale, -center.x * scale),
@@ -79,7 +93,7 @@ ShadowCascadeData CascadeLayout::MakeData(const LightBasis& basis, const Cascade
                                           const CascadePlacement& placement, float casterDistance,
                                           const glm::dvec3& origin, std::uint32_t slice) noexcept
 {
-    const glm::dvec3 center = GetCenter(shape, placement) - basis.Transform(origin);
+    const glm::dvec3 center = GetCenter(basis, shape, placement) - basis.Transform(origin);
     const double depthScale = 1.0 / (static_cast<double>(casterDistance) + 2.0 * shape.halfExtent);
     ShadowCascadeData data;
     data.center = glm::vec3(center);

@@ -21,6 +21,7 @@ struct ShadowTestResult
 [[vk::binding(0, 0)]] ConstantBuffer<ShadowConstants> g_Shadows;
 [[vk::binding(1, 0)]] Texture2DArray<float> g_ShadowMaps;
 [[vk::binding(2, 0)]] SamplerState g_PointClamp;
+[[vk::binding(5, 0)]] Texture2DArray<float> g_ShadowCeilings;
 [[vk::binding(3, 0)]] StructuredBuffer<ShadowTestPoint> g_Points;
 [[vk::binding(4, 0)]] RWStructuredBuffer<ShadowTestResult> g_Results;
 
@@ -42,7 +43,7 @@ void mainCS(uint3 id : SV_DispatchThreadID)
     const float stored = g_ShadowMaps.Load(int4(texel, cascade.slice, 0));
 
     ShadowTestResult result;
-    result.visibility = GetSunVisibility(g_Shadows, g_ShadowMaps, g_PointClamp, test.position, test.normal,
+    result.visibility = GetSunVisibility(g_Shadows, g_ShadowMaps, g_ShadowCeilings, g_PointClamp, test.position, test.normal,
                                          test.normal);
     result.casterDistance = (stored - cascade.depthOffset) / cascade.depthScale - position.z;
     result.cascade = choice.index;

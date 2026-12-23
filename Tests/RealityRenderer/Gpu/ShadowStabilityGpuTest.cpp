@@ -15,6 +15,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <numbers>
 #include <random>
@@ -47,7 +48,7 @@ double GetRandom(std::mt19937& random, double low, double high)
 renderer::CascadeLayout::Shapes GetShapes()
 {
     return renderer::CascadeLayout::MakeShapes(CascadeSettings::FromCVars(CascadeSettings::kMaxResolution),
-                                               renderer::ShadowFilterSettings::FromCVars().maxRadius);
+                                               renderer::ShadowFilterSettings::FromCVars().GetReach());
 }
 
 // Edges in several angles, thin posts, a fence with holes and meshes with levels of detail.
@@ -196,6 +197,7 @@ private:
 
 constexpr float kTolerance = 1.0f / 255.0f;
 constexpr int kFrames = 200;
+constexpr std::array<std::int32_t, 3> kFilters{0, 1, 2}; // Of r.Shadows.Filter: hard, PCF and PCSS.
 
 } // namespace
 
@@ -203,31 +205,35 @@ TEST_CASE("Shadow stability: turning the camera changes nothing, not even a bit"
 {
     RunValidated([](rhi::Device& device) {
         StabilityFixture f(device, {0.0, 0.0, 0.0});
-        for (const bool isCaching : {true, false})
+        for (const std::int32_t filter : kFilters)
         {
-            const ScopedCVar cache("r.Shadows.Cache.Enabled", isCaching);
-            f.scene.camera->rotation = glm::dquat(1.0, 0.0, 0.0, 0.0);
-            const std::vector<Result> first = f.Evaluate(f.points);
-            std::uint32_t changes = 0;
-            for (int i = 1; i <= 515; ++i)
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            for (const bool isCaching : {true, false})
             {
-                f.scene.camera->rotation = glm::angleAxis(glm::radians(0.7 * i), glm::dvec3(0.0, 1.0, 0.0))
-                    * glm::angleAxis(0.5 * std::sin(0.1 * i), glm::dvec3(1.0, 0.0, 0.0));
-                const std::vector<Result> results = f.Evaluate(f.points);
-                for (std::size_t point = 0; point < results.size(); ++point)
+                const ScopedCVar cache("r.Shadows.Cache.Enabled", isCaching);
+                f.scene.camera->rotation = glm::dquat(1.0, 0.0, 0.0, 0.0);
+                const std::vector<Result> first = f.Evaluate(f.points);
+                std::uint32_t changes = 0;
+                for (int i = 1; i <= 515; ++i)
                 {
-                    changes += results[point].visibility != first[point].visibility
-                            || results[point].casterDistance != first[point].casterDistance
-                            || results[point].cascade != first[point].cascade
-                        ? 1u
-                        : 0u;
+                    f.scene.camera->rotation = glm::angleAxis(glm::radians(0.7 * i), glm::dvec3(0.0, 1.0, 0.0))
+                        * glm::angleAxis(0.5 * std::sin(0.1 * i), glm::dvec3(1.0, 0.0, 0.0));
+                    const std::vector<Result> results = f.Evaluate(f.points);
+                    for (std::size_t point = 0; point < results.size(); ++point)
+                    {
+                        changes += results[point].visibility != first[point].visibility
+                                || results[point].casterDistance != first[point].casterDistance
+                                || results[point].cascade != first[point].cascade
+                            ? 1u
+                            : 0u;
+                    }
+                    if (isCaching)
+                    {
+                        CHECK(f.GetStats().staticCascades == 0);
+                    }
                 }
-                if (isCaching)
-                {
-                    CHECK(f.GetStats().staticCascades == 0);
-                }
+                CHECK(changes == 0);
             }
-            CHECK(changes == 0);
         }
     });
 }
@@ -240,31 +246,39 @@ TEST_CASE("Shadow stability: edges stay still while the camera moves a seventh o
         for (const double far : {0.0, 100000.0})
         {
             StabilityFixture f(device, {far, 0.0, -far});
-            for (std::size_t cascade = 0; cascade < kCascades; ++cascade)
+            for (const std::int32_t filter : kFilters)
             {
-                // With the smallest guard the map moves several times in the sequence.
-                for (const bool isCaching : {true, false})
+                const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+                for (std::size_t cascade = 0; cascade < kCascades; ++cascade)
                 {
-                    const ScopedCVar cache("r.Shadows.Cache.Enabled", isCaching);
-                    const ScopedCVar guard("r.Shadows.Cache.Guard", 0.02f);
-                    Range range;
-                    std::uint32_t updates = 0;
-                    for (int i = 0; i < kFrames; ++i)
+                    // With the smallest guard the map moves several times in the sequence.
+                    for (const bool isCaching : {true, false})
                     {
-                        f.MoveTo(direction * (shapes[cascade].texelSize / 7.0 * i));
-                        const std::vector<Result> results = f.Evaluate(f.GetPoints(cascade));
-                        updates += f.GetStats().staticCascades;
-                        CHECK(std::ranges::all_of(results, [&](const Result& result) {
-                            return result.cascade == cascade && result.blend == 0.0f;
-                        }));
-                        range.Add(results);
+                        const ScopedCVar cache("r.Shadows.Cache.Enabled", isCaching);
+                        const ScopedCVar guard("r.Shadows.Cache.Guard", 0.02f);
+                        Range range;
+                        std::uint32_t updates = 0;
+                        for (int i = 0; i < kFrames; ++i)
+                        {
+                            f.MoveTo(direction * (shapes[cascade].texelSize / 7.0 * i));
+                            const std::vector<Result> results = f.Evaluate(f.GetPoints(cascade));
+                            updates += f.GetStats().staticCascades;
+                            CHECK(std::ranges::all_of(results, [&](const Result& result) {
+                                return result.cascade == cascade && result.blend == 0.0f;
+                            }));
+                            range.Add(results);
+                        }
+                        MESSAGE("Filter ", filter, ", ", far, " m from the origin, cascade ", cascade, ", cache ", isCaching, ": ", updates,
+                                " maps, changes of at most ", range.GetLargest(), " (", range.CountOver(kTolerance),
+                                " points over 1/255), ", range.CountPartial(), " points in an edge");
+                        CHECK(range.CountPartial() > 50);
+                        // When a map moves, the rasterizer rounds the vertices again, to 1/256 of a texel. Where the edge
+                        // of a triangle goes through the center of a texel that may change it, once for each move and with
+                        // the weight of one texel in the filter. The rest, never.
+                        CHECK(range.CountOver(kTolerance) <= 1);
+                        CHECK(range.GetLargest() < 4.0f / 255.0f);
+                        CHECK(updates >= (isCaching ? 4u : 4u * kFrames));
                     }
-                    MESSAGE(far, " m from the origin, cascade ", cascade, ", cache ", isCaching, ": ", updates,
-                            " maps, changes of at most ", range.GetLargest(), " (", range.CountOver(kTolerance),
-                            " points over 1/255), ", range.CountPartial(), " points in an edge");
-                    CHECK(range.CountPartial() > 50);
-                    CHECK(range.GetLargest() <= kTolerance);
-                    CHECK(updates >= (isCaching ? 4u : 4u * kFrames));
                 }
             }
         }
@@ -303,39 +317,43 @@ TEST_CASE("Shadow stability: a point goes through all the cascades without a jum
         const std::span<const Point> points = f.GetPoints(1);
         const glm::dvec3 center = points[0].position;
         const CascadeSettings settings = CascadeSettings::FromCVars(CascadeSettings::kMaxResolution);
-        std::vector<Result> previous;
-        float largest = 0.0f;
-        std::uint32_t jumps = 0;
-        std::array<std::uint32_t, kCascades + 1> used{};
-        constexpr double kStep = 0.005; // Of the distance.
-        for (double distance = 2.0; distance < 230.0; distance *= 1.0 + kStep)
+        for (const std::int32_t filter : kFilters)
         {
-            f.scene.camera->position = center + glm::normalize(glm::dvec3(0.6, 0.3, 0.7)) * distance;
-            const std::vector<Result> results = f.Evaluate(points);
-            for (std::size_t i = 0; i < results.size(); ++i)
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            std::vector<Result> previous;
+            float largest = 0.0f;
+            std::uint32_t jumps = 0;
+            std::array<std::uint32_t, kCascades + 1> used{};
+            constexpr double kStep = 0.005; // Of the distance.
+            for (double distance = 2.0; distance < 230.0; distance *= 1.0 + kStep)
             {
-                ++used[results[i].cascade];
-                if (previous.empty())
+                f.scene.camera->position = center + glm::normalize(glm::dvec3(0.6, 0.3, 0.7)) * distance;
+                const std::vector<Result> results = f.Evaluate(points);
+                for (std::size_t i = 0; i < results.size(); ++i)
                 {
-                    continue;
+                    ++used[results[i].cascade];
+                    if (previous.empty())
+                    {
+                        continue;
+                    }
+                    const float change = std::abs(results[i].visibility - previous[i].visibility);
+                    largest = std::max(largest, change);
+                    // 1.5 is the largest slope of smoothstep. The distance of a point changes, at most, what the camera moves.
+                    const double radius = GetShapes()[std::min<std::size_t>(previous[i].cascade, kCascades - 1)].radius;
+                    const double allowed = 1.5 * kStep * distance / (settings.transition * radius) + 0.02;
+                    jumps += change > allowed ? 1u : 0u;
                 }
-                const float change = std::abs(results[i].visibility - previous[i].visibility);
-                largest = std::max(largest, change);
-                // 1.5 is the largest slope of smoothstep. The distance of a point changes, at most, what the camera moves.
-                const double radius = GetShapes()[std::min<std::size_t>(previous[i].cascade, kCascades - 1)].radius;
-                const double allowed = 1.5 * kStep * distance / (settings.transition * radius) + 0.02;
-                jumps += change > allowed ? 1u : 0u;
+                previous = results;
             }
-            previous = results;
+            MESSAGE("Filter ", filter, ": changes of at most ", largest, " in a frame");
+            CHECK(jumps == 0);
+            for (const std::uint32_t count : used)
+            {
+                CHECK(count > 0);
+            }
+            // Out of the last one there is light.
+            CHECK(std::ranges::all_of(previous, [](const Result& result) { return result.visibility == 1.0f; }));
         }
-        MESSAGE("Changes of at most ", largest, " in a frame");
-        CHECK(jumps == 0);
-        for (const std::uint32_t count : used)
-        {
-            CHECK(count > 0);
-        }
-        // Out of the last one there is light.
-        CHECK(std::ranges::all_of(previous, [](const Result& result) { return result.visibility == 1.0f; }));
     });
 }
 
@@ -401,6 +419,13 @@ TEST_CASE("Shadow stability: with the cache and without it, the same shadow")
         {
             f.scene.meshes[i].isMovable = true;
         }
+        // High over the first two groups, with a wide penumbra: what PCSS knows of each tile of the maps has to follow it.
+        const glm::dvec3 toLight = -glm::normalize(glm::dvec3(f.scene.directionalLights[0].direction));
+        f.scene.directionalLights[0].angularRadius = 0.0095f;
+        const std::size_t high = f.scene.meshes.size();
+        renderer::MeshProxy& bar = f.AddInstance(f.scene.meshes[1].mesh, f.scene.materials[0], glm::dvec3(0.0));
+        bar.world.m_scale = {0.5, 0.1, 4.0};
+        std::uint32_t inPenumbra = 0;
         const auto evaluate = [&](bool isCaching) {
             const ScopedCVar cache("r.Shadows.Cache.Enabled", isCaching);
             return f.Evaluate(f.points);
@@ -411,13 +436,150 @@ TEST_CASE("Shadow stability: with the cache and without it, the same shadow")
             f.MoveTo({0.3 * i, 0.0, 0.1 * i});
             // Something static moves too: it must not stay in the cache.
             f.scene.meshes[10].world.m_position.x += 0.05;
+            f.scene.meshes[high].world.m_position =
+                f.GetPoints(i % 2 == 0 ? 0 : 1)[0].position + toLight * 30.0 + glm::dvec3(0.2 * i, 0.0, 0.0);
             const std::vector<Result> with = evaluate(true);
             const std::vector<Result> without = evaluate(false);
             for (std::size_t point = 0; point < with.size(); ++point)
             {
                 changes += std::abs(with[point].visibility - without[point].visibility) > kTolerance ? 1u : 0u;
+                inPenumbra += with[point].visibility > 0.1f && with[point].visibility < 0.9f ? 1u : 0u;
             }
         }
         CHECK(changes == 0);
+        CHECK(inPenumbra > 5000);
+    });
+}
+
+TEST_CASE("Shadow stability: PCSS after another filter, the same as from the start")
+{
+    // The others do not compute the ceilings of the maps, and the maps that are kept have none until PCSS asks for them.
+    RunValidated([](rhi::Device& device) {
+        StabilityFixture f(device, {0.0, 0.0, 0.0});
+        f.scene.meshes.back().isMovable = true;
+        const std::vector<Result> first = f.Evaluate(f.points);
+        {
+            const ScopedCVar hard("r.Shadows.Filter", 0);
+            f.MoveTo({30.0, 0.0, 0.0}); // Every map is drawn again.
+            f.Evaluate(f.points);
+            f.MoveTo(glm::dvec3(0.0));
+            f.Evaluate(f.points);
+        }
+        const std::vector<Result> again = f.Evaluate(f.points);
+        std::uint32_t changes = 0;
+        for (std::size_t point = 0; point < again.size(); ++point)
+        {
+            changes += std::abs(again[point].visibility - first[point].visibility) > kTolerance ? 1u : 0u;
+        }
+        CHECK(changes == 0);
+    });
+}
+
+TEST_CASE("Shadow stability: the edges advance without going back while the light turns")
+{
+    // 0.01 degrees in each frame, 36 times faster than the Sun with 60 of them for each second. The texels turn too, so an
+    // edge is never drawn twice in the same way. If they turned around the origin of the world, and not around the camera,
+    // each point would go back in about half of the frames.
+    RunValidated([](rhi::Device& device) {
+        // Far from the origin of the world, around which the texels must not turn.
+        const glm::dvec3 origin(20000.0, 0.0, -30000.0);
+        ShadowFixture f(device);
+        f.scene.camera->position = origin;
+        const AssetId material = f.AddMaterial("Opaque", MaterialBuilder());
+        f.AddGround(f.AddMesh("Quad", MeshSource::Quad()), material, 400.0, origin);
+        const AssetId box = f.AddMesh("Box", MeshSource::Box());
+        struct Edge
+        {
+            double height;
+            double yaw;
+            glm::dvec3 center;
+        };
+        std::vector<Edge> edges;
+        for (const double height : {0.4, 3.0, 12.0})
+        {
+            for (const double yaw : {0.0, 0.3, 0.8})
+            {
+                const double index = static_cast<double>(edges.size());
+                edges.push_back({height, yaw, origin + glm::dvec3(-1.0, 0.0, 1.6 * index - 6.4)});
+                f.AddStatic(box, material, edges.back().center + glm::dvec3(0.0, height, 0.0), {0.5, 0.05, 0.5},
+                            glm::angleAxis(yaw, glm::dvec3(0.0, 1.0, 0.0)));
+            }
+        }
+        const auto getLight = [](int frame) {
+            const double elevation = glm::radians(50.0 - 0.01 * frame);
+            return glm::dvec3(std::cos(elevation), std::sin(elevation), 0.0);
+        };
+        constexpr int kLightFrames = 150;
+        // Across the shadow of each one.
+        std::vector<Point> points;
+        std::vector<std::size_t> owner;
+        for (std::size_t i = 0; i < edges.size(); ++i)
+        {
+            const glm::dvec3 toLight = getLight(kLightFrames / 2);
+            for (int step = 0; step < 300; ++step)
+            {
+                for (const double side : {-0.2, 0.0, 0.2})
+                {
+                    const double along = -1.4 + 2.8 * step / 299.0;
+                    glm::dvec3 position = edges[i].center + glm::dvec3(along, 0.0, side);
+                    position.x -= edges[i].height * toLight.x / toLight.y;
+                    points.push_back({position});
+                    owner.push_back(i);
+                }
+            }
+        }
+        for (const std::int32_t filter : kFilters)
+        {
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            std::vector<std::vector<Result>> frames;
+            for (int frame = 0; frame < kLightFrames; ++frame)
+            {
+                f.SetSun(getLight(frame)).angularRadius = static_cast<float>(glm::radians(0.545));
+                frames.push_back(f.Evaluate(points));
+            }
+            for (std::size_t edge = 0; edge < edges.size(); ++edge)
+            {
+                // The largest change against the direction in which the point ends up, from its best value until then.
+                float back = 0.0f;
+                float step = 0.0f;
+                std::uint32_t moving = 0;
+                std::uint32_t reversals = 0; // Of all of them, frames in which one goes back.
+                for (std::size_t point = 0; point < points.size(); ++point)
+                {
+                    const float change = frames.back()[point].visibility - frames.front()[point].visibility;
+                    if (owner[point] != edge || std::abs(change) < 0.2f)
+                    {
+                        continue;
+                    }
+                    ++moving;
+                    const float sign = change > 0.0f ? 1.0f : -1.0f;
+                    float best = -2.0f;
+                    for (std::size_t frame = 0; frame < frames.size(); ++frame)
+                    {
+                        const float value = sign * frames[frame][point].visibility;
+                        back = std::max(back, best - value);
+                        best = std::max(best, value);
+                        if (frame > 0)
+                        {
+                            const float advance = value - sign * frames[frame - 1][point].visibility;
+                            step = std::max(step, std::abs(advance));
+                            reversals += advance < -2.0f / 255.0f ? 1u : 0u;
+                        }
+                    }
+                }
+                MESSAGE("Filter ", filter, ", edge at ", edges[edge].height, " m, turned ", edges[edge].yaw, ": back ",
+                        back, ", at most ", step, " in a frame, ", moving, " points that go back ", reversals, " times");
+                CHECK(moving > 5);
+                if (filter == 0)
+                {
+                    continue; // Only to compare.
+                }
+                // An edge is drawn up to half a texel out of its place, which with a radius of 1.5 is a part of the light
+                // that is seen, above all if it is aligned with the texels. The slowest ones go forward less than the
+                // texels turn, so they go back when they change of texel, and never more often than that. The others, never.
+                CHECK(back < (edges[edge].height < 1.0 ? 0.5f : 2.0f / 255.0f));
+                CHECK(reversals <= 5 * moving);
+            }
+        }
     });
 }

@@ -25,6 +25,7 @@ add_executable(Sandbox
     Private/SandboxTools.cpp
     Private/SceneBuilder.cpp
     Private/SceneSettings.cpp
+    Private/ShadowFilterControl.cpp
     Private/StatusReport.cpp
 )
 target_include_directories(Sandbox PRIVATE Private)

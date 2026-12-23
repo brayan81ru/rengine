@@ -19,6 +19,7 @@
 #include <map>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reality;
@@ -186,20 +187,24 @@ TEST_CASE("Shadow mask: neither acne nor leaks, with levels of detail and the no
     RunValidated([](rhi::Device& device) {
         MaskFixture f(device);
         f.scene.camera->position = {0.0, 1.7, 0.0};
-        for (const double pitch : {0.0, -0.35})
+        for (const std::int32_t filter : {0, 1, 2})
         {
-            f.scene.camera->rotation = glm::angleAxis(pitch, glm::dvec3(1.0, 0.0, 0.0));
-            for (const double degrees : {10.0, 48.0, 70.0, 80.0})
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            for (const double pitch : {0.0, -0.35})
             {
-                const glm::dvec3 toLight = FromAngles(glm::radians(degrees), 0.6);
-                f.SetSun(toLight);
-                const Errors errors = Compare(f, f.RenderMask(), toLight);
-                MESSAGE("Light at ", degrees, " degrees: ", errors.acne, " wrong of ", errors.lit, " lit pixels, ",
-                        errors.leaks, " wrong of ", errors.shaded, " in the shadow");
-                CHECK(errors.lit > 10000);
-                CHECK(errors.shaded > 100);
-                CHECK(errors.acne == 0);
-                CHECK(errors.leaks == 0);
+                f.scene.camera->rotation = glm::angleAxis(pitch, glm::dvec3(1.0, 0.0, 0.0));
+                for (const double degrees : {10.0, 48.0, 70.0, 80.0})
+                {
+                    const glm::dvec3 toLight = FromAngles(glm::radians(degrees), 0.6);
+                    f.SetSun(toLight);
+                    const Errors errors = Compare(f, f.RenderMask(), toLight);
+                    MESSAGE("Filter ", filter, ", light at ", degrees, " degrees: ", errors.acne, " wrong of ", errors.lit, " lit pixels, ",
+                            errors.leaks, " wrong of ", errors.shaded, " in the shadow");
+                    CHECK(errors.lit > 10000);
+                    CHECK(errors.shaded > 100);
+                    CHECK(errors.acne == 0);
+                    CHECK(errors.leaks == 0);
+                }
             }
         }
     });
@@ -211,65 +216,69 @@ TEST_CASE("Shadow mask: nothing flickers while the camera moves and turns")
         MaskFixture f(device);
         const glm::dvec3 toLight = FromAngles(glm::radians(48.0), 0.6);
         f.SetSun(toLight);
-        std::vector<float> previous;
-        renderer::CameraProxy previousCamera;
-        std::uint64_t compared = 0;
-        std::uint32_t edges = 0;
-        std::uint32_t flickers = 0;
-        for (int frame = 0; frame < 60; ++frame)
+        for (const std::int32_t filter : {0, 1, 2})
         {
-            // Fractions of a pixel, as when walking slowly.
-            f.scene.camera->position = {0.013 * frame, 6.0 + 0.002 * frame, -0.017 * frame};
-            f.scene.camera->rotation = glm::angleAxis(0.0007 * frame, glm::dvec3(0.0, 1.0, 0.0))
-                * glm::angleAxis(-0.3 - 0.0003 * frame, glm::dvec3(1.0, 0.0, 0.0));
-            const std::vector<float> mask = f.RenderMask();
-            for (std::uint32_t y = 0; !previous.empty() && y < kSize; ++y)
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            std::vector<float> previous;
+            renderer::CameraProxy previousCamera;
+            std::uint64_t compared = 0;
+            std::uint32_t edges = 0;
+            std::uint32_t flickers = 0;
+            for (int frame = 0; frame < 60; ++frame)
             {
-                for (std::uint32_t x = 0; x < kSize; ++x)
+                // Fractions of a pixel, as when walking slowly.
+                f.scene.camera->position = {0.013 * frame, 6.0 + 0.002 * frame, -0.017 * frame};
+                f.scene.camera->rotation = glm::angleAxis(0.0007 * frame, glm::dvec3(0.0, 1.0, 0.0))
+                    * glm::angleAxis(-0.3 - 0.0003 * frame, glm::dvec3(1.0, 0.0, 0.0));
+                const std::vector<float> mask = f.RenderMask();
+                for (std::uint32_t y = 0; !previous.empty() && y < kSize; ++y)
                 {
-                    const Hit hit = Trace(*f.scene.camera, x, y);
-                    // Not where a pixel sees more ground than what a shadow measures, which an image without antialiasing
-                    // cannot show, nor behind the edge of the light, where a triangle may still
-                    // look at it, up to the 21 degrees of the coarsest sphere: the shading gives it nothing.
-                    const double cosine = glm::dot(hit.normal, toLight);
-                    const double footprint =
-                        hit.distance * hit.distance / f.scene.camera->position.y * 2.0 / kSize;
-                    if (hit.isNearEdge || (hit.center == nullptr ? footprint > 0.5 : cosine < 0.06 && cosine > -0.36))
+                    for (std::uint32_t x = 0; x < kSize; ++x)
                     {
-                        continue;
-                    }
-                    // The same point in the previous image: its value has to be among those that surround it there.
-                    const glm::dvec3 view = glm::inverse(previousCamera.rotation) * (hit.position - previousCamera.position);
-                    const int px = static_cast<int>((view.x / -view.z * 0.5 + 0.5) * kSize);
-                    const int py = static_cast<int>((0.5 - view.y / -view.z * 0.5) * kSize);
-                    if (px < 1 || py < 1 || px + 1 >= static_cast<int>(kSize) || py + 1 >= static_cast<int>(kSize))
-                    {
-                        continue;
-                    }
-                    float low = 1.0f;
-                    float high = 0.0f;
-                    for (int row = py - 1; row <= py + 1; ++row)
-                    {
-                        for (int column = px - 1; column <= px + 1; ++column)
+                        const Hit hit = Trace(*f.scene.camera, x, y);
+                        // Not where a pixel sees more ground than what a shadow measures, which an image without antialiasing
+                        // cannot show, nor behind the edge of the light, where a triangle may still
+                        // look at it, up to the 21 degrees of the coarsest sphere: the shading gives it nothing.
+                        const double cosine = glm::dot(hit.normal, toLight);
+                        const double footprint =
+                            hit.distance * hit.distance / f.scene.camera->position.y * 2.0 / kSize;
+                        if (hit.isNearEdge || (hit.center == nullptr ? footprint > 0.5 : cosine < 0.06 && cosine > -0.36))
                         {
-                            const float value = previous[static_cast<std::size_t>(row) * kSize + static_cast<std::size_t>(column)];
-                            low = std::min(low, value);
-                            high = std::max(high, value);
+                            continue;
                         }
+                        // The same point in the previous image: its value has to be among those that surround it there.
+                        const glm::dvec3 view = glm::inverse(previousCamera.rotation) * (hit.position - previousCamera.position);
+                        const int px = static_cast<int>((view.x / -view.z * 0.5 + 0.5) * kSize);
+                        const int py = static_cast<int>((0.5 - view.y / -view.z * 0.5) * kSize);
+                        if (px < 1 || py < 1 || px + 1 >= static_cast<int>(kSize) || py + 1 >= static_cast<int>(kSize))
+                        {
+                            continue;
+                        }
+                        float low = 1.0f;
+                        float high = 0.0f;
+                        for (int row = py - 1; row <= py + 1; ++row)
+                        {
+                            for (int column = px - 1; column <= px + 1; ++column)
+                            {
+                                const float value = previous[static_cast<std::size_t>(row) * kSize + static_cast<std::size_t>(column)];
+                                low = std::min(low, value);
+                                high = std::max(high, value);
+                            }
+                        }
+                        const float value = mask[std::size_t{y} * kSize + x];
+                        ++compared;
+                        edges += high - low > 0.5f ? 1u : 0u;
+                        flickers += value < low - 0.1f || value > high + 0.1f ? 1u : 0u;
                     }
-                    const float value = mask[std::size_t{y} * kSize + x];
-                    ++compared;
-                    edges += high - low > 0.5f ? 1u : 0u;
-                    flickers += value < low - 0.1f || value > high + 0.1f ? 1u : 0u;
                 }
+                previous = mask;
+                previousCamera = *f.scene.camera;
             }
-            previous = mask;
-            previousCamera = *f.scene.camera;
+            MESSAGE("Filter ", filter, ": ", flickers, " of ", compared, " pixels are not like the same point one frame before; ", edges,
+                    " in the edge of a shadow");
+            CHECK(edges > 10000);
+            CHECK(flickers == 0);
         }
-        MESSAGE(flickers, " of ", compared, " pixels are not like the same point one frame before; ", edges,
-                " in the edge of a shadow");
-        CHECK(edges > 10000);
-        CHECK(flickers == 0);
     });
 }
 
@@ -338,7 +347,7 @@ TEST_CASE("Shadow mask: the time of the GPU at 1920x1080")
                 }
             }
             std::string text;
-            for (const char* group : {"ShadowDepth", "ShadowCopy", "ShadowMask", "InstanceCulling", "Lighting", "total"})
+            for (const char* group : {"ShadowDepth", "ShadowCopy", "ShadowCeiling", "ShadowMask", "InstanceCulling", "Lighting", "total"})
             {
                 text += std::string(group) + " " + std::to_string(sums[group]) + " (peak " + std::to_string(peaks[group])
                     + ") ms, ";
@@ -350,9 +359,14 @@ TEST_CASE("Shadow mask: the time of the GPU at 1920x1080")
             CHECK(isTimed);
             return staticMaps + movableMaps;
         };
-        CHECK(run("Still", 0.0, false) == 0);
-        CHECK(run("At 5 m/s and 60 Hz", 5.0 / 60.0, false) > 0);
-        CHECK(run("Everything moves", 5.0 / 60.0, true) >= 480);
+        for (const auto& [filter, name] :
+             {std::pair(0, std::string("Hard")), std::pair(1, std::string("PCF")), std::pair(2, std::string("PCSS"))})
+        {
+            const ScopedCVar filterCVar("r.Shadows.Filter", filter);
+            CHECK(run((name + ", still").c_str(), 0.0, false) == 0);
+            CHECK(run((name + ", at 5 m/s and 60 Hz").c_str(), 5.0 / 60.0, false) > 0);
+            CHECK(run((name + ", everything moves").c_str(), 5.0 / 60.0, true) >= 480);
+        }
         const ScopedCVar enabled("r.Shadows.Enabled", false);
         run("Without shadows", 0.0, false);
     });

@@ -13,6 +13,7 @@ struct SandboxCommands
     bool toggleStats = false;
     bool resetCamera = false;
     bool cycleDebugView = false;
+    bool cycleShadowFilter = false;
     bool selectNext = false;
     bool toggleNight = false;
     // While the keys are down, in [-1, 1]: where the Sun goes.

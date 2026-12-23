@@ -98,7 +98,8 @@ ShadowFixture::ShadowFixture(rhi::Device& usedDevice)
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
         .addItem(nvrhi::BindingLayoutItem::Sampler(2))
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3))
-        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(4));
+        .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(4))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(5));
     layout = renderer::GpuFactory::CreateLayout(usedDevice, desc);
     REQUIRE(layout);
     rendercore::ComputePipelineRequest request;
@@ -193,6 +194,7 @@ std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point
                 });
             frame.AddPass("ShadowTest", RdgPassKind::Compute)
                 .Read(view.maps, RdgAccess::NonPixelShaderRead)
+                .Read(view.ceilings, RdgAccess::NonPixelShaderRead)
                 .Read(pointsId, RdgAccess::NonPixelShaderRead)
                 .Write(resultsId, RdgAccess::Uav, RdgLoad::Discard)
                 .Execute([this, view, pointsId, resultsId, count = data.size()](const rendercore::RdgPassContext& pass) {
@@ -201,7 +203,8 @@ std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point
                         .addItem(nvrhi::BindingSetItem::Texture_SRV(1, &pass.GetTexture(view.maps)))
                         .addItem(nvrhi::BindingSetItem::Sampler(2, pointClamp))
                         .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(3, &pass.GetBuffer(pointsId)))
-                        .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(4, &pass.GetBuffer(resultsId)));
+                        .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(4, &pass.GetBuffer(resultsId)))
+                        .addItem(nvrhi::BindingSetItem::Texture_SRV(5, &pass.GetTexture(view.ceilings)));
                     nvrhi::ComputeState state;
                     state.pipeline = pipeline;
                     state.bindings.push_back(bindingSets.Get(setDesc, *layout));
