@@ -2,6 +2,7 @@
 
 #include <Cook/MaterialTextureResolver.h>
 #include <Import/SceneImporter.h>
+#include <Material/ImportedMaterialDescriber.h>
 #include <Mesh/LodGenerator.h>
 #include <Mesh/MeshBuilder.h>
 #include <Mesh/MeshWriter.h>
@@ -81,7 +82,7 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
             const std::string fileName = LogicalPath::UniqueFileName(material->name, material->sourceIndex, usedNames);
             PendingMaterial pending;
             pending.path = stem + "/" + fileName + ".rmat";
-            pending.material = *material;
+            pending.material = ImportedMaterialDescriber::Describe(*material);
             pending.textures = resolver.Resolve(*material, report);
             slot.material = core::AssetId::FromPath(pending.path);
             slot.name = material->name;

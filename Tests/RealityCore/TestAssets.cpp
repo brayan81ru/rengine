@@ -129,6 +129,14 @@ AssetImage TestMaterial::MakeImage() const
         image.SetArray(MaterialSection::Textures, textures);
     }
     SetStrings(image, static_cast<std::uint32_t>(MaterialSection::Strings), strings);
+    if (parent != AssetId{})
+    {
+        image.SetArray(MaterialSection::Parent, std::vector<AssetId>{parent});
+    }
+    if (!options.empty())
+    {
+        image.SetArray(MaterialSection::Options, options);
+    }
     return image;
 }
 

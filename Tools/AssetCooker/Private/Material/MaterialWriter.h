@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Material/ImportedMaterial.h>
+#include <Material/MaterialDescription.h>
 
 #include <RealityCore/Formats/MaterialTexture.h>
 
@@ -18,8 +18,8 @@ public:
     // A texture by its name in the shader; m_name of the record is filled here.
     using Texture = std::pair<std::string_view, core::MaterialTexture>;
 
-    // Bytes of a .rmat of Core_PBR, with every parameter. The names of the textures must be different.
-    static std::vector<std::byte> Write(const ImportedMaterial& material, std::vector<Texture> textures);
+    // Bytes of a .rmat. The names of the textures must be different.
+    static std::vector<std::byte> Write(const MaterialDescription& material, std::vector<Texture> textures);
 };
 
 } // namespace reality::cooker

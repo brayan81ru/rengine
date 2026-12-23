@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reality::cooker
@@ -34,6 +35,10 @@ public:
     // used, with an error if the reference is not acceptable.
     std::optional<std::size_t> Find(const std::string& modelPath, const std::string& reference, bool isUri,
                                     CookReport& report) const;
+
+    // The source of the texture of an asset path, such as "Dir/Wood.dds" for "Dir/Wood.png": the name that does not
+    // depend on the uses, since the cooker chooses the file of each one. Empty, with an error, if there is none.
+    std::optional<std::size_t> FindByAssetPath(std::string_view assetPath, CookReport& report) const;
 
     // A new source from the bytes of an image inside a model. outputStem: its path without ".dds".
     std::size_t AddEmbedded(std::string outputStem, std::vector<std::byte> data);

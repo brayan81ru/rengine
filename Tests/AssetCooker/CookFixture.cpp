@@ -53,13 +53,14 @@ void CookFixture::Write(std::string_view path, std::string_view text) const
     Write(path, std::as_bytes(std::span(text.data(), text.size())));
 }
 
-bool CookFixture::Cook(const reality::cooker::CookSettings& settings)
+bool CookFixture::Cook(const reality::cooker::CookSettings& settings,
+                       const reality::core::MaterialShaderRegistry* shaders)
 {
     m_report = {};
     reality::cooker::CookRequest request;
     request.sourceDirectory = GetSource();
     request.outputDirectory = GetOutput();
-    return reality::cooker::Cooker::Run(request, settings, m_report);
+    return reality::cooker::Cooker::Run(request, settings, m_report, shaders);
 }
 
 std::string CookFixture::GetErrors() const

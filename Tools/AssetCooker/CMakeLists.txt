@@ -68,11 +68,15 @@ add_library(AssetCooker STATIC
     Private/Cook/ModelCooker.cpp
     Private/Cook/SceneFileCooker.cpp
     Private/Cook/SourceScanner.cpp
+    Private/Cook/StandaloneMaterialCooker.cpp
     Private/Import/GlbValidator.cpp
     Private/Import/MaterialImporter.cpp
     Private/Import/MemoryIOStream.cpp
     Private/Import/SandboxIOSystem.cpp
     Private/Import/SceneImporter.cpp
+    Private/Material/ImportedMaterialDescriber.cpp
+    Private/Material/MaterialSourceReader.cpp
+    Private/Material/MaterialValidator.cpp
     Private/Material/MaterialWriter.cpp
     Private/Mesh/AffineTransform.cpp
     Private/Mesh/LodGenerator.cpp

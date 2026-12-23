@@ -3,6 +3,8 @@
 #include <Cook/CookReport.h>
 #include <Cook/CookSettings.h>
 
+#include <RealityCore/Material/MaterialShaderRegistry.h>
+
 #include "ScopedTempDirectory.h"
 
 #include <cstddef>
@@ -27,7 +29,8 @@ public:
     void Write(std::string_view path, std::span<const std::byte> data) const;
     void Write(std::string_view path, std::string_view text) const;
 
-    bool Cook(const reality::cooker::CookSettings& settings = {});
+    bool Cook(const reality::cooker::CookSettings& settings = {},
+              const reality::core::MaterialShaderRegistry* shaders = nullptr);
 
     // All the errors or warnings of the last cook, one per line.
     std::string GetErrors() const;

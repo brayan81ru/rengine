@@ -106,3 +106,89 @@ TEST_CASE("MaterialView: textures")
     CHECK(With([](TestMaterial& m) { m.textures[0].m_filter = static_cast<MaterialFilter>(2); }) == kCorrupt);
     CHECK(With([](TestMaterial& m) { m.textures[0].m_texCoordSet = 2; }) == kCorrupt);
 }
+
+namespace
+{
+
+// Two options, sorted, after the strings that the material already has.
+void AddOptions(TestMaterial& material)
+{
+    for (const std::string_view name : {"MATERIAL_A", "MATERIAL_B"})
+    {
+        MaterialOption option;
+        option.m_name = {static_cast<std::uint32_t>(material.strings.size()), static_cast<std::uint32_t>(name.size())};
+        option.m_value = 1;
+        material.strings += name;
+        material.options.push_back(option);
+    }
+}
+
+} // namespace
+
+TEST_CASE("MaterialView: an instance names its master")
+{
+    TestMaterial material;
+    material.parent = AssetId::FromPath("Props/Box/Master.rmat");
+    const AssetBuffer buffer = AssetImage::ToBuffer(material.Build());
+    MaterialView view;
+    REQUIRE(MaterialView::Open(buffer.GetBytes(), view) == AssetReadResult::Success);
+    CHECK(view.IsInstance());
+    CHECK(view.GetParent() == material.parent);
+    CHECK(view.GetParameters().size() == 2);
+    CHECK(view.GetOptions().empty());
+
+    const AssetBuffer master = AssetImage::ToBuffer(TestMaterial().Build());
+    REQUIRE(MaterialView::Open(master.GetBytes(), view) == AssetReadResult::Success);
+    CHECK_FALSE(view.IsInstance());
+    CHECK(view.GetParent() == AssetId{});
+}
+
+TEST_CASE("MaterialView: parent")
+{
+    TestMaterial material;
+    material.parent = AssetId::FromPath("Master.rmat");
+    AssetImage image = material.MakeImage();
+    image.SetArray(MaterialSection::Parent, std::vector<AssetId>{AssetId{}});
+    CHECK(Open(TestMaterial::Build(image)) == kCorrupt);
+    image.SetArray(MaterialSection::Parent, std::vector<AssetId>(2, material.parent));
+    CHECK(Open(TestMaterial::Build(image)) == kCorrupt);
+    image.SetArray(MaterialSection::Parent, std::vector<std::uint32_t>{1u}); // Another stride.
+    CHECK(Open(TestMaterial::Build(image)) == kCorrupt);
+
+    // An instance has no options.
+    AddOptions(material);
+    CHECK(Open(material.Build()) == kCorrupt);
+}
+
+TEST_CASE("MaterialView: options")
+{
+    TestMaterial material;
+    AddOptions(material);
+    const AssetBuffer buffer = AssetImage::ToBuffer(material.Build());
+    MaterialView view;
+    REQUIRE(MaterialView::Open(buffer.GetBytes(), view) == AssetReadResult::Success);
+    REQUIRE(view.GetOptions().size() == 2);
+    REQUIRE(view.FindOption("MATERIAL_B") != nullptr);
+    CHECK(view.FindOption("MATERIAL_B")->m_value == 1);
+    CHECK(view.FindOption("MATERIAL_C") == nullptr);
+
+    CHECK(With([](TestMaterial& m) {
+              AddOptions(m);
+              std::swap(m.options[0], m.options[1]);
+          }) == kCorrupt);
+    CHECK(With([](TestMaterial& m) {
+              AddOptions(m);
+              m.options[1].m_name = m.options[0].m_name;
+          }) == kCorrupt);
+    CHECK(With([](TestMaterial& m) {
+              AddOptions(m);
+              m.options[0].m_name = {};
+          }) == kCorrupt);
+    CHECK(With([](TestMaterial& m) {
+              AddOptions(m);
+              m.options[1].m_name.m_offset = 100000;
+          }) == kCorrupt);
+    AssetImage image = TestMaterial().MakeImage();
+    image.SetArray(MaterialSection::Options, std::vector<std::uint32_t>{0u, 0u, 1u, 0u}); // Another stride.
+    CHECK(Open(TestMaterial::Build(image)) == kCorrupt);
+}

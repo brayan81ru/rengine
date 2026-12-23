@@ -15,6 +15,7 @@ reality_add_test(AssetCooker
     GlbBuilder.cpp
     GlbCookTest.cpp
     LodTest.cpp
+    MaterialSourceTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
     SceneCookTest.cpp

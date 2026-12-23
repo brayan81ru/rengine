@@ -52,6 +52,10 @@ ScanResult SourceScanner::Scan(const std::filesystem::path& directory, CookRepor
         {
             result.scenes.push_back(*name);
         }
+        else if (lower.ends_with(".rmaterial") || lower.ends_with(".rmatinst"))
+        {
+            result.materials.push_back(*name);
+        }
     }
     if (error)
     {
@@ -60,6 +64,7 @@ ScanResult SourceScanner::Scan(const std::filesystem::path& directory, CookRepor
     std::sort(result.images.begin(), result.images.end());
     std::sort(result.fonts.begin(), result.fonts.end());
     std::sort(result.scenes.begin(), result.scenes.end());
+    std::sort(result.materials.begin(), result.materials.end());
     std::sort(result.models.begin(), result.models.end(),
               [](const SourceFile& a, const SourceFile& b) { return a.relativePath < b.relativePath; });
     return result;

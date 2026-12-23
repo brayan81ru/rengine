@@ -18,9 +18,11 @@ constexpr std::array kRules{
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Parameters), sizeof(MaterialParameter), 1},
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Textures), sizeof(MaterialTexture), 1},
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Strings), 1, 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Parent), sizeof(AssetId), 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Options), sizeof(MaterialOption), 1},
 };
 
-// Parameters and textures: names that are not empty, in strict byte order.
+// Parameters, textures and options: names that are not empty, in strict byte order.
 template <class T>
 bool AreNamesValid(std::span<const T> elements, const AssetStrings& strings) noexcept
 {
@@ -99,7 +101,20 @@ AssetReadResult MaterialView::Open(std::span<const std::byte> file, MaterialView
     opened.m_info = info.front();
     opened.m_parameters = container.GetArray<MaterialParameter>(MaterialSection::Parameters);
     opened.m_textures = container.GetArray<MaterialTexture>(MaterialSection::Textures);
+    opened.m_options = container.GetArray<MaterialOption>(MaterialSection::Options);
     opened.m_strings = AssetStrings(container.GetArray<std::byte>(MaterialSection::Strings));
+
+    // A section is never empty: an absent one is the only way to have no elements.
+    const auto parent = container.GetArray<AssetId>(MaterialSection::Parent);
+    if (!parent.empty())
+    {
+        // An instance cannot change anything static.
+        if (parent.size() != 1 || parent.front() == AssetId{} || !opened.m_options.empty())
+        {
+            return AssetReadResult::Corrupt;
+        }
+        opened.m_parent = parent.front();
+    }
 
     const MaterialInfo& material = opened.m_info;
     if (material.m_shader.m_size == 0 || !opened.m_strings.IsValid(material.m_shader))
@@ -122,6 +137,7 @@ AssetReadResult MaterialView::Open(std::span<const std::byte> file, MaterialView
         }
     }
     if (!AreNamesValid(opened.m_parameters, opened.m_strings) || !AreNamesValid(opened.m_textures, opened.m_strings) ||
+        !AreNamesValid(opened.m_options, opened.m_strings) ||
         !std::all_of(opened.m_textures.begin(), opened.m_textures.end(), IsValidTexture))
     {
         return AssetReadResult::Corrupt;
@@ -139,6 +155,11 @@ const MaterialParameter* MaterialView::FindParameter(std::string_view name) cons
 const MaterialTexture* MaterialView::FindTexture(std::string_view name) const noexcept
 {
     return FindByName(m_textures, m_strings, name);
+}
+
+const MaterialOption* MaterialView::FindOption(std::string_view name) const noexcept
+{
+    return FindByName(m_options, m_strings, name);
 }
 
 } // namespace reality::core

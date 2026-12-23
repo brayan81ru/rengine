@@ -5,6 +5,7 @@
 #include <RealityCore/Formats/DdsFileHeader.h>
 #include <RealityCore/Formats/ManifestEntry.h>
 #include <RealityCore/Formats/MaterialInfo.h>
+#include <RealityCore/Formats/MaterialOption.h>
 #include <RealityCore/Formats/MaterialParameter.h>
 #include <RealityCore/Formats/MaterialTexture.h>
 #include <RealityCore/Formats/MeshLod.h>
@@ -38,6 +39,8 @@ struct TestMaterial
     reality::core::MaterialInfo info;
     std::vector<reality::core::MaterialParameter> parameters;
     std::vector<reality::core::MaterialTexture> textures;
+    std::vector<reality::core::MaterialOption> options; // None by default.
+    reality::core::AssetId parent; // Zero, a master, by default.
     std::string strings;
 
     TestMaterial();

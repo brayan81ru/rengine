@@ -5,7 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
+#include <string>
 
 namespace reality::cooker
 {
@@ -13,7 +13,7 @@ namespace reality::cooker
 // A texture of a material bound to one of the textures that will be cooked.
 struct BoundTexture
 {
-    std::string_view name; // One of CorePbrMaterial.
+    std::string name; // Of the shader.
     std::size_t source = 0; // Of TextureLibrary.
     TextureVariant variant = TextureVariant::Color;
     core::MaterialAddressMode addressU = core::MaterialAddressMode::Repeat;

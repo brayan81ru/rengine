@@ -600,6 +600,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 ## Fase 8 — Materiales y shaders core
 
+**Los materiales son assets** (decisión del autor, 2026-12-23): Master e Instance se tratan como cualquier otro asset, igual que en Unreal y Unity: fuente propio, `AssetId` y entrada en el manifiesto, carga y liberación por el sistema de assets, referencias desde mallas y escenas, y en el editor se crean, se buscan, se asignan, se editan, se guardan y se recargan.
+
 **Orden (decisión del autor, 2026-12-23):** primero un PBR correcto y después las sombras. La fase se cierra con 8.1 a 8.4 (con su push y CI). Los tickets 8.5 a 8.11 se aplazan hasta después de la Fase 9.
 
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
@@ -1568,7 +1570,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 ### Ticket E.16 — Catálogo y navegador de assets
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, AssetCooker
 - Depende de: E.5b, E.11b, 4.5 | Spec: §3 (R3.19)
-- Alcance: índice que relaciona `AssetId`, ruta, tipo y fuente, generado por el cooker; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector.
+- Alcance: índice que relaciona `AssetId`, ruta, tipo y fuente, generado por el cooker; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector. Los materiales y las instancias aparecen como cualquier otro asset y se crean desde el navegador.
 - Archivos principales: `RealityEditor/Assets, Tools/AssetCooker`
 - Aceptación: 10 000 assets sin bloquear la UI; asignar una malla desde el navegador se ve y se deshace; un asset ausente muestra su id sin borrarlo.
 
@@ -1589,7 +1591,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 ### Ticket E.19 — Editor de instancias de material
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityEditor
 - Depende de: E.11b, E.16, 8.2 | Spec: §6 (R6.1, R6.2)
-- Alcance: interfaz de documento de asset, abierto como pestaña de la zona central, y edición de parámetros con el inspector común, con resultado inmediato en el viewport.
+- Alcance: interfaz de documento de asset, abierto como pestaña de la zona central, y edición de parámetros con el inspector común, con resultado inmediato en el viewport. También edita materiales Master (shader, modo, parámetros, texturas y opciones) y guarda los fuentes `.rmaterial` y `.rmatinst`.
 - Archivos principales: `RealityEditor/Documents, RealityEditor/Material`
 - Aceptación: metálico y rugosidad se editan de forma continua entre 0 y 1; se ve sin recompilar shaders; guardar y volver a cocinar da la misma imagen.
 

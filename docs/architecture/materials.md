@@ -12,6 +12,7 @@ Contrato del Ticket 8.1. Los detalles de cada tipo están en sus headers; aquí 
 | Material Instance | Solo valores de parámetros, texturas y `alphaCutoff` | `.rmat` con padre. `renderer::MaterialInstance` |
 
 - Un `.rmat` sin padre es a la vez master y su primera instancia. Es lo que ya produce el cooker desde glTF.
+- El cooker lo produce desde glTF u OBJ, o desde un [`.rmaterial` o `.rmatinst`](../formats/rmaterial.md) escrito a mano.
 - Los pipelines dependen de la **variante** (`renderer::MaterialProgram`: shader y opciones), no del master. Mil `.rmat` de `Core_PBR` con las mismas opciones usan los mismos.
 - Una instancia no puede cambiar nada estático. Si su `.rmat` difiere de su master, manda el master, con un aviso.
 

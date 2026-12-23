@@ -173,3 +173,40 @@ TEST_CASE("The cooked textures are those of every platform")
     }
     CHECK(actual == expected);
 }
+
+// Materials written by hand, a chain of instances among them.
+TEST_CASE("The cooked materials written by hand are those of every platform")
+{
+    CookFixture fixture;
+    fixture.Write("Wood.png", TestImages::Png(TestImages::Gradient(8, 8), 8, 8, 4));
+    fixture.Write("Master.rmaterial", std::string_view(R"({
+        "shader": "Core_PBR", "blendMode": "masked", "alphaCutoff": 0.3, "twoSided": true,
+        "parameters": { "RoughnessFactor": 0.1, "BaseColorFactor": [0.2, 0.3, 0.7, 1], "EmissiveFactor": [1e-3, 0, 5e4] },
+        "textures": { "NormalTexture": "Wood.dds", "BaseColorTexture": "Wood.dds" }
+    })"));
+    fixture.Write("Child.rmatinst", std::string_view(R"({
+        "parent": "Master.rmat", "parameters": { "MetallicFactor": 0.9 }, "textures": { "EmissiveTexture": "Wood.dds" }
+    })"));
+    fixture.Write("GrandChild.rmatinst",
+                  std::string_view(R"({ "parent": "Child.rmat", "parameters": { "NormalScale": 2 } })"));
+    REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
+
+    const std::map<std::string, std::uint64_t> expected = {
+        {"Child.rmat", 0x6546EADD6601295Dull},
+        {"GrandChild.rmat", 0x007F76FDEAFEF0F0ull},
+        {"Master.rmat", 0x8FF8A8078924F267ull},
+    };
+    std::map<std::string, std::uint64_t> actual;
+    for (const auto& [path, bytes] : fixture.ReadOutput())
+    {
+        if (path.ends_with(".rmat"))
+        {
+            actual[path] = Fnv1a64::Hash(std::span<const std::byte>(bytes));
+        }
+    }
+    for (const auto& [path, hash] : actual)
+    {
+        MESSAGE(std::format("{{\"{}\", 0x{:016X}ull}},", path, hash));
+    }
+    CHECK(actual == expected);
+}

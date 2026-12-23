@@ -4,6 +4,8 @@
 #include <Cook/CookRequest.h>
 #include <Cook/CookSettings.h>
 
+#include <RealityCore/Material/MaterialShaderRegistry.h>
+
 namespace reality::cooker
 {
 
@@ -12,7 +14,9 @@ namespace reality::cooker
 class Cooker
 {
 public:
-    static bool Run(const CookRequest& request, const CookSettings& settings, CookReport& report);
+    // shaders: those that the .rmaterial and .rmatinst may name, frozen. nullptr: those of the engine.
+    static bool Run(const CookRequest& request, const CookSettings& settings, CookReport& report,
+                    const core::MaterialShaderRegistry* shaders = nullptr);
 };
 
 } // namespace reality::cooker

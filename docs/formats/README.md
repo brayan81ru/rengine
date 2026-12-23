@@ -6,6 +6,7 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 |---|---|---|
 | `.rmesh` | Malla con LODs | [rmesh.md](rmesh.md) |
 | `.rmat` | Material | [rmat.md](rmat.md) |
+| `.rmaterial`, `.rmatinst` | Fuentes de texto de un material, no son salida del cooker | [rmaterial.md](rmaterial.md) |
 | `.dds` | Textura | [dds.md](dds.md) |
 | `.rfont` | Fuente MSDF | [rfont.md](rfont.md) |
 | `.rscene`, `.rprefab` | Escena y prefab | [rscene.md](rscene.md) |
@@ -92,7 +93,7 @@ Un archivo de imagen que no usa ningún material también se cocina, sin sufijo:
 | `Dependencies` | 2 | `AssetId` |
 | `Strings` | 3 | Rutas |
 
-- Las dependencias son solo las directas: malla a materiales, material a texturas.
+- Las dependencias son solo las directas: malla a materiales, material a texturas e instancia de material a su master y a sus texturas.
 - `m_contentHash` cubre el archivo entero y es la única comprobación de integridad de un `.dds`.
 - No guarda fechas, rutas absolutas ni datos de las fuentes. La caché del cooker incremental (Ticket 20.5) es otro archivo.
 - Un `m_type` desconocido es válido: ese asset no se puede cargar, pero el resto sí.

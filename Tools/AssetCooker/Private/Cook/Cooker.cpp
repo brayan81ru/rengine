@@ -4,6 +4,7 @@
 #include <Cook/ModelCooker.h>
 #include <Cook/SceneFileCooker.h>
 #include <Cook/SourceScanner.h>
+#include <Cook/StandaloneMaterialCooker.h>
 #include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
@@ -11,6 +12,7 @@
 #include <Texture/TextureLibrary.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
+#include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Threading/ThreadPool.h>
@@ -67,6 +69,10 @@ CookedAsset WriteMaterial(const PendingMaterial& pending, const TextureLibrary& 
         records.emplace_back(bound.name, record);
         asset.dependencies.push_back(record.m_texture);
     }
+    if (pending.material.parent != core::AssetId{})
+    {
+        asset.dependencies.push_back(pending.material.parent);
+    }
     std::sort(asset.dependencies.begin(), asset.dependencies.end());
     asset.dependencies.erase(std::unique(asset.dependencies.begin(), asset.dependencies.end()),
                              asset.dependencies.end());
@@ -76,8 +82,17 @@ CookedAsset WriteMaterial(const PendingMaterial& pending, const TextureLibrary& 
 
 } // namespace
 
-bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookReport& report)
+bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookReport& report,
+                 const core::MaterialShaderRegistry* shaders)
 {
+    core::MaterialShaderRegistry engineShaders;
+    if (shaders == nullptr)
+    {
+        core::CoreMaterialShaders::Register(engineShaders);
+        engineShaders.Freeze();
+        shaders = &engineShaders;
+    }
+
     std::error_code error;
     const std::filesystem::path sourceRoot = std::filesystem::canonical(request.sourceDirectory, error);
     if (error || !std::filesystem::is_directory(sourceRoot, error))
@@ -94,9 +109,11 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
 
     const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
-    if (sources.models.empty() && sources.images.empty() && sources.fonts.empty() && sources.scenes.empty())
+    if (sources.models.empty() && sources.images.empty() && sources.fonts.empty() && sources.scenes.empty() &&
+        sources.materials.empty())
     {
-        report.AddError("there is no model nor image under the source directory, nor any font, scene or prefab");
+        report.AddError(
+            "there is no model nor image under the source directory, nor any font, scene, prefab or material");
     }
 
     TextureLibrary textures(sourceRoot, sources.images, settings);
@@ -119,6 +136,8 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
+    // After the models: an instance may name one of their materials, and use one of their embedded textures.
+    StandaloneMaterialCooker::Cook(sourceRoot, sources.materials, settings, *shaders, textures, materials, report);
     // Compressing is the slow part: not worth it if the run already failed.
     if (report.HasErrors())
     {

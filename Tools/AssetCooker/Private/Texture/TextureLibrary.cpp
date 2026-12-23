@@ -60,6 +60,35 @@ std::optional<std::size_t> TextureLibrary::Find(const std::string& modelPath, co
     return std::nullopt;
 }
 
+std::optional<std::size_t> TextureLibrary::FindByAssetPath(std::string_view assetPath, CookReport& report) const
+{
+    constexpr std::string_view kExtension = ".dds";
+    const std::string text(assetPath);
+    if (!assetPath.ends_with(kExtension))
+    {
+        report.AddError("the texture \"" + text + "\" must be named by its asset path, which ends in .dds");
+        return std::nullopt;
+    }
+    const std::string_view stem = assetPath.substr(0, assetPath.size() - kExtension.size());
+    const std::string lower = LogicalPath::ToLower(stem);
+    const Source* otherCase = nullptr;
+    for (std::size_t index = 0; index < m_sources.size(); ++index)
+    {
+        if (m_sources[index].stem == stem)
+        {
+            return index;
+        }
+        if (LogicalPath::ToLower(m_sources[index].stem) == lower)
+        {
+            otherCase = &m_sources[index];
+        }
+    }
+    report.AddError("there is no image for the texture \"" + text + "\"" +
+                    (otherCase != nullptr ? ": it differs only in case from \"" + otherCase->stem + ".dds\""
+                                          : std::string()));
+    return std::nullopt;
+}
+
 std::size_t TextureLibrary::AddEmbedded(std::string outputStem, std::vector<std::byte> data)
 {
     Source source;
