@@ -20,9 +20,10 @@ struct DebugViewConstants
 [[vk::binding(3, 0)]] Texture2D<float> g_Depth;
 [[vk::binding(4, 0)]] Texture2D<float> g_Mask;
 [[vk::binding(5, 0)]] Texture2D<float2> g_Normal;
-[[vk::binding(6, 0)]] Texture2DArray<float> g_ShadowMaps;
+[[vk::binding(6, 0)]] Texture2DArray<float> g_FixedShadowMaps;
 [[vk::binding(7, 0)]] SamplerState g_PointClamp;
 [[vk::binding(8, 0)]] Texture2DArray<float> g_ShadowCeilings;
+[[vk::binding(9, 0)]] Texture2DArray<float> g_ComposedShadowMaps;
 
 // The values of renderer::SceneDebugView.
 static const uint VIEW_CASCADES = 9;
@@ -103,7 +104,9 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
         const float3 shadingNormal = DecodeOctahedral(g_Normal.Load(texel) * 2.0 - 1.0);
         const float3 normal = GetGeometricNormal(g_View, g_Depth, texel.xy, depth, position, shadingNormal);
         const float radius =
-            GetSunShadow(g_Shadows, g_ShadowMaps, g_ShadowCeilings, g_PointClamp, position, normal, shadingNormal).penumbra;
+            GetSunShadow(g_Shadows, MakeShadowMapPair(g_Shadows, g_FixedShadowMaps, g_ComposedShadowMaps),
+                         g_ShadowCeilings, g_PointClamp, position, normal, shadingNormal)
+                .penumbra;
         // Only PCSS has it: with the other filters, black where there is shadow.
         value = radius > 0.0 && visibility < 1.0 ? base * GetPenumbraColor(radius) : base * 0.25 * visibility;
         break;

@@ -31,8 +31,11 @@ struct CullingConstants
     std::int32_t forcedLod = -1; // Negative: by its error.
     std::uint32_t requiredFlags = 0; // Of GpuInstanceData: the instances without all of them are not of this view.
     std::uint32_t options = 0;
+
+    glm::vec3 viewpoint{0.0f}; // CullingView::viewpoint: the distance of the level of detail is measured from it.
+    float reserved0 = 0.0f;
 };
 
-static_assert(sizeof(CullingConstants) == 256);
+static_assert(sizeof(CullingConstants) == 272);
 
 } // namespace reality::renderer

@@ -12,14 +12,17 @@ namespace reality::renderer
 struct ShadowView
 {
     nvrhi::IBuffer* constants = nullptr; // Volatile, ShadowConstants. Not in the graph. Already written.
-    rendercore::RdgTextureId maps = rendercore::RdgTextureId::Invalid; // Texture2DArray<float>.
+    // Texture2DArray<float>, those of ShadowMaps. The shaders read both, see ShadowMapPair.
+    rendercore::RdgTextureId fixedMaps = rendercore::RdgTextureId::Invalid;
+    rendercore::RdgTextureId composedMaps = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId ceilings = rendercore::RdgTextureId::Invalid; // Texture2DArray<float>, see ShadowCeilingPass.
 
-    bool hasShadows = false; // Otherwise ShadowConstants::cascadeCount is 0 and maps has nothing.
+    bool hasShadows = false; // Otherwise ShadowConstants::cascadeCount is 0 and the maps have nothing.
 
     bool IsValid() const noexcept
     {
-        return constants != nullptr && maps != rendercore::RdgTextureId::Invalid
+        return constants != nullptr && fixedMaps != rendercore::RdgTextureId::Invalid
+            && composedMaps != rendercore::RdgTextureId::Invalid
             && ceilings != rendercore::RdgTextureId::Invalid;
     }
 };

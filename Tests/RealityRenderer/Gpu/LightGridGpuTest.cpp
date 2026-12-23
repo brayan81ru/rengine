@@ -5,6 +5,7 @@
 #include "ForwardPlus/LightGrid.h"
 #include "ForwardPlus/LightGridLayout.h"
 #include "ForwardPlus/LightGridSettings.h"
+#include "ForwardPlus/PunctualLightDistance.h"
 #include "RendererContext.h"
 #include "Resources/GpuFactory.h"
 
@@ -115,6 +116,7 @@ TEST_CASE("Light grid: every light that reaches a point is in its cell, and few 
             light.position = camera.position
                 + camera.rotation * (glm::dvec3(random.Next(-1.2, 1.2), random.Next(-0.8, 0.8), -1.0) * distance);
             light.intensity = 1.0f;
+            light.isCastingShadows = false; // Only its shading is compared.
             light.range = static_cast<float>(distance * random.Next(0.05, 0.5));
             if (i % 2 == 0)
             {
@@ -141,7 +143,7 @@ TEST_CASE("Light grid: every light that reaches a point is in its cell, and few 
             REQUIRE(relative.Build(f.scene));
             const RelativeCamera& relativeCamera = relative.GetCamera();
             PunctualLightList list;
-            list.Build(f.scene, relativeCamera);
+            list.Build(f.scene, relativeCamera, PunctualLightDistance{}, {});
             const std::span<const PunctualLightData> lights = list.GetLights();
             REQUIRE(lights.size() > 256);
             const LightGridConstants constants = LightGridLayout::MakeConstants(

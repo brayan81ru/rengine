@@ -6,15 +6,19 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "Material/MaterialProgram.h"
 #include "RendererContext.h"
+#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ViewConstants.h"
 #include "Shadows/ShadowDepthTarget.h"
 #include "Shadows/ShadowMaps.h"
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
+#include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 
 #include <nvrhi/utils.h>
 
@@ -60,7 +64,24 @@ std::unique_ptr<ShadowDepthPass> ShadowDepthPass::Create(const RendererContext& 
     pass->m_pipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
     const bool isReady = pass->m_viewBuffer && pass->m_bindings && pass->m_pipelines.instanceLayout
         && pass->m_pipelines.clusterLayout;
-    return isReady ? std::move(pass) : nullptr;
+    if (!isReady)
+    {
+        return nullptr;
+    }
+    rendercore::GraphicsPipelineRequest request;
+    request.vertexShader = {"Shadows/ShadowMask", "mainVS", nvrhi::ShaderType::Vertex, {}};
+    request.renderState.rasterState.cullMode = nvrhi::RasterCullMode::None;
+    request.renderState.depthStencilState.depthTestEnable = true;
+    request.renderState.depthStencilState.depthWriteEnable = true;
+    request.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Always;
+    request.framebufferInfo.setDepthFormat(ShadowMaps::kFormat);
+    pass->m_clearPipeline = context.pipelines.RequestNow(request);
+    if (context.pipelines.GetStatus(pass->m_clearPipeline) != rendercore::PipelineStatus::Ready)
+    {
+        REALITY_LOG(LogRenderer, Error, "The pipeline that clears the shadow maps could not be created");
+        return nullptr;
+    }
+    return pass;
 }
 
 void ShadowDepthPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
@@ -87,6 +108,22 @@ bool ShadowDepthPass::Update(const GpuScene& scene, const MeshTables& meshes, nv
     return m_bindings->Update(*m_viewBuffer, scene, meshes, materials);
 }
 
+void ShadowDepthPass::ClearRect(const rendercore::RdgPassContext& context, const TexelRect& rect) const
+{
+    nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_clearPipeline);
+    if (pipeline == nullptr)
+    {
+        return;
+    }
+    nvrhi::GraphicsState state;
+    state.pipeline = pipeline;
+    state.framebuffer = &context.GetFramebuffer();
+    state.viewport.addViewportAndScissorRect(IndirectMeshPass::GetViewport(context.GetFramebuffer(), rect));
+    nvrhi::ICommandList& commands = context.GetCommandList();
+    commands.setGraphicsState(state);
+    commands.draw(nvrhi::DrawArguments().setVertexCount(3));
+}
+
 void ShadowDepthPass::AddPasses(rendercore::RenderGraph& graph, const ShadowDepthTarget& target,
                                 const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
                                 const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists)
@@ -100,12 +137,21 @@ void ShadowDepthPass::AddPasses(rendercore::RenderGraph& graph, const ShadowDept
         rendercore::RdgPassBuilder pass = graph.AddPass(name, rendercore::RdgPassKind::Raster);
         pass.Flags(flags);
         IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
-        pass.Depth({.texture = target.texture, .load = load, .clearDepth = 0.0f, .firstSlice = target.slice});
-        pass.Execute([this, &programs, &scene, &meshes, part, index](const rendercore::RdgPassContext& context) {
-            const float resolution = static_cast<float>(context.GetFramebuffer().getFramebufferInfo().width);
+        // A clear of the graph is of the whole slice.
+        const bool isClearingRect = load == RdgLoad::Clear && !target.rect.IsEmpty();
+        pass.Depth({.texture = target.texture, .load = isClearingRect ? RdgLoad::Keep : load, .clearDepth = 0.0f, .firstSlice = target.slice});
+        pass.Execute([this, &programs, &scene, &meshes, part, index, isClearingRect,
+                      rect = target.rect](const rendercore::RdgPassContext& context) {
+            const nvrhi::IFramebuffer& framebuffer = context.GetFramebuffer();
+            const float resolution = static_cast<float>(
+                rect.IsEmpty() ? framebuffer.getFramebufferInfo().width : rect.right - rect.left);
+            if (isClearingRect)
+            {
+                ClearRect(context, rect);
+            }
             const ViewConstants view = MakeViewConstants(m_viewProjections[index], resolution);
             context.GetCommandList().writeBuffer(m_viewBuffer, &view, sizeof(view));
-            IndirectMeshPass::Draw(context, m_context, *m_bindings, m_pipelines, programs, scene, meshes, part);
+            IndirectMeshPass::Draw(context, m_context, *m_bindings, m_pipelines, programs, scene, meshes, part, rect);
         });
     };
     if (target.load != RdgLoad::Keep || lists.HasInstances())

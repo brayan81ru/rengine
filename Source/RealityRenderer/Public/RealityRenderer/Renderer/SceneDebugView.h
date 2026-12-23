@@ -25,12 +25,24 @@ enum class SceneDebugView : std::int32_t
     ShadowTexels = 10,     // A chessboard with the texels of the maps. It must stay fixed to the world.
     ShadowPenumbra = 11,   // Its radius in texels: black where MinRadius limits it, white where MaxRadius does.
     ShadowVisibility = 12, // How much of the Sun is seen: 0 none, 1 all.
+    // Of the shadows of the point and spot lights. See LocalShadowDebugPass, in this module. The first three show, in each pixel,
+    // the light with a shadow that gives it the most light.
+    LocalShadowTexels = 13,     // As ShadowTexels, with a color for each face.
+    LocalShadowPenumbra = 14,   // As ShadowPenumbra.
+    LocalShadowVisibility = 15, // How much of the light is seen: 0 none, 1 all.
+    LocalShadowCount = 16,      // How many shadows the pixel reads: from blue, one, to red, eight or more.
+    ShadowAtlas = 17,           // Its first page. Framed in green, kept; yellow, with something that moves; red, drawn now.
     Count
 };
 
 constexpr bool IsShadowView(SceneDebugView view) noexcept
 {
     return view >= SceneDebugView::ShadowCascades && view <= SceneDebugView::ShadowVisibility;
+}
+
+constexpr bool IsLocalShadowView(SceneDebugView view) noexcept
+{
+    return view >= SceneDebugView::LocalShadowTexels && view <= SceneDebugView::ShadowAtlas;
 }
 
 } // namespace reality::renderer

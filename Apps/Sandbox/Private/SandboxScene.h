@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SandboxFlashlight.h"
 #include "SandboxGizmos.h"
 #include "SandboxLights.h"
 #include "SandboxMaterials.h"
@@ -97,6 +98,7 @@ private:
     std::unique_ptr<SandboxHud> m_hud; // It uses the loader.
     SandboxGizmos m_gizmos;
     SandboxLights m_lights;
+    SandboxFlashlight m_flashlight;
     SandboxMotion m_motion;
     std::size_t m_selected = 0; // In m_entities.props; its size means none.
     float m_seconds = 0.0f; // Of the last Update.

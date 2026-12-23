@@ -604,6 +604,8 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityRenderer/ForwardPlus`
 - Aceptación: 256 luces; translúcidos correctos frente a opacos.
 
+**Presupuestos de rendimiento (objetivo del autor, 2026-12-23):** 100–120 fps estables en 4K nativo, sin reescaladores ni ray tracing, en GPU de clase RX 7900 XTX o RTX 4080. Todo ticket de render se mide contra `docs/architecture/performance.md`.
+
 ## Fase 8 — Materiales y shaders core
 
 **Los materiales son assets** (decisión del autor, 2026-12-23): Master e Instance se tratan como cualquier otro asset, igual que en Unreal y Unity: fuente propio, `AssetId` y entrada en el manifiesto, carga y liberación por el sistema de assets, referencias desde mallas y escenas, y en el editor se crean, se buscan, se asignan, se editan, se guardan y se recargan.
@@ -738,11 +740,19 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: sin shimmering al mover o girar la cámara, con los tests de estabilidad del documento y su control negativo; sin acné, peter-panning ni fugas; visualización de cascadas; tiempos de GPU a 1080p publicados.
 
 ### Ticket 9.5 — Sombras de point y spot
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 9.1, 9.6 | Spec: §7 (R7.7, R7.10)
-- Alcance: atlas de sombras y caché según Movilidad.
-- Archivos principales: `RealityRenderer/Shadows`
-- Aceptación: luces estáticas no redibujan cada frame.
+- Estado: Hecho | Agente: `reality-architect` (contratos), `rhi-render-core-eng` (límite por asignación), `graphics-shader-eng` | Módulo: RealityRenderer, RealityRHI
+- Depende de: 9.1, 9.6 | Spec: §7 (R7.7, R7.8, R7.10, R7.11, R7.12)
+- Alcance: atlas de sombras (spot, una vista; point, seis caras), resolución por tamaño en pantalla, presupuesto de luces y de caras sin saltos, caché según Movilidad, culling en GPU por cara, los filtros de 9.6 con la penumbra del radio de la fuente, vistas de depuración y escena de Sandbox. Incluye corregir el error de validación de las cascadas de 8192.
+- Archivos principales: `RealityRenderer/Shadows`, `Shaders/Shadows`, `docs/architecture/shadows.md`, `Config/Scalability.ini`
+- Hecho: los siete pasos del documento, con resultados, tiempos, límites y cambios de contrato publicados en él; distancia máxima de la luz y de su sombra, por luz y con fundido; y prioridad para las luces cuyo volumen toca la vista. Verificado en Windows; Linux y macOS, en la CI de la fase. Falta medir en una GPU de gama media: por estimación, High no cumpliría allí los objetivos de tiempo.
+- Aceptación: las luces estáticas no redibujan cada frame (0 caras en 300 frames); tests de estabilidad y de referencia del documento, con sus controles negativos; sin costuras entre caras; sin errores de validación con cualquier CVar; tiempos de GPU a 1080p publicados.
+
+### Ticket 9.5b — Escenario de referencia y medición de rendimiento
+- Estado: Pendiente | Agente: `graphics-shader-eng`, `asset-cooker-qa-eng` | Módulo: Apps, RealityRenderer
+- Depende de: 9.5 | Spec: §5
+- Alcance: escena densa de juego (geometría, vegetación simple, muchas luces con sombra, objetos en movimiento), recorrido de cámara repetible y medición automática en Shipping a 4K con media y percentil 99 por bloque. Primera optimización de lo que supere su presupuesto, empezando por PCSS.
+- Archivos principales: `Apps/Sandbox`, `docs/architecture/performance.md`
+- Aceptación: un comando genera el informe; cada bloque existente cumple su presupuesto o queda documentado por qué no.
 
 ### Ticket 9.6 — Filtros PCF y PCSS
 - Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
@@ -1795,11 +1805,11 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R7.5 | RectangleLightComponent (LTC) | 9.2 |
 | R7.6 | SpotLightComponent | 9.1 |
 | R7.7 | CastShadows por luz | 9.1, 9.4, 9.5 |
-| R7.8 | CSM 1024-8192, máx. 4 cascadas, CVars | 9.4 |
+| R7.8 | CSM 1024-8192, máx. 4 cascadas, CVars | 9.4, 9.5 |
 | R7.9 | RT Shadows | 10.3 |
 | R7.10 | Sombras Hard | 9.4, 9.5 |
-| R7.11 | PCF | 9.6 |
-| R7.12 | PCSS | 9.6 |
+| R7.11 | PCF | 9.6, 9.5 |
+| R7.12 | PCSS | 9.6, 9.5 |
 | R7.13 | Cámara física (f-stop, obturación, ISO, focal, sensor) | 5.3, 12.4, 12.11 |
 | R7.14 | Múltiples viewports | 9.7 |
 | R7.15 | Camera Stacking por StackDepth | 9.7 |

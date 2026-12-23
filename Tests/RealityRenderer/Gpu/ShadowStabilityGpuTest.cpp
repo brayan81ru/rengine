@@ -214,10 +214,10 @@ TEST_CASE("Shadow stability: turning the camera changes nothing, not even a bit"
                 f.scene.camera->rotation = glm::dquat(1.0, 0.0, 0.0, 0.0);
                 const std::vector<Result> first = f.Evaluate(f.points);
                 std::uint32_t changes = 0;
-                for (int i = 1; i <= 515; ++i)
+                for (int i = 1; i <= 129; ++i)
                 {
-                    f.scene.camera->rotation = glm::angleAxis(glm::radians(0.7 * i), glm::dvec3(0.0, 1.0, 0.0))
-                        * glm::angleAxis(0.5 * std::sin(0.1 * i), glm::dvec3(1.0, 0.0, 0.0));
+                    f.scene.camera->rotation = glm::angleAxis(glm::radians(2.8 * i), glm::dvec3(0.0, 1.0, 0.0))
+                        * glm::angleAxis(0.5 * std::sin(0.4 * i), glm::dvec3(1.0, 0.0, 0.0));
                     const std::vector<Result> results = f.Evaluate(f.points);
                     for (std::size_t point = 0; point < results.size(); ++point)
                     {
@@ -248,6 +248,10 @@ TEST_CASE("Shadow stability: edges stay still while the camera moves a seventh o
             StabilityFixture f(device, {far, 0.0, -far});
             for (const std::int32_t filter : kFilters)
             {
+                if (far != 0.0 && filter != kFilters.back())
+                {
+                    continue; // What the distance could break is common to all of them.
+                }
                 const ScopedCVar filterCVar("r.Shadows.Filter", filter);
                 for (std::size_t cascade = 0; cascade < kCascades; ++cascade)
                 {

@@ -42,6 +42,7 @@ void AddLights(SceneProxy& scene, std::uint32_t count, float range)
         light.position = {Random(engine, -4.0, 4.0), Random(engine, -4.0, 4.0), Random(engine, -3.9, -2.5)};
         light.color = glm::vec3(glm::dvec3(Random(engine, 0.1, 1.0), Random(engine, 0.1, 1.0), Random(engine, 0.1, 1.0)));
         light.intensity = 0.1f;
+        light.isCastingShadows = false; // Only its shading is compared.
         light.range = range;
         if (i % 2 == 0)
         {
@@ -194,6 +195,7 @@ TEST_CASE("Punctual lights: the illuminance measured on a wall is the analytic o
                 f.scene.punctualLights.clear();
                 PunctualLightProxy& light = f.scene.punctualLights.emplace_back();
                 light.type = test.type;
+                light.isCastingShadows = false; // Only its shading is compared.
                 light.position = {0.0, 0.0, -4.0 + test.height};
                 light.direction = glm::vec3(0.0f, 0.0f, -1.0f);
                 light.intensity = static_cast<float>(test.candelas);

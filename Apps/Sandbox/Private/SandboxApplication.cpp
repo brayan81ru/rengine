@@ -287,6 +287,10 @@ bool SandboxApplication::ProcessInput(bool wasConsoleOpen, float seconds)
         {
             SceneSettings::ToggleNight();
         }
+        if (commands.toggleFlashlight)
+        {
+            SandboxFlashlight::Toggle();
+        }
         const float turn = CVarSunSpeed.Get() * seconds;
         SceneSettings::MoveSun(commands.sunAzimuth * turn, commands.sunElevation * turn);
     }

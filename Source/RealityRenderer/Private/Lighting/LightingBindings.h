@@ -2,6 +2,7 @@
 
 #include "Environment/EnvironmentTextures.h"
 #include "ForwardPlus/LightGridView.h"
+#include "Shadows/LocalShadowView.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
 
@@ -33,12 +34,18 @@ struct RendererContext;
 //   6  StructuredBuffer<PunctualLightData>
 //   7  StructuredBuffer<uint>                cells of LightGrid
 //   8  SamplerState                          linear, clamped
+//   9  ConstantBuffer<ShadowConstants>       of ShadowView
+//  10  Texture2DArray                        atlas of LocalShadowView
+//  11  Texture2DArray                        its ceilings
+//  12  StructuredBuffer<LocalShadowData>
+//  13  StructuredBuffer<LocalShadowFaceData>
+//  14  SamplerState                          point, clamped
 //
 // Stateless. Threads: the Render Thread.
 class LightingBindings
 {
 public:
-    static constexpr std::uint32_t kSlotCount = 9;
+    static constexpr std::uint32_t kSlotCount = 15;
 
     // What each pass has of its own.
     struct Resources
@@ -46,8 +53,9 @@ public:
         nvrhi::BufferHandle lighting; // Volatile, LightingConstants.
         nvrhi::BufferHandle environment; // Volatile, EnvironmentConstants.
         nvrhi::SamplerHandle linearClamp;
+        nvrhi::SamplerHandle pointClamp;
 
-        bool IsValid() const noexcept { return lighting && environment && linearClamp; }
+        bool IsValid() const noexcept { return lighting && environment && linearClamp && pointClamp; }
     };
 
     // What comes from the graph.
@@ -56,6 +64,8 @@ public:
         rendercore::RdgTextureId dfg = rendercore::RdgTextureId::Invalid;
         EnvironmentTextures environment;
         LightGridView lightGrid;
+        nvrhi::BufferHandle shadowConstants;
+        LocalShadowView localShadows;
     };
 
     LightingBindings() = delete;

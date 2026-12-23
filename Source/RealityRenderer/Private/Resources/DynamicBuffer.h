@@ -42,6 +42,9 @@ public:
     // empty, or if the buffer could not grow, which is logged.
     rendercore::RdgBufferId AddUploadPass(rendercore::RenderGraph& graph, std::span<const std::byte> data);
 
+    // The buffer as it is, for a shader that has to bind it although it reads nothing. Not in a graph with AddUploadPass.
+    rendercore::RdgBufferId Import(rendercore::RenderGraph& graph) const;
+
     // In the ShaderResource state outside of the graph. It changes when it grows: ask for it after AddUploadPass.
     nvrhi::IBuffer* Get() const noexcept { return m_buffer.Get(); }
 

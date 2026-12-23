@@ -31,7 +31,13 @@ constexpr std::uint32_t kIrradianceSlot = 5;
 constexpr std::uint32_t kLightsSlot = 6;
 constexpr std::uint32_t kCellsSlot = 7;
 constexpr std::uint32_t kSamplerSlot = 8;
-static_assert(kSamplerSlot + 1 == LightingBindings::kSlotCount);
+constexpr std::uint32_t kShadowConstantsSlot = 9;
+constexpr std::uint32_t kShadowAtlasSlot = 10;
+constexpr std::uint32_t kShadowAtlasCeilingsSlot = 11;
+constexpr std::uint32_t kLocalShadowsSlot = 12;
+constexpr std::uint32_t kLocalShadowFacesSlot = 13;
+constexpr std::uint32_t kPointSamplerSlot = 14;
+static_assert(kPointSamplerSlot + 1 == LightingBindings::kSlotCount);
 
 nvrhi::BufferHandle CreateConstantBuffer(const RendererContext& context, std::size_t size, const char* name)
 {
@@ -51,6 +57,8 @@ LightingBindings::Resources LightingBindings::CreateResources(const RendererCont
     sampler.setAllFilters(true);
     sampler.setAllAddressModes(nvrhi::SamplerAddressMode::Clamp);
     resources.linearClamp = context.samplers.Get(sampler);
+    sampler.setAllFilters(false);
+    resources.pointClamp = context.samplers.Get(sampler);
     if (!resources.IsValid())
     {
         REALITY_LOG(LogRenderer, Error, "The resources of the lighting could not be created");
@@ -69,7 +77,13 @@ void LightingBindings::AddLayoutItems(nvrhi::BindingLayoutDesc& desc, std::uint3
         .addItem(Item::StructuredBuffer_SRV(firstSlot + kIrradianceSlot))
         .addItem(Item::StructuredBuffer_SRV(firstSlot + kLightsSlot))
         .addItem(Item::StructuredBuffer_SRV(firstSlot + kCellsSlot))
-        .addItem(Item::Sampler(firstSlot + kSamplerSlot));
+        .addItem(Item::Sampler(firstSlot + kSamplerSlot))
+        .addItem(Item::VolatileConstantBuffer(firstSlot + kShadowConstantsSlot))
+        .addItem(Item::Texture_SRV(firstSlot + kShadowAtlasSlot))
+        .addItem(Item::Texture_SRV(firstSlot + kShadowAtlasCeilingsSlot))
+        .addItem(Item::StructuredBuffer_SRV(firstSlot + kLocalShadowsSlot))
+        .addItem(Item::StructuredBuffer_SRV(firstSlot + kLocalShadowFacesSlot))
+        .addItem(Item::Sampler(firstSlot + kPointSamplerSlot));
 }
 
 LightingBindings::Inputs LightingBindings::DeclareReads(rendercore::RdgPassBuilder& pass, const LightingInputs& inputs)
@@ -79,12 +93,17 @@ LightingBindings::Inputs LightingBindings::DeclareReads(rendercore::RdgPassBuild
     REALITY_ASSERT(inputs.environmentTextures.specular != rendercore::RdgTextureId::Invalid);
     REALITY_ASSERT(inputs.environmentTextures.irradiance != rendercore::RdgBufferId::Invalid);
     REALITY_ASSERT(inputs.lightGrid.IsValid());
+    REALITY_ASSERT(inputs.shadows.constants != nullptr && inputs.localShadows.IsValid());
     pass.Read(inputs.dfg, RdgAccess::PixelShaderRead)
         .Read(inputs.environmentTextures.specular, RdgAccess::PixelShaderRead)
         .Read(inputs.environmentTextures.irradiance, RdgAccess::PixelShaderRead)
         .Read(inputs.lightGrid.lights, RdgAccess::PixelShaderRead)
-        .Read(inputs.lightGrid.cells, RdgAccess::PixelShaderRead);
-    return {inputs.dfg, inputs.environmentTextures, inputs.lightGrid};
+        .Read(inputs.lightGrid.cells, RdgAccess::PixelShaderRead)
+        .Read(inputs.localShadows.atlas, RdgAccess::PixelShaderRead)
+        .Read(inputs.localShadows.ceilings, RdgAccess::PixelShaderRead)
+        .Read(inputs.localShadows.lights, RdgAccess::PixelShaderRead)
+        .Read(inputs.localShadows.faces, RdgAccess::PixelShaderRead);
+    return {inputs.dfg, inputs.environmentTextures, inputs.lightGrid, inputs.shadows.constants, inputs.localShadows};
 }
 
 void LightingBindings::AddSetItems(nvrhi::BindingSetDesc& desc, std::uint32_t firstSlot,
@@ -101,7 +120,16 @@ void LightingBindings::AddSetItems(nvrhi::BindingSetDesc& desc, std::uint32_t fi
                                             &context.GetBuffer(inputs.environment.irradiance)))
         .addItem(Item::StructuredBuffer_SRV(firstSlot + kLightsSlot, &context.GetBuffer(inputs.lightGrid.lights)))
         .addItem(Item::StructuredBuffer_SRV(firstSlot + kCellsSlot, &context.GetBuffer(inputs.lightGrid.cells)))
-        .addItem(Item::Sampler(firstSlot + kSamplerSlot, resources.linearClamp));
+        .addItem(Item::Sampler(firstSlot + kSamplerSlot, resources.linearClamp))
+        .addItem(Item::ConstantBuffer(firstSlot + kShadowConstantsSlot, inputs.shadowConstants))
+        .addItem(Item::Texture_SRV(firstSlot + kShadowAtlasSlot, &context.GetTexture(inputs.localShadows.atlas)))
+        .addItem(Item::Texture_SRV(firstSlot + kShadowAtlasCeilingsSlot,
+                                   &context.GetTexture(inputs.localShadows.ceilings)))
+        .addItem(Item::StructuredBuffer_SRV(firstSlot + kLocalShadowsSlot,
+                                            &context.GetBuffer(inputs.localShadows.lights)))
+        .addItem(Item::StructuredBuffer_SRV(firstSlot + kLocalShadowFacesSlot,
+                                            &context.GetBuffer(inputs.localShadows.faces)))
+        .addItem(Item::Sampler(firstSlot + kPointSamplerSlot, resources.pointClamp));
 }
 
 } // namespace reality::renderer

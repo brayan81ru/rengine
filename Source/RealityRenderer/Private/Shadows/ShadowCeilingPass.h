@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 namespace reality::rendercore
 {
@@ -26,7 +27,7 @@ struct TexelRect;
 // The idea is the one of the hierarchical shadow maps of Guennebaud, Barthe and Paulin, "Real-time Soft Shadow Mapping by
 // Backprojection", EGSR 2006, with one level.
 //
-// Ownership: CascadedShadows. Threads: the Render Thread.
+// Ownership: CascadedShadows and LocalShadows, one each. Threads: the Render Thread.
 class ShadowCeilingPass
 {
 public:
@@ -39,10 +40,12 @@ public:
     ShadowCeilingPass(const ShadowCeilingPass&) = delete;
     ShadowCeilingPass& operator=(const ShadowCeilingPass&) = delete;
 
-    // After whoever draws that slice of maps. The tiles that touch rect are computed again, and the others stay. ceilings:
-    // a texture of kFormat, with the slices of maps and resolution / kTileTexels texels of side.
-    void AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId maps, rendercore::RdgTextureId ceilings,
-                 std::uint32_t slice, const TexelRect& rect, std::uint32_t resolution);
+    // After whoever draws that slice of maps. The tiles that touch the rectangles are computed again, and the others stay.
+    // ceilings: a texture of kFormat, whose slices have resolution / kTileTexels texels of side. The rectangles are copied, and
+    // those that are empty do nothing.
+    void AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId maps, std::uint32_t mapSlice,
+                 rendercore::RdgTextureId ceilings, std::uint32_t ceilingSlice, std::span<const TexelRect> rects,
+                 std::uint32_t resolution);
 
 private:
     explicit ShadowCeilingPass(const RendererContext& context) noexcept;

@@ -24,6 +24,8 @@ core::CVar<float> CVarIntensity("sys.Sandbox.Lights.Intensity", 16.0f,
                                 "Intensity of a point light of the scene, candela. A spot has eight times more.");
 core::CVar<float> CVarRange("sys.Sandbox.Lights.Range", 2.0f,
                             "Range of a point light of the scene, meters. A spot reaches three times farther.");
+core::CVar<bool> CVarShadows("sys.Sandbox.Lights.Shadows", false,
+                             "Whether the lights of the scene that move cast shadows, more than r.Shadows.Local.MaxLights.");
 core::CVar<float> CVarSpeed("sys.Sandbox.Lights.Speed", 1.0f, "Speed of the lights of the scene.");
 
 constexpr std::int32_t kMaxCount = 1024;
@@ -81,6 +83,7 @@ void SandboxLights::Update(engine::World& world, float seconds)
 
     const float intensity = std::max(CVarIntensity.Get(), 0.0f);
     const float range = std::max(CVarRange.Get(), 0.0f);
+    const bool isCastingShadows = CVarShadows.Get();
     for (std::size_t i = 0; i < count; ++i)
     {
         // Places that fill the square evenly with any count.
@@ -108,7 +111,7 @@ void SandboxLights::Update(engine::World& world, float seconds)
                      .m_range = range * kSpotRange,
                      .m_innerAngle = kSpotInnerAngle,
                      .m_outerAngle = kSpotOuterAngle,
-                     .m_castShadows = false};
+                     .m_castShadows = isCastingShadows};
         }
         else
         {
@@ -116,7 +119,7 @@ void SandboxLights::Update(engine::World& world, float seconds)
                                                                  .m_intensity = intensity,
                                                                  .m_unit = engine::LightUnit::Candela,
                                                                  .m_range = range,
-                                                                 .m_castShadows = false};
+                                                                 .m_castShadows = isCastingShadows};
         }
         // It only fails under a parent, which these do not have.
         static_cast<void>(world.GetTransforms().SetLocal(entity, transform));

@@ -131,7 +131,8 @@ TEST_CASE("GpuScene: only what changes is different")
     f.scene.meshes[4].world.m_scale.x = -1.0;
     f.Update();
     CHECK(f.GetInstance(4).flags
-          == (GpuInstanceData::kFlagActive | GpuInstanceData::kFlagSelected | GpuInstanceData::kFlagMovableCaster));
+          == (GpuInstanceData::kFlagActive | GpuInstanceData::kFlagSelected | GpuInstanceData::kFlagMovableCaster
+              | GpuInstanceData::kFlagCaster));
     CHECK(f.GetInstance(4).orientation == -1.0f);
     CHECK(f.gpuScene->GetDraws()[f.GetInstance(4).firstDraw].bucket == 9);
 }

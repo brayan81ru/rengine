@@ -28,11 +28,17 @@ struct PunctualLightProxy
     float outerAngle = 0.785398f;
     PunctualLightType type = PunctualLightType::Point;
 
-    // For its shadows, which are of the Ticket 9.5: nothing reads them yet.
+    // Meters from the camera to the light at which the light, and only its shadow, have faded out. 0: no limit. The CVars have a
+    // limit for all of them too, see r.Lights.MaxDistance and r.Shadows.Local.MaxDistance.
+    float maxDistance = 0.0f;
+    float maxShadowDistance = 0.0f;
+
+    // For its shadows.
     float sourceRadius = 0.0f; // Meters, not negative: radius of what emits, which gives the size of the penumbras.
     bool isCastingShadows = true;
     bool isMovable = true; // false: it does not move, so what it sees of the static scene can be kept between frames.
-    std::uint64_t objectId = 0; // The same in every frame: identifies the light, such as for its cached shadow map.
+    std::uint64_t objectId = 0; // The same in every frame, and of no other light: it identifies the light and its cached shadow
+                                 // map. With isCastingShadows, two equal ones are a programming error.
 };
 
 } // namespace reality::renderer

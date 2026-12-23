@@ -14,6 +14,9 @@ reality_add_test(RealityRenderer
     HzbPassTest.cpp
     LightGridLayoutTest.cpp
     LightingConstantsTest.cpp
+    LocalShadowCacheTest.cpp
+    LocalShadowLayoutTest.cpp
+    LocalShadowPlannerTest.cpp
     LodMetricTest.cpp
     MaterialBuilder.cpp
     MaterialLibraryTest.cpp
@@ -23,7 +26,11 @@ reality_add_test(RealityRenderer
     OutlineSettingsTest.cpp
     PersistentBufferTest.cpp
     PunctualLightListTest.cpp
+    PunctualVisibilityReference.cpp
+    PunctualVisibilityReferenceTest.cpp
     RangeAllocatorTest.cpp
+    ScalabilityProfilesTest.cpp
+    ShadowAtlasAllocatorTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
     ShadowSampleDiskTest.cpp
@@ -45,7 +52,10 @@ reality_add_test(RealityRenderer
 )
 
 # The generated code of the test shaders is compared with its description.
-target_compile_definitions(RealityRendererTests PRIVATE REALITY_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders")
+target_compile_definitions(RealityRendererTests PRIVATE
+    REALITY_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders"
+    REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config"
+)
 
 # Tests that need a GPU, apart: they are skipped on machines without a usable one, such as CI.
 add_executable(RealityRendererGpuTests
@@ -75,6 +85,10 @@ add_executable(RealityRendererGpuTests
     Gpu/PunctualLightsGpuTest.cpp
     Gpu/SceneFixture.cpp
     Gpu/SceneResourcesGpuTest.cpp
+    Gpu/LocalShadowFixture.cpp
+    Gpu/LocalShadowStabilityGpuTest.cpp
+    Gpu/LocalShadowTimeGpuTest.cpp
+    Gpu/LocalShadowsGpuTest.cpp
     Gpu/ShadowFixture.cpp
     Gpu/ShadowMaskGpuTest.cpp
     Gpu/ShadowPenumbraGpuTest.cpp
@@ -83,6 +97,7 @@ add_executable(RealityRendererGpuTests
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp
+    PunctualVisibilityReference.cpp
     SunVisibilityReference.cpp
     TestMaterialShaders.cpp
     UiFont.cpp

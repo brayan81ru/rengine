@@ -3,6 +3,7 @@
 #include "Environment/EnvironmentTextures.h"
 #include "ForwardPlus/LightGridView.h"
 #include "ShaderTypes/EnvironmentConstants.h"
+#include "Shadows/LocalShadowView.h"
 #include "Shadows/ShadowView.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
@@ -33,7 +34,9 @@ struct LightingInputs
     // Which of directionalLights has shadows, and they. Both are required, also without shadows.
     std::optional<std::size_t> shadowedLight;
     rendercore::RdgTextureId sunVisibility = rendercore::RdgTextureId::Invalid; // Of ShadowMaskPass, for the G-buffer.
-    ShadowView shadows; // Of CascadedShadows, for the translucent surfaces.
+    // Of CascadedShadows. The maps are for the translucent surfaces; the constants, for every point and spot light too.
+    ShadowView shadows;
+    LocalShadowView localShadows; // Of LocalShadows. Required, also without shadows.
 };
 
 } // namespace reality::renderer

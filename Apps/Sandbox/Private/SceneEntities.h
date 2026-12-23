@@ -18,6 +18,7 @@ struct SceneEntities
     // Those that SandboxMotion moves: the only meshes of the scene that are not in a prefab and are Movable.
     engine::Entity spinner = engine::kNullEntity;
     engine::Entity walker = engine::kNullEntity;
+    engine::Entity bulb = engine::kNullEntity; // The light that it moves too. See NightSceneBuilder.
     std::vector<SceneProp> props; // The meshes that stand on the floor.
 };
 

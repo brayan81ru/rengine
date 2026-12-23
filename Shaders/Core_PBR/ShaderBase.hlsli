@@ -13,10 +13,9 @@
 #include "Shadows/CascadedShadows.hlsli"
 
 // After those of renderer::LightingBindings, see renderer::ForwardPass.
-[[vk::binding(25, SCENE_PASS_SET)]] ConstantBuffer<ShadowConstants> g_Shadows;
-[[vk::binding(26, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowMaps;
-[[vk::binding(27, SCENE_PASS_SET)]] SamplerState g_PointClamp;
-[[vk::binding(28, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowCeilings;
+[[vk::binding(31, SCENE_PASS_SET)]] Texture2DArray<float> g_FixedShadowMaps;
+[[vk::binding(32, SCENE_PASS_SET)]] Texture2DArray<float> g_ComposedShadowMaps;
+[[vk::binding(33, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowCeilings;
 
 struct MaterialSurface
 {
@@ -67,10 +66,12 @@ GBufferTargets EncodeMaterialSurface(MaterialInput input, MaterialBlockHeader he
 float3 ShadeMaterialSurface(MaterialInput input, MaterialBlockHeader header, MaterialSurface surface)
 {
     const Surface shaded = GetShadedSurface(input, header, surface);
-    const float sunVisibility = GetSunVisibility(g_Shadows, g_ShadowMaps, g_ShadowCeilings, g_PointClamp, input.position,
-                                                 GetGeometricNormal(input), shaded.normal);
+    const float3 geometricNormal = GetGeometricNormal(input);
+    const float sunVisibility =
+        GetSunVisibility(g_Shadows, MakeShadowMapPair(g_Shadows, g_FixedShadowMaps, g_ComposedShadowMaps),
+                         g_ShadowCeilings, g_PointClamp, input.position, geometricNormal, shaded.normal);
     return min(surface.emission * g_View.exposure, GBUFFER_MAX_LUMINANCE) +
-           ShadeSurface(g_View, shaded, input.fragment, sunVisibility);
+           ShadeSurface(g_View, shaded, input.fragment, sunVisibility, geometricNormal);
 }
 
 #endif // REALITY_CORE_PBR_SHADER_BASE_HLSLI

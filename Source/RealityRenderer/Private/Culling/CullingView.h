@@ -28,6 +28,10 @@ struct CullingView
     bool isFrustumCulling = true;
     bool isUsingClusters = false; // Otherwise, every instance is drawn with its LODs.
 
+    // From where the distance of the level of detail is measured, in the relative space. The camera, except in
+    // ForPunctualShadow. MakeConstants gives it to the shaders.
+    glm::vec3 viewpoint{0.0f};
+
     // The main view. extent: of the image.
     static CullingView FromCamera(const RelativeCamera& camera, float nearPlane, rhi::Extent2D extent,
                                   const CullingSettings& settings, bool isUsingClusters) noexcept;
@@ -44,6 +48,15 @@ struct CullingView
     static constexpr float kFarthest = 1.0e6f; // Meters: farther than anything.
     static CullingView ForShadowMap(const glm::mat4& viewProjection, float maxError, std::uint32_t requiredFlags,
                                     const CullingSettings& settings, bool isUsingClusters) noexcept;
+
+    // A face of the shadow of a point or spot light, whose texels are larger the farther they are from it: the detail
+    // comes from the distance to the light, and not to the camera. So it is the same in every face, and a cached map is
+    // always right. light: its position, relative. nearPlane: of LocalShadowShape.
+    // errorScale: focal * sqrt(1 + 2 * tanHalfAngle^2) / maxErrorTexels, see LocalShadowLayout::GetFocal. The root is
+    // because the distance along the axis, which gives the size of a texel, is less than the real one in the corners.
+    static CullingView ForPunctualShadow(const glm::mat4& viewProjection, const glm::vec3& light, float nearPlane,
+                                         float errorScale, std::uint32_t requiredFlags, const CullingSettings& settings,
+                                         bool isUsingClusters) noexcept;
 
     // slotCount: GpuScene::GetSlotCount. hzb: ignored if it is not valid. isDeferring: the first of two passes.
     CullingConstants MakeConstants(std::uint32_t slotCount, const HzbView& hzb, bool isDeferring) const noexcept;

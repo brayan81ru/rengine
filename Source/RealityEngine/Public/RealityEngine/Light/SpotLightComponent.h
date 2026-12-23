@@ -21,6 +21,8 @@ struct SpotLightComponent
     LightUnit m_unit = LightUnit::Lumen;
     float m_range = 10.0f;        // Meters. As PointLightComponent::m_range.
     float m_sourceRadius = 0.03f; // Meters. As PointLightComponent::m_sourceRadius.
+    float m_maxDistance = 0.0f; // Meters. As PointLightComponent::m_maxDistance.
+    float m_maxShadowDistance = 0.0f;
 
     // Degrees from the axis of the cone: full light inside of the inner one and none outside of the outer one. When used,
     // both are clamped to [0.5, 90] and the inner one to the outer one.

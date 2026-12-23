@@ -1,7 +1,9 @@
 #include "../RealityCore/MemoryLogSink.h"
 #include "../RealityCore/ScopedLogSink.h"
 
+#include "ForwardPlus/PunctualLightDistance.h"
 #include "ForwardPlus/PunctualLightList.h"
+#include "Shadows/LocalShadowView.h"
 
 #include <RealityRenderer/Scene/RelativeCamera.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
@@ -9,6 +11,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -48,7 +51,7 @@ TEST_CASE("PunctualLightList: a point light, relative to the camera and with the
     SceneProxy scene;
     AddLight(scene, origin + glm::dvec3(0.25, 0.5, -4.0)).color = glm::vec3(1.0f, 0.5f, 0.25f);
     PunctualLightList list;
-    list.Build(scene, MakeCamera(origin));
+    list.Build(scene, MakeCamera(origin), PunctualLightDistance{}, {});
     REQUIRE(list.GetLights().size() == 1);
     const PunctualLightData& data = list.GetLights()[0];
     CHECK(data.position == glm::vec3(0.25f, 0.5f, -4.0f));
@@ -72,7 +75,7 @@ TEST_CASE("PunctualLightList: a spot goes from its inner angle to the outer one,
         light.outerAngle = 0.6f;
     }
     PunctualLightList list;
-    list.Build(scene, MakeCamera());
+    list.Build(scene, MakeCamera(), PunctualLightDistance{}, {});
     REQUIRE(list.GetLights().size() == 2);
     for (const PunctualLightData& data : list.GetLights())
     {
@@ -100,12 +103,12 @@ TEST_CASE("PunctualLightList: only those that give light in the view, in the ord
     AddLight(scene, {0.0, 0.0, -9.0}, 6.0f);
     AddLight(scene, {6.0, 0.0, -5.0}, 8.0f); // Partly in the view.
     PunctualLightList list;
-    list.Build(scene, MakeCamera());
+    list.Build(scene, MakeCamera(), PunctualLightDistance{}, {});
     REQUIRE(list.GetLights().size() == 3);
     CHECK(list.GetLights()[0].intensity.r == 2.0f);
     CHECK(list.GetLights()[1].intensity.r == 3.0f);
     CHECK(list.GetLights()[2].intensity.r == 4.0f);
-    list.Build({}, MakeCamera());
+    list.Build({}, MakeCamera(), PunctualLightDistance{}, {});
     CHECK(list.GetLights().empty());
 }
 
@@ -129,7 +132,7 @@ TEST_CASE("PunctualLightList: with too many, the most important ones stay in the
     PunctualLightList list;
     for (int frame = 0; frame < 2; ++frame)
     {
-        list.Build(scene, MakeCamera());
+        list.Build(scene, MakeCamera(), PunctualLightDistance{}, {});
         REQUIRE(list.GetLights().size() == kMax);
         CHECK(list.GetLights()[0].range == 6.0f);
         CHECK(list.GetLights()[1].intensity.r == 500.0f);
@@ -141,4 +144,41 @@ TEST_CASE("PunctualLightList: with too many, the most important ones stay in the
         CHECK(wrong == 0);
     }
     CHECK(sink->m_entries.size() == 1);
+}
+
+TEST_CASE("PunctualLightList: each light has its shadow, and fades out by its distance to the camera")
+{
+    SceneProxy scene;
+    AddLight(scene, {0.0, 0.0, 50.0}); // Behind the camera.
+    AddLight(scene, {0.0, 0.0, -10.0}).maxDistance = 20.0f;
+    AddLight(scene, {0.0, 0.0, -18.0}).maxDistance = 20.0f; // In the middle of its fade, which starts at 16.
+    AddLight(scene, {0.0, 0.0, -20.0}).maxDistance = 20.0f;
+    AddLight(scene, {0.0, 0.0, -30.0}, 10.0f, 5.0f);
+    const std::vector<std::uint32_t> shadows{0, 1, 2, 3, LocalShadowView::kNoShadow};
+    PunctualLightList list;
+    list.Build(scene, MakeCamera(), PunctualLightDistance{}, shadows);
+    REQUIRE(list.GetLights().size() == 3);
+    CHECK(list.GetLights()[0].shadow == 1);
+    CHECK(list.GetLights()[0].intensity.x == doctest::Approx(5.0f));
+    CHECK(list.GetLights()[1].shadow == 2);
+    CHECK(list.GetLights()[1].intensity.x == doctest::Approx(2.5f));
+    CHECK(list.GetLights()[2].shadow == LocalShadowView::kNoShadow);
+
+    // The limit of all of them, and no jump on the way.
+    PunctualLightDistance distance;
+    distance.maxDistance = 25.0f;
+    list.Build(scene, MakeCamera(), distance, {});
+    CHECK(list.GetLights().size() == 2);
+    float previous = 5.0f;
+    for (int i = 0; i <= 400; ++i)
+    {
+        scene.punctualLights[1].position.z = -15.0 - 6.0 * i / 400.0;
+        list.Build(scene, MakeCamera(), PunctualLightDistance{}, {});
+        const std::size_t count = list.GetLights().size();
+        const float intensity = count == 3 ? list.GetLights()[0].intensity.x : 0.0f;
+        CHECK(intensity <= previous);
+        CHECK(previous - intensity < 0.04f);
+        previous = intensity;
+    }
+    CHECK(previous == 0.0f);
 }

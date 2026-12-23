@@ -17,6 +17,8 @@ struct CullingConstants
     int forcedLod;
     uint requiredFlags;
     uint options;
+    float3 viewpoint;
+    float reserved0;
 };
 
 // The constants of CullingConstants. kOptionDefer is not needed: the shaders of the first phase always defer.

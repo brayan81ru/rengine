@@ -48,6 +48,22 @@ CullingView CullingView::ForShadowMap(const glm::mat4& viewProjection, float max
     return view;
 }
 
+CullingView CullingView::ForPunctualShadow(const glm::mat4& viewProjection, const glm::vec3& light, float nearPlane,
+                                           float errorScale, std::uint32_t requiredFlags,
+                                           const CullingSettings& settings, bool isUsingClusters) noexcept
+{
+    CullingView view;
+    view.viewProjection = viewProjection;
+    view.errorScale = errorScale;
+    view.minDistance = nearPlane;
+    view.forcedLod = settings.forcedLod;
+    view.requiredFlags = requiredFlags;
+    view.isFrustumCulling = settings.isFrustumCulling;
+    view.isUsingClusters = isUsingClusters;
+    view.viewpoint = light;
+    return view;
+}
+
 CullingConstants CullingView::MakeConstants(std::uint32_t slotCount, const HzbView& hzb,
                                             bool isDeferring) const noexcept
 {
@@ -56,6 +72,7 @@ CullingConstants CullingView::MakeConstants(std::uint32_t slotCount, const HzbVi
     std::ranges::copy(core::Frustum(viewProjection).GetPlanes(), constants.frustumPlanes);
     constants.errorScale = errorScale;
     constants.minDistance = minDistance;
+    constants.viewpoint = viewpoint;
     constants.instanceCount = slotCount;
     constants.forcedLod = forcedLod;
     constants.requiredFlags = requiredFlags | GpuInstanceData::kFlagActive;

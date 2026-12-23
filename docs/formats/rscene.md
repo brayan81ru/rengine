@@ -45,7 +45,7 @@ Dos valores de la escena deciden qué proyecta sombra y cuánto cuesta (ver [sha
 |---|---|---|
 | `CastShadows` | `MeshComponent` | Si la malla proyecta sombra. Sus materiales Blend no lo hacen nunca |
 | `CastShadows` | `DirectionalLightComponent` | Si la luz da sombra. Solo la tiene la más brillante de las que lo piden |
-| `CastShadows` | `PointLightComponent`, `SpotLightComponent` | Si la luz da sombra (Ticket 9.5: aún no se dibuja) |
+| `CastShadows` | `PointLightComponent`, `SpotLightComponent` | Si la luz da sombra. Sin ella atraviesa las paredes |
 | Movilidad | Transform de la entidad | La sombra de lo que es `Static` o `Stationary` se guarda entre frames. Moverlo sigue siendo correcto, pero obliga a redibujarla. La de lo `Movable` se dibuja en cada frame |
 
 Un archivo anterior a `CastShadows` no tiene la propiedad y toma su valor por defecto, `true`.
@@ -58,8 +58,12 @@ Un archivo anterior a `CastShadows` no tiene la propiedad y toma su valor por de
 | `Intensity`, `Unit` | Ambos | En `Lumen` o `Candela` (enum `LightUnit`) |
 | `Range` | Ambos | Metros donde la luz se apaga |
 | `SourceRadius` | Ambos | Metros: tamaño de la fuente, para la penumbra |
+| `MaxDistance` | Ambos | Metros hasta la cámara a los que la luz ya se ha fundido. 0: sin límite |
+| `MaxShadowDistance` | Ambos | Lo mismo, solo para su sombra. 0: sin límite |
 | `InnerAngle`, `OuterAngle` | `SpotLightComponent` | Grados desde el eje del cono |
 | `IsFocused` | `SpotLightComponent` | Con lúmenes, si el cono concentra la luz |
+
+Un archivo anterior a las dos distancias toma su valor por defecto, 0.
 
 La posición, la dirección (`-Z`) y la movilidad son las del transform de la entidad.
 

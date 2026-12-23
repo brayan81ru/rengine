@@ -22,7 +22,8 @@ constexpr std::string_view kCVarName = "r.Debug.View";
 constexpr auto kViewCount = static_cast<std::int32_t>(renderer::SceneDebugView::Count);
 constexpr std::array<std::string_view, kViewCount> kViewNames = {
     "final image", "base color",      "normal",        "roughness",       "metallic",         "reflectance", "occlusion",
-    "emissive",    "depth",           "shadow cascades", "shadow texels", "shadow penumbra", "shadow visibility"};
+    "emissive",    "depth",           "shadow cascades", "shadow texels", "shadow penumbra", "shadow visibility",
+    "light shadow texels", "light shadow penumbra", "light shadow visibility", "light shadow count", "shadow atlas"};
 
 std::int32_t Read(const core::CVarRegistry& registry)
 {

@@ -14,6 +14,7 @@
 #include "ShaderTypes/ClusterWorkItem.h"
 #include "ShaderTypes/DrawListConstants.h"
 #include "ShaderTypes/VisibleDraw.h"
+#include "Shadows/TexelRect.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
@@ -229,24 +230,42 @@ void IndirectMeshPass::Draw(const rendercore::RdgPassContext& pass, const Render
                             const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
                             const SceneDrawLists& lists)
 {
+    Draw(pass, context, bindings, pipelines, programs, scene, meshes, lists, TexelRect{});
+}
+
+nvrhi::Viewport IndirectMeshPass::GetViewport(const nvrhi::IFramebuffer& framebuffer, const TexelRect& rect)
+{
+    if (rect.IsEmpty())
+    {
+        return framebuffer.getFramebufferInfo().getViewport();
+    }
+    return nvrhi::Viewport(static_cast<float>(rect.left), static_cast<float>(rect.right), static_cast<float>(rect.top),
+                           static_cast<float>(rect.bottom), 0.0f, 1.0f);
+}
+
+void IndirectMeshPass::Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
+                            const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                            const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                            const SceneDrawLists& lists, const TexelRect& rect)
+{
     if (bindings.Get() == nullptr)
     {
         return;
     }
     if (lists.HasInstances())
     {
-        DrawInstances(pass, context, bindings, pipelines, programs, scene, meshes, lists.instances);
+        DrawInstances(pass, context, bindings, pipelines, programs, scene, meshes, lists.instances, rect);
     }
     if (lists.HasClusters())
     {
-        DrawClusters(pass, context, bindings, pipelines, programs, scene, lists.clusters);
+        DrawClusters(pass, context, bindings, pipelines, programs, scene, lists.clusters, rect);
     }
 }
 
 void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, const RendererContext& context,
                                      const SceneBindings& bindings, const MeshPassPipelines& pipelines,
                                      const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
-                                     const InstanceDrawLists& lists)
+                                     const InstanceDrawLists& lists, const TexelRect& rect)
 {
     nvrhi::IBuffer& commandBuffer = pass.GetBuffer(lists.commands);
     nvrhi::IBuffer& visibleDraws = pass.GetBuffer(lists.visibleDraws);
@@ -271,7 +290,7 @@ void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, con
     nvrhi::IFramebuffer& framebuffer = pass.GetFramebuffer();
     nvrhi::GraphicsState state;
     state.framebuffer = &framebuffer;
-    state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
+    state.viewport.addViewportAndScissorRect(GetViewport(framebuffer, rect));
     context.tables.AddSets(state.bindings);
     state.bindings.push_back(bindings.Get());
     state.bindings.push_back(set);
@@ -309,7 +328,7 @@ void IndirectMeshPass::DrawInstances(const rendercore::RdgPassContext& pass, con
 void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, const RendererContext& context,
                                     const SceneBindings& bindings, const MeshPassPipelines& pipelines,
                                     const MaterialPrograms& programs, const GpuScene& scene,
-                                    const ClusterDrawLists& lists)
+                                    const ClusterDrawLists& lists, const TexelRect& rect)
 {
     nvrhi::BindingSetDesc setDesc;
     setDesc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(kVisibleClustersSlot, &pass.GetBuffer(lists.clusters)))
@@ -330,7 +349,7 @@ void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, cons
     {
         nvrhi::MeshletState state;
         state.framebuffer = &framebuffer;
-        state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
+        state.viewport.addViewportAndScissorRect(GetViewport(framebuffer, rect));
         context.tables.AddSets(state.bindings);
         state.bindings.push_back(bindings.Get());
         state.bindings.push_back(set);
@@ -362,7 +381,7 @@ void IndirectMeshPass::DrawClusters(const rendercore::RdgPassContext& pass, cons
 
     nvrhi::GraphicsState state;
     state.framebuffer = &framebuffer;
-    state.viewport.addViewportAndScissorRect(framebuffer.getFramebufferInfo().getViewport());
+    state.viewport.addViewportAndScissorRect(GetViewport(framebuffer, rect));
     context.tables.AddSets(state.bindings);
     state.bindings.push_back(bindings.Get());
     state.bindings.push_back(set);

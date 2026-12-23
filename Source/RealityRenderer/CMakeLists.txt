@@ -19,6 +19,7 @@ add_library(RealityRenderer STATIC
     Private/ForwardPlus/LightGrid.cpp
     Private/ForwardPlus/LightGridLayout.cpp
     Private/ForwardPlus/LightGridSettings.cpp
+    Private/ForwardPlus/PunctualLightDistance.cpp
     Private/ForwardPlus/PunctualLightList.cpp
     Private/ForwardPlus/TranslucentDrawList.cpp
     Private/Gizmos/GizmoDrawList.cpp
@@ -57,6 +58,14 @@ add_library(RealityRenderer STATIC
     Private/Shadows/CascadeSettings.cpp
     Private/Shadows/CascadedShadows.cpp
     Private/Shadows/LightBasis.cpp
+    Private/Shadows/LocalShadowCache.cpp
+    Private/Shadows/LocalShadowDebugPass.cpp
+    Private/Shadows/LocalShadowLayout.cpp
+    Private/Shadows/LocalShadowPlanner.cpp
+    Private/Shadows/LocalShadowSettings.cpp
+    Private/Shadows/LocalShadows.cpp
+    Private/Shadows/ShadowAtlas.cpp
+    Private/Shadows/ShadowAtlasAllocator.cpp
     Private/Shadows/ShadowBiasSettings.cpp
     Private/Shadows/ShadowCeilingPass.cpp
     Private/Shadows/ShadowDebugPass.cpp
@@ -65,6 +74,7 @@ add_library(RealityRenderer STATIC
     Private/Shadows/ShadowMaps.cpp
     Private/Shadows/ShadowMaskPass.cpp
     Private/Shadows/ShadowSampleDisk.cpp
+    Private/Shadows/ShadowTextureFactory.cpp
     Private/Tonemap/TonemapPass.cpp
     Private/UI/TextLayout.cpp
     Private/UI/UiDrawList.cpp

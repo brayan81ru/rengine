@@ -16,6 +16,17 @@ struct CascadeChoice
     float blend; // Of the next one, in [0, 1]. After the last one there is no shadow.
 };
 
+// Those of renderer::ShadowView.
+ShadowMapPair MakeShadowMapPair(ShadowConstants shadows, Texture2DArray<float> fixedMaps,
+                                Texture2DArray<float> composedMaps)
+{
+    ShadowMapPair maps;
+    maps.fixedMaps = fixedMaps;
+    maps.composedMaps = composedMaps;
+    maps.firstComposed = float(shadows.cascadeCount);
+    return maps;
+}
+
 // distance: to the camera.
 CascadeChoice ChooseCascade(ShadowConstants shadows, float distance)
 {
@@ -66,6 +77,11 @@ ShadowPlane MakeShadowPlane(ShadowConstants shadows, ShadowCascadeData cascade, 
     plane.metersPerDepth = 1.0 / cascade.depthScale;
     plane.hiddenPerMeter = 4.0 / cascade.texelSize; // In a quarter of a texel.
     plane.slice = cascade.slice;
+    plane.resolution = shadows.resolution;
+    plane.axis = float2(1.0, 0.0);
+    plane.aspect = 1.0;
+    plane.isLocal = false;
+    plane.searchScale = 1.0;
     return plane;
 }
 
@@ -79,7 +95,7 @@ struct ShadowSample
 // The fraction of the disc of the light that the casters of the range hide, all of them at one height, from one map.
 // Source: Fernando, "Percentage-Closer Soft Shadows", SIGGRAPH 2005 Sketches. With parallel light and a disc, the
 // penumbra of a caster is another disc, uniform, whose radius is its height by the tangent of the angular radius.
-float GetPenumbraOcclusion(ShadowConstants shadows, Texture2DArray<float> maps, SamplerState pointClamp, uint index,
+float GetPenumbraOcclusion(ShadowConstants shadows, ShadowMapPair maps, SamplerState pointClamp, uint index,
                            float3 position, float3 normal, CasterRange range, float height, out float radius)
 {
     const ShadowCascadeData cascade = shadows.cascades[index];
@@ -93,7 +109,7 @@ float GetPenumbraOcclusion(ShadowConstants shadows, Texture2DArray<float> maps, 
 // PCSS in two layers: a map gives penumbras of up to maxRadius texels, so the casters whose penumbra would be wider are
 // read in the next ones, which cover this point too. Each layer has its own search, so the shadow of a chair is sharp
 // inside of the wide penumbra of a building.
-ShadowSample GetSoftShadow(ShadowConstants shadows, Texture2DArray<float> maps, Texture2DArray<float> ceilings,
+ShadowSample GetSoftShadow(ShadowConstants shadows, ShadowMapPair maps, Texture2DArray<float> ceilings,
                            SamplerState pointClamp, uint index, float3 position, float3 normal)
 {
     const uint last = shadows.cascadeCount - 1;
@@ -112,8 +128,7 @@ ShadowSample GetSoftShadow(ShadowConstants shadows, Texture2DArray<float> maps, 
     const ShadowPlane plane = MakeShadowPlane(shadows, cascade, position, normal);
     const float texelsPerMeter = shadows.tanAngularRadius / cascade.texelSize;
     const bool isNarrow = texelsPerMeter == 0.0
-        || !HasCastersOver(ceilings, pointClamp, shadows.resolution, plane, SHADOW_NARROW_RADIUS / texelsPerMeter,
-                           texelsPerMeter);
+        || !HasCastersOver(ceilings, pointClamp, plane, SHADOW_NARROW_RADIUS / texelsPerMeter, texelsPerMeter);
     const CasterSearch nearest = FindCasters(shadows, maps, pointClamp, plane, range, texelsPerMeter, isNarrow);
     if (nearest.confidence > 0.0)
     {
@@ -131,7 +146,7 @@ ShadowSample GetSoftShadow(ShadowConstants shadows, Texture2DArray<float> maps, 
     const ShadowCascadeData coarse = shadows.cascades[searched];
     const ShadowPlane coarsePlane = MakeShadowPlane(shadows, coarse, position, normal);
     const float coarseTexelsPerMeter = shadows.tanAngularRadius / coarse.texelSize;
-    if (!HasCastersOver(ceilings, pointClamp, shadows.resolution, coarsePlane, range.start, coarseTexelsPerMeter))
+    if (!HasCastersOver(ceilings, pointClamp, coarsePlane, range.start, coarseTexelsPerMeter))
     {
         return result;
     }
@@ -163,7 +178,7 @@ ShadowSample GetSoftShadow(ShadowConstants shadows, Texture2DArray<float> maps, 
 }
 
 // In one cascade. position and normal: in the axes of the light, and normal.z > 0.
-ShadowSample GetCascadeShadow(ShadowConstants shadows, Texture2DArray<float> maps, Texture2DArray<float> ceilings,
+ShadowSample GetCascadeShadow(ShadowConstants shadows, ShadowMapPair maps, Texture2DArray<float> ceilings,
                               SamplerState pointClamp, uint index, float3 position, float3 normal)
 {
     if (shadows.filter == SHADOW_FILTER_PCSS)
@@ -186,7 +201,7 @@ ShadowSample GetCascadeShadow(ShadowConstants shadows, Texture2DArray<float> map
 // says that there is still light, and to darken them would draw the triangles in the edge of the light. There, the plane is
 // the one of the smooth surface, and the map says what is really hidden.
 // Source of the problem: Hanika, "Hacking the Shadow Terminator", Ray Tracing Gems II, 2021.
-ShadowSample GetSunShadow(ShadowConstants shadows, Texture2DArray<float> maps, Texture2DArray<float> ceilings,
+ShadowSample GetSunShadow(ShadowConstants shadows, ShadowMapPair maps, Texture2DArray<float> ceilings,
                           SamplerState pointClamp, float3 position, float3 normal, float3 shadingNormal)
 {
     ShadowSample result;
@@ -226,7 +241,7 @@ ShadowSample GetSunShadow(ShadowConstants shadows, Texture2DArray<float> maps, T
     return result;
 }
 
-float GetSunVisibility(ShadowConstants shadows, Texture2DArray<float> maps, Texture2DArray<float> ceilings,
+float GetSunVisibility(ShadowConstants shadows, ShadowMapPair maps, Texture2DArray<float> ceilings,
                        SamplerState pointClamp, float3 position, float3 normal, float3 shadingNormal)
 {
     return GetSunShadow(shadows, maps, ceilings, pointClamp, position, normal, shadingNormal).visibility;

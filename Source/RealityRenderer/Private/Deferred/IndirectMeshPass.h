@@ -29,6 +29,7 @@ struct MaterialProgram;
 struct RendererContext;
 struct SceneBufferIds;
 struct SceneDrawLists;
+struct TexelRect;
 
 // What every raster pass that draws the scene shares. The vertices, of core::ShaderBaseDesc::m_vertexShader, have three
 // entry points: the vertex shader for LODs, the one for ClusterBackend::IndexBuffer and the mesh shader. The pixel shaders
@@ -75,23 +76,31 @@ public:
     static void DeclareReads(rendercore::RdgPassBuilder& pass, const SceneBufferIds& sceneBuffers,
                              const SceneDrawLists& lists);
 
-    // Records the draws in the whole of the framebuffer of the pass. The lists that are Invalid draw nothing.
+    // Records the draws in rect, or in the whole of the framebuffer of the pass if it is empty. The lists that are Invalid draw nothing.
     // Instances and clusters with ClusterBackend::MeshShader must not be in the same pass, nor in passes that the graph
     // may merge: NVRHI restarts the render pass between them, without a barrier.
     static void Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
                      const SceneBindings& bindings, const MeshPassPipelines& pipelines,
                      const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
+                     const SceneDrawLists& lists, const TexelRect& rect);
+    static void Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
+                     const SceneBindings& bindings, const MeshPassPipelines& pipelines,
+                     const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
                      const SceneDrawLists& lists);
+
+    // Of a pass that draws only in rect. Empty: everything.
+    static nvrhi::Viewport GetViewport(const nvrhi::IFramebuffer& framebuffer, const TexelRect& rect);
 
 private:
     // The two parts of Draw, with lists that are not Invalid.
     static void DrawInstances(const rendercore::RdgPassContext& pass, const RendererContext& context,
                               const SceneBindings& bindings, const MeshPassPipelines& pipelines,
                               const MaterialPrograms& programs, const GpuScene& scene, const MeshTables& meshes,
-                              const InstanceDrawLists& lists);
+                              const InstanceDrawLists& lists, const TexelRect& rect);
     static void DrawClusters(const rendercore::RdgPassContext& pass, const RendererContext& context,
                              const SceneBindings& bindings, const MeshPassPipelines& pipelines,
-                             const MaterialPrograms& programs, const GpuScene& scene, const ClusterDrawLists& lists);
+                             const MaterialPrograms& programs, const GpuScene& scene, const ClusterDrawLists& lists,
+                             const TexelRect& rect);
 };
 
 } // namespace reality::renderer

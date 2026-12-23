@@ -37,6 +37,7 @@ struct GpuProfile
     // Same meaning as in DeviceCaps.
     std::uint32_t maxTextureSize2D = 0;
     float maxSamplerAnisotropy = 1.0f;
+    std::uint64_t maxMemoryAllocationSize = 0;
     std::uint32_t maxBindlessTextures = 0;
     std::uint32_t maxBindlessBuffers = 0;
 };

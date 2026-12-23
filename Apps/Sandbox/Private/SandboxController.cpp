@@ -21,6 +21,7 @@ SandboxCommands SandboxController::Read(const core::InputSystem& input)
     commands.cycleShadowFilter = input.WasKeyPressed(Key::F4);
     commands.selectNext = input.WasKeyPressed(Key::O);
     commands.toggleNight = input.WasKeyPressed(Key::N);
+    commands.toggleFlashlight = input.WasKeyPressed(Key::F);
     const auto axis = [&](Key negative, Key positive) {
         return (input.IsKeyDown(positive) ? 1.0f : 0.0f) - (input.IsKeyDown(negative) ? 1.0f : 0.0f);
     };

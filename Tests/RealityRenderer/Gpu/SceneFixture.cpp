@@ -7,6 +7,7 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <cstring>
 
 using namespace reality;
@@ -118,11 +119,13 @@ void SceneFixture::RunFrame(const std::function<void()>& prepare,
     {
         prepare();
     }
+    const auto start = std::chrono::steady_clock::now();
     graph.Reset();
     declare(graph);
     compiler.Compile(graph, rendercore::RdgCompileOptions::FromCVars(), compiled);
     commands->open();
     REQUIRE(usedExecutor->Execute(graph, compiled, *commands));
+    cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     std::vector<std::unique_ptr<rhi::TextureReadback>> copies;
     for (const nvrhi::TextureHandle& target : targets)
     {

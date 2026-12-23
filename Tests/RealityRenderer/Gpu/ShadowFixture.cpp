@@ -1,5 +1,7 @@
 #include "ShadowFixture.h"
 
+#include "ShadowFrame.h"
+
 #include "Culling/CullingSettings.h"
 #include "Culling/InstanceCulling.h"
 #include "Deferred/FrameBuffers.h"
@@ -99,7 +101,8 @@ ShadowFixture::ShadowFixture(rhi::Device& usedDevice)
         .addItem(nvrhi::BindingLayoutItem::Sampler(2))
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3))
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(4))
-        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(5));
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(6));
     layout = renderer::GpuFactory::CreateLayout(usedDevice, desc);
     REQUIRE(layout);
     rendercore::ComputePipelineRequest request;
@@ -149,62 +152,41 @@ std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point
     REQUIRE(input);
     REQUIRE(output);
 
-    // They must outlive the execution of the graph.
-    const renderer::CullingSettings culling = renderer::CullingSettings::FromCVars();
-    const renderer::MeshletSettings meshlets = renderer::MeshletSettings::FromCVars(device.GetCaps());
-    renderer::SceneBufferIds ids;
     std::vector<std::vector<std::byte>> none;
     RunFrame(
-        [&] {
-            REQUIRE(resources->Apply(scene.assets));
-            if (!scene.assets.loadedMeshes.empty() || !scene.assets.loadedMaterials.empty())
-            {
-                gpuScene->Invalidate();
-            }
-            scene.assets.Clear();
-        },
-        [&](rendercore::RenderGraph& frame) {
-            bindingSets.BeginFrame();
-            materials->programs->Update();
-            REQUIRE(relative.Build(scene));
-            const renderer::MeshTables& meshes = resources->GetMeshes();
-            const bool isUsingClusters = meshlets.isEnabled && culling.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
-            gpuScene->Update(scene, relative, *resources, isUsingClusters);
-            buffers->AddUploadPass(frame, renderer::FrameBuffers::MakeViewConstants(relative.GetCamera(), kNear,
-                                                                                    scene.camera->extent));
-            ids = gpuScene->AddUploadPass(frame);
-            REQUIRE(ids.IsValid());
-            nvrhi::IBuffer& materialBuffer = *resources->GetMaterials().GetBuffer();
-            REQUIRE(bindings->Update(*buffers->GetViewBuffer(), *gpuScene, meshes, materialBuffer));
-            REQUIRE(depthPass->Update(*gpuScene, meshes, materialBuffer));
+        [&] { ApplyAssets(); },
+        [&](rendercore::RenderGraph& frameGraph) {
+            const Frame& used = AddScene(frameGraph);
             const auto light = renderer::CascadedShadows::FindLight(scene.directionalLights);
             const renderer::ShadowView view = shadows->AddPasses(
-                frame, {scene, relative, *gpuScene, gpuScene->GetStaticCasterChanges(), ids, meshes,
-                        *materials->programs, culling, meshlets, isUsingClusters, kReceiverError,
-                        light ? &scene.directionalLights[*light] : nullptr});
+                frameGraph, {scene, relative, *gpuScene, gpuScene->GetStaticCasterChanges(), used.ids,
+                        resources->GetMeshes(), *materials->programs, used.culling, used.meshlets, used.isUsingClusters,
+                        kReceiverError, light ? &scene.directionalLights[*light] : nullptr});
             REQUIRE(view.IsValid());
 
-            const rendercore::RdgBufferId pointsId = frame.ImportBuffer("Points", *input);
-            const rendercore::RdgBufferId resultsId = frame.ImportBuffer("Results", *output);
-            frame.AddPass("UploadPoints", RdgPassKind::Copy)
+            const rendercore::RdgBufferId pointsId = frameGraph.ImportBuffer("Points", *input);
+            const rendercore::RdgBufferId resultsId = frameGraph.ImportBuffer("Results", *output);
+            frameGraph.AddPass("UploadPoints", RdgPassKind::Copy)
                 .Write(pointsId, RdgAccess::CopyWrite, RdgLoad::Discard)
                 .Execute([&data, pointsId](const rendercore::RdgPassContext& pass) {
                     pass.GetCommandList().writeBuffer(&pass.GetBuffer(pointsId), data.data(),
                                                       data.size() * sizeof(ShadowTestPoint));
                 });
-            frame.AddPass("ShadowTest", RdgPassKind::Compute)
-                .Read(view.maps, RdgAccess::NonPixelShaderRead)
+            frameGraph.AddPass("ShadowTest", RdgPassKind::Compute)
+                .Read(view.fixedMaps, RdgAccess::NonPixelShaderRead)
+                .Read(view.composedMaps, RdgAccess::NonPixelShaderRead)
                 .Read(view.ceilings, RdgAccess::NonPixelShaderRead)
                 .Read(pointsId, RdgAccess::NonPixelShaderRead)
                 .Write(resultsId, RdgAccess::Uav, RdgLoad::Discard)
                 .Execute([this, view, pointsId, resultsId, count = data.size()](const rendercore::RdgPassContext& pass) {
                     nvrhi::BindingSetDesc setDesc;
                     setDesc.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, view.constants))
-                        .addItem(nvrhi::BindingSetItem::Texture_SRV(1, &pass.GetTexture(view.maps)))
+                        .addItem(nvrhi::BindingSetItem::Texture_SRV(1, &pass.GetTexture(view.fixedMaps)))
                         .addItem(nvrhi::BindingSetItem::Sampler(2, pointClamp))
                         .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(3, &pass.GetBuffer(pointsId)))
                         .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(4, &pass.GetBuffer(resultsId)))
-                        .addItem(nvrhi::BindingSetItem::Texture_SRV(5, &pass.GetTexture(view.ceilings)));
+                        .addItem(nvrhi::BindingSetItem::Texture_SRV(5, &pass.GetTexture(view.ceilings)))
+                        .addItem(nvrhi::BindingSetItem::Texture_SRV(6, &pass.GetTexture(view.composedMaps)));
                     nvrhi::ComputeState state;
                     state.pipeline = pipeline;
                     state.bindings.push_back(bindingSets.Get(setDesc, *layout));
@@ -214,15 +196,52 @@ std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point
         },
         {}, none);
 
+    std::vector<Result> results(data.size());
+    ReadBuffer(*output, std::as_writable_bytes(std::span(results)));
+    return results;
+}
+
+void ShadowFixture::ApplyAssets()
+{
+    REQUIRE(resources->Apply(scene.assets));
+    if (!scene.assets.loadedMeshes.empty() || !scene.assets.loadedMaterials.empty())
+    {
+        gpuScene->Invalidate();
+    }
+    scene.assets.Clear();
+}
+
+const ShadowFixture::Frame& ShadowFixture::AddScene(rendercore::RenderGraph& frameGraph)
+{
+    frame = std::make_unique<Frame>();
+    frame->culling = renderer::CullingSettings::FromCVars();
+    frame->meshlets = renderer::MeshletSettings::FromCVars(device.GetCaps());
+    bindingSets.BeginFrame();
+    materials->programs->Update();
+    REQUIRE(relative.Build(scene));
+    const renderer::MeshTables& meshes = resources->GetMeshes();
+    frame->isUsingClusters =
+        frame->meshlets.isEnabled && frame->culling.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
+    gpuScene->Update(scene, relative, *resources, frame->isUsingClusters);
+    buffers->AddUploadPass(
+        frameGraph, renderer::FrameBuffers::MakeViewConstants(relative.GetCamera(), kNear, scene.camera->extent));
+    frame->ids = gpuScene->AddUploadPass(frameGraph);
+    REQUIRE(frame->ids.IsValid());
+    nvrhi::IBuffer& materialBuffer = *resources->GetMaterials().GetBuffer();
+    REQUIRE(bindings->Update(*buffers->GetViewBuffer(), *gpuScene, meshes, materialBuffer));
+    REQUIRE(depthPass->Update(*gpuScene, meshes, materialBuffer));
+    return *frame;
+}
+
+void ShadowFixture::ReadBuffer(nvrhi::IBuffer& buffer, std::span<std::byte> data)
+{
     const nvrhi::CommandListHandle copy = device.GetNvrhi().createCommandList();
     rhi::BufferReadback readback(device);
     copy->open();
-    REQUIRE(readback.Record(*copy, *output, nvrhi::BufferRange(0, data.size() * sizeof(Result))));
+    REQUIRE(readback.Record(*copy, buffer, nvrhi::BufferRange(0, data.size())));
     copy->close();
     device.GetNvrhi().executeCommandList(copy);
     readback.MarkSubmitted(nvrhi::CommandQueue::Graphics);
     REQUIRE(device.WaitIdle());
-    std::vector<Result> results(data.size());
-    REQUIRE(readback.Read(std::as_writable_bytes(std::span(results))));
-    return results;
+    REQUIRE(readback.Read(data));
 }

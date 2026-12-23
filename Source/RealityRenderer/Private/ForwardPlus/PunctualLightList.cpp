@@ -1,6 +1,8 @@
 #include "ForwardPlus/PunctualLightList.h"
 
+#include "ForwardPlus/PunctualLightDistance.h"
 #include "RendererLogCategories.h"
+#include "Shadows/LocalShadowView.h"
 
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Math/Frustum.h>
@@ -57,13 +59,15 @@ bool IsMoreImportant(const PunctualLightData& a, const PunctualLightData& b) noe
 
 } // namespace
 
-void PunctualLightList::Build(const SceneProxy& scene, const RelativeCamera& camera)
+void PunctualLightList::Build(const SceneProxy& scene, const RelativeCamera& camera,
+                              const PunctualLightDistance& distance, std::span<const std::uint32_t> shadowOfLight)
 {
     m_lights.clear();
     const core::WorldOrigin origin(camera.origin);
     const core::Frustum frustum(camera.viewProjection);
-    for (const PunctualLightProxy& light : scene.punctualLights)
+    for (std::size_t i = 0; i < scene.punctualLights.size(); ++i)
     {
+        const PunctualLightProxy& light = scene.punctualLights[i];
         if (!(light.intensity > 0.0f) || !(light.range > 0.0f))
         {
             continue;
@@ -71,7 +75,13 @@ void PunctualLightList::Build(const SceneProxy& scene, const RelativeCamera& cam
         const glm::vec3 position = origin.ToRelative(light.position);
         if (frustum.IntersectsSphere(position, std::min(light.range, kMaxRange)))
         {
-            m_lights.push_back(MakeData(light, position, camera.exposure));
+            const float fade = distance.GetLightFade(light, camera.origin);
+            if (fade <= 0.0f)
+            {
+                continue;
+            }
+            PunctualLightData& data = m_lights.emplace_back(MakeData(light, position, camera.exposure * fade));
+            data.shadow = i < shadowOfLight.size() ? shadowOfLight[i] : LocalShadowView::kNoShadow;
         }
     }
     if (m_lights.size() <= kMaxLights)

@@ -4,6 +4,7 @@
 #include "Material/IMaterialPass.h"
 
 #include <RealityCore/Math/Glm.h>
+#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -13,6 +14,7 @@
 
 namespace reality::rendercore
 {
+class RdgPassContext;
 class RenderGraph;
 }
 
@@ -27,9 +29,10 @@ struct RendererContext;
 struct SceneBufferIds;
 struct SceneDrawLists;
 struct ShadowDepthTarget;
+struct TexelRect;
 
 // Draws the depth of the opaque and masked objects from a light, with IndirectMeshPass and its same vertex and mesh
-// shaders. It knows nothing of cascades: the lights of the Ticket 9.5 use it too.
+// shaders. It knows nothing of cascades nor of tiles: CascadedShadows and LocalShadows use it.
 //
 // - Opaque without pixel shader; masked with maskedPS, so its holes let the light through.
 // - Materials that blend are not in the lists: they cast no shadow. See docs/architecture/shadows.md.
@@ -46,7 +49,7 @@ struct ShadowDepthTarget;
 class ShadowDepthPass final : public IMaterialPass
 {
 public:
-    static constexpr std::uint32_t kMaxPassesPerFrame = 16; // Calls to AddPasses for each graph.
+    static constexpr std::uint32_t kMaxPassesPerFrame = 144; // Calls to AddPasses for each graph.
 
     // Without pipelines, which MaterialPrograms adds. nullptr, with the reason logged, if something could not be created.
     static std::unique_ptr<ShadowDepthPass> Create(const RendererContext& context);
@@ -71,9 +74,13 @@ public:
 private:
     explicit ShadowDepthPass(const RendererContext& context) noexcept;
 
+    void ClearRect(const rendercore::RdgPassContext& context, const TexelRect& rect) const;
+
     const RendererContext& m_context;
     nvrhi::BufferHandle m_viewBuffer; // Volatile, ViewConstants.
     std::unique_ptr<SceneBindings> m_bindings;
+    // Draws a triangle at depth 0, whatever there is: clears a part of a slice.
+    rendercore::GraphicsPipelineId m_clearPipeline = rendercore::GraphicsPipelineId::Invalid;
     MeshPassPipelines m_pipelines;
     // Of the last AddPasses, until their graph is executed. In turns.
     std::array<glm::mat4, kMaxPassesPerFrame> m_viewProjections;

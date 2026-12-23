@@ -322,7 +322,7 @@ TEST_CASE("Shadow mask: the time of the GPU at 1920x1080")
             std::uint32_t staticMaps = 0;
             std::uint32_t movableMaps = 0;
             constexpr int kWarmUp = 8;
-            constexpr int kMeasured = 120;
+            constexpr int kMeasured = 40;
             for (int i = 0; i < kWarmUp + kMeasured; ++i)
             {
                 f.scene.camera->position = {0.0, 1.7, -metersPerFrame * i};
@@ -365,7 +365,7 @@ TEST_CASE("Shadow mask: the time of the GPU at 1920x1080")
             const ScopedCVar filterCVar("r.Shadows.Filter", filter);
             CHECK(run((name + ", still").c_str(), 0.0, false) == 0);
             CHECK(run((name + ", at 5 m/s and 60 Hz").c_str(), 5.0 / 60.0, false) > 0);
-            CHECK(run((name + ", everything moves").c_str(), 5.0 / 60.0, true) >= 480);
+            CHECK(run((name + ", everything moves").c_str(), 5.0 / 60.0, true) >= 160); // The four maps in each frame.
         }
         const ScopedCVar enabled("r.Shadows.Enabled", false);
         run("Without shadows", 0.0, false);

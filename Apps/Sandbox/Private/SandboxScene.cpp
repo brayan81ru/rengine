@@ -1,5 +1,6 @@
 #include "SandboxScene.h"
 
+#include "NightSceneBuilder.h"
 #include "SandboxHud.h"
 #include "SandboxLog.h"
 #include "SandboxPaths.h"
@@ -22,6 +23,7 @@
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/GameLoop.h>
 #include <RealityEngine/Transform/HierarchyComponent.h>
+#include <RealityEngine/Transform/TagComponent.h>
 #include <RealityEngine/Transform/TransformComponent.h>
 #include <RealityEngine/Transform/WorldTransformComponent.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
@@ -120,6 +122,7 @@ void SandboxScene::LoadScene(const std::filesystem::path& file)
         return;
     }
     m_lights.Reset(m_loop->GetWorld());
+    m_flashlight.Reset(m_loop->GetWorld());
     FindEntities();
     const engine::Entity entity = m_file->GetIds().Find(selected);
     const auto found = std::ranges::find(m_entities.props, entity, &SceneProp::entity);
@@ -157,6 +160,10 @@ void SandboxScene::FindEntities()
             const bool isSpinner = mesh.m_mesh == core::AssetId::FromPath("Props/Block.rmesh");
             (isSpinner ? m_entities.spinner : m_entities.walker) = entity;
         }
+    }
+    for (const auto [entity, tags] : registry.view<engine::TagComponent>().each())
+    {
+        m_entities.bulb = tags.Has(NightSceneBuilder::kSwingingBulb) ? entity : m_entities.bulb;
     }
     // Views go backwards.
     std::ranges::reverse(m_entities.props);
@@ -207,6 +214,7 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
     m_motion.Update(m_loop->GetWorld(), m_entities, seconds);
     m_lights.Update(m_loop->GetWorld(), seconds);
+    m_flashlight.Update(m_loop->GetWorld(), m_entities.camera);
     m_loop->Tick(now);
     m_seconds = seconds;
     m_materials.Update(seconds);

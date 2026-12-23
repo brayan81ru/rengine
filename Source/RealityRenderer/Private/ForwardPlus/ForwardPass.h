@@ -77,7 +77,6 @@ private:
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
     LightingBindings::Resources m_resources;
-    nvrhi::SamplerHandle m_pointClamp; // Of the shadow maps.
     // Slots from SceneBindings::kFirstPassSlot on, and the push constants. Its set comes from the BindingSetCache.
     nvrhi::BindingLayoutHandle m_layout;
     std::vector<Pipelines> m_pipelines; // By MaterialProgramId. All Invalid if it cannot blend.

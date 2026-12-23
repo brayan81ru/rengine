@@ -5,6 +5,14 @@
 
 #include "Shadows/ShadowConstants.hlsli"
 
+// Two arrays of maps that are read as one: slices from firstComposed on are of the second one. See renderer::ShadowMaps.
+struct ShadowMapPair
+{
+    Texture2DArray<float> fixedMaps;
+    Texture2DArray<float> composedMaps;
+    float firstComposed;
+};
+
 // The surface that receives the shadow, as its map sees it: a plane that goes through a point.
 struct ShadowPlane
 {
@@ -14,6 +22,14 @@ struct ShadowPlane
     float metersPerDepth;
     float hiddenPerMeter; // How fast what is over the plane hides the light, see GetHidden.
     float slice;
+    float resolution; // Texels of the side of the map.
+
+    // The disc of the light, seen in the plane of the map: a circle for the Sun, and an ellipse off the axis of a perspective
+    // map, aspect times longer along axis, which is normalized. See LocalShadows.hlsli.
+    float2 axis;
+    float aspect;
+    bool isLocal; // Of a point or spot light: they have their own samples for the search.
+    float searchScale; // Of the wide samples of the search: the widest penumbra of the map over the one of the constants.
 };
 
 // The casters that count, by their height over the plane, in meters along the light: those that are under start, or those
@@ -58,15 +74,22 @@ struct ShadowTexels
 // there is no error, whatever the offset, so the bias only has to cover what is not flat. A comparison sampler could not
 // do it, since it takes one depth for the four texels.
 // Source: Isidoro, "Shadow Mapping: GPU-based Tips and Techniques", GDC 2006.
-ShadowTexels GatherShadow(Texture2DArray<float> maps, SamplerState pointClamp, float resolution, ShadowPlane plane,
-                          float2 corner)
+ShadowTexels GatherShadow(ShadowMapPair maps, SamplerState pointClamp, ShadowPlane plane, float2 corner)
 {
     // In the order of Gather: (0, 1), (1, 1), (1, 0) and (0, 0).
     const float2 offset = corner - plane.texel;
     ShadowTexels texels;
     texels.x = offset.x + float4(-0.5, 0.5, 0.5, -0.5);
     texels.y = offset.y + float4(0.5, 0.5, -0.5, -0.5);
-    const float4 stored = maps.Gather(pointClamp, float3(corner / resolution, plane.slice));
+    float4 stored;
+    if (plane.slice < maps.firstComposed)
+    {
+        stored = maps.fixedMaps.Gather(pointClamp, float3(corner / plane.resolution, plane.slice));
+    }
+    else
+    {
+        stored = maps.composedMaps.Gather(pointClamp, float3(corner / plane.resolution, plane.slice - maps.firstComposed));
+    }
     texels.height = (stored - (plane.depth + texels.x * plane.slope.x + texels.y * plane.slope.y)) * plane.metersPerDepth;
     return texels;
 }
@@ -81,12 +104,13 @@ float2 GetBilinear(float2 position, out float4 weights)
     return first + 1.0;
 }
 
-// The fraction of a disc around the point that is hidden by the casters of the range. radius: texels. sampleCount: it may
+// The fraction of a disc around the point that is hidden by the casters of the range. radius: texels, the shortest one of the
+// ellipse of the plane. sampleCount: it may
 // have a fraction, which is the weight of the last sample, so that the result is continuous when it changes.
 //
 // The first N points of the spiral are the whole of a disc of radius sqrt(N), for any N. They are centered, so that the
 // shadow does not move. Source of the spiral: Vogel, "A Better Way to Construct the Sunflower Head", 1979.
-float GetOcclusion(ShadowConstants shadows, Texture2DArray<float> maps, SamplerState pointClamp, ShadowPlane plane,
+float GetOcclusion(ShadowConstants shadows, ShadowMapPair maps, SamplerState pointClamp, ShadowPlane plane,
                    CasterRange range, float radius, float sampleCount)
 {
     const uint whole = uint(sampleCount);
@@ -99,8 +123,10 @@ float GetOcclusion(ShadowConstants shadows, Texture2DArray<float> maps, SamplerS
     for (uint i = 0; float(i) < sampleCount; ++i)
     {
         float4 weights;
-        const float2 corner = GetBilinear(plane.texel + (shadows.filterSamples[i].xy - mean) * scale, weights);
-        const ShadowTexels texels = GatherShadow(maps, pointClamp, shadows.resolution, plane, corner);
+        float2 offset = (shadows.filterSamples[i].xy - mean) * scale;
+        offset += plane.axis * (dot(offset, plane.axis) * (plane.aspect - 1.0));
+        const float2 corner = GetBilinear(plane.texel + offset, weights);
+        const ShadowTexels texels = GatherShadow(maps, pointClamp, plane, corner);
         occlusion += saturate(sampleCount - float(i))
             * dot(GetHidden(plane, texels.height) * weights, GetCasterWeight(range, texels.height));
     }
@@ -120,7 +146,11 @@ float GetOcclusion(ShadowConstants shadows, Texture2DArray<float> maps, SamplerS
 float3 GetHeightSum(ShadowPlane plane, ShadowTexels texels, CasterRange range, float4 weights, float texelsPerMeter)
 {
     const float4 cone = max(texels.height, 0.0) * texelsPerMeter + 1.0;
-    const float4 ratio = min(cone * cone / max(texels.x * texels.x + texels.y * texels.y, 1.0e-4), 1.0);
+    // With the ellipse as a circle again.
+    const float4 along = texels.x * plane.axis.x + texels.y * plane.axis.y;
+    const float4 squared =
+        texels.x * texels.x + texels.y * texels.y + along * along * (1.0 / (plane.aspect * plane.aspect) - 1.0);
+    const float4 ratio = min(cone * cone / max(squared, 1.0e-4), 1.0);
     const float4 found = GetHidden(plane, texels.height) * weights * GetCasterWeight(range, texels.height);
     const float4 weight = found * ratio * ratio;
     return float3(dot(weight, 1.0), dot(weight, texels.height), dot(found, 1.0));
@@ -130,21 +160,28 @@ float3 GetHeightSum(ShadowPlane plane, ShadowTexels texels, CasterRange range, f
 // none, but never the opposite. See renderer::ShadowCeilingPass. texelsPerMeter: as in FindCasters, and not 0.
 //
 // A caster of height h only hides the light up to h * texelsPerMeter texels from the point, so what a tile has must be as
-// high as it is far. The plane may go down on the way, but as the light is small a caster would gain height faster than the
-// plane loses it: the lowest one that counts in each tile is the one to compare with.
-bool HasCastersOver(Texture2DArray<float> ceilings, SamplerState pointClamp, float resolution, ShadowPlane plane,
-                    float height, float texelsPerMeter)
+// high as it is far. The plane may go down on the way, but if the light is small a caster gains height faster than the
+// plane loses it: the lowest one that counts in each tile is the one to compare with. With a large light that grazes the
+// surface it is not so, and the answer is yes.
+bool HasCastersOver(Texture2DArray<float> ceilings, SamplerState pointClamp, ShadowPlane plane, float height,
+                    float texelsPerMeter)
 {
+    texelsPerMeter *= plane.aspect;
+    const float slope = abs(plane.slope.x) + abs(plane.slope.y);
+    if (slope * plane.metersPerDepth * texelsPerMeter > 0.9)
+    {
+        return true;
+    }
     static const float MARGIN = 2.0; // Texels: the bilinear footprint, and half of the diagonal of one.
     const float2 corner = round(plane.texel / SHADOW_CEILING_TILE) * SHADOW_CEILING_TILE; // Of the four nearest tiles.
-    const float4 ceiling = ceilings.Gather(pointClamp, float3(corner / resolution, plane.slice));
+    const float4 ceiling = ceilings.Gather(pointClamp, float3(corner / plane.resolution, plane.slice));
 
     // From the point to each tile, in the order of Gather.
     const float2 offset = plane.texel - corner;
     const float4 x = max(offset.x * float4(1.0, -1.0, -1.0, 1.0), 0.0);
     const float4 y = max(offset.y * float4(-1.0, -1.0, 1.0, 1.0), 0.0);
     const float4 lowest = max(height, (sqrt(x * x + y * y) - MARGIN) / texelsPerMeter);
-    const float4 descent = (lowest * texelsPerMeter + MARGIN) * (abs(plane.slope.x) + abs(plane.slope.y));
+    const float4 descent = (lowest * texelsPerMeter + MARGIN) * slope;
     return any((ceiling - plane.depth + descent) * plane.metersPerDepth > lowest);
 }
 
@@ -158,7 +195,7 @@ struct CasterSearch
 
 // The search of the blockers of Fernando, "Percentage-Closer Soft Shadows", SIGGRAPH 2005 Sketches. texelsPerMeter: radius
 // of the penumbra for each meter of height. isNarrow: no caster has a penumbra of more than SHADOW_NARROW_RADIUS.
-CasterSearch FindCasters(ShadowConstants shadows, Texture2DArray<float> maps, SamplerState pointClamp, ShadowPlane plane,
+CasterSearch FindCasters(ShadowConstants shadows, ShadowMapPair maps, SamplerState pointClamp, ShadowPlane plane,
                          CasterRange range, float texelsPerMeter, bool isNarrow)
 {
     float3 sum = 0.0;
@@ -168,18 +205,21 @@ CasterSearch FindCasters(ShadowConstants shadows, Texture2DArray<float> maps, Sa
     for (uint corner = 0; corner < 4; ++corner)
     {
         const float2 offset = float2(corner & 1u, corner >> 1u) * 2.0 - 1.0;
-        const ShadowTexels texels = GatherShadow(maps, pointClamp, shadows.resolution, plane, center + offset);
+        const ShadowTexels texels = GatherShadow(maps, pointClamp, plane, center + offset);
         const float4 weights = saturate(1.0 - 0.5 * abs(texels.x)) * saturate(1.0 - 0.5 * abs(texels.y));
         sum += GetHeightSum(plane, texels, range, weights, texelsPerMeter);
     }
     // And the rest, less and less dense.
-    const uint count = isNarrow ? SHADOW_RING_SAMPLES : shadows.searchSampleCount;
+    const uint count = isNarrow ? SHADOW_RING_SAMPLES
+        : plane.isLocal                 ? shadows.localSearchSampleCount
+                                        : shadows.searchSampleCount;
     for (uint i = 0; i < count; ++i)
     {
         float4 weights;
-        const float2 position = GetBilinear(plane.texel + shadows.searchSamples[i].xy, weights);
-        sum += GetHeightSum(plane, GatherShadow(maps, pointClamp, shadows.resolution, plane, position), range, weights,
-                            texelsPerMeter);
+        const float scale = i < SHADOW_RING_SAMPLES ? 1.0 : plane.searchScale;
+        const float2 offset = plane.isLocal ? shadows.localSearchSamples[i].xy : shadows.searchSamples[i].xy;
+        const float2 position = GetBilinear(plane.texel + offset * scale, weights);
+        sum += GetHeightSum(plane, GatherShadow(maps, pointClamp, plane, position), range, weights, texelsPerMeter);
     }
     CasterSearch search;
     search.height = sum.x > 0.0 ? sum.y / sum.x : 0.0;

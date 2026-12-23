@@ -37,6 +37,9 @@
 #include "Resources/SceneResources.h"
 #include "Shadows/CascadedShadows.h"
 #include "Shadows/CascadedShadowsInputs.h"
+#include "Shadows/LocalShadowDebugPass.h"
+#include "Shadows/LocalShadows.h"
+#include "Shadows/LocalShadowsInputs.h"
 #include "Shadows/ShadowDebugPass.h"
 #include "Shadows/ShadowDepthPass.h"
 #include "Shadows/ShadowMaskPass.h"
@@ -61,6 +64,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -77,7 +81,8 @@ core::CVar<std::int32_t> CVarDebugView(
     "r.Debug.View", static_cast<std::int32_t>(SceneDebugView::None),
     "Shows a channel instead of the image: 0 none, 1 base color, 2 normal, 3 roughness, 4 metallic, 5 reflectance, "
     "6 occlusion, 7 emissive, 8 depth, 9 shadow cascades, 10 shadow texels, 11 shadow penumbra, 12 shadow "
-    "visibility.",
+    "visibility; of the point and spot lights: 13 shadow texels, 14 shadow penumbra, 15 shadow visibility, 16 number of "
+    "shadows, 17 shadow atlas.",
     core::CVarFlags::DevelopmentOnly);
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
@@ -201,8 +206,8 @@ struct SceneRenderer::Impl
         return lists;
     }
 
-    // The shadow of the Sun: its maps and its mask. view: the main one. canDraw: otherwise there is
-    // no shadow.
+    // The shadow of the Sun, its maps and its mask, and the maps of the other lights. view: the main one. canDraw: otherwise
+    // there are no shadows.
     void AddShadows(rendercore::RenderGraph& graph, const SceneProxy& scene, const SceneBufferIds& sceneBuffers,
                     const GBuffer& gbuffer, const CullingSettings& settings, const MeshletSettings& meshlets,
                     const CullingView& view, bool canDraw, LightingInputs& inputs)
@@ -215,10 +220,12 @@ struct SceneRenderer::Impl
         if (readyCount != shadowReadyCount || maskVersion != shadowMaskVersion)
         {
             shadows->Invalidate();
+            localShadows->Invalidate();
             shadowReadyCount = readyCount;
             shadowMaskVersion = maskVersion;
         }
-        if (canDraw && shadowDepth->Update(*gpuScene, meshes, *materials.GetBuffer()))
+        const bool canDrawShadows = canDraw && shadowDepth->Update(*gpuScene, meshes, *materials.GetBuffer());
+        if (canDrawShadows)
         {
             inputs.shadowedLight = CascadedShadows::FindLight(scene.directionalLights);
         }
@@ -229,6 +236,18 @@ struct SceneRenderer::Impl
         inputs.sunVisibility = shadowMask->AddPass(graph, gbuffer, inputs.shadows);
         stats.staticShadowCascades = shadows->GetStats().staticCascades;
         stats.movableShadowCascades = shadows->GetStats().movableCascades;
+
+        const float focalPixels = 0.5f * static_cast<float>(gbuffer.extent.height)
+            * std::abs(relative.GetCamera().projection[1][1]);
+        inputs.localShadows = localShadows->AddPasses(
+            graph, {scene, relative, *gpuScene, gpuScene->GetStaticCasterChanges(), sceneBuffers, meshes, *programs,
+                    settings, meshlets, view.isUsingClusters, focalPixels, canDrawShadows});
+        const LocalShadows::Stats& localStats = localShadows->GetStats();
+        stats.shadowedLights = localStats.lights;
+        stats.staticShadowFaces = localStats.staticFaces;
+        stats.movableShadowFaces = localStats.movableFaces;
+        stats.waitingShadowLights = localStats.waitingLights;
+        stats.usedShadowAtlasPercent = localStats.usedAtlasPercent;
     }
 
     rendercore::BindingSetCache bindingSets;
@@ -252,8 +271,10 @@ struct SceneRenderer::Impl
     std::unique_ptr<SceneResources> resources; // Its materials request programs.
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<CascadedShadows> shadows;
+    std::unique_ptr<LocalShadows> localShadows;
     std::unique_ptr<ShadowMaskPass> shadowMask;
     std::unique_ptr<ShadowDebugPass> shadowDebug;
+    std::unique_ptr<LocalShadowDebugPass> localShadowDebug;
     std::unique_ptr<DfgLut> dfg;
     std::unique_ptr<EnvironmentMaps> environment;
     std::unique_ptr<LightGrid> lightGrid;
@@ -336,8 +357,12 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
 
     impl->debugView = DebugViewPass::Create(context, outputFormat);
     impl->shadows = CascadedShadows::Create(context, *impl->instanceCulling, *impl->clusterCulling, *impl->shadowDepth);
+    impl->localShadows =
+        LocalShadows::Create(context, *impl->instanceCulling, *impl->clusterCulling, *impl->shadowDepth);
     impl->shadowMask = ShadowMaskPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->shadowDebug = ShadowDebugPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
+    impl->localShadowDebug =
+        LocalShadowDebugPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
     impl->dfg = DfgLut::Create(context);
     impl->environment = EnvironmentMaps::Create(context);
     impl->lightGrid = LightGrid::Create(context);
@@ -346,7 +371,8 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->tonemap = TonemapPass::Create(context, outputFormat);
     impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
     impl->ui = UiPass::Create(context, outputFormat);
-    if (!impl->shadows || !impl->shadowMask || !impl->shadowDebug)
+    if (!impl->shadows || !impl->localShadows || !impl->shadowMask || !impl->shadowDebug
+        || !impl->localShadowDebug)
     {
         return nullptr;
     }
@@ -444,16 +470,35 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
     impl.stats.staticShadowCascades = 0;
     impl.stats.movableShadowCascades = 0;
+    impl.stats.shadowedLights = 0;
+    impl.stats.staticShadowFaces = 0;
+    impl.stats.movableShadowFaces = 0;
+    impl.stats.waitingShadowLights = 0;
+    impl.stats.usedShadowAtlasPercent = 0;
     LightingInputs inputs;
-    if (debugView == SceneDebugView::None || IsShadowView(debugView))
+    const bool isLocalShadowView = IsLocalShadowView(debugView);
+    if (debugView == SceneDebugView::None || IsShadowView(debugView) || isLocalShadowView)
     {
         impl.AddShadows(graph, scene, sceneBuffers, gbuffer, settings, meshlets, view, canDraw, inputs);
     }
     else
     {
         impl.shadows->Invalidate();
+        impl.localShadows->Invalidate();
     }
-    if (IsShadowView(debugView))
+    if (debugView == SceneDebugView::None || isLocalShadowView)
+    {
+        inputs.lightGrid = impl.lightGrid->AddPasses(graph, scene, relativeCamera, camera.nearPlane, camera.extent,
+                                                     LightGridSettings::FromCVars(),
+                                                     inputs.localShadows.shadowOfLight);
+        impl.stats.punctualLights = impl.lightGrid->GetLightCount();
+    }
+    if (isLocalShadowView)
+    {
+        impl.localShadowDebug->AddPass(graph, gbuffer, inputs.lightGrid, inputs.localShadows, *inputs.shadows.constants,
+                                       debugView, output);
+    }
+    else if (IsShadowView(debugView))
     {
         impl.shadowDebug->AddPass(graph, gbuffer, inputs.shadows, inputs.sunVisibility, debugView, output);
     }
@@ -469,9 +514,6 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         inputs.environmentTextures =
             impl.environment->AddToGraph(graph, scene.environment ? &*scene.environment : nullptr,
                                          impl.resources->GetTextures(), inputs.exposure, inputs.environment);
-        inputs.lightGrid = impl.lightGrid->AddPasses(graph, scene, relativeCamera, camera.nearPlane, camera.extent,
-                                                     LightGridSettings::FromCVars());
-        impl.stats.punctualLights = impl.lightGrid->GetLightCount();
         impl.lighting->AddPass(graph, gbuffer, inputs, GetShadingModels(impl.gpuScene->GetBatches(), *impl.programs));
         impl.sky->AddPass(graph, gbuffer, inputs.environment);
         if (canDraw && CVarTranslucents.Get())

@@ -9,12 +9,13 @@
 namespace reality::renderer
 {
 
-// The shadows of the Sun in the GPU: ShadowConstants of Shaders/Shadows/ShadowConstants.hlsli, a constant buffer. See
+// The shadows of the Sun, and the filter and the bias of those of every light, in the GPU: ShadowConstants of Shaders/Shadows/ShadowConstants.hlsli, a constant buffer. See
 // ViewConstants, ShadowFilterSettings and ShadowBiasSettings. How they are used is in docs/architecture/shadows.md.
 struct ShadowConstants
 {
     static constexpr std::uint32_t kMaxCascades = 4; // CascadeSettings::kMaxCount.
     static constexpr std::uint32_t kMaxSearchSamples = 32; // ShadowFilterSettings::kMaxSearchSamples.
+    static constexpr std::uint32_t kMaxLocalSearchSamples = 48; // LocalShadowSettings::kMaxSearchSamples.
     static constexpr std::uint32_t kMaxFilterSamples = 64; // ShadowFilterSettings::kMaxFilterSamples.
 
     // LightBasis.
@@ -23,7 +24,7 @@ struct ShadowConstants
     glm::vec3 up{0.0f, 0.0f, -1.0f};
     float resolution = 1.0f; // Texels of the side of a map.
     glm::vec3 toLight{0.0f, 1.0f, 0.0f};
-    std::uint32_t cascadeCount = 0; // 0: there are no shadows, and nothing else is read.
+    std::uint32_t cascadeCount = 0; // 0: there are none of the Sun.
 
     ShadowCascadeData cascades[kMaxCascades];
 
@@ -47,13 +48,19 @@ struct ShadowConstants
     // detail. The one of the maps is another, and would shade it. On the screen it is r.Mesh.MaxErrorPixels.
     float receiverError = 0.0f;
     float samplesPerTexel = 0.0f; // ShadowFilterSettings::samplesPerTexel. Only Pcss.
-    float reserved0 = 0.0f;
-    float reserved1 = 0.0f;
+    // Of the point and spot lights: LocalShadowSettings.
+    std::uint32_t localFilterSampleCount = 1; // At most filterSampleCount.
+    float localFaceBlend = 0.0f; // Texels.
+    std::uint32_t localSearchSampleCount = 0;
+    std::uint32_t reserved0 = 0;
+    std::uint32_t reserved1 = 0;
+    std::uint32_t reserved2 = 0;
 
     glm::vec4 searchSamples[kMaxSearchSamples] = {}; // ShadowSampleDisk::MakeSearch.
+    glm::vec4 localSearchSamples[kMaxLocalSearchSamples] = {}; // The same, for the point and spot lights.
     glm::vec4 filterSamples[kMaxFilterSamples] = {}; // ShadowSampleDisk::MakeSpiral.
 };
 
-static_assert(sizeof(ShadowConstants) == 1776);
+static_assert(sizeof(ShadowConstants) == 2560);
 
 } // namespace reality::renderer

@@ -23,10 +23,11 @@ struct LightingPassConstants
 
 #define LIGHTING_SET 0
 #define LIGHTING_BINDING 5
+#define LIGHTING_DEPTH g_Depth
 #include "Lighting/SurfaceLighting.hlsli"
 
 // Of renderer::ShadowMaskPass, after those of renderer::LightingBindings.
-[[vk::binding(14, 0)]] Texture2D<float> g_SunVisibility;
+[[vk::binding(20, 0)]] Texture2D<float> g_SunVisibility;
 
 struct LitPixel
 {

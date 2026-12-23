@@ -33,6 +33,7 @@ class ShadowDepthPass;
 struct CascadeSettings;
 struct CascadedShadowsInputs;
 struct RendererContext;
+struct ShadowFilterSettings;
 
 // The shadow maps of the Sun: draws the cascades that CascadeCache says and leaves them ready to be read. For each one, in
 // order, so that the lists of the culling of one can take the memory of the previous one:
@@ -71,7 +72,7 @@ public:
     static std::optional<std::size_t> FindLight(std::span<const DirectionalLightProxy> lights) noexcept;
 
     // Once for each graph, after GpuScene::AddUploadPass and ShadowDepthPass::Update, and before whoever reads the view.
-    // It reads the CVars. Always a valid view.
+    // It reads the CVars. Always a valid view, whose constants have the filter and the bias of the other lights too.
     ShadowView AddPasses(rendercore::RenderGraph& graph, const CascadedShadowsInputs& inputs);
 
     // See CascadeCache. Also for each frame with a camera in which AddPasses is not called.
@@ -85,7 +86,7 @@ private:
 
     // Draws what the cache says, and fills m_constants.
     void AddCascades(rendercore::RenderGraph& graph, const CascadedShadowsInputs& inputs, const CascadeSettings& settings,
-                     const ShadowView& view);
+                     const ShadowFilterSettings& filter, const ShadowView& view);
 
     const RendererContext& m_context;
     InstanceCulling& m_instanceCulling;

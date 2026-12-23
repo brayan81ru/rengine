@@ -14,6 +14,7 @@ reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE cs_6_6 ENTRY FillCS)
 reality_compile_shader(SOURCE Test/CorePbrTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Test/LightGridTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
+reality_compile_shader(SOURCE Test/LocalShadowTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Test/ShadowTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 # For the tests of the shader library: vertex inputs and two permutations.
 reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
@@ -66,6 +67,8 @@ reality_compile_shader(SOURCE Lighting/DeferredLighting.hlsl PROFILE ps_6_6 ENTR
 reality_compile_shader(SOURCE Shadows/ShadowCeiling.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Shadows/ShadowMask.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Shadows/ShadowMask.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Shadows/LocalShadowDebug.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Shadows/LocalShadowDebug.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Shadows/ShadowDebug.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Shadows/ShadowDebug.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE ForwardPlus/BuildLightGrid.hlsl PROFILE cs_6_6 ENTRY MainCS)

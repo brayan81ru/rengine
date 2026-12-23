@@ -7,8 +7,8 @@
 namespace reality::renderer
 {
 
-// The CVars of the filter in a frame, already limited to their ranges. For all the lights: the cascades and, from the
-// Ticket 9.5 on, the point and spot ones. Radii are in texels of the shadow map that is read.
+// The CVars of the filter in a frame, already limited to their ranges. For all the lights: the cascades and
+// the point and spot ones, which limit the samples apart in LocalShadowSettings. Radii are in texels of the shadow map that is read.
 // - r.Shadows.Filter: a ShadowFilter as an integer. Defaults to Pcss.
 // - r.Shadows.PCF.Radius: of the disc. Defaults to 1.5, limited to [0.5, 8].
 // - r.Shadows.PCF.Samples: defaults to 16, limited to [4, kMaxFilterSamples].
@@ -45,6 +45,8 @@ struct ShadowFilterSettings
 
     // Texels from a point to the farthest one that the filters read, whichever is used: the border of the maps.
     float GetReach() const noexcept;
+
+    bool operator==(const ShadowFilterSettings&) const = default;
 
     static ShadowFilterSettings FromCVars();
 };

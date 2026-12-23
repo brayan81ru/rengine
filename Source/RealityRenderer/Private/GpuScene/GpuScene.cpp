@@ -107,7 +107,8 @@ std::uint32_t GetCasterFlags(const MeshProxy& proxy, bool hasOpaque) noexcept
     {
         return 0;
     }
-    return proxy.isMovable ? GpuInstanceData::kFlagMovableCaster : GpuInstanceData::kFlagStaticCaster;
+    return GpuInstanceData::kFlagCaster
+        | (proxy.isMovable ? GpuInstanceData::kFlagMovableCaster : GpuInstanceData::kFlagStaticCaster);
 }
 
 } // namespace
@@ -161,6 +162,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
     m_staticChanges.spheres.clear();
     ++m_frame;
     m_proxySlots.assign(scene.meshes.size(), kNoSlot);
+    m_movedProxies.assign(scene.meshes.size(), 0);
 
     const auto collectBatches = [&](const Object& object) {
         m_unusedBatches.clear();
@@ -275,15 +277,16 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
 
         const std::uint32_t casterFlags = GetCasterFlags(proxy, object.hasOpaque);
         const bool isCasterChanged = isMoved || casterFlags != object.casterFlags;
-        if (isCasterChanged && object.casterFlags == GpuInstanceData::kFlagStaticCaster)
+        if (isCasterChanged && (object.casterFlags & GpuInstanceData::kFlagStaticCaster) != 0)
         {
             AddStaticChange(before);
         }
-        if (isCasterChanged && casterFlags == GpuInstanceData::kFlagStaticCaster)
+        if (isCasterChanged && (casterFlags & GpuInstanceData::kFlagStaticCaster) != 0)
         {
             AddStaticChange(proxy);
         }
         object.casterFlags = casterFlags;
+        m_movedProxies[instance.proxyIndex] = isCasterChanged ? 1 : 0;
         if (!isChanged)
         {
             continue;
@@ -309,7 +312,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                 ++entry;
                 continue;
             }
-            if (object.casterFlags == GpuInstanceData::kFlagStaticCaster)
+            if ((object.casterFlags & GpuInstanceData::kFlagStaticCaster) != 0)
             {
                 AddStaticChange(object.proxy);
             }

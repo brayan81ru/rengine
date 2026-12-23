@@ -167,6 +167,17 @@ TEST_CASE("A complete GPU gets every optional feature")
     CHECK_FALSE(Enables(*config, kPortability));
 }
 
+TEST_CASE("The limits of the GPU reach the capabilities")
+{
+    GpuProfile gpu = CompleteGpu();
+    gpu.maxTextureSize2D = 16384;
+    gpu.maxMemoryAllocationSize = 3ull << 30; // Does not fit in 32 bits.
+    const auto config = Build(gpu);
+    REQUIRE(config);
+    CHECK(config->caps.maxTextureSize2D == 16384);
+    CHECK(config->caps.maxMemoryAllocationSize == 3ull << 30);
+}
+
 TEST_CASE("Only what the engine uses is enabled")
 {
     const auto config = Build(CompleteGpu());

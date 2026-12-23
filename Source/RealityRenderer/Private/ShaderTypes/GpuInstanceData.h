@@ -22,6 +22,7 @@ struct GpuInstanceData
     // those that are on.
     static constexpr std::uint32_t kFlagStaticCaster = 1u << 3;
     static constexpr std::uint32_t kFlagMovableCaster = 1u << 4;
+    static constexpr std::uint32_t kFlagCaster = 1u << 5; // With any of both: a light that moves draws them in one culling.
 
     // Rows of the 3x3 matrix from the space of the mesh to the one of the world; w is 0.
     // relative = float3(dot(localToWorld[0].xyz, p), ...) + translation.

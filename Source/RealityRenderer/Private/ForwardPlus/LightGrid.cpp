@@ -2,6 +2,7 @@
 
 #include "ForwardPlus/LightGridLayout.h"
 #include "ForwardPlus/LightGridSettings.h"
+#include "ForwardPlus/PunctualLightDistance.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
@@ -97,12 +98,12 @@ std::unique_ptr<LightGrid> LightGrid::Create(const RendererContext& context)
 
 LightGridView LightGrid::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene,
                                    const RelativeCamera& camera, float nearPlane, rhi::Extent2D extent,
-                                   const LightGridSettings& settings)
+                                   const LightGridSettings& settings, std::span<const std::uint32_t> shadowOfLight)
 {
     std::span<const PunctualLightData> lights;
     if (settings.isEnabled)
     {
-        m_lights.Build(scene, camera);
+        m_lights.Build(scene, camera, PunctualLightDistance::FromCVars(), shadowOfLight);
         lights = m_lights.GetLights();
     }
 

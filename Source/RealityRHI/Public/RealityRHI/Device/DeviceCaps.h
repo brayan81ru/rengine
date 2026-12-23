@@ -21,6 +21,11 @@ struct DeviceCaps
     std::uint32_t maxTextureSize2D = 0; // Texels per side.
     float maxSamplerAnisotropy = 1.0f;
 
+    // The largest allocation of memory, bytes: of VkPhysicalDeviceVulkan11Properties. It is less than the memory of the
+    // GPU, often 2 or 4 GiB, and NVRHI gives each texture its own allocation: check it before creating a very large one.
+    // 0: not known.
+    std::uint64_t maxMemoryAllocationSize = 0;
+
     // Descriptors of each type that one shader stage can access through bindless tables.
     std::uint32_t maxBindlessTextures = 0;
     std::uint32_t maxBindlessBuffers = 0; // Structured and raw buffers.

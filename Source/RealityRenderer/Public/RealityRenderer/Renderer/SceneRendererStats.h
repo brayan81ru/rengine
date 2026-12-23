@@ -34,6 +34,13 @@ struct SceneRendererStats
     std::uint32_t staticShadowCascades = 0;
     std::uint32_t movableShadowCascades = 0;
 
+    // Shadows of the point and spot lights, by faces: a point light has six.
+    std::uint32_t shadowedLights = 0; // With a map that can be read.
+    std::uint32_t staticShadowFaces = 0; // Drawn in this frame. 0 while neither the lights nor what is static change.
+    std::uint32_t movableShadowFaces = 0;
+    std::uint32_t waitingShadowLights = 0; // Seen, and left for another frame by the limit of faces.
+    std::uint32_t usedShadowAtlasPercent = 0;
+
     bool operator==(const SceneRendererStats&) const = default;
 };
 

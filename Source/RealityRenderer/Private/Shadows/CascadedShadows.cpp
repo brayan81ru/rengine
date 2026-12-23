@@ -19,6 +19,7 @@
 #include "Shadows/CascadeSettings.h"
 #include "Shadows/CascadedShadowsInputs.h"
 #include "Shadows/LightBasis.h"
+#include "Shadows/LocalShadowSettings.h"
 #include "Shadows/ShadowBiasSettings.h"
 #include "Shadows/ShadowCeilingPass.h"
 #include "Shadows/ShadowDepthPass.h"
@@ -38,6 +39,7 @@
 
 #include <nvrhi/utils.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <span>
@@ -51,9 +53,11 @@ namespace
 static_assert(shaderlayout::Shadows::ShadowMask::ShadowConstants::Matches<ShadowConstants>());
 static_assert(ShadowConstants::kMaxCascades == CascadeSettings::kMaxCount);
 static_assert(ShadowConstants::kMaxSearchSamples == ShadowFilterSettings::kMaxSearchSamples);
+static_assert(ShadowConstants::kMaxLocalSearchSamples == LocalShadowSettings::kMaxSearchSamples);
 static_assert(ShadowConstants::kMaxFilterSamples == ShadowFilterSettings::kMaxFilterSamples);
 static_assert(static_cast<int>(ShadowFilter::Pcss) == 2); // SHADOW_FILTER_PCSS.
-static_assert(ShadowDepthPass::kMaxPassesPerFrame >= 2 * CascadeSettings::kMaxCount);
+static_assert(ShadowDepthPass::kMaxPassesPerFrame
+              >= 2 * CascadeSettings::kMaxCount + 2 * LocalShadowSettings::kMaxFacesPerFrame); // With the wide tiles.
 
 nvrhi::TextureSubresourceSet GetSlice(std::uint32_t slice) noexcept
 {
@@ -77,25 +81,24 @@ void FindMovableBounds(const RelativeScene& relative, const GpuScene& scene, std
 }
 
 // Restores part of the map with everything from the one with what does not move.
-void AddCopyPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId maps, std::uint32_t from, std::uint32_t to,
-                 const TexelRect& rect, std::uint32_t resolution)
+void AddCopyPass(rendercore::RenderGraph& graph, const ShadowView& view, std::uint32_t cascade, const TexelRect& rect,
+                 std::uint32_t resolution)
 {
     const bool isWhole = rect == TexelRect{0, 0, resolution, resolution};
     graph.AddPass("ShadowCopy", rendercore::RdgPassKind::Copy)
-        .Read(maps, rendercore::RdgAccess::CopyRead, GetSlice(from))
-        .Write(maps, rendercore::RdgAccess::CopyWrite,
-               isWhole ? rendercore::RdgLoad::Discard : rendercore::RdgLoad::Keep, GetSlice(to))
-        .Execute([maps, from, to, rect](const rendercore::RdgPassContext& context) {
+        .Read(view.fixedMaps, rendercore::RdgAccess::CopyRead, GetSlice(cascade))
+        .Write(view.composedMaps, rendercore::RdgAccess::CopyWrite,
+               isWhole ? rendercore::RdgLoad::Discard : rendercore::RdgLoad::Keep, GetSlice(cascade))
+        .Execute([from = view.fixedMaps, to = view.composedMaps, cascade, rect](const rendercore::RdgPassContext& context) {
             nvrhi::TextureSlice slice;
             slice.setOrigin(rect.left, rect.top).setSize(rect.right - rect.left, rect.bottom - rect.top);
-            nvrhi::ITexture& texture = context.GetTexture(maps);
-            context.GetCommandList().copyTexture(&texture, nvrhi::TextureSlice(slice).setArraySlice(to), &texture,
-                                                 nvrhi::TextureSlice(slice).setArraySlice(from));
+            slice.setArraySlice(cascade);
+            context.GetCommandList().copyTexture(&context.GetTexture(to), slice, &context.GetTexture(from), slice);
         });
 }
 
 // The samples and the radii of the filter.
-void SetFilter(ShadowConstants& constants, const ShadowFilterSettings& filter) noexcept
+void SetFilter(ShadowConstants& constants, const ShadowFilterSettings& filter, const LocalShadowSettings& local) noexcept
 {
     // The 4x4 texels around the point are read apart, see FindCasterHeight.
     constexpr float kFirstSearchRadius = 2.0f;
@@ -117,27 +120,24 @@ void SetFilter(ShadowConstants& constants, const ShadowFilterSettings& filter) n
         constants.samplesPerTexel = filter.samplesPerTexel;
         ShadowSampleDisk::MakeSearch(std::span(constants.searchSamples).first(filter.searchSamples), kFirstSearchRadius,
                                      kNarrowRadius, filter.maxRadius);
+        constants.localSearchSampleCount = local.searchSamples;
+        ShadowSampleDisk::MakeSearch(std::span(constants.localSearchSamples).first(local.searchSamples),
+                                     kFirstSearchRadius, kNarrowRadius, filter.maxRadius);
         break;
     default:
         break; // Hard: one sample of radius 0.
     }
     ShadowSampleDisk::MakeSpiral(std::span(constants.filterSamples).first(constants.filterSampleCount));
+    constants.localFilterSampleCount = std::min(local.filterSamples, constants.filterSampleCount);
+    constants.localFaceBlend = local.faceBlend;
 }
 
-// Everything but the cascades.
-ShadowConstants MakeConstants(const LightBasis& basis, const CascadeSettings& settings, float angularRadius,
-                              const ShadowFilterSettings& filter)
+// What the shadows of every light share.
+ShadowConstants MakeCommonConstants(const ShadowFilterSettings& filter, const LocalShadowSettings& local)
 {
     const ShadowBiasSettings bias = ShadowBiasSettings::FromCVars();
     ShadowConstants constants;
-    constants.right = glm::vec3(basis.right);
-    constants.up = glm::vec3(basis.up);
-    constants.toLight = glm::vec3(basis.toLight);
-    constants.tanAngularRadius = std::tan(angularRadius);
-    constants.resolution = static_cast<float>(settings.resolution);
-    constants.cascadeCount = settings.count;
-    SetFilter(constants, filter);
-    constants.transition = settings.transition;
+    SetFilter(constants, filter, local);
     constants.grazingCosine = bias.grazingCosine;
     constants.depthBias = bias.depth;
     constants.slopeBias = bias.slope;
@@ -198,8 +198,9 @@ std::optional<std::size_t> CascadedShadows::FindLight(std::span<const Directiona
 ShadowView CascadedShadows::AddPasses(rendercore::RenderGraph& graph, const CascadedShadowsInputs& inputs)
 {
     m_stats = {};
-    m_constants = {};
-    const CascadeSettings settings = CascadeSettings::FromCVars(m_context.device.GetCaps().maxTextureSize2D);
+    const ShadowFilterSettings filter = ShadowFilterSettings::FromCVars();
+    m_constants = MakeCommonConstants(filter, LocalShadowSettings::FromCVars(m_context.device.GetCaps().maxTextureSize2D));
+    CascadeSettings settings = CascadeSettings::FromCVars(m_context.device.GetCaps().maxTextureSize2D);
     const bool isEnabled = settings.isEnabled && inputs.light != nullptr;
     // Without shadows there is no memory for them either.
     const ShadowMaps::UpdateResult result = m_maps.Update(settings.resolution, isEnabled ? settings.count : 0);
@@ -209,7 +210,9 @@ ShadowView CascadedShadows::AddPasses(rendercore::RenderGraph& graph, const Casc
     view.hasShadows = hasShadows;
     if (hasShadows)
     {
-        view.maps = m_maps.Import(graph);
+        settings.resolution = m_maps.GetResolution(); // It may be less than what was asked for.
+        view.fixedMaps = m_maps.ImportFixed(graph);
+        view.composedMaps = m_maps.ImportComposed(graph);
         view.ceilings = m_maps.ImportCeilings(graph);
         // The level of detail of what is kept.
         const std::int32_t forcedLod = inputs.culling.forcedLod;
@@ -218,13 +221,14 @@ ShadowView CascadedShadows::AddPasses(rendercore::RenderGraph& graph, const Casc
             m_cache.Invalidate();
         }
         m_forcedLod = forcedLod;
-        AddCascades(graph, inputs, settings, view);
+        AddCascades(graph, inputs, settings, filter, view);
     }
     else
     {
         m_cache.Invalidate();
-        view.maps = graph.ImportTexture("NoShadowMaps", *m_noMaps);
-        view.ceilings = view.maps;
+        view.fixedMaps = graph.ImportTexture("NoShadowMaps", *m_noMaps);
+        view.composedMaps = view.fixedMaps;
+        view.ceilings = view.fixedMaps;
     }
 
     rendercore::RdgPassBuilder pass = graph.AddPass("UploadShadows", rendercore::RdgPassKind::Copy);
@@ -236,12 +240,11 @@ ShadowView CascadedShadows::AddPasses(rendercore::RenderGraph& graph, const Casc
 }
 
 void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const CascadedShadowsInputs& inputs,
-                                  const CascadeSettings& settings, const ShadowView& view)
+                                  const CascadeSettings& settings, const ShadowFilterSettings& filter,
+                                  const ShadowView& view)
 {
-    const rendercore::RdgTextureId maps = view.maps;
     const glm::dvec3& camera = inputs.relative.GetCamera().origin;
     const LightBasis basis = LightBasis::FromDirection(inputs.light->direction);
-    const ShadowFilterSettings filter = ShadowFilterSettings::FromCVars();
     const CascadeLayout::Shapes shapes = CascadeLayout::MakeShapes(settings, filter.GetReach());
     const bool hasCeilings = filter.filter == ShadowFilter::Pcss;
     if (hasCeilings && !m_hasCeilings)
@@ -252,7 +255,13 @@ void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const Cascaded
     FindMovableBounds(inputs.relative, inputs.gpuScene, m_movableBounds);
     const std::span<const CascadeWork> work =
         m_cache.Update(settings, basis, shapes, camera, inputs.staticChanges, m_movableBounds);
-    m_constants = MakeConstants(basis, settings, inputs.light->angularRadius, filter);
+    m_constants.right = glm::vec3(basis.right);
+    m_constants.up = glm::vec3(basis.up);
+    m_constants.toLight = glm::vec3(basis.toLight);
+    m_constants.tanAngularRadius = std::tan(inputs.light->angularRadius);
+    m_constants.resolution = static_cast<float>(settings.resolution);
+    m_constants.cascadeCount = settings.count;
+    m_constants.transition = settings.transition;
     m_constants.receiverError = inputs.receiverError;
 
     MeshletSettings meshlets = inputs.meshlets;
@@ -267,7 +276,7 @@ void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const Cascaded
             CascadeLayout::MakeData(basis, shapes[i], cascade.placement, settings.casterDistance, camera, slice);
 
         ShadowDepthTarget target;
-        target.texture = maps;
+        target.slice = i; // Of each of the two textures.
         target.viewProjection =
             CascadeLayout::MakeViewProjection(basis, shapes[i], cascade.placement, settings.casterDistance, camera);
         const float maxError = settings.maxErrorTexels * static_cast<float>(shapes[i].texelSize);
@@ -287,7 +296,7 @@ void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const Cascaded
         };
         if (cascade.isDrawingStatic)
         {
-            target.slice = staticSlice;
+            target.texture = view.fixedMaps;
             target.load = rendercore::RdgLoad::Clear;
             draw(GpuInstanceData::kFlagStaticCaster);
             changed[staticSlice] = {0, 0, settings.resolution, settings.resolution};
@@ -297,9 +306,9 @@ void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const Cascaded
         {
             if (!cascade.restored.IsEmpty())
             {
-                AddCopyPass(graph, maps, staticSlice, slice, cascade.restored, settings.resolution);
+                AddCopyPass(graph, view, i, cascade.restored, settings.resolution);
             }
-            target.slice = slice;
+            target.texture = view.composedMaps;
             target.load = rendercore::RdgLoad::Keep;
             draw(GpuInstanceData::kFlagMovableCaster);
             changed[slice] = cascade.restored.GetUnion(cascade.drawn);
@@ -309,7 +318,10 @@ void CascadedShadows::AddCascades(rendercore::RenderGraph& graph, const Cascaded
     // All of them at the end, so that the GPU computes them at once.
     for (std::uint32_t slice = 0; hasCeilings && slice < changed.size(); ++slice)
     {
-        m_ceilingPass->AddPass(graph, maps, view.ceilings, slice, changed[slice], settings.resolution);
+        const bool isFixed = slice < settings.count;
+        m_ceilingPass->AddPass(graph, isFixed ? view.fixedMaps : view.composedMaps,
+                               isFixed ? slice : slice - settings.count, view.ceilings, slice,
+                               std::span(&changed[slice], 1), settings.resolution);
     }
 }
 

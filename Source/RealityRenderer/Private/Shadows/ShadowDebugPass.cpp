@@ -40,7 +40,8 @@ constexpr std::uint32_t kNormalSlot = 5;
 constexpr std::uint32_t kMapsSlot = 6;
 constexpr std::uint32_t kSamplerSlot = 7;
 constexpr std::uint32_t kCeilingsSlot = 8;
-constexpr std::uint32_t kPushConstantsSlot = 9;
+constexpr std::uint32_t kComposedMapsSlot = 9;
+constexpr std::uint32_t kPushConstantsSlot = 10;
 
 } // namespace
 
@@ -71,6 +72,7 @@ std::unique_ptr<ShadowDebugPass> ShadowDebugPass::Create(const RendererContext& 
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kMapsSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kCeilingsSlot))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kComposedMapsSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(DebugViewConstants)));
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
@@ -104,7 +106,8 @@ void ShadowDebugPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbu
     pass.Read(gbuffer.baseColor, RdgAccess::PixelShaderRead)
         .Read(gbuffer.depth, RdgAccess::PixelShaderRead)
         .Read(gbuffer.normal, RdgAccess::PixelShaderRead)
-        .Read(shadows.maps, RdgAccess::PixelShaderRead)
+        .Read(shadows.fixedMaps, RdgAccess::PixelShaderRead)
+        .Read(shadows.composedMaps, RdgAccess::PixelShaderRead)
         .Read(shadows.ceilings, RdgAccess::PixelShaderRead)
         .Read(mask, RdgAccess::PixelShaderRead);
     pass.Color({.texture = output, .load = rendercore::RdgLoad::Discard});
@@ -121,9 +124,10 @@ void ShadowDebugPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbu
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kDepthSlot, &context.GetTexture(depth)))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kMaskSlot, &context.GetTexture(mask)))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kNormalSlot, &context.GetTexture(normal)))
-            .addItem(nvrhi::BindingSetItem::Texture_SRV(kMapsSlot, &context.GetTexture(shadows.maps)))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(kMapsSlot, &context.GetTexture(shadows.fixedMaps)))
             .addItem(nvrhi::BindingSetItem::Sampler(kSamplerSlot, m_pointClamp))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kCeilingsSlot, &context.GetTexture(shadows.ceilings)))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(kComposedMapsSlot, &context.GetTexture(shadows.composedMaps)))
             .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
         nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_pipeline);

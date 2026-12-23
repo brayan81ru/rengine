@@ -29,8 +29,8 @@ bool IsErrorAcceptable(CullingConstants culling, GpuInstanceData instance, float
                        float radius, float error)
 {
     precise const float scaledRadius = radius * instance.maxScale;
-    const float distance =
-        GetLodDistance(TransformSphereCenter(instance, translation, center), scaledRadius, culling.minDistance);
+    precise const float3 relative = TransformSphereCenter(instance, translation, center) - culling.viewpoint;
+    const float distance = GetLodDistance(relative, scaledRadius, culling.minDistance);
     return IsLodAcceptable(error, instance.maxScale, culling.errorScale, distance);
 }
 
@@ -39,10 +39,11 @@ bool IsErrorAcceptable(CullingConstants culling, GpuInstanceData instance, float
 bool IsNodeAcceptable(CullingConstants culling, GpuInstanceData instance, float3 translation, float3 center,
                       float radius, float error)
 {
-    const float3 relative = TransformSphereCenter(instance, translation, center);
+    const float3 relative = TransformSphereCenter(instance, translation, center) - culling.viewpoint;
     const float scaledRadius = radius * instance.maxScale;
     const float slack = CLUSTER_ROUNDING
-        * (dot(abs(translation), 1.0) + dot(abs(relative), 1.0) + scaledRadius + length(center) * instance.maxScale);
+        * (dot(abs(translation), 1.0) + dot(abs(culling.viewpoint), 1.0) + dot(abs(relative), 1.0) + scaledRadius
+           + length(center) * instance.maxScale);
     const float distance = max(length(relative) - scaledRadius - slack, culling.minDistance);
     return IsLodAcceptable(error * (1.0 + CLUSTER_ROUNDING), instance.maxScale, culling.errorScale, distance);
 }

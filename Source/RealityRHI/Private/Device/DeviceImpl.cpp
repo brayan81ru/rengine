@@ -130,6 +130,7 @@ void LogCaps(const DeviceCaps& caps, const QueueFamilySelection& queues, Validat
     }
     REALITY_LOG(LogRHI, Info, "Max 2D texture: {}; max anisotropy: {}", caps.maxTextureSize2D,
                 caps.maxSamplerAnisotropy);
+    REALITY_LOG(LogRHI, Info, "Largest allocation: {} MiB", caps.maxMemoryAllocationSize >> 20);
     REALITY_LOG(LogRHI, Info, "Max bindless textures: {}; max bindless buffers: {}",
                 caps.maxBindlessTextures, caps.maxBindlessBuffers);
     REALITY_LOG(LogRHI, Info, "Portability subset: {}", caps.isPortabilitySubset ? "yes" : "no");

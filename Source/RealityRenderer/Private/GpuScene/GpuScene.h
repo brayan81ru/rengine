@@ -71,6 +71,10 @@ public:
     // By the place in SceneProxy::meshes. kNoSlot if its mesh is not in the GPU.
     std::span<const std::uint32_t> GetProxySlots() const noexcept { return m_proxySlots; }
 
+    // By the place in SceneProxy::meshes, of the last Update: not 0 if its shadow may have changed. It has appeared, moved, or
+    // changed its mesh, its materials or whether it casts one.
+    std::span<const std::uint8_t> GetMovedProxies() const noexcept { return m_movedProxies; }
+
     // Of the last Update, for the shadow maps that are kept.
     const StaticCasterChanges& GetStaticCasterChanges() const noexcept { return m_staticChanges; }
 
@@ -117,6 +121,7 @@ private:
     RangeAllocator m_drawRanges;
     DrawBatches m_batches;
     std::vector<std::uint32_t> m_proxySlots;
+    std::vector<std::uint8_t> m_movedProxies;
     std::vector<std::uint32_t> m_unusedBatches; // Of the object being changed by Update. Kept for its memory.
     StaticCasterChanges m_staticChanges;
     std::uint64_t m_frame = 0;

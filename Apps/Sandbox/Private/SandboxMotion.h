@@ -10,8 +10,8 @@ class World;
 namespace reality::sandbox
 {
 
-// What moves in the scene, to see that its shadow follows it and nothing else changes: a bar that turns and a ball that
-// crosses in front of the camera and comes back.
+// What moves in the scene, to see that its shadow follows it and nothing else changes: a bar that turns, a ball that
+// crosses in front of the camera and comes back, and a bulb that swings.
 //
 // CVar, read by every Update: sys.Sandbox.Motion.Speed, 0 stops them. Defaults to 1.
 //

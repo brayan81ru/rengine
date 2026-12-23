@@ -50,7 +50,7 @@ std::uint32_t InstanceBounds::ChooseLod(const GpuMesh& mesh, const GpuInstanceDa
         errors[i] = mesh.lods[i].error;
     }
     const float radius = glm::length(instance.boundsExtents) * instance.maxScale;
-    const float distance = LodMetric::GetDistance(center, radius, view.minDistance);
+    const float distance = LodMetric::GetDistance(center - view.viewpoint, radius, view.minDistance);
     return LodMetric::SelectLod(std::span(errors).first(count), instance.maxScale, view.errorScale, distance);
 }
 

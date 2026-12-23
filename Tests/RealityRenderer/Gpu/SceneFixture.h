@@ -83,6 +83,7 @@ struct SceneFixture
     reality::rendercore::RdgExecutor executor;
     reality::rendercore::RdgExecutor* usedExecutor = &executor; // A test may give another one, such as with a timer.
     nvrhi::CommandListHandle commands;
+    double cpuMilliseconds = 0.0; // Of the last RunFrame: to declare, compile and record the graph.
 
     FakeAssetSource source;
     reality::core::ThreadPool workers{1};

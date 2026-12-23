@@ -16,6 +16,7 @@ struct SandboxCommands
     bool cycleShadowFilter = false;
     bool selectNext = false;
     bool toggleNight = false;
+    bool toggleFlashlight = false;
     // While the keys are down, in [-1, 1]: where the Sun goes.
     float sunAzimuth = 0.0f;
     float sunElevation = 0.0f;

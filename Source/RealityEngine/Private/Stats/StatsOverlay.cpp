@@ -66,6 +66,9 @@ void StatsOverlay::Draw(const FrameStats& stats, float seconds)
                     stats.scene.translucentDraws);
         ImGui::Text("Shadow maps of the Sun drawn: %u static, %u with what moves", stats.scene.staticShadowCascades,
                     stats.scene.movableShadowCascades);
+        ImGui::Text("Shadows of lights: %u (%u waiting), atlas %u %%, faces drawn: %u static, %u with what moves",
+                    stats.scene.shadowedLights, stats.scene.waitingShadowLights, stats.scene.usedShadowAtlasPercent,
+                    stats.scene.staticShadowFaces, stats.scene.movableShadowFaces);
         ImGui::Text("Loaded: %u meshes, %u materials, %u textures", stats.scene.loadedMeshes,
                     stats.scene.loadedMaterials, stats.scene.loadedTextures);
         ImGui::Separator();

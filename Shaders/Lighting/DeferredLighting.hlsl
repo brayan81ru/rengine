@@ -12,5 +12,5 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
 {
     const LitPixel pixel = LoadLitPixel(input);
     // The alpha of the target stays.
-    return float4(ShadeSurface(g_View, pixel.surface, pixel.fragment, pixel.sunVisibility), 0.0);
+    return float4(ShadeSurface(g_View, pixel.surface, pixel.fragment, pixel.sunVisibility, 0.0), 0.0);
 }

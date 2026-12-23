@@ -182,7 +182,7 @@ TEST_CASE("Scalability: SetProfile replaces a Runtime choice but not the command
     CHECK(registry.GetLayer(CVarLayer::User)[0].m_value == "Medium");
 }
 
-TEST_CASE("Scalability: the shipped .ini files are well formed and only name existing CVars")
+TEST_CASE("Scalability: the shipped .ini files are well formed and complete")
 {
     const auto directory = Paths::FromUtf8(REALITY_CONFIG_DIR).value();
     const auto engine = FileSystem::ReadText(directory / "Engine.ini");
@@ -209,7 +209,7 @@ TEST_CASE("Scalability: the shipped .ini files are well formed and only name exi
     for (std::size_t i = 0; i < ScalabilityController::kProfileCount; ++i)
     {
         const std::string_view name = ScalabilityController::GetName(static_cast<ScalabilityProfile>(i));
+        // Its CVars are of modules that Core does not know: ScalabilityProfilesTest, of the renderer, checks them.
         CHECK(profiles.HasSection(name));
-        checkNames(profiles, name);
     }
 }

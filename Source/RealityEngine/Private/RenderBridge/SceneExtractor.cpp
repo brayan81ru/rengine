@@ -134,6 +134,8 @@ renderer::PunctualLightProxy& AddPunctualLight(const Light& light, Entity entity
     result.intensity = PunctualPhotometry::GetCandelas(light);
     result.range = NotNegative(light.m_range);
     result.sourceRadius = NotNegative(light.m_sourceRadius);
+    result.maxDistance = NotNegative(light.m_maxDistance);
+    result.maxShadowDistance = NotNegative(light.m_maxShadowDistance);
     result.isCastingShadows = light.m_castShadows;
     result.isMovable = local.GetMobility() == Mobility::Movable;
     result.objectId = static_cast<std::uint64_t>(entity);
@@ -156,6 +158,9 @@ void ExtractPunctualLights(const World& world, renderer::SceneProxy& proxy)
     {
         renderer::PunctualLightProxy& result = AddPunctualLight(light, entity, transform.Get(), local, proxy);
         result.type = renderer::PunctualLightType::Spot;
+        // An entity may have a point light and a spot, each one with its shadow: they need two ids. No world has so many
+        // entities that one of them is the complement of another.
+        result.objectId = ~result.objectId;
         result.direction =
             glm::vec3(glm::normalize(transform.Get().m_rotation * glm::dvec3(0.0, 0.0, -1.0)));
         result.innerAngle = glm::radians(PunctualPhotometry::GetInnerAngle(light));

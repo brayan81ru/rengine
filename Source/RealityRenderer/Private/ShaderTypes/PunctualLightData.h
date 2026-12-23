@@ -2,6 +2,8 @@
 
 #include <RealityCore/Math/Glm.h>
 
+#include <cstdint>
+
 namespace reality::renderer
 {
 
@@ -21,7 +23,7 @@ struct PunctualLightData
     // Of the half angle of the cone, to reject cells of the grid. A point light: -1 and 0.
     float cosOuterAngle = -1.0f;
     float sinOuterAngle = 0.0f;
-    float reserved0 = 0.0f;
+    std::uint32_t shadow = 0xFFFFFFFF; // Of LocalShadowData, or LocalShadowView::kNoShadow.
 };
 
 static_assert(sizeof(PunctualLightData) == 64);

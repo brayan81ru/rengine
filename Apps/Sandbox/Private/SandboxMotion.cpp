@@ -1,5 +1,7 @@
 #include "SandboxMotion.h"
 
+#include "NightSceneBuilder.h"
+
 #include <RealityCore/CVar/CVar.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Transform/TransformComponent.h>
@@ -19,6 +21,9 @@ core::CVar<float> CVarSpeed("sys.Sandbox.Motion.Speed", 1.0f, "Speed of what mov
 constexpr double kTurnSpeed = 0.6; // Radians per second.
 constexpr double kWalkSpeed = 0.35; // Of the sine that gives the place.
 constexpr double kWalkDistance = 9.0; // Meters, to each side.
+constexpr double kSwingLength = 1.3; // Meters of the cable of the bulb.
+constexpr double kSwingAngle = 0.5; // Radians, to each side.
+constexpr double kSwingSpeed = 2.75; // Radians per second of the sine: sqrt(g / length), as a pendulum.
 
 } // namespace
 
@@ -32,7 +37,7 @@ void SandboxMotion::Update(engine::World& world, const SceneEntities& entities, 
         }
         core::WorldTransform transform = world.GetRegistry().get<engine::TransformComponent>(entity).GetLocal();
         change(transform);
-        // Neither has a parent, so it cannot fail.
+        // None has a parent, so it cannot fail.
         static_cast<void>(world.GetTransforms().SetLocal(entity, transform));
     };
     move(entities.spinner, [&](core::WorldTransform& transform) {
@@ -40,6 +45,11 @@ void SandboxMotion::Update(engine::World& world, const SceneEntities& entities, 
     });
     move(entities.walker, [&](core::WorldTransform& transform) {
         transform.m_position.x = kWalkDistance * std::sin(m_time * kWalkSpeed);
+    });
+    move(entities.bulb, [&](core::WorldTransform& transform) {
+        const double angle = kSwingAngle * std::sin(m_time * kSwingSpeed);
+        transform.m_position = NightSceneBuilder::kSwingPivot
+            + glm::dvec3(std::sin(angle), -std::cos(angle), 0.0) * kSwingLength;
     });
 }
 

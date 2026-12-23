@@ -19,6 +19,7 @@ static const uint SHADOW_FILTER_PCSS = 2;
 static const uint SHADOW_CEILING_TILE = 64; // ShadowCeilingPass::kTileTexels.
 static const uint SHADOW_MAX_CASCADES = 4;
 static const uint SHADOW_MAX_SEARCH_SAMPLES = 32;
+static const uint SHADOW_MAX_LOCAL_SEARCH_SAMPLES = 48;
 static const uint SHADOW_MAX_FILTER_SAMPLES = 64;
 
 struct ShadowConstants
@@ -44,9 +45,14 @@ struct ShadowConstants
     float maxSlope;
     float receiverError;
     float samplesPerTexel;
-    float reserved0;
-    float reserved1;
+    uint localFilterSampleCount;
+    float localFaceBlend;
+    uint localSearchSampleCount;
+    uint reserved0;
+    uint reserved1;
+    uint reserved2;
     float4 searchSamples[SHADOW_MAX_SEARCH_SAMPLES];
+    float4 localSearchSamples[SHADOW_MAX_LOCAL_SEARCH_SAMPLES];
     float4 filterSamples[SHADOW_MAX_FILTER_SAMPLES];
 };
 

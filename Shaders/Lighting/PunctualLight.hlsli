@@ -20,9 +20,10 @@ struct PunctualLightData
     float angleOffset;
     float cosOuterAngle;
     float sinOuterAngle;
-    float reserved0;
+    uint shadow; // LocalShadowData, or PUNCTUAL_LIGHT_NO_SHADOW.
 };
 
+static const uint PUNCTUAL_LIGHT_NO_SHADOW = 0xFFFFFFFF; // LocalShadowView::kNoShadow.
 static const float PUNCTUAL_LIGHT_MIN_SQUARED_DISTANCE = 0.01 * 0.01; // Of Filament: the light is never nearer.
 
 // Illuminance, perpendicular to the light, over its intensity. l: towards the light, normalized.
@@ -34,20 +35,29 @@ float GetPunctualAttenuation(PunctualLightData light, float3 l, float squaredDis
     return window * window * cone * cone / max(squaredDistance, PUNCTUAL_LIGHT_MIN_SQUARED_DISTANCE);
 }
 
-// The luminance towards v, with the exposure. position: of the surface, relative to the camera. reflectance: of
-// MixReflectance.
-float3 ShadePunctualLight(PunctualLightData light, float3 position, BrdfParameters brdf, float3 n, float3 v,
-                          SpecularReflectance reflectance)
+// What the light gives to a point, before its shadow and its BRDF.
+struct PunctualIncidence
+{
+    float3 l; // Towards the light, normalized.
+    float attenuation; // 0: nothing reaches it, so there is no need to go on.
+};
+
+// position: of the surface, relative to the camera. n: its shading normal.
+PunctualIncidence GetPunctualIncidence(PunctualLightData light, float3 position, float3 n)
 {
     const float3 toLight = light.position - position;
-    const float squaredDistance = dot(toLight, toLight);
-    const float3 l = BrdfNormalize(toLight);
-    const float attenuation = GetPunctualAttenuation(light, l, squaredDistance);
-    if (attenuation <= 0.0 || dot(n, l) <= 0.0)
-    {
-        return 0.0;
-    }
-    return ShadeDirection(brdf, n, v, l, reflectance) * (light.intensity * attenuation);
+    PunctualIncidence incidence;
+    incidence.l = BrdfNormalize(toLight);
+    incidence.attenuation =
+        dot(n, incidence.l) > 0.0 ? GetPunctualAttenuation(light, incidence.l, dot(toLight, toLight)) : 0.0;
+    return incidence;
+}
+
+// The luminance towards v, with the exposure. reflectance: of MixReflectance.
+float3 ShadePunctualLight(PunctualLightData light, PunctualIncidence incidence, BrdfParameters brdf, float3 n, float3 v,
+                          SpecularReflectance reflectance)
+{
+    return ShadeDirection(brdf, n, v, incidence.l, reflectance) * (light.intensity * incidence.attenuation);
 }
 
 #endif // REALITY_LIGHTING_PUNCTUAL_LIGHT_HLSLI

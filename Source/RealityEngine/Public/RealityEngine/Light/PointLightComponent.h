@@ -25,9 +25,15 @@ struct PointLightComponent
     // Meters. Where its light fades to zero. It limits the work, not the energy: far enough not to be seen. 0: off.
     float m_range = 10.0f;
 
-    // Meters: radius of what emits, such as the glass of a bulb. It gives the size of the penumbras of its shadows
-    // (Ticket 9.5); the shading is that of a point. Not negative. 0: hard shadows.
+    // Meters: radius of what emits, such as the glass of a bulb. It gives the size of the penumbras of its shadows;
+    // the shading is that of a point. Not negative. 0: hard shadows.
     float m_sourceRadius = 0.03f;
+
+    // Meters from the camera at which the light, and only its shadow, are gone. Both fade before. 0: no limit. They save
+    // work far away, but without its shadow a light goes through walls: when in doubt, limit the light. The CVars
+    // r.Lights.MaxDistance and r.Shadows.Local.MaxDistance limit all of them.
+    float m_maxDistance = 0.0f;
+    float m_maxShadowDistance = 0.0f;
 
     bool m_castShadows = true;
 };

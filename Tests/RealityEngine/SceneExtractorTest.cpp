@@ -278,6 +278,8 @@ TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
     cone.m_innerAngle = 60.0f; // Over the outer one.
     cone.m_outerAngle = 40.0f;
     cone.m_sourceRadius = 0.1f;
+    cone.m_maxDistance = 50.0f;
+    cone.m_maxShadowDistance = 30.0f;
     cone.m_castShadows = false;
     f.world.GetRegistry().emplace<PointLightComponent>(f.world.Create()); // Without transform.
 
@@ -290,6 +292,8 @@ TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
     CHECK(point.color == glm::vec3(1.0f));
     CHECK(point.range == 10.0f);
     CHECK(point.sourceRadius == 0.03f);
+    CHECK(point.maxDistance == 0.0f);
+    CHECK(point.maxShadowDistance == 0.0f);
     CHECK(point.isCastingShadows);
     CHECK(point.isMovable);
     CHECK(point.objectId == static_cast<std::uint64_t>(bulb));
@@ -302,9 +306,12 @@ TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
     CHECK(second.outerAngle == doctest::Approx(glm::radians(40.0f)));
     CHECK(second.innerAngle == second.outerAngle);
     CHECK(second.sourceRadius == 0.1f);
+    CHECK(second.maxDistance == 50.0f);
+    CHECK(second.maxShadowDistance == 30.0f);
     CHECK_FALSE(second.isCastingShadows);
     CHECK_FALSE(second.isMovable);
-    CHECK(second.objectId == static_cast<std::uint64_t>(spot));
+    // An entity may have both lights.
+    CHECK(second.objectId == ~static_cast<std::uint64_t>(spot));
 
     // What is not valid gives nothing to draw, and no light stays behind.
     auto& light = f.world.GetRegistry().get<PointLightComponent>(bulb);
@@ -312,6 +319,8 @@ TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
     light.m_intensity = -1.0f;
     light.m_range = std::numeric_limits<float>::infinity();
     light.m_sourceRadius = -0.5f;
+    light.m_maxDistance = -1.0f;
+    light.m_maxShadowDistance = -1.0f;
     f.world.Destroy(spot);
     f.Extract();
     REQUIRE(f.proxy.punctualLights.size() == 1);
@@ -319,6 +328,8 @@ TEST_CASE("SceneExtractor: point and spot lights, in candelas and radians")
     CHECK(f.proxy.punctualLights[0].intensity == 0.0f);
     CHECK(f.proxy.punctualLights[0].range == 0.0f);
     CHECK(f.proxy.punctualLights[0].sourceRadius == 0.0f);
+    CHECK(f.proxy.punctualLights[0].maxDistance == 0.0f);
+    CHECK(f.proxy.punctualLights[0].maxShadowDistance == 0.0f);
 }
 
 TEST_CASE("SceneExtractor: without the component there is no environment")

@@ -8,8 +8,10 @@ add_executable(Sandbox
     Private/FrameCapture.cpp
     Private/GraphicsContext.cpp
     Private/Main.cpp
+    Private/NightSceneBuilder.cpp
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
+    Private/SandboxFlashlight.cpp
     Private/SandboxFrameRenderer.cpp
     Private/SandboxGizmos.cpp
     Private/SandboxHud.cpp
@@ -24,6 +26,7 @@ add_executable(Sandbox
     Private/SandboxShaders.cpp
     Private/SandboxTools.cpp
     Private/SceneBuilder.cpp
+    Private/SceneParts.cpp
     Private/SceneSettings.cpp
     Private/ShadowFilterControl.cpp
     Private/StatusReport.cpp

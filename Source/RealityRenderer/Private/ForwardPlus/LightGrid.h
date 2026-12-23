@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 namespace reality::rendercore
 {
@@ -48,9 +49,10 @@ public:
 
     // Declares the passes that send the lights and fill the grid. At most once for each graph, before LightingPass.
     // extent: of the image. nearPlane: CameraProxy::nearPlane. Not valid, with the reason logged, if a buffer could not
-    // be created: shade without these lights.
+    // be created: shade without these lights. shadowOfLight: LocalShadowView::shadowOfLight.
     LightGridView AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, const RelativeCamera& camera,
-                            float nearPlane, rhi::Extent2D extent, const LightGridSettings& settings);
+                            float nearPlane, rhi::Extent2D extent, const LightGridSettings& settings,
+                            std::span<const std::uint32_t> shadowOfLight = {});
 
     // Of the last AddPasses: those that can be seen.
     std::uint32_t GetLightCount() const noexcept { return m_constants.lightCount; }

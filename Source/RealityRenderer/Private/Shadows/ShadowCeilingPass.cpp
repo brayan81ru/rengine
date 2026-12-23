@@ -16,6 +16,9 @@
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <ShaderLayouts/Shadows/ShadowCeiling.h>
 
+#include <utility>
+#include <vector>
+
 namespace reality::renderer
 {
 namespace
@@ -73,37 +76,53 @@ std::unique_ptr<ShadowCeilingPass> ShadowCeilingPass::Create(const RendererConte
     return pass;
 }
 
-void ShadowCeilingPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId maps,
-                                rendercore::RdgTextureId ceilings, std::uint32_t slice, const TexelRect& rect,
-                                std::uint32_t resolution)
+void ShadowCeilingPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId maps, std::uint32_t mapSlice,
+                                rendercore::RdgTextureId ceilings, std::uint32_t ceilingSlice,
+                                std::span<const TexelRect> rects, std::uint32_t resolution)
 {
     using rendercore::RdgAccess;
     using rendercore::RdgLoad;
-    if (rect.IsEmpty())
+    struct Dispatch
+    {
+        ShadowCeilingConstants constants;
+        glm::uvec2 size{0};
+    };
+    std::vector<Dispatch> dispatches;
+    bool isWhole = false;
+    for (const TexelRect& rect : rects)
+    {
+        if (rect.IsEmpty())
+        {
+            continue;
+        }
+        Dispatch& dispatch = dispatches.emplace_back();
+        dispatch.constants.firstTile = {rect.left / kTileTexels, rect.top / kTileTexels};
+        dispatch.constants.inverseResolution = 1.0f / static_cast<float>(resolution);
+        dispatch.size = glm::uvec2(DivideUp(rect.right, kTileTexels), DivideUp(rect.bottom, kTileTexels))
+            - dispatch.constants.firstTile;
+        isWhole = isWhole || dispatch.size == glm::uvec2(resolution / kTileTexels);
+    }
+    if (dispatches.empty())
     {
         return;
     }
-    ShadowCeilingConstants constants;
-    constants.firstTile = {rect.left / kTileTexels, rect.top / kTileTexels};
-    constants.inverseResolution = 1.0f / static_cast<float>(resolution);
-    const glm::uvec2 size =
-        glm::uvec2(DivideUp(rect.right, kTileTexels), DivideUp(rect.bottom, kTileTexels)) - constants.firstTile;
-    const bool isWhole = size == glm::uvec2(resolution / kTileTexels);
 
-    const nvrhi::TextureSubresourceSet subresource(0, 1, slice, 1);
+    const nvrhi::TextureSubresourceSet mapSubresource(0, 1, mapSlice, 1);
+    const nvrhi::TextureSubresourceSet ceilingSubresource(0, 1, ceilingSlice, 1);
     graph.AddPass("ShadowCeiling", rendercore::RdgPassKind::Compute)
-        .Read(maps, RdgAccess::NonPixelShaderRead, subresource)
-        .Write(ceilings, RdgAccess::Uav, isWhole ? RdgLoad::Discard : RdgLoad::Keep, subresource)
-        .Execute([this, maps, ceilings, constants, size, subresource](const rendercore::RdgPassContext& context) {
+        .Read(maps, RdgAccess::NonPixelShaderRead, mapSubresource)
+        .Write(ceilings, RdgAccess::Uav, isWhole ? RdgLoad::Discard : RdgLoad::Keep, ceilingSubresource)
+        .Execute([this, maps, ceilings, groups = std::move(dispatches), mapSubresource,
+                  ceilingSubresource](const rendercore::RdgPassContext& context) {
             nvrhi::BindingSetDesc desc;
             // Only the slice that is read: the others are in other states.
             desc.addItem(nvrhi::BindingSetItem::Texture_SRV(kMapsSlot, &context.GetTexture(maps), nvrhi::Format::UNKNOWN,
-                                                            subresource, nvrhi::TextureDimension::Texture2DArray))
+                                                            mapSubresource, nvrhi::TextureDimension::Texture2DArray))
                 .addItem(nvrhi::BindingSetItem::Sampler(kSamplerSlot, m_pointClamp))
                 .addItem(nvrhi::BindingSetItem::Texture_UAV(kOutputSlot, &context.GetTexture(ceilings),
-                                                            nvrhi::Format::UNKNOWN, subresource,
+                                                            nvrhi::Format::UNKNOWN, ceilingSubresource,
                                                             nvrhi::TextureDimension::Texture2DArray))
-                .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
+                .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(ShadowCeilingConstants)));
             nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
             nvrhi::IComputePipeline* const pipeline = m_context.pipelines.Get(m_pipeline);
             if (set == nullptr || pipeline == nullptr)
@@ -115,8 +134,11 @@ void ShadowCeilingPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgT
             state.bindings.push_back(set);
             nvrhi::ICommandList& commands = context.GetCommandList();
             commands.setComputeState(state);
-            commands.setPushConstants(&constants, sizeof(constants));
-            commands.dispatch(size.x, size.y); // A group for each tile.
+            for (const Dispatch& dispatch : groups)
+            {
+                commands.setPushConstants(&dispatch.constants, sizeof(dispatch.constants));
+                commands.dispatch(dispatch.size.x, dispatch.size.y); // A group for each tile.
+            }
         });
 }
 

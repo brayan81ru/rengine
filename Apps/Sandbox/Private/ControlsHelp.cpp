@@ -29,6 +29,7 @@ void ControlsHelp::Log()
         "  Shadow filter         F4              |               |",
         "  Outline next object   O               |               | d-pad right",
         "  Night / day           N               |               | d-pad up",
+        "  Flashlight            F               |               |",
         "  Move the Sun          arrows          |               |",
     };
     for (const std::string_view line : kLines)

@@ -61,7 +61,7 @@ uint ChooseLod(GpuMeshData mesh, GpuInstanceData instance, CullingBounds bounds)
     }
     const float3 e = instance.boundsExtents;
     precise const float radius = sqrt(e.x * e.x + e.y * e.y + e.z * e.z) * instance.maxScale;
-    const float distance = GetLodDistance(bounds.center, radius, g_Culling.minDistance);
+    const float distance = GetLodDistance(bounds.center - g_Culling.viewpoint, radius, g_Culling.minDistance);
     for (uint lod = count - 1; lod > 0; --lod)
     {
         const uint index = mesh.firstLod + lod;

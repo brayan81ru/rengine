@@ -65,6 +65,20 @@ struct ShadowFixture : SceneFixture
     // Runs a frame, with the maps that it needs, and evaluates the points.
     std::vector<Result> Evaluate(std::span<const Point> points);
 
+protected:
+    // What a frame with shadows starts with. It has to outlive the execution of its graph, so there is only one.
+    struct Frame;
+
+    // To give to RunFrame: the assets that have arrived, and then the scene in the GPU, with the depth pass ready.
+    void ApplyAssets();
+    const Frame& AddScene(reality::rendercore::RenderGraph& graph);
+
+    // Waits for the GPU.
+    void ReadBuffer(nvrhi::IBuffer& buffer, std::span<std::byte> data);
+
+    std::unique_ptr<Frame> frame;
+
+public:
     const reality::renderer::CascadedShadows::Stats& GetStats() const { return shadows->GetStats(); }
 
     reality::rendercore::BindingSetCache bindingSets;

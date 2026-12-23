@@ -7,7 +7,7 @@
 
 static const float LOD_LARGEST_ERROR = 3.402823466e+38; // The largest float.
 
-// To the nearest point of a sphere whose center is relative to the camera.
+// To the nearest point of a sphere whose center is relative to CullingConstants::viewpoint.
 float GetLodDistance(float3 center, float radius, float minDistance)
 {
     precise const float distance = sqrt(center.x * center.x + center.y * center.y + center.z * center.z) - radius;

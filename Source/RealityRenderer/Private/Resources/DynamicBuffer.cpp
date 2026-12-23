@@ -59,13 +59,18 @@ rendercore::RdgBufferId DynamicBuffer::AddUploadPass(rendercore::RenderGraph& gr
         }
     }
 
-    const rendercore::RdgBufferId id = graph.ImportBuffer(m_name.c_str(), *m_buffer);
+    const rendercore::RdgBufferId id = Import(graph);
     rendercore::RdgPassBuilder pass = graph.AddPass("UploadDynamicBuffer", rendercore::RdgPassKind::Copy);
     pass.Write(id, rendercore::RdgAccess::CopyWrite, rendercore::RdgLoad::Discard);
     pass.Execute([id, data](const rendercore::RdgPassContext& context) {
         context.GetCommandList().writeBuffer(&context.GetBuffer(id), data.data(), data.size());
     });
     return id;
+}
+
+rendercore::RdgBufferId DynamicBuffer::Import(rendercore::RenderGraph& graph) const
+{
+    return graph.ImportBuffer(m_name.c_str(), *m_buffer);
 }
 
 bool DynamicBuffer::Grow(std::uint32_t capacity)

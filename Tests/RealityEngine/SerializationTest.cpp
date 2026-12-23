@@ -78,6 +78,8 @@ TEST_CASE("Engine components survive a round trip through an archive")
                                     .m_unit = LightUnit::Candela,
                                     .m_range = 3.0f,
                                     .m_sourceRadius = 0.2f,
+                                    .m_maxDistance = 60.0f,
+                                    .m_maxShadowDistance = 25.0f,
                                     .m_castShadows = false};
     PointLightComponent loadedPoint;
     REQUIRE(serializer.Read(serializer.Write(point).value(), loadedPoint) == core::ArchiveReadResult::Success);
@@ -86,6 +88,8 @@ TEST_CASE("Engine components survive a round trip through an archive")
     CHECK(loadedPoint.m_unit == LightUnit::Candela);
     CHECK(loadedPoint.m_range == 3.0f);
     CHECK(loadedPoint.m_sourceRadius == 0.2f);
+    CHECK(loadedPoint.m_maxDistance == 60.0f);
+    CHECK(loadedPoint.m_maxShadowDistance == 25.0f);
     CHECK_FALSE(loadedPoint.m_castShadows);
 
     const SpotLightComponent spot{.m_color = {0.25f, 0.5f, 1.0f},
@@ -93,6 +97,8 @@ TEST_CASE("Engine components survive a round trip through an archive")
                                   .m_unit = LightUnit::Candela,
                                   .m_range = 4.0f,
                                   .m_sourceRadius = 0.3f,
+                                  .m_maxDistance = 70.0f,
+                                  .m_maxShadowDistance = 35.0f,
                                   .m_innerAngle = 10.0f,
                                   .m_outerAngle = 20.0f,
                                   .m_isFocused = false,
@@ -104,6 +110,8 @@ TEST_CASE("Engine components survive a round trip through an archive")
     CHECK(loadedSpot.m_unit == LightUnit::Candela);
     CHECK(loadedSpot.m_range == 4.0f);
     CHECK(loadedSpot.m_sourceRadius == 0.3f);
+    CHECK(loadedSpot.m_maxDistance == 70.0f);
+    CHECK(loadedSpot.m_maxShadowDistance == 35.0f);
     CHECK(loadedSpot.m_innerAngle == 10.0f);
     CHECK(loadedSpot.m_outerAngle == 20.0f);
     CHECK_FALSE(loadedSpot.m_isFocused);

@@ -80,6 +80,7 @@ TEST_CASE("Translucent: with an alpha of 1, the color of an opaque surface with 
             renderer::PunctualLightProxy& light = f.scene.punctualLights.emplace_back();
             light.position = {i % 8 - 3.5, i / 8 * 2.0 - 4.0, -4.0};
             light.intensity = 0.1f;
+            light.isCastingShadows = false; // Only its shading is compared.
             light.range = 3.0f;
         }
 

@@ -244,6 +244,7 @@ std::optional<DeviceConfig> DeviceConfig::Build(const GpuProfile& gpu, DeviceFea
     config.caps.gpu = gpu.info;
     config.caps.maxTextureSize2D = gpu.maxTextureSize2D;
     config.caps.maxSamplerAnisotropy = gpu.maxSamplerAnisotropy;
+    config.caps.maxMemoryAllocationSize = gpu.maxMemoryAllocationSize;
     config.caps.maxBindlessTextures = gpu.maxBindlessTextures;
     config.caps.maxBindlessBuffers = gpu.maxBindlessBuffers;
     config.caps.isPortabilitySubset = isPortability;
