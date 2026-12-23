@@ -27,7 +27,7 @@ struct SceneProxy
     std::vector<MeshProxy> meshes; // In any order, but the same in every run.
     std::vector<core::AssetId> materials; // See MeshProxy. Zero: the default material of the engine.
     std::vector<DirectionalLightProxy> directionalLights;
-    std::vector<PunctualLightProxy> punctualLights; // Ticket 7.6: until then, nobody draws with them.
+    std::vector<PunctualLightProxy> punctualLights;
     std::optional<EnvironmentProxy> environment; // Without it, the sky is black and gives no light.
     SceneAssetUpdates assets;
 

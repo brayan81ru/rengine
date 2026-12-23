@@ -28,6 +28,7 @@ void ControlsHelp::Log()
         "  Reset the camera      R               |               | A (south)",
         "  Debug view            F2              |               | B (east)",
         "  Outline next object   O               |               | d-pad right",
+        "  Night / day           N               |               | d-pad up",
         "2D view:",
         "  Background hue        Left/Right      | right drag X  | left stick X",
         "  Background brightness Up/Down         | right drag Y  | left stick Y",

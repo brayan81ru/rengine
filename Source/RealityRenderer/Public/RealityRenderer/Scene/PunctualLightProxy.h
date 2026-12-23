@@ -6,8 +6,8 @@
 namespace reality::renderer
 {
 
-// A light with a position and no size, as the Render Thread sees it. See SceneProxy. Ticket 7.6; the components that fill
-// it, with lumens and presets, are of the Ticket 9.1.
+// A light with a position and no size, as the Render Thread sees it. See SceneProxy. The components that fill it,
+// with lumens and presets, are of the Ticket 9.1.
 //
 // Attenuation of Filament: illuminance = intensity * window / max(distance^2, 0.01^2), with
 // window = saturate(1 - (distance / range)^4)^2, which makes it zero at the range. For a spot, also times

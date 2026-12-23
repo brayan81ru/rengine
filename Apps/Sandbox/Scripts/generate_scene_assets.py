@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the source assets of the 3D scene of Sandbox. Everything is original work of the project.
 
-Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb
-and Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
+Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb,
+Props/GlassPanes.glb, Props/GlassBall.glb and Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
 """
 import json
 import math
@@ -96,9 +96,8 @@ def floor():
     }, views)
 
 
-def material_grid():
-    """Spheres of 1 m that share their vertices and differ only in roughness and metallic."""
-    rings, segments = 24, 32
+def sphere(rings, segments):
+    """Of 1 m, centered on the origin."""
     positions, normals, uvs, indices = [], [], [], []
     for ring in range(rings + 1):
         polar = math.pi * ring / rings
@@ -116,7 +115,12 @@ def material_grid():
                 indices += [a, b, a + 1]
             if ring != rings - 1:
                 indices += [a + 1, b, b + 1]
-    views, accessors = geometry(positions, normals, uvs, indices)
+    return geometry(positions, normals, uvs, indices)
+
+
+def material_grid():
+    """Spheres of 1 m that share their vertices and differ only in roughness and metallic."""
+    views, accessors = sphere(24, 32)
 
     materials, meshes, nodes = [], [], []
     for row, metallic in enumerate(GRID_METALLIC):
@@ -175,6 +179,34 @@ def knot():
         "meshes": [{"primitives": [primitive(0)]}],
         "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0,
         "accessors": accessors,
+    }, views)
+
+
+def glass(name, color, alpha, two_sided):
+    return {"name": name, "alphaMode": "BLEND", "doubleSided": two_sided, "pbrMetallicRoughness": {
+        "baseColorFactor": [*color, alpha], "metallicFactor": 0.0, "roughnessFactor": 0.08}}
+
+
+def glass_panes():
+    """Three upright panes, each one behind the previous one and to its right, with their origin on the floor."""
+    colors = [("Red", (0.9, 0.08, 0.05)), ("Green", (0.05, 0.75, 0.15)), ("Blue", (0.05, 0.2, 0.9))]
+    positions = [(-0.5, 0.0, 0.0), (0.5, 0.0, 0.0), (0.5, 1.5, 0.0), (-0.5, 1.5, 0.0)]
+    uvs = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+    views, accessors = geometry(positions, [(0.0, 0.0, 1.0)] * 4, uvs, [0, 1, 2, 0, 2, 3])
+    write_glb(ASSETS / "Props" / "GlassPanes.glb", {
+        "materials": [glass(name, color, 0.45, True) for name, color in colors],
+        "meshes": [{"primitives": [primitive(i)]} for i in range(len(colors))],
+        "nodes": [{"mesh": i, "translation": [(i - 1) * 0.5, 0.0, (1 - i) * 0.5]} for i in range(len(colors))],
+        "scenes": [{"nodes": list(range(len(colors)))}], "scene": 0, "accessors": accessors,
+    }, views)
+
+
+def glass_ball():
+    views, accessors = sphere(32, 48)
+    write_glb(ASSETS / "Props" / "GlassBall.glb", {
+        "materials": [glass("Glass", (0.3, 0.8, 0.9), 0.3, True)],
+        "meshes": [{"primitives": [primitive(0)]}],
+        "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0, "accessors": accessors,
     }, views)
 
 
@@ -242,4 +274,6 @@ if __name__ == "__main__":
     floor()
     material_grid()
     knot()
+    glass_panes()
+    glass_ball()
     sky()

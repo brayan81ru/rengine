@@ -55,7 +55,6 @@ public:
     // - A shader other than core::CorePbrMaterial::kShader: false, and nothing is kept.
     // - Parameters and textures that the shader does not have, or of another type: ignored, see docs/formats/rmat.md.
     // - A texture that is not 2D: as if there was none.
-    // - MaterialBlendMode::Blend: the material is kept, but nobody draws with it yet.
     bool Load(core::AssetId id, const core::MaterialView& view, const TextureResources& textures);
 
     // Does nothing if it is not there, because its load failed.

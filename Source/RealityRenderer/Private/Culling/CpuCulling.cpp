@@ -1,19 +1,16 @@
 #include "Culling/CpuCulling.h"
 
 #include "Culling/CullingView.h"
-#include "Culling/LodMetric.h"
+#include "Culling/InstanceBounds.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/MeshTables.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Formats/MeshFormat.h>
 #include <RealityCore/Math/Frustum.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 #include <ShaderLayouts/GBuffer/Mesh.h>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -27,52 +24,6 @@ static_assert(shaderlayout::GBuffer::Mesh::VisibleDraw::Matches<VisibleDraw>());
 // Elements at the start: the buffers double when they are full.
 constexpr std::uint32_t kInitialCommandCapacity = 1024;
 constexpr std::uint32_t kInitialVisibleCapacity = 4096;
-
-// The bounds of an instance relative to the camera: a box with the axes of the world.
-struct RelativeBounds
-{
-    glm::vec3 center{0.0f};
-    glm::vec3 extents{0.0f};
-};
-
-RelativeBounds GetBounds(const GpuInstanceData& instance, const glm::vec4& translation) noexcept
-{
-    RelativeBounds bounds;
-    for (int row = 0; row < 3; ++row)
-    {
-        const glm::vec3 axes(instance.localToWorld[row]);
-        bounds.center[row] = glm::dot(axes, instance.boundsCenter) + translation[row];
-        bounds.extents[row] = glm::dot(glm::abs(axes), instance.boundsExtents);
-    }
-    return bounds;
-}
-
-// The corner furthest along the normal of each plane, as core::Frustum::Intersects.
-bool IsInFrustum(const core::Frustum& frustum, const RelativeBounds& bounds) noexcept
-{
-    return std::ranges::all_of(frustum.GetPlanes(), [&](const glm::vec4& plane) {
-        const glm::vec3 normal(plane);
-        return glm::dot(normal, bounds.center) + glm::dot(glm::abs(normal), bounds.extents) + plane.w >= 0.0f;
-    });
-}
-
-std::uint32_t ChooseLod(const GpuMesh& mesh, const GpuInstanceData& instance, const RelativeBounds& bounds,
-                        const CullingView& view) noexcept
-{
-    const std::size_t count = std::min<std::size_t>(mesh.lods.size(), core::MeshFormat::kMaxLodCount);
-    if (view.forcedLod >= 0)
-    {
-        return static_cast<std::uint32_t>(std::min(static_cast<std::size_t>(view.forcedLod), count - 1));
-    }
-    std::array<float, core::MeshFormat::kMaxLodCount> errors{};
-    for (std::size_t i = 0; i < count; ++i)
-    {
-        errors[i] = mesh.lods[i].error;
-    }
-    const float radius = glm::length(instance.boundsExtents) * instance.maxScale;
-    const float distance = LodMetric::GetDistance(bounds.center, radius, view.minDistance);
-    return LodMetric::SelectLod(std::span(errors).first(count), instance.maxScale, view.errorScale, distance);
-}
 
 } // namespace
 
@@ -113,8 +64,8 @@ void CpuCulling::Run(const SceneProxy& scene, const GpuScene& gpuScene, const Me
         }
         const GpuInstanceData& instance = instances[slot];
         ++m_counters.instances;
-        const RelativeBounds bounds = GetBounds(instance, translations[slot]);
-        if (view.isFrustumCulling && !IsInFrustum(frustum, bounds))
+        const InstanceBounds bounds = InstanceBounds::From(instance, translations[slot]);
+        if (view.isFrustumCulling && !bounds.IsInFrustum(frustum))
         {
             ++m_counters.frustumCulledInstances;
             continue;
@@ -127,7 +78,7 @@ void CpuCulling::Run(const SceneProxy& scene, const GpuScene& gpuScene, const Me
         {
             continue;
         }
-        const std::uint32_t lodIndex = ChooseLod(*mesh, instance, bounds, view);
+        const std::uint32_t lodIndex = bounds.ChooseLod(*mesh, instance, view);
         const GpuMesh::Lod& lod = mesh->lods[lodIndex];
         for (std::uint32_t submesh = 0; submesh < lod.submeshCount; ++submesh)
         {

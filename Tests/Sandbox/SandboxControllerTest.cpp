@@ -234,9 +234,11 @@ TEST_CASE("Sandbox: Tab toggles the view, and the 3D scene leaves the camera key
     fixture.Frame();
     fixture.KeyDown(Key::R);
     fixture.KeyDown(Key::F2);
+    fixture.KeyDown(Key::N);
     const SandboxCommands pressed = fixture.Frame();
     CHECK(pressed.resetCamera);
     CHECK(pressed.cycleDebugView);
+    CHECK(pressed.toggleNight);
 
     fixture.KeyUp(Key::R);
     fixture.KeyDown(Key::Tab);

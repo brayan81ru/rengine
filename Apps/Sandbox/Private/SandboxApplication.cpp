@@ -10,6 +10,7 @@
 #include "SandboxPaths.h"
 #include "SandboxRenderer.h"
 #include "SandboxScene.h"
+#include "SceneSettings.h"
 #include "SandboxTools.h"
 #include "StatusReport.h"
 
@@ -291,6 +292,10 @@ bool SandboxApplication::ProcessInput(float seconds, bool wasConsoleOpen)
         if (commands.selectNext)
         {
             m_scene->SelectNext();
+        }
+        if (commands.toggleNight)
+        {
+            SceneSettings::ToggleNight();
         }
     }
     if (commands.cycleDebugView)

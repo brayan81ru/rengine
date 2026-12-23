@@ -1,6 +1,7 @@
 #include "GpuScene/GpuScene.h"
 
 #include "GpuScene/MeshTables.h"
+#include "GpuScene/ProxyMaterials.h"
 #include "RendererContext.h"
 #include "Resources/MaterialResources.h"
 #include "Resources/SceneResources.h"
@@ -51,12 +52,6 @@ std::uint32_t Allocate(RangeAllocator& ranges, std::uint32_t count)
     return *first;
 }
 
-core::AssetId GetMaterial(const SceneProxy& scene, const MeshProxy& proxy, std::uint32_t slot) noexcept
-{
-    const std::size_t index = std::size_t{proxy.firstMaterial} + slot;
-    return slot < proxy.materialCount && index < scene.materials.size() ? scene.materials[index] : core::AssetId{};
-}
-
 bool HasSameMaterials(const SceneProxy& scene, const MeshProxy& proxy, std::span<const core::AssetId> materials)
 {
     if (proxy.materialCount != materials.size())
@@ -65,7 +60,7 @@ bool HasSameMaterials(const SceneProxy& scene, const MeshProxy& proxy, std::span
     }
     for (std::uint32_t slot = 0; slot < proxy.materialCount; ++slot)
     {
-        if (GetMaterial(scene, proxy, slot).m_value != materials[slot].m_value)
+        if (ProxyMaterials::Get(scene, proxy, slot).m_value != materials[slot].m_value)
         {
             return false;
         }
@@ -201,7 +196,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
             object.materials.resize(proxy.materialCount);
             for (std::uint32_t slot = 0; slot < proxy.materialCount; ++slot)
             {
-                object.materials[slot] = GetMaterial(scene, proxy, slot);
+                object.materials[slot] = ProxyMaterials::Get(scene, proxy, slot);
             }
 
             collectBatches(object);
@@ -222,7 +217,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                     const std::uint32_t submeshIndex = lod.firstSubmesh + i;
                     const core::MeshSubmesh& submesh = mesh->submeshes[submeshIndex];
                     const GpuMaterial material =
-                        resources.GetMaterials().Find(GetMaterial(scene, proxy, submesh.m_materialSlot));
+                        resources.GetMaterials().Find(ProxyMaterials::Get(scene, proxy, submesh.m_materialSlot));
                     InstanceDrawData draw;
                     draw.material = material.index;
                     if (material.blendMode != core::MaterialBlendMode::Blend)

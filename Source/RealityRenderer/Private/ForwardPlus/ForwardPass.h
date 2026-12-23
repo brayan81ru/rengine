@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ForwardPlus/TranslucentDraw.h"
+#include "Lighting/LightingBindings.h"
 #include "ShaderTypes/EnvironmentConstants.h"
 #include "ShaderTypes/LightingConstants.h"
 
@@ -63,9 +64,7 @@ private:
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
-    nvrhi::BufferHandle m_lightingBuffer; // Volatile, LightingConstants.
-    nvrhi::BufferHandle m_environmentBuffer; // Volatile, EnvironmentConstants.
-    nvrhi::SamplerHandle m_linearClamp;
+    LightingBindings::Resources m_resources;
     // Slots from SceneBindings::kFirstPassSlot on, and the push constants. Its set comes from the BindingSetCache.
     nvrhi::BindingLayoutHandle m_layout;
     std::array<rendercore::GraphicsPipelineId, kPipelineCount> m_pipelines{};

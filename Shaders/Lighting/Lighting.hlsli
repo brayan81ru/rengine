@@ -51,9 +51,7 @@ float3 ShadeDirectionalLight(DirectionalLightData light, BrdfParameters brdf, fl
 {
     const float NoV = dot(n, v);
     const float3 l = GetNearestLightDirection(light, 2.0 * NoV * n - v);
-    const float NoL = saturate(dot(n, l));
-    const float3 specular = SpecularBrdf(brdf.roughness, reflectance, n, v, l, max(NoV, BRDF_MIN_NOV), NoL);
-    return (DiffuseBrdf(brdf) + specular) * NoL * light.illuminance;
+    return ShadeDirection(brdf, n, v, l, reflectance) * light.illuminance;
 }
 
 #endif // REALITY_LIGHTING_LIGHTING_HLSLI

@@ -15,6 +15,7 @@ struct SandboxCommands
     bool resetCamera = false;
     bool cycleDebugView = false;
     bool selectNext = false;
+    bool toggleNight = false;
 };
 
 } // namespace reality::sandbox

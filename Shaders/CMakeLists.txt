@@ -13,6 +13,7 @@ reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ms_6_6 ENTRY Payload
 reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Test/MeshletTest.hlsl PROFILE cs_6_6 ENTRY FillCS)
 reality_compile_shader(SOURCE Test/CorePbrTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
+reality_compile_shader(SOURCE Test/LightGridTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 # For the tests of the shader library: vertex inputs and two permutations.
 reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
     DEFINES TINT=0 SCALE=1)
@@ -48,6 +49,9 @@ reality_compile_shader(SOURCE Environment/Sky.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Environment/Sky.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Lighting/DeferredLighting.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Lighting/DeferredLighting.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE ForwardPlus/BuildLightGrid.hlsl PROFILE cs_6_6 ENTRY MainCS)
+reality_compile_shader(SOURCE ForwardPlus/Translucent.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE ForwardPlus/Translucent.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Tonemap/Tonemap.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Tonemap/Tonemap.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Gizmos/GizmoLine.hlsl PROFILE vs_6_6 ENTRY mainVS)

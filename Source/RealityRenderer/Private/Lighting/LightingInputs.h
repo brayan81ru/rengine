@@ -12,7 +12,7 @@
 namespace reality::renderer
 {
 
-// The light that LightingPass applies to the G-buffer.
+// The light that LightingPass applies to the G-buffer, and ForwardPass to the translucent surfaces.
 struct LightingInputs
 {
     std::span<const DirectionalLightProxy> directionalLights; // Only used while the pass is declared.
@@ -24,7 +24,7 @@ struct LightingInputs
     EnvironmentTextures environmentTextures;
     EnvironmentConstants environment;
 
-    // Of LightGrid. Ticket 7.6: until then, not valid and ignored.
+    // Of LightGrid. Required, also when there are no lights.
     LightGridView lightGrid;
 };
 

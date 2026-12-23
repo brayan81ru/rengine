@@ -59,18 +59,14 @@ TEST_CASE("MaterialResources: blend mode, sides, and nothing to say of a normal 
     MaterialFixture f;
     REQUIRE(f.Load(1, MaterialBuilder().Blend(MaterialBlendMode::Masked).Parameter("RoughnessFactor", {0.5f})));
     REQUIRE(f.Load(2, MaterialBuilder().TwoSided()));
+    REQUIRE(f.Load(3, MaterialBuilder().Blend(MaterialBlendMode::Blend)));
     CHECK(f.log->m_entries.empty());
     CHECK(f.materials.Find(AssetId{1}).blendMode == MaterialBlendMode::Masked);
     CHECK_FALSE(f.materials.Find(AssetId{1}).isTwoSided);
     CHECK(f.materials.Find(AssetId{2}).isTwoSided);
     CHECK(f.materials.Find(AssetId{1}).index != f.materials.Find(AssetId{2}).index);
-    CHECK(f.materials.GetCount() == 2);
-
-    // Kept, with a warning.
-    REQUIRE(f.Load(3, MaterialBuilder().Blend(MaterialBlendMode::Blend)));
     CHECK(f.materials.Find(AssetId{3}).blendMode == MaterialBlendMode::Blend);
-    REQUIRE(f.log->m_entries.size() == 1);
-    CHECK(f.log->m_entries[0].m_level == LogLevel::Warning);
+    CHECK(f.materials.GetCount() == 3);
 }
 
 TEST_CASE("MaterialResources: another shader is rejected")

@@ -145,4 +145,12 @@ float3 DiffuseBrdf(BrdfParameters brdf)
     return brdf.diffuseColor / BRDF_PI; // Lambert.
 }
 
+// The luminance towards v that a light in the direction l gives, over its illuminance: both lobes, times NoL.
+float3 ShadeDirection(BrdfParameters brdf, float3 n, float3 v, float3 l, SpecularReflectance reflectance)
+{
+    const float NoL = saturate(dot(n, l));
+    const float3 specular = SpecularBrdf(brdf.roughness, reflectance, n, v, l, max(dot(n, v), BRDF_MIN_NOV), NoL);
+    return (DiffuseBrdf(brdf) + specular) * NoL;
+}
+
 #endif // REALITY_CORE_PBR_BRDF_HLSLI

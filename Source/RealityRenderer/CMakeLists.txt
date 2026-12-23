@@ -3,6 +3,7 @@ add_library(RealityRenderer STATIC
     Private/Culling/CullingReadback.cpp
     Private/Culling/CullingSettings.cpp
     Private/Culling/CullingView.cpp
+    Private/Culling/InstanceBounds.cpp
     Private/Culling/InstanceCulling.cpp
     Private/Culling/LodMetric.cpp
     Private/Deferred/DebugViewPass.cpp
@@ -14,6 +15,12 @@ add_library(RealityRenderer STATIC
     Private/Environment/EnvironmentMaps.cpp
     Private/Environment/EnvironmentPrefilter.cpp
     Private/Environment/SkyPass.cpp
+    Private/ForwardPlus/ForwardPass.cpp
+    Private/ForwardPlus/LightGrid.cpp
+    Private/ForwardPlus/LightGridLayout.cpp
+    Private/ForwardPlus/LightGridSettings.cpp
+    Private/ForwardPlus/PunctualLightList.cpp
+    Private/ForwardPlus/TranslucentDrawList.cpp
     Private/Gizmos/GizmoDrawList.cpp
     Private/Gizmos/GizmoPass.cpp
     Private/GpuScene/DrawBatches.cpp
@@ -21,11 +28,13 @@ add_library(RealityRenderer STATIC
     Private/GpuScene/GpuScene.cpp
     Private/GpuScene/MeshTables.cpp
     Private/GpuScene/PersistentBuffer.cpp
+    Private/GpuScene/ProxyMaterials.cpp
     Private/GpuScene/RangeAllocator.cpp
     Private/GpuScene/SceneBindings.cpp
     Private/GpuScene/SceneBufferIds.cpp
     Private/Hzb/HzbPass.cpp
     Private/ImGui/ImGuiRenderer.cpp
+    Private/Lighting/LightingBindings.cpp
     Private/Lighting/LightingPass.cpp
     Private/Meshlets/ClusterCulling.cpp
     Private/Meshlets/MeshletSettings.cpp

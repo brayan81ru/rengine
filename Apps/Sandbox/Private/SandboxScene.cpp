@@ -191,6 +191,7 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
     m_loop->Tick(now);
     m_seconds = seconds;
+    m_lights.Update(seconds);
     const std::optional<SelectionLabel> selection = GetSelection();
     m_gizmos.Update(seconds, selection ? std::optional(selection->position) : std::nullopt);
 }
@@ -200,6 +201,7 @@ void SandboxScene::Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy)
     m_extractor->Extract(m_loop->GetWorld(), m_entities.camera, extent, proxy);
     if (!extent.IsEmpty())
     {
+        m_lights.CopyTo(proxy.punctualLights);
         m_gizmos.CopyTo(proxy.debugDraw);
         m_extractor->ExtractUi(m_hud->Build(extent, m_seconds), proxy);
     }

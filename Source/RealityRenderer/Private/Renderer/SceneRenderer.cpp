@@ -13,6 +13,10 @@
 #include "Environment/DfgLut.h"
 #include "Environment/EnvironmentMaps.h"
 #include "Environment/SkyPass.h"
+#include "ForwardPlus/ForwardPass.h"
+#include "ForwardPlus/LightGrid.h"
+#include "ForwardPlus/LightGridSettings.h"
+#include "ForwardPlus/TranslucentDrawList.h"
 #include "Gizmos/GizmoDrawList.h"
 #include "Gizmos/GizmoPass.h"
 #include "GpuScene/GpuScene.h"
@@ -47,6 +51,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <span>
 #include <utility>
 
 namespace reality::renderer
@@ -62,6 +67,8 @@ core::CVar<std::int32_t> CVarDebugView(
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
     "How the light becomes a color of the screen: 0 linear, only clamped, 1 Khronos PBR Neutral.");
+
+core::CVar<bool> CVarTranslucents("r.ForwardPlus.Translucents", true, "Draws the materials that blend.");
 
 // The value of a CVar whose enum has Count.
 template <class Enum>
@@ -161,14 +168,17 @@ struct SceneRenderer::Impl
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<DfgLut> dfg;
     std::unique_ptr<EnvironmentMaps> environment;
+    std::unique_ptr<LightGrid> lightGrid;
     std::unique_ptr<LightingPass> lighting;
     std::unique_ptr<SkyPass> sky;
+    std::unique_ptr<ForwardPass> forward;
     std::unique_ptr<TonemapPass> tonemap;
     std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
     std::unique_ptr<GizmoPass> gizmos;
     std::unique_ptr<UiPass> ui;
 
     RelativeScene relative;
+    TranslucentDrawList translucentDraws;
     GizmoDrawList gizmoDraws;
     UiDrawList uiDraws;
     SceneRendererStats stats;
@@ -214,13 +224,15 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->debugView = DebugViewPass::Create(context, outputFormat);
     impl->dfg = DfgLut::Create(context);
     impl->environment = EnvironmentMaps::Create(context);
+    impl->lightGrid = LightGrid::Create(context);
     impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
+    impl->forward = ForwardPass::Create(context, *impl->sceneBindings);
     impl->tonemap = TonemapPass::Create(context, outputFormat);
     impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
     impl->ui = UiPass::Create(context, outputFormat);
-    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lighting || !impl->sky
-        || !impl->tonemap || !impl->gizmos || !impl->ui)
+    if (!impl->geometry || !impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
+        || !impl->lighting || !impl->sky || !impl->forward || !impl->tonemap || !impl->gizmos || !impl->ui)
     {
         return nullptr;
     }
@@ -313,6 +325,8 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     }
     impl.geometry->AddGBufferPass(graph, gbuffer, *impl.gpuScene, meshes, sceneBuffers, phases);
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
+    impl.stats.punctualLights = 0;
+    impl.stats.translucentDraws = 0;
     const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
     if (debugView != SceneDebugView::None)
     {
@@ -327,8 +341,18 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         inputs.environmentTextures =
             impl.environment->AddToGraph(graph, scene.environment ? &*scene.environment : nullptr,
                                          impl.resources->GetTextures(), inputs.exposure, inputs.environment);
+        inputs.lightGrid = impl.lightGrid->AddPasses(graph, scene, relativeCamera, camera.nearPlane, camera.extent,
+                                                     LightGridSettings::FromCVars());
+        impl.stats.punctualLights = impl.lightGrid->GetLightCount();
         impl.lighting->AddPass(graph, gbuffer, inputs);
         impl.sky->AddPass(graph, gbuffer, inputs.environment);
+        if (canDraw && CVarTranslucents.Get())
+        {
+            impl.translucentDraws.Build(scene, *impl.gpuScene, meshes, *impl.resources, view);
+            const std::span<const TranslucentDraw> draws = impl.translucentDraws.GetDraws();
+            impl.forward->AddPass(graph, gbuffer, meshes, sceneBuffers, inputs, draws);
+            impl.stats.translucentDraws = static_cast<std::uint32_t>(draws.size());
+        }
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
 

@@ -43,13 +43,14 @@ struct UiProxy;
 //   }
 //
 // Order: upload of the frame, culling, depth prepass, with occlusion the HZB, the culling of what the first one deferred
-// and its depth, G-buffer, lighting, sky, tone mapping, outline of the selection
-// and debug draw. The last two write colors of the screen, so also over the views of r.Debug.View. Depth is reversed and
-// infinite, see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that
+// and its depth, G-buffer, grid of lights, lighting, sky, translucent surfaces, tone
+// mapping, outline of the selection and debug draw. The last two write colors of the screen, so also over the views of
+// r.Debug.View. Depth is reversed and infinite, see CameraProxy. Colors are multiplied by the exposure before they are written, as in Filament, so that
 // they fit in 16-bit floats.
 //
-// Only what is in the scene is drawn: opaque and masked materials. Those that blend are not drawn, and say so in the
-// log once, because they need a forward pass.
+// Materials that blend are drawn over the opaque ones with the same light, from the farthest submesh to the nearest: see
+// ForwardPass and TranslucentDrawList, in this module. They write no depth, hide nothing and are not in the views of
+// r.Debug.View, nor in the outline of the selection.
 //
 // CVars, read by every AddPasses:
 // - r.Debug.View: a SceneDebugView as an integer, clamped to the valid range. Defaults to None. DevelopmentOnly.
@@ -63,6 +64,10 @@ struct UiProxy;
 //   effect with r.Culling.OnCpu. Defaults to true.
 // - r.Culling.OnCpu: chooses what is drawn in the CPU and not in compute shaders, to compare. The image is the same.
 //   Defaults to false. DevelopmentOnly.
+// - r.ForwardPlus.Lights: draws the light of SceneProxy::punctualLights. Defaults to true.
+// - r.ForwardPlus.Translucents: draws the materials that blend. Defaults to true.
+// - r.ForwardPlus.TileSize, .Slices, .MaxDistance: the shape of the grid of lights, which only changes the time. See
+//   LightGridSettings, in this module.
 // - r.Environment.*: see EnvironmentMaps, in this module.
 // - r.Outline.Thickness: pixels of the outline of MeshProxy::isSelected, limited to [0, 64]; 0 disables it. Defaults
 //   to 3.

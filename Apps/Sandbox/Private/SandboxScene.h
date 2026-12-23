@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SandboxGizmos.h"
+#include "SandboxLights.h"
 #include "SceneEntities.h"
 #include "SelectionLabel.h"
 
@@ -40,7 +41,7 @@ class SandboxHud;
 class SandboxSceneFile;
 
 // The 3D scene on the Game Thread: its world and systems, the loads of its assets and the extraction of its
-// proxy, with the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
+// proxy, with the lights, the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
 //
 // Lifetime: the ThreadPool and the InputSystem must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread.
@@ -92,6 +93,7 @@ private:
     SceneEntities m_entities;
     std::unique_ptr<SandboxHud> m_hud; // It uses the loader.
     SandboxGizmos m_gizmos;
+    SandboxLights m_lights;
     std::size_t m_selected = 0; // In m_entities.props; its size means none.
     float m_seconds = 0.0f; // Of the last Update.
 };

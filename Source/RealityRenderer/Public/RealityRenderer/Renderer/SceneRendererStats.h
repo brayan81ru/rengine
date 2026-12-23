@@ -27,6 +27,9 @@ struct SceneRendererStats
     // With r.Culling.OnCpu, what the CPU chose in this frame.
     GpuCullingStats culling{};
 
+    std::uint32_t punctualLights = 0; // Point and spot lights that can be seen, and are in the grid.
+    std::uint32_t translucentDraws = 0; // Submeshes that blend. Those of two sides are drawn twice.
+
     bool operator==(const SceneRendererStats&) const = default;
 };
 

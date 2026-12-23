@@ -212,10 +212,6 @@ bool MaterialResources::Load(core::AssetId id, const core::MaterialView& view, c
         REALITY_LOG(LogRenderer, Warning, "Material {:016x}: textures that are not 2D are ignored: {}", id.m_value,
                     notFlat);
     }
-    if (material.blendMode == core::MaterialBlendMode::Blend)
-    {
-        REALITY_LOG(LogRenderer, Warning, "Material {:016x}: it blends, which is not drawn yet", id.m_value);
-    }
 
     bool isChanged = false;
     if (m_freeIndices.empty())

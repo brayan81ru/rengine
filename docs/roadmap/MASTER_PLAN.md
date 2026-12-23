@@ -81,6 +81,8 @@ Al arrancar escribe en el log la GPU y sus capacidades, los ajustes con la capa 
 Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
+- `sys.Sandbox.Night=false`: arranca de día. De noche (por defecto) se ven las luces puntuales y focales; en la escena 3D, la tecla N o la cruceta arriba cambia entre ambos.
+- `sys.Sandbox.Lights.Count=1024`: número de luces de la escena (256 por defecto); también `.Intensity`, `.Range` y `.Speed`.
 - `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
 - `r.RenderThread.BufferCount=3`: triple buffer de proxies entre el Game Thread y el Render Thread (2 por defecto); absorbe fotogramas irregulares a cambio de un fotograma más de latencia.
 - `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`, `sys.Sandbox.Background.Hue=120`, `sys.Sandbox.Texture.Count=32`.
@@ -586,7 +588,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: misma imagen en ambas rutas; error en pantalla por CVar.
 
 ### Ticket 7.6 — Forward+ para translúcidos
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.3 | Spec: §5, §6 (R5.5, R6.4)
 - Alcance: clusters de luces y pase translúcido ordenado.
 - Archivos principales: `RealityRenderer/ForwardPlus`

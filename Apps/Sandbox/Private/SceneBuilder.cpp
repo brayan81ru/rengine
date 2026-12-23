@@ -49,6 +49,23 @@ const Prop kProps[] = {
     {"Props/Knot.rmesh", {3.5, 0.8, -9.5}, 2.0, 45.0},
 };
 
+// Of materials that blend: tinted panes of two sides, one behind another, and balls. They cannot be selected, because
+// the outline does not see them.
+const Prop kGlass[] = {
+    {"Props/GlassPanes.rmesh", {-2.2, 0.0, 1.9}, 1.0, 25.0},
+    {"Props/GlassBall.rmesh", {1.7, 0.6, 1.9}, 1.0, 0.0},
+    {"Props/GlassBall.rmesh", {2.9, 0.4, 2.1}, 0.8, 0.0},
+};
+
+core::WorldTransform GetTransform(const Prop& prop)
+{
+    core::WorldTransform transform;
+    transform.m_position = prop.position;
+    transform.m_rotation = glm::angleAxis(glm::radians(prop.yaw), glm::dvec3(0.0, 1.0, 0.0));
+    transform.m_scale = glm::dvec3(prop.scale);
+    return transform;
+}
+
 engine::Entity AddEntity(engine::World& world, const core::WorldTransform& transform)
 {
     const engine::Entity entity = world.Create();
@@ -83,11 +100,11 @@ SceneEntities SceneBuilder::Build(engine::World& world)
     SceneEntities entities;
     for (const Prop& prop : kProps)
     {
-        core::WorldTransform transform;
-        transform.m_position = prop.position;
-        transform.m_rotation = glm::angleAxis(glm::radians(prop.yaw), glm::dvec3(0.0, 1.0, 0.0));
-        transform.m_scale = glm::dvec3(prop.scale);
-        entities.props.push_back({AddMesh(world, prop.mesh, transform), prop.mesh});
+        entities.props.push_back({AddMesh(world, prop.mesh, GetTransform(prop)), prop.mesh});
+    }
+    for (const Prop& prop : kGlass)
+    {
+        AddMesh(world, prop.mesh, GetTransform(prop));
     }
 
     entities.camera = AddEntity(world, GetCameraPose());

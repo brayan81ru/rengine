@@ -10,6 +10,7 @@ reality_add_test(RealityRenderer
     GpuSceneFixture.cpp
     GpuSceneTest.cpp
     HzbPassTest.cpp
+    LightGridLayoutTest.cpp
     LightingConstantsTest.cpp
     LodMetricTest.cpp
     MaterialBuilder.cpp
@@ -18,10 +19,12 @@ reality_add_test(RealityRenderer
     MeshletSettingsTest.cpp
     OutlineSettingsTest.cpp
     PersistentBufferTest.cpp
+    PunctualLightListTest.cpp
     RangeAllocatorTest.cpp
     RelativeSceneTest.cpp
     ResourceValuesTest.cpp
     TextLayoutTest.cpp
+    TranslucentDrawListTest.cpp
     UiDrawListTest.cpp
     UiFont.cpp
     # Shared with the RealityCore tests.
@@ -49,6 +52,7 @@ add_executable(RealityRendererGpuTests
     Gpu/GpuSceneGpuTest.cpp
     Gpu/ImGuiGpuTest.cpp
     Gpu/InstanceCullingGpuTest.cpp
+    Gpu/LightGridGpuTest.cpp
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp
@@ -57,8 +61,10 @@ add_executable(RealityRendererGpuTests
     Gpu/OcclusionGpuTest.cpp
     Gpu/OutlineGpuTest.cpp
     Gpu/PipelineLimitsGpuTest.cpp
+    Gpu/PunctualLightsGpuTest.cpp
     Gpu/SceneFixture.cpp
     Gpu/SceneResourcesGpuTest.cpp
+    Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     MaterialBuilder.cpp
     UiFont.cpp

@@ -10,6 +10,7 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <cstdint>
 #include <memory>
 
 namespace reality::rendercore
@@ -50,6 +51,9 @@ public:
     // be created: shade without these lights.
     LightGridView AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, const RelativeCamera& camera,
                             float nearPlane, rhi::Extent2D extent, const LightGridSettings& settings);
+
+    // Of the last AddPasses: those that can be seen.
+    std::uint32_t GetLightCount() const noexcept { return m_constants.lightCount; }
 
 private:
     explicit LightGrid(const RendererContext& context) noexcept;

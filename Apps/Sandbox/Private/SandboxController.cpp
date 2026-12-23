@@ -94,6 +94,7 @@ void SandboxController::ReadKeyboard(const core::InputSystem& input, float secon
         commands.resetCamera |= input.WasKeyPressed(Key::R);
         commands.cycleDebugView |= input.WasKeyPressed(Key::F2);
         commands.selectNext |= input.WasKeyPressed(Key::O);
+        commands.toggleNight |= input.WasKeyPressed(Key::N);
         return;
     }
 
@@ -185,6 +186,7 @@ void SandboxController::ReadGamepads(const core::InputSystem& input, float secon
             commands.resetCamera |= pressed(GamepadButton::South);
             commands.cycleDebugView |= pressed(GamepadButton::East);
             commands.selectNext |= pressed(GamepadButton::DpadRight);
+            commands.toggleNight |= pressed(GamepadButton::DpadUp);
             continue;
         }
 

@@ -17,6 +17,7 @@ add_executable(Sandbox
     Private/SandboxGizmos.cpp
     Private/SandboxHud.cpp
     Private/SandboxLayout.cpp
+    Private/SandboxLights.cpp
     Private/SandboxLog.cpp
     Private/SandboxPaths.cpp
     Private/SandboxRenderer.cpp
@@ -51,6 +52,8 @@ add_custom_target(SandboxData
         "${REALITY_SHADER_OUTPUT_DIR}/Culling" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Culling"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Environment" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Environment"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${REALITY_SHADER_OUTPUT_DIR}/ForwardPlus" "$<TARGET_FILE_DIR:Sandbox>/Shaders/ForwardPlus"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/GBuffer" "$<TARGET_FILE_DIR:Sandbox>/Shaders/GBuffer"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
