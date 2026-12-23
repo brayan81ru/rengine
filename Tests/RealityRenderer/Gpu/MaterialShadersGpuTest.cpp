@@ -235,6 +235,58 @@ TEST_CASE("Material shaders: one that cannot be compiled is drawn with the fallb
     });
 }
 
+TEST_CASE("Material shaders: 1000 instances are drawn with the pipelines of their master, also when they change")
+{
+    RunValidated([](rhi::Device& device) {
+        ShadersFixture f(device);
+        const AssetId master =
+            f.AddMaterial("Master", MaterialBuilder(kPlain).Parameter("Emission", {0.5f, 0.25f, 0.125f}));
+        f.AddQuad(master, -2.5);
+        f.RenderLight();
+        IsNear(f.At(12, 32), {0.5, 0.25, 0.125});
+        const std::uint32_t draws = f.sceneRenderer->GetStats().draws;
+        const auto getPipelines = [&f] {
+            const rendercore::PipelineLibraryStats stats = f.pipelines.GetStats();
+            CHECK(stats.pendingCount == 0);
+            CHECK(stats.failedCount == 0);
+            return stats.readyCount;
+        };
+        const auto pipelines = getPipelines();
+        CHECK(pipelines > 0);
+
+        // Behind the first two, so that all of them are drawn and only those are seen.
+        std::vector<AssetId> instances;
+        for (int i = 0; i < 1000; ++i)
+        {
+            const float value = static_cast<float>(i % 100) / 100.0f;
+            instances.push_back(f.AddMaterial(
+                "Instance" + std::to_string(i),
+                MaterialBuilder(kPlain).Parent(master).Parameter("Emission", {value, 1.0f - value, 0.25f})));
+        }
+        f.AddQuad(instances[20], 0.0);
+        f.AddQuad(instances[80], 2.5);
+        for (const AssetId instance : instances)
+        {
+            f.AddQuad(instance, 0.0, -5.0);
+        }
+        f.RenderLight();
+        IsNear(f.At(12, 32), {0.5, 0.25, 0.125});
+        IsNear(f.At(32, 32), {0.2, 0.8, 0.25});
+        IsNear(f.At(52, 32), {0.8, 0.2, 0.25});
+        CHECK(getPipelines() == pipelines);
+        CHECK(f.sceneRenderer->GetStats().draws == draws); // All in the same batch.
+        CHECK(f.sceneRenderer->GetStats().loadedMaterials == 1001);
+
+        f.scene.assets.materialParameters.push_back(
+            {instances[20], "Emission", core::MaterialParameterType::Float3, {0.6f, 0.1f, 0.9f, 0.0f}});
+        f.RenderLight();
+        IsNear(f.At(12, 32), {0.5, 0.25, 0.125});
+        IsNear(f.At(32, 32), {0.6, 0.1, 0.9});
+        IsNear(f.At(52, 32), {0.8, 0.2, 0.25});
+        CHECK(getPipelines() == pipelines);
+    });
+}
+
 TEST_CASE("Material shaders: a base with custom data is not supported yet")
 {
     RunValidated([](rhi::Device& device) {

@@ -36,6 +36,7 @@ add_library(RealityRenderer STATIC
     Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingBindings.cpp
     Private/Lighting/LightingPass.cpp
+    Private/Material/MaterialFileReader.cpp
     Private/Material/MaterialLibrary.cpp
     Private/Material/MaterialPrograms.cpp
     Private/Meshlets/ClusterCulling.cpp
@@ -79,6 +80,7 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Scene/CameraProxy.h
         Public/RealityRenderer/Scene/DirectionalLightProxy.h
         Public/RealityRenderer/Scene/EnvironmentProxy.h
+        Public/RealityRenderer/Scene/MaterialParameterChange.h
         Public/RealityRenderer/Scene/MeshInstance.h
         Public/RealityRenderer/Scene/MeshProxy.h
         Public/RealityRenderer/Scene/PunctualLightProxy.h

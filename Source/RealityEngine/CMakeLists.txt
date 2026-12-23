@@ -13,6 +13,7 @@ add_library(RealityEngine STATIC
     Private/ImGui/ImGuiInputFilter.cpp
     Private/ImGui/ImGuiSession.cpp
     Private/Reflection/EngineTypes.cpp
+    Private/RenderBridge/MaterialParameters.cpp
     Private/RenderBridge/RenderAssets.cpp
     Private/RenderBridge/SceneExtractor.cpp
     Private/Scene/FrameClock.cpp
@@ -67,6 +68,7 @@ target_sources(RealityEngine
         Public/RealityEngine/ImGui/ImGuiSessionDesc.h
         Public/RealityEngine/Light/DirectionalLightComponent.h
         Public/RealityEngine/Reflection/EngineTypes.h
+        Public/RealityEngine/RenderBridge/MaterialParameters.h
         Public/RealityEngine/RenderBridge/MeshComponent.h
         Public/RealityEngine/RenderBridge/RenderAssets.h
         Public/RealityEngine/RenderBridge/RenderMeshInfo.h

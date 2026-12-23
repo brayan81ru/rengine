@@ -54,6 +54,24 @@ MaterialBuilder& MaterialBuilder::Address(MaterialAddressMode u, MaterialAddress
     return *this;
 }
 
+MaterialBuilder& MaterialBuilder::Option(std::string_view name, std::uint32_t value)
+{
+    m_material.options.push_back({Append(name), value});
+    return *this;
+}
+
+MaterialBuilder& MaterialBuilder::AlphaCutoff(float value)
+{
+    m_material.info.m_alphaCutoff = value;
+    return *this;
+}
+
+MaterialBuilder& MaterialBuilder::Parent(AssetId master)
+{
+    m_material.parent = master;
+    return *this;
+}
+
 FileString MaterialBuilder::Append(std::string_view text)
 {
     const FileString result{static_cast<std::uint32_t>(m_material.strings.size()),

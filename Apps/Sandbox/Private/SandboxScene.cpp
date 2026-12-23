@@ -75,6 +75,7 @@ SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core:
     , m_loader(std::make_unique<core::AssetLoader>(*m_source, workers))
     , m_loop(std::make_unique<engine::GameLoop>())
     , m_extractor(std::make_unique<engine::SceneExtractor>(*m_loader))
+    , m_materials(m_extractor->GetMaterialParameters())
     , m_hud(std::make_unique<SandboxHud>(*m_loader))
 {
     m_entities = SceneBuilder::Build(m_loop->GetWorld());
@@ -103,6 +104,7 @@ void SandboxScene::RegisterCommands(engine::ConsoleCommands& commands)
     commands.Add({"scene.load", "[file] loads a scene in place of the current one",
                   [this](const engine::ConsoleArguments& arguments, engine::ConsoleOutput&)
                   { LoadScene(GetSceneFile(arguments)); }});
+    m_materials.RegisterCommands(commands);
 }
 
 void SandboxScene::LoadScene(const std::filesystem::path& file)
@@ -192,6 +194,7 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
     m_loop->Tick(now);
     m_seconds = seconds;
     m_lights.Update(seconds);
+    m_materials.Update(seconds);
     const std::optional<SelectionLabel> selection = GetSelection();
     m_gizmos.Update(seconds, selection ? std::optional(selection->position) : std::nullopt);
 }

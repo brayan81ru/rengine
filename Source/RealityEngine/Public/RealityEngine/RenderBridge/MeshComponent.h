@@ -14,7 +14,7 @@ struct MeshComponent
 {
     core::AssetId m_mesh; // A .rmesh. Zero: none.
 
-    // Materials, .rmat, that replace those of the mesh, by slot. Zero, or a slot out of the vector: the one of the
+    // Materials, .rmat, masters or instances, that replace those of the mesh, by slot. Zero, or a slot out of the vector: the one of the
     // mesh. What is beyond the slots of the mesh is ignored.
     std::vector<core::AssetId> m_materials;
 

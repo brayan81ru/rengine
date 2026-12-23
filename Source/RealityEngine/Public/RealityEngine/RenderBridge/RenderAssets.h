@@ -18,13 +18,18 @@ struct SceneAssetUpdates;
 namespace reality::engine
 {
 
+class MaterialParameters;
+
 // Loads the assets that the scene draws, tells the renderer when it can use them, and when nobody uses them.
 //
 // In every frame: Update once, and then Use* for everything that is drawn. The first use starts the load, of the
-// textures of a material too. Once an asset is announced its handle is dropped: from there on, the memory is the
+// textures and the master of a material too. Once an asset is announced its handle is dropped: from there on, the memory is the
 // one of the GPU.
 //
-// A load that fails is not tried again while the asset is in use. AssetLoader has logged it.
+// A load that fails is not tried again while the asset is in use. AssetLoader has logged it. An instance of a material
+// also fails, logged as an error, if its master fails or is not a master: another instance, or itself.
+//
+// A master is announced before its instances and released after them, and stays loaded while one of them is in use.
 //
 // CVar r.RenderAssets.RetainedFrames, read by every Update: frames without use after which an asset is released,
 // so that hiding something for a moment does not load it again. Defaults to 300, at least 1.
@@ -52,6 +57,9 @@ public:
     // The same id if it can be used, or zero, which is the default material, while it loads, if it failed or if it
     // is zero.
     core::AssetId UseMaterial(core::AssetId material);
+
+    // The values that the game gives to the materials. Update sends them.
+    MaterialParameters& GetMaterialParameters() noexcept;
 
     // For textures that are not of a material, such as the one of the sky. The same id if it can be used, or zero
     // while it loads, if it failed or if it is zero.

@@ -15,6 +15,7 @@
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialLayout.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityRenderer/Scene/MaterialParameterChange.h>
 
 #include <doctest/doctest.h>
 
@@ -71,6 +72,25 @@ struct MaterialFixture
         MaterialView view;
         REQUIRE(MaterialView::Open(file.GetBytes(), view) == AssetReadResult::Success);
         return library->Load(AssetId{id}, view, textures);
+    }
+
+    void Upload()
+    {
+        REQUIRE(library->Upload(context.GetUploader()));
+        REQUIRE(context.GetUploader().Submit());
+    }
+
+    void Change(std::uint64_t id, const char* name, float value,
+                MaterialParameterType type = MaterialParameterType::Float)
+    {
+        library->ChangeParameter({AssetId{id}, name, type, {value, value, value, value}});
+    }
+
+    void Reset(std::uint64_t id, const char* name)
+    {
+        MaterialParameterChange change{AssetId{id}, name};
+        change.isReset = true;
+        library->ChangeParameter(change);
     }
 };
 
@@ -226,4 +246,180 @@ TEST_CASE("MaterialLibrary: blocks of different sizes reuse the released ones an
         wrongCount += f.Read<float>(id, id % 2 == 0 ? 32 : 28) == static_cast<float>(id) ? 0u : 1u;
     }
     CHECK(wrongCount == 0);
+}
+
+TEST_CASE("MaterialLibrary: an instance has what its master has, except what it gives")
+{
+    constexpr std::uint32_t kMetallic = 32; // Offsets in the block of Core_PBR.
+    constexpr std::uint32_t kRoughness = 36;
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder()
+                          .Blend(MaterialBlendMode::Masked)
+                          .TwoSided()
+                          .AlphaCutoff(0.25f)
+                          .Parameter("MetallicFactor", {0.75f})
+                          .Parameter("RoughnessFactor", {0.5f})));
+    REQUIRE(f.Load(2, MaterialBuilder()
+                          .Parent(AssetId{1})
+                          .Blend(MaterialBlendMode::Masked)
+                          .TwoSided()
+                          .AlphaCutoff(0.625f)
+                          .Parameter("RoughnessFactor", {0.125f})));
+    f.Upload();
+    CHECK(f.log->m_entries.empty());
+    const MaterialInstance master = f.library->Find(AssetId{1});
+    const MaterialInstance instance = f.library->Find(AssetId{2});
+    CHECK(instance.block != master.block);
+    CHECK(instance.program == master.program);
+    CHECK(instance.blendMode == MaterialBlendMode::Masked);
+    CHECK(instance.isTwoSided);
+    const auto header = f.Read<MaterialBlockHeader>(2, 0);
+    CHECK(header.flags == f.Read<MaterialBlockHeader>(1, 0).flags);
+    CHECK(header.alphaCutoff == 0.625f);
+    CHECK(f.Read<MaterialBlockHeader>(1, 0).alphaCutoff == 0.25f);
+    CHECK(f.Read<float>(2, kMetallic) == 0.75f);
+    CHECK(f.Read<float>(2, kRoughness) == 0.125f);
+    CHECK(f.Read<float>(1, kRoughness) == 0.5f);
+}
+
+TEST_CASE("MaterialLibrary: what is static in an instance is that of its master, with a warning")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder(TestMaterialShaders::kStripes).Option("MATERIAL_STRIPES", 0)));
+    REQUIRE(f.Load(2, MaterialBuilder().Parent(AssetId{1}).Blend(MaterialBlendMode::Blend).TwoSided()));
+    REQUIRE(f.log->m_entries.size() == 1);
+    CHECK(f.log->m_entries[0].m_level == LogLevel::Warning);
+    CHECK(f.library->Find(AssetId{2}).program == f.library->Find(AssetId{1}).program);
+    CHECK(f.library->Find(AssetId{2}).blendMode == MaterialBlendMode::Opaque);
+    CHECK_FALSE(f.library->Find(AssetId{2}).isTwoSided);
+}
+
+TEST_CASE("MaterialLibrary: a parent that is not there, or is an instance, is rejected")
+{
+    MaterialFixture f;
+    CHECK_FALSE(f.Load(1, MaterialBuilder().Parent(AssetId{9})));
+    REQUIRE(f.Load(2, MaterialBuilder()));
+    REQUIRE(f.Load(3, MaterialBuilder().Parent(AssetId{2})));
+    CHECK_FALSE(f.Load(4, MaterialBuilder().Parent(AssetId{3})));
+    CHECK(f.library->GetCount() == 2);
+    CHECK(f.library->Find(AssetId{4}).block == 0);
+    REQUIRE(f.log->m_entries.size() == 2);
+    CHECK(f.log->m_entries[0].m_message.find("is not loaded") != std::string::npos);
+    CHECK(f.log->m_entries[1].m_message.find("is not a master") != std::string::npos);
+}
+
+TEST_CASE("MaterialLibrary: the options of a master choose its program")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder(TestMaterialShaders::kStripes)));
+    REQUIRE(f.Load(2, MaterialBuilder(TestMaterialShaders::kStripes).Option("MATERIAL_STRIPES", 0)));
+    REQUIRE(f.Load(3, MaterialBuilder(TestMaterialShaders::kPlain)));
+    CHECK(f.log->m_entries.empty());
+    CHECK(f.library->Find(AssetId{2}).program != f.library->Find(AssetId{1}).program);
+    CHECK(f.library->Find(AssetId{2}).program == f.library->Find(AssetId{3}).program);
+
+    REQUIRE(f.Load(4, MaterialBuilder(TestMaterialShaders::kStripes)
+                          .Option("MATERIAL_OTHER", 1)
+                          .Option("MATERIAL_STRIPES", 2)));
+    CHECK(f.library->Find(AssetId{4}).program == f.library->Find(AssetId{1}).program);
+    REQUIRE(f.log->m_entries.size() == 1);
+    CHECK(f.log->m_entries[0].m_message.find("MATERIAL_OTHER, MATERIAL_STRIPES") != std::string::npos);
+}
+
+TEST_CASE("MaterialLibrary: 1000 instances have their own values and no program of their own")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder().Parameter("MetallicFactor", {0.5f})));
+    const std::uint32_t programs = f.programs->GetCount();
+    std::set<std::uint32_t> blocks;
+    for (std::uint64_t id = 10; id < 1010; ++id)
+    {
+        REQUIRE(f.Load(id, MaterialBuilder().Parent(AssetId{1}).Parameter("RoughnessFactor",
+                                                                         {static_cast<float>(id)})));
+        blocks.insert(f.library->Find(AssetId{id}).block);
+    }
+    f.Upload();
+    CHECK(blocks.size() == 1000);
+    CHECK(f.programs->GetCount() == programs);
+    std::uint32_t wrongCount = 0;
+    for (std::uint64_t id = 10; id < 1010; ++id)
+    {
+        const bool isRight = f.Read<float>(id, 36) == static_cast<float>(id) && f.Read<float>(id, 32) == 0.5f
+            && f.library->Find(AssetId{id}).program == f.library->Find(AssetId{1}).program;
+        wrongCount += isRight ? 0u : 1u;
+    }
+    CHECK(wrongCount == 0);
+
+    f.Change(1, "MetallicFactor", 0.25f);
+    f.Upload();
+    for (std::uint64_t id = 10; id < 1010; ++id)
+    {
+        wrongCount += f.Read<float>(id, 32) == 0.25f ? 0u : 1u;
+    }
+    CHECK(wrongCount == 0);
+    CHECK(f.programs->GetCount() == programs);
+}
+
+TEST_CASE("MaterialLibrary: changes of parameters, seen by the instances that do not have their own value")
+{
+    constexpr std::uint32_t kRoughness = 36;
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder().Parameter("RoughnessFactor", {0.5f})));
+    REQUIRE(f.Load(2, MaterialBuilder().Parent(AssetId{1})));
+    REQUIRE(f.Load(3, MaterialBuilder().Parent(AssetId{1}).Parameter("RoughnessFactor", {0.75f})));
+    f.Upload();
+    const auto check = [&f](float master, float following, float own) {
+        f.Upload();
+        CHECK(f.Read<float>(1, kRoughness) == master);
+        CHECK(f.Read<float>(2, kRoughness) == following);
+        CHECK(f.Read<float>(3, kRoughness) == own);
+    };
+    const std::uint32_t block = f.library->Find(AssetId{2}).block;
+    f.Change(1, "RoughnessFactor", 0.25f);
+    check(0.25f, 0.25f, 0.75f);
+    f.Change(2, "RoughnessFactor", 0.125f);
+    f.Change(3, "RoughnessFactor", 1.0f);
+    check(0.25f, 0.125f, 1.0f);
+    f.Change(1, "RoughnessFactor", 0.375f);
+    check(0.375f, 0.125f, 1.0f);
+    CHECK(f.library->Find(AssetId{2}).block == block);
+
+    // One that is loaded later has the values of now.
+    REQUIRE(f.Load(4, MaterialBuilder().Parent(AssetId{1})));
+    f.Upload();
+    CHECK(f.Read<float>(4, kRoughness) == 0.375f);
+
+    f.Reset(2, "RoughnessFactor");
+    f.Reset(3, "RoughnessFactor");
+    check(0.375f, 0.375f, 0.75f);
+    f.Reset(1, "RoughnessFactor");
+    check(0.5f, 0.5f, 0.75f);
+    CHECK(f.Read<float>(4, kRoughness) == 0.5f);
+    CHECK(f.log->m_entries.empty());
+
+    // Loaded again, it is the one of the file.
+    f.Change(3, "RoughnessFactor", 0.0f);
+    f.library->Release(AssetId{3});
+    REQUIRE(f.Load(3, MaterialBuilder().Parent(AssetId{1}).Parameter("RoughnessFactor", {0.75f})));
+    check(0.5f, 0.5f, 0.75f);
+    f.library->Release(AssetId{2});
+    f.library->Release(AssetId{3});
+    f.library->Release(AssetId{4});
+    f.library->Release(AssetId{1});
+    CHECK(f.library->GetCount() == 0);
+}
+
+TEST_CASE("MaterialLibrary: a change that the shader does not have is ignored, and logged once")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder()));
+    for (int i = 0; i < 3; ++i)
+    {
+        f.Change(1, "Fuzz", 0.5f);
+        f.Change(1, "MetallicFactor", 0.5f, MaterialParameterType::Float3);
+        f.Change(7, "MetallicFactor", 0.5f); // Not there.
+    }
+    f.Upload();
+    CHECK(f.Read<float>(1, 32) == 1.0f);
+    CHECK(f.log->m_entries.size() == 2);
 }

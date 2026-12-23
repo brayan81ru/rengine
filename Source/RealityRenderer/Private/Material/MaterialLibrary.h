@@ -25,6 +25,7 @@ namespace reality::renderer
 
 class MaterialPrograms;
 class TextureResources;
+struct MaterialParameterChange;
 struct RendererContext;
 
 // The materials of the assets, by id: masters, instances and their blocks, all in one raw buffer.
@@ -59,14 +60,19 @@ public:
     // - Parameters, textures and options that the shader does not have, of another type or out of range: ignored.
     // - A blend mode that the shader base cannot have: Opaque.
     // - Another shader, blend mode, sides or options than those of the parent: the ones of the parent are used.
-    // - A texture that is not 2D: as if there was none.
+    // - A texture that is not 2D: as if the file did not have it. In an instance, the one of the master stays.
     bool Load(core::AssetId id, const core::MaterialView& view, const TextureResources& textures);
+
+    // Changes a value in the block of the material and, if it is a master, in those of the instances that follow it. No
+    // draw nor pipeline changes. Does nothing if the material is not there, because its load failed. If the shader does
+    // not have the parameter, or with another type: ignored, and logged as a warning once for each load and name.
+    void ChangeParameter(const MaterialParameterChange& change);
 
     // Does nothing if it is not there, because its load failed. Its instances must have been released before (asserted).
     void Release(core::AssetId id);
 
-    // Records the copies of what has changed since the last call, each block once. After all the loads and releases of a
-    // frame. false, with the reason logged, if it failed.
+    // Records the copies of what has changed since the last call, each block once. After all the loads, releases and
+    // changes of a frame. false, with the reason logged, if it failed.
     bool Upload(rhi::ResourceUploader& uploader);
 
     // The default material if it is not there or id is zero.

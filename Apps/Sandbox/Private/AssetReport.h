@@ -18,7 +18,7 @@ class AssetReport
 {
 public:
     static void Log(const core::AssetInfo& info, const core::MeshView& mesh);
-    // source: gives the paths of the textures.
+    // source: gives the paths of the textures and of the master.
     static void Log(const core::AssetInfo& info, const core::MaterialView& material, const core::IAssetSource& source);
     static void Log(const core::AssetInfo& info, const core::TextureView& texture);
 };

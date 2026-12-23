@@ -81,7 +81,10 @@ void AssetShowcase::Request(core::AssetId id)
 template <class T, class Follow>
 void AssetShowcase::Poll(std::vector<core::AssetHandle<T>>& pending, const Follow& follow)
 {
-    std::erase_if(pending, [this, &follow](const core::AssetHandle<T>& handle) {
+    // Apart, because follow may ask for more of the same type.
+    std::vector<core::AssetHandle<T>> current = std::move(pending);
+    pending.clear();
+    std::erase_if(current, [this, &follow](const core::AssetHandle<T>& handle) {
         const core::AssetLoadStatus status = handle.GetStatus();
         if (status == core::AssetLoadStatus::Pending)
         {
@@ -99,6 +102,7 @@ void AssetShowcase::Poll(std::vector<core::AssetHandle<T>>& pending, const Follo
         }
         return true;
     });
+    pending.insert(pending.end(), current.begin(), current.end());
 }
 
 void AssetShowcase::Update()
@@ -107,7 +111,7 @@ void AssetShowcase::Update()
     {
         return;
     }
-    // In this order: each one only adds to the lists after it.
+    // In this order: each one only adds to its list, such as the master of a material, and to those after it.
     Poll(m_meshes, [this](const core::AssetInfo& info, const core::MeshView& mesh) {
         AssetReport::Log(info, mesh);
         for (const core::MeshMaterialSlot& slot : mesh.GetMaterialSlots())
@@ -117,6 +121,7 @@ void AssetShowcase::Update()
     });
     Poll(m_materials, [this](const core::AssetInfo& info, const core::MaterialView& material) {
         AssetReport::Log(info, material, *m_source);
+        Request(material.GetParent());
         for (const core::MaterialTexture& texture : material.GetTextures())
         {
             Request(texture.m_texture);

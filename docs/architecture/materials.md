@@ -79,6 +79,26 @@ Todos los materiales están en un único `ByteAddressBuffer`; el índice de mate
 
 `MaterialParameters.hlsli` de un shader escrito a mano se guarda en el repositorio, y un test comprueba que es exactamente lo que da `MaterialParameterCode`, sin contar los finales de línea. Nadie escribe un offset a mano.
 
+## Carga y liberación
+
+Un material es un asset más: la primera vez que se usa se carga, y se libera tras `r.RenderAssets.RetainedFrames` frames sin uso. Usar una instancia es usar también su master y las texturas de los dos. `engine::RenderAssets` garantiza este orden en `SceneAssetUpdates`:
+
+- El master se anuncia antes que sus instancias, o antes en la misma lista, y se libera después de ellas.
+- Una instancia cuyo padre es ella misma, otra instancia, no existe o no se puede leer, falla con un error y se dibuja con el material por defecto.
+
+Una instancia comparte el `MaterialMaster` y solo tiene su bloque: el del master con sus sustituciones encima. No pide ningún `MaterialProgram`.
+
+## Cambiar parámetros en ejecución
+
+```cpp
+extractor.GetMaterialParameters().Set(core::AssetId::FromPath("Materials/Lamp.rmat"), "RoughnessFactor", 0.4f);
+```
+
+- `engine::MaterialParameters` es del Game Thread. El siguiente `SceneExtractor::Extract` pone los cambios en `SceneAssetUpdates::materialParameters`, dentro del proxy del frame, y el Render Thread los aplica después de las cargas. Solo se vuelve a copiar a la GPU el bloque que cambia.
+- Cambia el asset: lo ven todos los objetos que lo usan. Para que cambie uno solo, se le da su propia instancia.
+- Un cambio en un master llega a sus instancias, salvo a las que dan ese parámetro en su archivo o lo han cambiado. `Reset` vuelve al valor de los archivos.
+- Los cambios sobreviven a que el material se libere y se vuelva a cargar. No se guardan en la escena.
+
 ## Modos de transparencia
 
 | Modo | Pase | Variante de pipeline |
@@ -123,4 +143,4 @@ Hecha en 8.1. Un ejemplo completo de shader ajeno al renderer está en `Shaders/
 ## Por decidir en su ticket
 
 - **8.5 y 8.6** añaden opciones y parámetros a los material shaders. El parallax ajusta las coordenadas de `MaterialInput` antes de `EvaluateMaterial`, también en `maskedPS`.
-- **8.8** pide cambiar parámetros en ejecución. Hoy un material solo cambia al recargar su `.rmat`: hará falta un mensaje en el proxy de escena.
+- **8.8** usa los [cambios en ejecución](#cambiar-parámetros-en-ejecución). Hoy solo cambian parámetros; no texturas ni `alphaCutoff`.

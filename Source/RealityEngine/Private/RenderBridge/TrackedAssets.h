@@ -45,15 +45,28 @@ public:
         const auto found = m_entries.find(id.m_value);
         return found != m_entries.end() ? &found->second : nullptr;
     }
+    Entry* Find(core::AssetId id)
+    {
+        const auto found = m_entries.find(id.m_value);
+        return found != m_entries.end() ? &found->second : nullptr;
+    }
 
     // Forgets those not used in the last retainedFrames frames before frame. Only those that were announced are
     // added to released.
     void Release(std::uint64_t frame, std::uint64_t retainedFrames, std::vector<core::AssetId>& released)
     {
+        ReleaseIf(frame, retainedFrames, released, [](const Entry&) { return true; });
+    }
+
+    // The same, only among those that filter accepts.
+    template <class Filter>
+    void ReleaseIf(std::uint64_t frame, std::uint64_t retainedFrames, std::vector<core::AssetId>& released,
+                   const Filter& filter)
+    {
         std::size_t kept = 0;
         for (Entry* const entry : m_order)
         {
-            if (frame - 1 - entry->lastUsedFrame < retainedFrames)
+            if (frame - 1 - entry->lastUsedFrame < retainedFrames || !filter(*entry))
             {
                 m_order[kept++] = entry;
                 continue;
@@ -68,6 +81,7 @@ public:
         m_order.resize(kept);
     }
 
+    // Until the next Use of a new one, or Release.
     std::span<Entry* const> GetAll() const noexcept { return m_order; }
 
 private:

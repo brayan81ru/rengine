@@ -1,0 +1,8 @@
+{
+    "shader": "Core_PBR",
+    "parameters": {
+        "BaseColorFactor": [0.75, 0.04, 0.03, 1.0],
+        "MetallicFactor": 0.0,
+        "RoughnessFactor": 0.2
+    }
+}

@@ -109,6 +109,11 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
         }
     }
 
+    for (const MaterialParameterChange& change : updates.materialParameters)
+    {
+        m_materials->ChangeParameter(change);
+    }
+
     isSubmitted = m_materials->Upload(m_uploader) && isSubmitted;
     return m_uploader.Submit() && isSubmitted;
 }

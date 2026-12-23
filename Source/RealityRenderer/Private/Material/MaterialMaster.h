@@ -31,7 +31,7 @@ struct MaterialMaster
     bool isTwoSided = false;
 
     // A whole block, of layout.GetSize() bytes: the defaults of the shader with the values of the file on top. Each
-    // instance starts from a copy.
+    // instance starts from a copy. Without what changes while running, which only MaterialLibrary has.
     std::vector<std::byte> block;
 };
 

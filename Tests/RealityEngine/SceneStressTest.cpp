@@ -1,4 +1,5 @@
 #include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityEngine/RenderBridge/MaterialParameters.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
 #include <RealityEngine/Scene/World.h>
@@ -11,8 +12,10 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <random>
 #include <set>
 #include <string>
@@ -34,10 +37,12 @@ struct RendererModel
     std::set<AssetId> meshes;
     std::set<AssetId> materials;
     std::set<AssetId> textures;
+    std::map<AssetId, AssetId> masters; // Of the instances that are loaded.
     RelativeScene relative;
     std::size_t errors = 0;
     std::size_t releases = 0;
     std::size_t drawn = 0;
+    std::size_t changes = 0;
 
     void Release(std::set<AssetId>& kept, const std::vector<AssetId>& released)
     {
@@ -51,6 +56,12 @@ struct RendererModel
     void Apply(const SceneProxy& scene)
     {
         Release(meshes, scene.assets.releasedMeshes);
+        for (const AssetId id : scene.assets.releasedMaterials)
+        {
+            masters.erase(id);
+            errors += static_cast<std::size_t>(
+                std::ranges::count_if(masters, [id](const auto& entry) { return entry.second == id; }));
+        }
         Release(materials, scene.assets.releasedMaterials);
         Release(textures, scene.assets.releasedTextures);
         for (const auto& texture : scene.assets.loadedTextures)
@@ -60,6 +71,11 @@ struct RendererModel
         for (const auto& material : scene.assets.loadedMaterials)
         {
             errors += material.Get() != nullptr && materials.insert(material.GetId()).second ? 0 : 1;
+            if (material.Get() != nullptr && material.Get()->IsInstance())
+            {
+                errors += materials.contains(material.Get()->GetParent()) ? 0 : 1;
+                masters[material.GetId()] = material.Get()->GetParent();
+            }
         }
         for (const auto& mesh : scene.assets.loadedMeshes)
         {
@@ -75,6 +91,11 @@ struct RendererModel
                     errors += textures.contains(texture.m_texture) ? 0 : 1;
                 }
             }
+        }
+        for (const MaterialParameterChange& change : scene.assets.materialParameters)
+        {
+            errors += materials.contains(change.material) ? 0 : 1;
+            ++changes;
         }
         for (const MeshProxy& mesh : scene.meshes)
         {
@@ -110,6 +131,8 @@ TEST_CASE("SceneExtractor: stress through a ProxyBuffer and a RenderThread")
         material.textures[0].m_texture =
             f.source.Add({number + ".dds", AssetType::Texture, TestTexture::Sample(), 0, {}});
         materials.push_back(f.source.Add({number + ".rmat", AssetType::Material, material.Build(), 0, {}}));
+        material.parent = materials.back();
+        materials.push_back(f.source.Add({number + "Instance.rmat", AssetType::Material, material.Build(), 0, {}}));
         meshes.push_back(f.source.Add({number + ".rmesh", AssetType::Mesh, TestMesh().Build(), 0, {}}));
     }
 
@@ -148,6 +171,8 @@ TEST_CASE("SceneExtractor: stress through a ProxyBuffer and a RenderThread")
                 MeshComponent& mesh = world.GetRegistry().get<MeshComponent>(entities[random() % entities.size()]);
                 mesh.m_isVisible = !mesh.m_isVisible;
             }
+            extractor.GetMaterialParameters().Set(materials[random() % materials.size()], "RoughnessFactor",
+                                                  static_cast<float>(frameIndex));
             world.GetTransforms().Update();
             const reality::rhi::Extent2D extent{random() % 16 == 0 ? 0u : 64u, 64u};
             extractor.Extract(world, camera, extent, proxies.Write(frame));
@@ -157,5 +182,6 @@ TEST_CASE("SceneExtractor: stress through a ProxyBuffer and a RenderThread")
     CHECK(renderer.errors == 0);
     CHECK(renderer.drawn > 0);
     CHECK(renderer.releases > 0);
+    CHECK(renderer.changes > 0);
     CHECK(f.log->m_entries.empty());
 }

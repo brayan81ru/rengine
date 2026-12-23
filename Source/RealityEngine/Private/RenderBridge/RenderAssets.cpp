@@ -1,5 +1,6 @@
 #include <RealityEngine/RenderBridge/RenderAssets.h>
 
+#include "Scene/SceneLog.h"
 #include "TrackedAssets.h"
 #include "TrackedMaterial.h"
 
@@ -9,10 +10,15 @@
 #include <RealityCore/Assets/MeshView.h>
 #include <RealityCore/Assets/TextureView.h>
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Log/Log.h>
+#include <RealityEngine/RenderBridge/MaterialParameters.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <string_view>
 #include <variant>
 
 namespace reality::engine
@@ -64,55 +70,109 @@ struct RenderAssets::Impl
     {
     }
 
+    using Material = TrackedAsset<core::MaterialView, TrackedMaterial>;
+
     core::AssetLoader& loader;
+    MaterialParameters parameters;
     TrackedAssets<core::MeshView, RenderMeshInfo> meshes;
     TrackedAssets<core::MaterialView, TrackedMaterial> materials;
     TrackedAssets<core::TextureView, std::monostate> textures;
     std::uint64_t frame = 0;
 
-    // Once the file of a material is there, its textures start to load.
-    void RequestTextures()
+    // Once the file of a material is there, its textures and its master start to load.
+    void RequestDependencies()
     {
-        for (auto* const material : materials.GetAll())
+        // By index: masters that nobody used before are added at the end, and their turn comes too.
+        for (std::size_t i = 0; i < materials.GetAll().size(); ++i)
         {
-            const core::MaterialView* const view = material->handle.Get();
-            if (view == nullptr || material->data.areTexturesRequested)
+            Material& material = *materials.GetAll()[i];
+            const core::MaterialView* const view = material.handle.Get();
+            if (view == nullptr || material.data.areDependenciesRequested)
             {
                 continue;
             }
-            material->data.areTexturesRequested = true;
+            material.data.areDependenciesRequested = true;
+            material.data.isInstance = view->IsInstance();
+            if (view->GetParent() == material.id)
+            {
+                Fail(material, "it is its own parent");
+                continue;
+            }
+            // As used as the material, so that they are never released before it.
             for (const core::MaterialTexture& texture : view->GetTextures())
             {
-                material->data.textures.push_back(texture.m_texture);
-                // As used as the material, so that it is never released before it.
-                textures.Use(loader, texture.m_texture, material->lastUsedFrame);
+                material.data.textures.push_back(texture.m_texture);
+                textures.Use(loader, texture.m_texture, material.lastUsedFrame);
+            }
+            if (view->IsInstance())
+            {
+                material.data.master = view->GetParent();
+                materials.Use(loader, material.data.master, material.lastUsedFrame);
             }
         }
     }
 
-    void AnnounceMaterials(renderer::SceneAssetUpdates& updates)
+    // It stays as failed while it is in use, and needs nothing.
+    static void Fail(Material& material, std::string_view reason)
     {
-        for (auto* const material : materials.GetAll())
+        REALITY_LOG(LogScene, Error, "Material {:016x} cannot be used: {}", material.id.m_value, reason);
+        material.handle = {};
+        material.data.textures.clear();
+        material.data.master = {};
+    }
+
+    void AnnounceMaterial(Material& material, renderer::SceneAssetUpdates& updates)
+    {
+        if (material.handle.IsNull())
         {
-            // Without its textures requested it is still loading, or it has failed: even if it has become ready
-            // since RequestTextures, it waits for the next frame.
-            if (!material->data.areTexturesRequested)
-            {
-                if (!material->handle.IsNull() && material->handle.GetStatus() == core::AssetLoadStatus::Failed)
-                {
-                    material->handle = {};
-                }
-                continue;
-            }
-            const bool isLoading = std::ranges::any_of(material->data.textures, [this](core::AssetId id) {
-                const auto* const texture = textures.Find(id);
-                return texture != nullptr && !texture->handle.IsNull();
-            });
-            if (!isLoading)
-            {
-                Announce(*material, updates.loadedMaterials);
-            }
+            return; // Announced or failed.
         }
+        // Without its dependencies requested it is still loading, or it has failed: even if it has become ready since
+        // RequestDependencies, it waits for the next frame.
+        if (!material.data.areDependenciesRequested)
+        {
+            if (material.handle.GetStatus() == core::AssetLoadStatus::Failed)
+            {
+                material.handle = {};
+            }
+            return;
+        }
+        if (material.data.isInstance && !IsMasterAnnounced(material, updates))
+        {
+            return;
+        }
+        const bool isLoading = std::ranges::any_of(material.data.textures, [this](core::AssetId id) {
+            const auto* const texture = textures.Find(id);
+            return texture != nullptr && !texture->handle.IsNull();
+        });
+        if (!isLoading)
+        {
+            Announce(material, updates.loadedMaterials);
+            parameters.Resend(material.id);
+        }
+    }
+
+    // Announces it if it can. If it never will be, the instance fails.
+    bool IsMasterAnnounced(Material& instance, renderer::SceneAssetUpdates& updates)
+    {
+        Material* const master = materials.Find(instance.data.master);
+        REALITY_ASSERT(master != nullptr); // Used as much as the instance.
+        if (master == nullptr)
+        {
+            return false;
+        }
+        if (master->data.isInstance)
+        {
+            Fail(instance, std::format("its parent {:016x} is another instance and not a master. Cook it again",
+                                       master->id.m_value));
+            return false;
+        }
+        AnnounceMaterial(*master, updates);
+        if (!master->isAnnounced && master->handle.IsNull())
+        {
+            Fail(instance, std::format("its parent {:016x} could not be loaded", master->id.m_value));
+        }
+        return master->isAnnounced;
     }
 
     void AnnounceMeshes(renderer::SceneAssetUpdates& updates)
@@ -152,17 +212,29 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
     ++impl.frame;
     const auto retained = static_cast<std::uint64_t>(std::max(CVarRetainedFrames.Get(), 1));
     impl.meshes.Release(impl.frame, retained, updates.releasedMeshes);
+    // A master is used as much as its instances, so it is never released without them, and goes after them.
+    impl.materials.ReleaseIf(impl.frame, retained, updates.releasedMaterials,
+                             [](const Impl::Material& material) { return material.data.isInstance; });
     impl.materials.Release(impl.frame, retained, updates.releasedMaterials);
     impl.textures.Release(impl.frame, retained, updates.releasedTextures);
 
     // Textures before materials, which are announced after them or together.
-    impl.RequestTextures();
+    impl.RequestDependencies();
     for (auto* const texture : impl.textures.GetAll())
     {
         Announce(*texture, updates.loadedTextures);
     }
-    impl.AnnounceMaterials(updates);
+    for (Impl::Material* const material : impl.materials.GetAll())
+    {
+        impl.AnnounceMaterial(*material, updates);
+    }
     impl.AnnounceMeshes(updates);
+    impl.parameters.TakeChanges(
+        [&impl](core::AssetId id) {
+            const Impl::Material* const material = impl.materials.Find(id);
+            return material != nullptr && material->isAnnounced;
+        },
+        updates.materialParameters);
 }
 
 const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
@@ -183,12 +255,25 @@ core::AssetId RenderAssets::UseMaterial(core::AssetId material)
         return {};
     }
     Impl& impl = *m_impl;
-    const auto& entry = impl.materials.Use(impl.loader, material, impl.frame);
-    for (const core::AssetId texture : entry.data.textures)
+    const auto use = [&impl](core::AssetId id) -> const Impl::Material& {
+        const Impl::Material& used = impl.materials.Use(impl.loader, id, impl.frame);
+        for (const core::AssetId texture : used.data.textures)
+        {
+            impl.textures.Use(impl.loader, texture, impl.frame);
+        }
+        return used;
+    };
+    const Impl::Material& entry = use(material);
+    if (entry.data.master.m_value != 0)
     {
-        impl.textures.Use(impl.loader, texture, impl.frame);
+        use(entry.data.master);
     }
     return entry.isAnnounced ? material : core::AssetId{};
+}
+
+MaterialParameters& RenderAssets::GetMaterialParameters() noexcept
+{
+    return m_impl->parameters;
 }
 
 core::AssetId RenderAssets::UseTexture(core::AssetId texture)

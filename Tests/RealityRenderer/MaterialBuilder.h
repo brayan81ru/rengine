@@ -25,6 +25,11 @@ public:
     // Of the last texture, which repeats by default.
     MaterialBuilder& Address(reality::core::MaterialAddressMode u, reality::core::MaterialAddressMode v);
 
+    MaterialBuilder& Option(std::string_view name, std::uint32_t value);
+    MaterialBuilder& AlphaCutoff(float value);
+    // Makes it an instance.
+    MaterialBuilder& Parent(reality::core::AssetId master);
+
     std::vector<std::byte> Build() const { return m_material.Build(); }
 
 private:

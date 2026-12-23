@@ -35,7 +35,8 @@ public:
     SceneResources(const SceneResources&) = delete;
     SceneResources& operator=(const SceneResources&) = delete;
 
-    // Releases meshes, materials and textures; then loads textures, materials and meshes; and submits the copies. It
+    // Releases meshes, materials and textures; then loads textures, materials and meshes; then changes the
+    // parameters of the materials; and submits the copies. It
     // submits earlier too, between two assets, when more than r.Upload.MaxRetainedMemory is pending.
     bool Apply(const SceneAssetUpdates& updates);
 

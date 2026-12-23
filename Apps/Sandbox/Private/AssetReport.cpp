@@ -88,6 +88,11 @@ void AssetReport::Log(const core::AssetInfo& info, const core::MaterialView& mat
     REALITY_LOG(LogSandbox, Info, "Material \"{}\": shader {}, {}{}", info.m_path, material.GetShader(),
                 ToString(material.GetInfo().m_blendMode),
                 (material.GetInfo().m_flags & core::MaterialInfo::kFlagTwoSided) != 0 ? ", two sided" : "");
+    if (material.IsInstance())
+    {
+        const auto parent = source.Find(material.GetParent());
+        REALITY_LOG(LogSandbox, Info, "  Instance of \"{}\"", parent ? parent->m_path : std::string_view("?"));
+    }
     for (const core::MaterialParameter& parameter : material.GetParameters())
     {
         // The value of the type is its number of components, between 1 and 4.

@@ -2,6 +2,7 @@
 
 #include "SandboxGizmos.h"
 #include "SandboxLights.h"
+#include "SandboxMaterials.h"
 #include "SceneEntities.h"
 #include "SelectionLabel.h"
 
@@ -56,7 +57,7 @@ public:
     SandboxScene(const SandboxScene&) = delete;
     SandboxScene& operator=(const SandboxScene&) = delete;
 
-    // "scene.save" and "scene.load". The scene must outlive the calls.
+    // "scene.save", "scene.load" and those of SandboxMaterials. The scene must outlive the calls.
     void RegisterCommands(engine::ConsoleCommands& commands);
 
     // Whether the free camera obeys the input.
@@ -88,6 +89,7 @@ private:
     std::unique_ptr<core::AssetLoader> m_loader;
     std::unique_ptr<engine::GameLoop> m_loop;
     std::unique_ptr<engine::SceneExtractor> m_extractor;
+    SandboxMaterials m_materials; // It uses the extractor.
     engine::FreeCameraSystem* m_freeCamera = nullptr; // Owned by the schedule of the loop.
     std::unique_ptr<SandboxSceneFile> m_file; // It uses the loader and the world of the loop.
     SceneEntities m_entities;

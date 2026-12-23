@@ -1,0 +1,4 @@
+{
+    "parent": "Materials/Paint.rmat",
+    "parameters": { "BaseColorFactor": [0.05, 0.05, 0.05, 1.0] }
+}

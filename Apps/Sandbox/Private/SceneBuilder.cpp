@@ -29,6 +29,7 @@ struct Prop
     glm::dvec3 position;
     double scale;
     double yaw; // Degrees.
+    std::string_view material = {}; // In place of the one of the mesh. Empty: that one.
 };
 
 // Meshes of 1 m centered on their origin, except the grid, whose origin is the middle of its bottom row.
@@ -47,6 +48,12 @@ const Prop kProps[] = {
     {"Props/Knot.rmesh", {7.0, 1.0, -4.0}, 2.5, 0.0},
     {"Props/Knot.rmesh", {-3.5, 0.8, -9.5}, 2.0, 0.0},
     {"Props/Knot.rmesh", {3.5, 0.8, -9.5}, 2.0, 45.0},
+    // The materials of Assets/Materials, made only of text files: a master and three of its instances,
+    // to the left of the grid.
+    {"Props/Ball.rmesh", {-5.9, 4.9, -2.0}, 1.0, 0.0, "Materials/Paint.rmat"},
+    {"Props/Ball.rmesh", {-4.6, 4.9, -2.0}, 1.0, 0.0, "Materials/PaintBlue.rmat"},
+    {"Props/Ball.rmesh", {-5.9, 3.6, -2.0}, 1.0, 0.0, "Materials/PaintWorn.rmat"},
+    {"Props/Ball.rmesh", {-4.6, 3.6, -2.0}, 1.0, 0.0, "Materials/PaintGlow.rmat"}, // See SandboxMaterials.
 };
 
 // Of materials that blend: tinted panes of two sides, one behind another, and balls. They cannot be selected, because
@@ -74,10 +81,16 @@ engine::Entity AddEntity(engine::World& world, const core::WorldTransform& trans
     return entity;
 }
 
-engine::Entity AddMesh(engine::World& world, std::string_view path, const core::WorldTransform& transform)
+engine::Entity AddMesh(engine::World& world, std::string_view path, const core::WorldTransform& transform,
+                       std::string_view material = {})
 {
     const engine::Entity entity = AddEntity(world, transform);
-    world.GetRegistry().emplace<engine::MeshComponent>(entity).m_mesh = core::AssetId::FromPath(path);
+    engine::MeshComponent& mesh = world.GetRegistry().emplace<engine::MeshComponent>(entity);
+    mesh.m_mesh = core::AssetId::FromPath(path);
+    if (!material.empty())
+    {
+        mesh.m_materials = {core::AssetId::FromPath(material)};
+    }
     return entity;
 }
 
@@ -100,7 +113,7 @@ SceneEntities SceneBuilder::Build(engine::World& world)
     SceneEntities entities;
     for (const Prop& prop : kProps)
     {
-        entities.props.push_back({AddMesh(world, prop.mesh, GetTransform(prop)), prop.mesh});
+        entities.props.push_back({AddMesh(world, prop.mesh, GetTransform(prop), prop.material), prop.mesh});
     }
     for (const Prop& prop : kGlass)
     {

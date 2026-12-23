@@ -87,9 +87,12 @@ Opciones útiles (`--cvar nombre=valor`, o en `Config/Engine.ini`):
 - `sys.Sandbox.ExitAfterFrames=120`: sale tras esos fotogramas.
 - `sys.Sandbox.Night=false`: arranca de día. De noche (por defecto) se ven las luces puntuales y focales; la tecla N o la cruceta arriba cambia entre ambos.
 - `sys.Sandbox.Lights.Count=1024`: número de luces de la escena (256 por defecto); también `.Intensity`, `.Range` y `.Speed`.
+- `sys.Sandbox.Materials.PulseSpeed=0`: para la bola cuyo material cambia en ejecución (`Materials/PaintGlow.rmat`); también `.PulseLuminance`.
 - `r.Device.Validation=1`: baja la validación; en Debug es 2 (con sincronización) por defecto. No disponible en Shipping.
 - `r.RenderThread.BufferCount=3`: triple buffer de proxies entre el Game Thread y el Render Thread (2 por defecto); absorbe fotogramas irregulares a cambio de un fotograma más de latencia.
 - `r.Swapchain.VSync=0`, `sys.Sandbox.Window.Fullscreen=true`.
+
+Comandos de la consola para los materiales: `material.set Materials/Paint.rmat RoughnessFactor 0.9` cambia un parámetro, también en las instancias que no lo dan; `material.reset Materials/Paint.rmat` vuelve a los valores del archivo.
 
 Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 sin sistema de ventanas o GPU compatible.
 
@@ -613,11 +616,19 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: registrar un shader de prueba sin tocar el renderer; la imagen de `Core_PBR` no cambia.
 
 ### Ticket 8.2 — Material Master e Instance bindless
-- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 8.1 | Spec: §6 (R6.1, R6.2)
 - Alcance: parámetros por instancia en buffers bindless y permutaciones: secciones `Parent` y `Options` de `.rmat`, en el lector, el cooker (`asset-cooker-qa-eng`) y el puente de escena (`engine-ecs-anim-eng`: el master se carga antes que sus instancias y se libera después). Materiales independientes, como en Unreal y Unity (decisión del autor, 2026-12-23): el cooker lee fuentes JSON de texto, `.rmaterial` para un Master escrito desde cero (shader del registro, modo, parámetros, texturas y opciones) y `.rmatinst` para una Instance (padre y valores que sustituye), sin depender de un glTF u OBJ. Incluye cambiar parámetros en ejecución desde el juego (lo necesita 8.8).
 - Archivos principales: `RealityRenderer/Material`
+- Hecho: las instancias comparten el master y solo tienen su bloque de parámetros; `RenderAssets` ordena la carga y la liberación, y `engine::MaterialParameters` cambia parámetros en ejecución. Sandbox tiene cuatro bolas con `Materials/Paint.rmaterial` y tres `.rmatinst`, y los comandos `material.set` y `material.reset`. No hay instancias creadas en ejecución ni cambio de texturas en ejecución.
 - Aceptación: 1000 instancias sin pipelines adicionales. Un material y una instancia creados solo con archivos de texto se cocinan y se ven en Sandbox.
+
+### Ticket 8.2b — Importar un modelo como assets propios
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 8.2 | Spec: §10 (R10.22)
+- Alcance: paso de importación de glTF/GLB (y OBJ), distinto del cocinado, que escribe junto al modelo sus fuentes editables, `<modelo>/Materials/*.rmaterial` y `<modelo>/Textures/*`, y `<fichero>.rimport` con el material de cada hueco de la malla. El cocinado usa esos assets y la malla cocinada los referencia por `AssetId`. Reimportar actualiza la geometría sin sobrescribir lo que ya existe: los huecos nuevos crean material y los desaparecidos se avisan. Un hueco puede reasignarse a cualquier material. La lógica vive en el cooker para que la reutilicen la línea de comandos y el editor (E.17).
+- Archivos principales: `Tools/AssetCooker/Import`
+- Aceptación: importar un GLB con texturas embebidas deja materiales y texturas organizados y la malla se ve igual; editar un material y reimportar conserva la edición; reasignar un hueco se refleja al cocinar.
 
 ### Ticket 8.3 — Material Graph sobre los shaders base
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: AssetCooker, RealityRenderer
