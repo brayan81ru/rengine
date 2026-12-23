@@ -399,13 +399,13 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
                 .addItem(SetItem::StructuredBuffer_UAV(kCandidatesHeaderSlot, &context.GetBuffer(candidatesHeader)))
                 .addItem(SetItem::StructuredBuffer_UAV(kTraversalCountersSlot, &context.GetBuffer(usedCounters)))
                 .addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(ClusterCullingLimits)));
-            ViewData view = m_views[viewIndex];
-            view.limits.nodeCapacity = output.capacity;
+            ViewData viewData = m_views[viewIndex];
+            viewData.limits.nodeCapacity = output.capacity;
             const auto inputCount =
                 static_cast<std::uint32_t>(inputItems.getDesc().byteSize / inputItems.getDesc().structStride);
-            context.GetCommandList().writeBuffer(m_constantsBuffer, &view.constants, sizeof(view.constants));
+            context.GetCommandList().writeBuffer(m_constantsBuffer, &viewData.constants, sizeof(viewData.constants));
             if (SetState(context, isRoot ? m_rootPipeline : m_nodePipeline,
-                         m_context.bindingSets.Get(desc, *m_traversalLayout), &inputHeader, view,
+                         m_context.bindingSets.Get(desc, *m_traversalLayout), &inputHeader, viewData,
                          std::min(input.capacity, inputCount)))
             {
                 context.GetCommandList().dispatchIndirect(0);
@@ -456,13 +456,14 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
             desc.addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(ClusterCullingLimits)));
             nvrhi::IBindingLayout& layout =
                 isFirst ? *m_firstClusterLayout : isSecond ? *m_secondClusterLayout : *m_clusterLayout;
-            const ViewData& view = m_views[viewIndex];
-            context.GetCommandList().writeBuffer(m_constantsBuffer, &view.constants, sizeof(view.constants));
+            const ViewData& viewData = m_views[viewIndex];
+            context.GetCommandList().writeBuffer(m_constantsBuffer, &viewData.constants, sizeof(viewData.constants));
             if (SetState(context,
                          isFirst      ? m_firstClusterPipeline
                              : isSecond ? m_secondClusterPipeline
                                         : m_clusterPipeline,
-                         m_context.bindingSets.Get(desc, layout), &inputHeader, view, view.limits.candidateCapacity,
+                         m_context.bindingSets.Get(desc, layout), &inputHeader, viewData,
+                         viewData.limits.candidateCapacity,
                          isRetest))
             {
                 context.GetCommandList().dispatchIndirect(0);
@@ -496,9 +497,9 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
             .addItem(SetItem::StructuredBuffer_UAV(kSortedSlot, &context.GetBuffer(sorted)))
             .addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(ClusterCullingLimits)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_bucketLayout);
-        const ViewData& view = m_views[viewIndex];
+        const ViewData& viewData = m_views[viewIndex];
         nvrhi::ICommandList& commandList = context.GetCommandList();
-        if (!SetState(context, m_bucketPipeline, set, nullptr, view, view.limits.visibleCapacity))
+        if (!SetState(context, m_bucketPipeline, set, nullptr, viewData, viewData.limits.visibleCapacity))
         {
             return;
         }
@@ -506,7 +507,7 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
         // The second dispatch takes the places that the first one left.
         commandList.setBufferState(&places, nvrhi::ResourceStates::UnorderedAccess);
         commandList.commitBarriers();
-        if (SetState(context, m_scatterPipeline, set, &header, view, view.limits.visibleCapacity))
+        if (SetState(context, m_scatterPipeline, set, &header, viewData, viewData.limits.visibleCapacity))
         {
             commandList.dispatchIndirect(0);
         }
@@ -535,9 +536,10 @@ ClusterDrawLists ClusterCulling::AddPasses(rendercore::RenderGraph& graph, const
                 .addItem(SetItem::StructuredBuffer_UAV(kTriangleIndicesSlot, &context.GetBuffer(indices)))
                 .addItem(SetItem::StructuredBuffer_UAV(kTriangleCountersSlot, &context.GetBuffer(usedCounters)))
                 .addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(ClusterCullingLimits)));
-            const ViewData& view = m_views[viewIndex];
-            if (SetState(context, m_trianglePipeline, m_context.bindingSets.Get(desc, *m_triangleLayout), &header, view,
-                         view.limits.visibleCapacity))
+            const ViewData& viewData = m_views[viewIndex];
+            if (SetState(context, m_trianglePipeline, m_context.bindingSets.Get(desc, *m_triangleLayout), &header,
+                         viewData,
+                         viewData.limits.visibleCapacity))
             {
                 context.GetCommandList().dispatchIndirect(0);
             }

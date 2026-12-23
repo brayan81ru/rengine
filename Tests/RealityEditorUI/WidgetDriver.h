@@ -153,6 +153,11 @@ struct WidgetDriver : EditorUiFixture
 
     void Chord(ImGuiKey modifier, ImGuiKey key)
     {
+        // Dear ImGui swaps Ctrl and Super on macOS: the key that acts as Ctrl there is Cmd.
+        if (modifier == ImGuiMod_Ctrl && ImGui::GetIO().ConfigMacOSXBehaviors)
+        {
+            modifier = ImGuiMod_Super;
+        }
         ImGui::GetIO().AddKeyEvent(modifier, true);
         Step();
         Press(key);

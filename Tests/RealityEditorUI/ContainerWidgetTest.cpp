@@ -46,16 +46,16 @@ TEST_CASE_FIXTURE(WidgetDriver, "The context menu opens with the right button, a
     bool isVisible = false;
     Show([&] {
         Button("Target");
-        const ImVec2 min = ImGui::GetItemRectMin();
-        const ImVec2 max = ImGui::GetItemRectMax();
+        const ImVec2 itemMin = ImGui::GetItemRectMin();
+        const ImVec2 itemMax = ImGui::GetItemRectMax();
         if (const ContextMenu menu("##Menu"); menu.IsOpen())
         {
             chosen += MenuItem("Delete", Icon::Trash, "Del");
             chosen += ToggleMenuItem("Visible", isVisible);
         }
         // The item that the driver reads is the button, not the last entry.
-        ImGui::SetCursorScreenPos(min);
-        ImGui::Dummy(ImVec2(max.x - min.x, max.y - min.y));
+        ImGui::SetCursorScreenPos(itemMin);
+        ImGui::Dummy(ImVec2(itemMax.x - itemMin.x, itemMax.y - itemMin.y));
         return EditResult{};
     });
 
