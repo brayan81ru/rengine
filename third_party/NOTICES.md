@@ -30,6 +30,7 @@ El editor incrusta Roboto y Phosphor en su ejecutable: toda distribución binari
 
 | Origen | Licencia | Qué se adapta | Ubicación |
 |---|---|---|---|
+| meshoptimizer 1.1, `demo/clusterlod.h` (Copyright (c) 2016-2026 Arseny Kapoulkine) | MIT, texto en `share/meshoptimizer/copyright` (ver abajo) | Algoritmo de la jerarquía de clusters: agrupar, bloquear bordes, simplificar y volver a dividir; reimplementado | `Tools/AssetCooker/Private/Meshlet` |
 | Google Filament, `filament/src/Exposure.cpp` (Copyright (C) 2015 The Android Open Source Project) | Apache-2.0 | EV100, exposición, luminancia e iluminancia | `Source/RealityCore/Private/Math/Exposure.cpp` |
 | Google Filament, `filament/src/details/Camera.cpp` y `LightManager` (mismo aviso) | Apache-2.0 | Límites de exposición, proyección por lente y valores de la luz direccional | `Source/RealityEngine/Private/Camera/CameraOptics.cpp`, `Source/RealityEngine/Public/RealityEngine/Light` |
 | Google Filament v1.82.0, `shaders/src/surface_brdf.fs`, `surface_material.fs`, `surface_shading_lit.fs`, `surface_shading_model_standard.fs` y `surface_light_directional.fs` (Copyright (C) The Android Open Source Project) | Apache-2.0 | BRDF del modelo estándar, compensación de energía y Sol como luz de área | `Shaders/Core_PBR/Brdf.hlsli`, `Shaders/Lighting/Lighting.hlsli` |
@@ -39,7 +40,7 @@ El editor incrusta Roboto y Phosphor en su ejecutable: toda distribución binari
 | Google Filament v1.82.0, `filament/src/ToneMapper.cpp` (Copyright (C) 2021 The Android Open Source Project), solo `PBRNeutralToneMapper` | Apache-2.0 | Tone mapping PBR Neutral | `Shaders/Tonemap/Tonemap.hlsl` |
 | Los anteriores de `shaders/`, `libs/ibl` y `ToneMapper.cpp` | Apache-2.0 | Transcripción a C++ para comparar, solo en los tests | `Tests/RealityRenderer/FilamentReference.cpp` |
 
-Texto de la licencia: http://www.apache.org/licenses/LICENSE-2.0. Los cambios respecto al original son los de una
+Texto de la licencia Apache 2.0: http://www.apache.org/licenses/LICENSE-2.0. Los cambios respecto al original son los de una
 reimplementación en el estilo del motor.
 
 ## Dependencias resueltas por vcpkg

@@ -6,6 +6,7 @@
 #include <Mesh/MeshBuilder.h>
 #include <Mesh/MeshWriter.h>
 #include <Mesh/TangentGenerator.h>
+#include <Meshlet/ClusterBuilder.h>
 #include <Output/LogicalPath.h>
 
 #include <RealityCore/Formats/AssetId.h>
@@ -16,6 +17,21 @@
 
 namespace reality::cooker
 {
+
+namespace
+{
+
+std::size_t TriangleCount(const LodData& lod) noexcept
+{
+    std::size_t count = 0;
+    for (const SubmeshData& submesh : lod.submeshes)
+    {
+        count += submesh.indices.size() / 3;
+    }
+    return count;
+}
+
+} // namespace
 
 std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
                                              const CookSettings& settings, TextureLibrary& textures,
@@ -38,6 +54,12 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
         return std::nullopt;
     }
     LodGenerator::Generate(mesh, settings);
+    mesh.clusters = ClusterBuilder::Build(mesh.lods.front(), settings.clusters);
+    if (mesh.clusters.IsEmpty() && settings.clusters.isEnabled &&
+        TriangleCount(mesh.lods.front()) >= settings.clusters.minTriangles)
+    {
+        report.AddWarning("the hierarchy of clusters could not be built: the mesh has only its LODs");
+    }
 
     // "Dir/Hero.glb" gives "Dir/Hero.rmesh" and "Dir/Hero/<material>.rmat".
     const std::string stem = source.relativePath.substr(0, source.relativePath.find_last_of('.'));

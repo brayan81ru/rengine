@@ -29,6 +29,21 @@ core::CVar<float> CVarLodError("sys.Cooker.Mesh.LodMaxRelativeError", kDefaults.
 core::CVar<float> CVarOverdraw("sys.Cooker.Mesh.OverdrawThreshold", kDefaults.overdrawThreshold,
     "Vertex cache efficiency that the overdraw optimization may lose (1 = none).");
 
+core::CVar<bool> CVarClusters("sys.Cooker.Mesh.Clusters.Enabled", kDefaults.clusters.isEnabled,
+    "Write the hierarchy of clusters (meshlets) of the meshes.");
+core::CVar<std::int32_t> CVarClusterMinTriangles("sys.Cooker.Mesh.Clusters.MinTriangles",
+    static_cast<std::int32_t>(kDefaults.clusters.minTriangles),
+    "Meshes with fewer triangles have no hierarchy of clusters.");
+core::CVar<std::int32_t> CVarClusterGroupSize("sys.Cooker.Mesh.Clusters.GroupSize",
+    static_cast<std::int32_t>(kDefaults.clusters.groupSize),
+    "Clusters that are simplified together, on average (4 to 24).");
+core::CVar<float> CVarClusterSimplifyRatio("sys.Cooker.Mesh.Clusters.SimplifyRatio", kDefaults.clusters.simplifyRatio,
+    "Target triangles of each level of clusters relative to the previous one.");
+core::CVar<float> CVarClusterStuckRatio("sys.Cooker.Mesh.Clusters.StuckRatio", kDefaults.clusters.stuckRatio,
+    "A group that keeps more than this part of its triangles is not simplified again.");
+core::CVar<float> CVarClusterConeWeight("sys.Cooker.Mesh.Clusters.ConeWeight", kDefaults.clusters.coneWeight,
+    "0 makes clusters as round as possible, 1 with normals as similar as possible.");
+
 core::CVar<std::string> CVarColorFormat("sys.Cooker.Texture.ColorFormat", "auto",
     "Format of color textures: auto (bc7), bc1, bc2, bc3, bc7 or rgba8. Written as sRGB.");
 core::CVar<std::string> CVarDataFormat("sys.Cooker.Texture.DataFormat", "auto",
@@ -78,6 +93,13 @@ CookSettings CookSettingsCVars::Read()
     settings.lodTriangleRatio = clamped(CVarLodRatio.Get(), 0.01f, 0.99f, kDefaults.lodTriangleRatio);
     settings.lodMaxRelativeError = clamped(CVarLodError.Get(), 0.0f, 1.0f, kDefaults.lodMaxRelativeError);
     settings.overdrawThreshold = clamped(CVarOverdraw.Get(), 1.0f, 3.0f, kDefaults.overdrawThreshold);
+    ClusterSettings& clusters = settings.clusters;
+    clusters.isEnabled = CVarClusters.Get();
+    clusters.minTriangles = static_cast<std::uint32_t>(std::max<std::int32_t>(CVarClusterMinTriangles.Get(), 0));
+    clusters.groupSize = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarClusterGroupSize.Get(), 4, 24));
+    clusters.simplifyRatio = clamped(CVarClusterSimplifyRatio.Get(), 0.01f, 0.99f, kDefaults.clusters.simplifyRatio);
+    clusters.stuckRatio = clamped(CVarClusterStuckRatio.Get(), 0.01f, 0.99f, kDefaults.clusters.stuckRatio);
+    clusters.coneWeight = clamped(CVarClusterConeWeight.Get(), 0.0f, 1.0f, kDefaults.clusters.coneWeight);
     TextureSettings& texture = settings.texture;
     texture.colorFormat = CVarColorFormat.Get();
     texture.dataFormat = CVarDataFormat.Get();

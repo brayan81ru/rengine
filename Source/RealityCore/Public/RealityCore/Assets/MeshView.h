@@ -48,7 +48,7 @@ public:
     std::span<const MeshSubmesh> GetSubmeshes(std::uint32_t lod) const noexcept;
     const MeshLodStreams& GetStreams(std::uint32_t lod) const noexcept;
 
-    // Empty if the mesh has no hierarchy of clusters. Ticket 7.4: until then, always.
+    // Empty if the mesh has no hierarchy of clusters.
     const MeshClusterStreams& GetClusters() const noexcept { return m_clusters; }
 
     // A string of this file, such as MeshMaterialSlot::m_name.

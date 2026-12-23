@@ -572,7 +572,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: sin popping al girar; porcentaje ocluido visible.
 
 ### Ticket 7.4 — Jerarquía de meshlets en el cooker
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: 4.2 | Spec: §5, §10 (R5.9, R10.24)
 - Alcance: clusters, grupos, simplificación y errores en .rmesh.
 - Archivos principales: `Tools/AssetCooker/Meshlet`

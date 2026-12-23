@@ -80,6 +80,11 @@ add_library(AssetCooker STATIC
     Private/Mesh/MeshWriter.cpp
     Private/Mesh/TangentGenerator.cpp
     Private/Mesh/VertexEncoder.cpp
+    Private/Meshlet/ClusterBuilder.cpp
+    Private/Meshlet/ClusterHierarchy.cpp
+    Private/Meshlet/ClusterSplitter.cpp
+    Private/Meshlet/LocalMesh.cpp
+    Private/Meshlet/SphereBounds.cpp
     Private/Output/AssetPathRegistry.cpp
     Private/Output/LogicalPath.cpp
     Private/Output/ManifestWriter.cpp

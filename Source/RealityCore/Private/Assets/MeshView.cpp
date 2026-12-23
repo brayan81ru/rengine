@@ -1,5 +1,7 @@
 #include <RealityCore/Assets/MeshView.h>
 
+#include "MeshClusterReader.h"
+
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Assets/AssetContainer.h>
 #include <RealityCore/Formats/MeshSection.h>
@@ -28,6 +30,11 @@ constexpr std::array kRules{
     Rule(MeshSection::TexCoords1, sizeof(MeshVertexTexCoord), MeshFormat::kMaxLodCount),
     Rule(MeshSection::Colors, sizeof(MeshVertexColor), MeshFormat::kMaxLodCount),
     Rule(MeshSection::Indices, 0, MeshFormat::kMaxLodCount), // 2 or 4 bytes.
+    Rule(MeshSection::Clusters, sizeof(MeshCluster)),
+    Rule(MeshSection::ClusterGroups, sizeof(MeshClusterGroup)),
+    Rule(MeshSection::ClusterNodes, sizeof(MeshClusterNode)),
+    Rule(MeshSection::ClusterVertices, sizeof(std::uint32_t)),
+    Rule(MeshSection::ClusterTriangles, sizeof(std::uint32_t)),
 };
 
 constexpr std::array kPerLodSections{MeshSection::Positions, MeshSection::Attributes, MeshSection::TexCoords1,
@@ -172,7 +179,8 @@ AssetReadResult MeshView::Open(std::span<const std::byte> file, MeshView& view) 
             return AssetReadResult::Corrupt;
         }
     }
-    if (submeshCount != opened.m_submeshes.size())
+    if (submeshCount != opened.m_submeshes.size() ||
+        !MeshClusterReader::Read(container, opened.m_lods.front(), opened.m_clusters))
     {
         return AssetReadResult::Corrupt;
     }

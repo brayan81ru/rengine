@@ -13,7 +13,7 @@ struct MeshData
     std::vector<LodData> lods; // LOD 0 first.
     bool hasTexCoords1 = false;
     bool hasColors = false;
-    ClusterMesh clusters; // Of LOD 0. Ticket 7.4: until then, always empty.
+    ClusterMesh clusters; // Of LOD 0. Empty if the mesh has no hierarchy.
 };
 
 } // namespace reality::cooker

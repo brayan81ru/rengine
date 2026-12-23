@@ -78,6 +78,22 @@ Dos condiciones hacen que siempre salga una superficie completa, sin grietas ni 
 
 Los bordes de cada grupo, y los vértices compartidos por posición entre submeshes, nunca se mueven.
 
+### Cómo los genera el cooker
+
+- Para cada submesh del LOD 0: clusters (`meshopt_buildMeshlets`), grupos (`meshopt_partitionClusters`), simplificación de cada grupo con su borde bloqueado y nueva división en clusters, hasta que no quede nada por simplificar.
+- El error de un grupo (`m_parentError`) es el mayor `m_lodError` de sus clusters más el error de su simplificación: cota de la distancia al LOD 0, en metros.
+- Un grupo que conserva más de `StuckRatio` de sus triángulos, o el único cluster que queda, es una raíz (`kRootError`). Sus vértices no se mueven en los niveles siguientes, para que los vecinos sigan coincidiendo con él.
+- Si el árbol superase `kMaxNodeDepth`, o las posiciones fueran tan grandes que alguna esfera no fuese finita, la malla se escribe sin jerarquía y con un aviso.
+
+| CVar | Por defecto | Rango |
+|---|---|---|
+| `sys.Cooker.Mesh.Clusters.Enabled` | `true` | |
+| `sys.Cooker.Mesh.Clusters.MinTriangles` | 1024 | Las mallas con menos triángulos en el LOD 0 no tienen jerarquía |
+| `sys.Cooker.Mesh.Clusters.GroupSize` | 16 | 4 a 24 clusters de media por grupo |
+| `sys.Cooker.Mesh.Clusters.SimplifyRatio` | 0.5 | 0.01 a 0.99 |
+| `sys.Cooker.Mesh.Clusters.StuckRatio` | 0.85 | 0.01 a 0.99 |
+| `sys.Cooker.Mesh.Clusters.ConeWeight` | 0.25 | 0 a 1 |
+
 ## Validación propia
 
 - `Info` tiene un elemento; `Lods`, entre 1 y 8.

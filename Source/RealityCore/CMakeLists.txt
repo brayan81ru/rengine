@@ -27,6 +27,7 @@ add_library(RealityCore STATIC
     Private/Assets/LooseAssetSource.cpp
     Private/Assets/ManifestView.cpp
     Private/Assets/MaterialView.cpp
+    Private/Assets/MeshClusterReader.cpp
     Private/Assets/MeshView.cpp
     Private/Assets/SceneFileView.cpp
     Private/Assets/TextureView.cpp

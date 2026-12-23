@@ -37,6 +37,23 @@ void Extend(float (&low)[3], float (&high)[3], const float (&point)[3]) noexcept
     }
 }
 
+// Without clusters none of the sections is written. None is required: who does not know them draws the LODs.
+void AddClusters(core::AssetContainerWriter& container, const ClusterMesh& clusters)
+{
+    std::vector<std::uint32_t> triangles;
+    triangles.reserve(clusters.triangles.size() / 3);
+    for (std::size_t i = 0; i + 2 < clusters.triangles.size(); i += 3)
+    {
+        triangles.push_back(std::uint32_t{clusters.triangles[i]} | std::uint32_t{clusters.triangles[i + 1]} << 8 |
+                            std::uint32_t{clusters.triangles[i + 2]} << 16);
+    }
+    container.AddArray(Id(core::MeshSection::Clusters), 0, 0, clusters.clusters);
+    container.AddArray(Id(core::MeshSection::ClusterGroups), 0, 0, clusters.groups);
+    container.AddArray(Id(core::MeshSection::ClusterNodes), 0, 0, clusters.nodes);
+    container.AddArray(Id(core::MeshSection::ClusterVertices), 0, 0, clusters.vertices);
+    container.AddArray(Id(core::MeshSection::ClusterTriangles), 0, 0, triangles);
+}
+
 } // namespace
 
 std::vector<std::byte> MeshWriter::Write(const MeshData& mesh, const std::vector<MeshSlot>& slots)
@@ -134,6 +151,7 @@ std::vector<std::byte> MeshWriter::Write(const MeshData& mesh, const std::vector
         }
     }
 
+    AddClusters(container, mesh.clusters);
     container.AddArray(Id(core::MeshSection::Info), 0, kRequired, std::vector<core::MeshInfo>{info});
     container.AddArray(Id(core::MeshSection::MaterialSlots), 0, kRequired, materialSlots);
     container.AddArray(Id(core::MeshSection::Lods), 0, kRequired, lods);

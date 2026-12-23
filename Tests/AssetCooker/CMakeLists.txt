@@ -3,6 +3,9 @@ reality_add_test(AssetCooker
     AssetLoadTest.cpp
     BlockDecoder.cpp
     CliTest.cpp
+    ClusterFile.cpp
+    ClusterFormatTest.cpp
+    ClusterTest.cpp
     CookFixture.cpp
     CorruptInputTest.cpp
     DdsFile.cpp

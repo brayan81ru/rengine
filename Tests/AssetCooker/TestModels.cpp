@@ -2,7 +2,103 @@
 
 #include "GlbBuilder.h"
 
+#include <cmath>
 #include <cstdint>
+#include <string>
+
+namespace
+{
+
+// Six faces of side x side squares, counterclockwise seen from outside.
+std::vector<std::byte> CubeFaces(int side, bool round)
+{
+    GlbBuilder glb;
+    std::string primitives;
+    for (int face = 0; face < 6; ++face)
+    {
+        const int axis = face / 2;
+        const int sign = face % 2 == 0 ? 1 : -1;
+        std::vector<float> positions;
+        std::vector<float> normals;
+        std::vector<float> texCoords;
+        for (int v = 0; v <= side; ++v)
+        {
+            for (int u = 0; u <= side; ++u)
+            {
+                // Integers, the same on both sides of an edge of the cube.
+                int cell[3] = {};
+                cell[axis] = sign * side;
+                cell[(axis + 1) % 3] = 2 * u - side;
+                cell[(axis + 2) % 3] = 2 * v - side;
+                float position[3];
+                float normal[3] = {};
+                normal[axis] = static_cast<float>(sign);
+                if (round)
+                {
+                    const int bump = (cell[0] * cell[0] + 3 * cell[1] * cell[1] + 5 * cell[2] * cell[2]) % 7;
+                    const float length = std::sqrt(static_cast<float>(cell[0] * cell[0] + cell[1] * cell[1] +
+                                                                      cell[2] * cell[2]));
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        normal[i] = static_cast<float>(cell[i]) / length;
+                        position[i] = normal[i] * (1.0f + static_cast<float>(bump) / 512.0f);
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        position[i] = static_cast<float>(cell[i]) / static_cast<float>(side);
+                    }
+                }
+                positions.insert(positions.end(), position, position + 3);
+                normals.insert(normals.end(), normal, normal + 3);
+                texCoords.insert(texCoords.end(), {static_cast<float>(u) / static_cast<float>(side),
+                                                   static_cast<float>(v) / static_cast<float>(side)});
+            }
+        }
+        std::vector<std::uint16_t> indices;
+        for (int v = 0; v < side; ++v)
+        {
+            for (int u = 0; u < side; ++u)
+            {
+                const auto a = static_cast<std::uint16_t>(v * (side + 1) + u);
+                const auto b = static_cast<std::uint16_t>(a + 1);
+                const auto c = static_cast<std::uint16_t>(a + side + 1);
+                const auto d = static_cast<std::uint16_t>(c + 1);
+                if (sign > 0)
+                {
+                    indices.insert(indices.end(), {a, b, d, a, d, c});
+                }
+                else
+                {
+                    indices.insert(indices.end(), {a, d, b, a, c, d});
+                }
+            }
+        }
+        const int position = glb.AddFloats(positions, 3);
+        const int normal = glb.AddFloats(normals, 3);
+        const int texCoord = glb.AddFloats(texCoords, 2);
+        primitives += std::string(face == 0 ? "" : ",") + "{\"attributes\":{\"POSITION\":" + std::to_string(position) +
+                      ",\"NORMAL\":" + std::to_string(normal) + ",\"TEXCOORD_0\":" + std::to_string(texCoord) +
+                      "},\"indices\":" + std::to_string(glb.AddIndices(indices)) +
+                      ",\"material\":" + std::to_string(face / 3) + "}";
+    }
+    return glb.Build("\"materials\":[{\"name\":\"One\"},{\"name\":\"Two\"}],\"meshes\":[{\"primitives\":[" +
+                     primitives + "]}],\"nodes\":[{\"mesh\":0}],\"scenes\":[{\"nodes\":[0]}],\"scene\":0");
+}
+
+} // namespace
+
+std::vector<std::byte> TestModels::Sphere(int side)
+{
+    return CubeFaces(side, true);
+}
+
+std::vector<std::byte> TestModels::Cube(int side)
+{
+    return CubeFaces(side, false);
+}
 
 std::vector<std::byte> TestModels::Quad(std::string_view nodeMembers, bool withTangents)
 {

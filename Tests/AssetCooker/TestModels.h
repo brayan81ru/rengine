@@ -15,4 +15,12 @@ public:
 
     // Bumpy 32 x 32 grid of two materials, one per half, in a rotated and scaled child node.
     static std::vector<std::byte> Grid();
+
+    // Closed bumpy sphere of 6 x side x side x 2 triangles, made from a cube: the UVs of each face are their own, so the
+    // edges of the cube are seams, and the two halves of the faces have a material each.
+    static std::vector<std::byte> Sphere(int side = 40);
+
+    // Closed flat cube of 6 x side x side x 2 triangles with the normals of its faces: every edge of the cube is a
+    // hard edge.
+    static std::vector<std::byte> Cube(int side = 24);
 };

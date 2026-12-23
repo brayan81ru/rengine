@@ -27,6 +27,7 @@ void AddModels(const CookFixture& fixture)
         fixture.Write(std::string("Props/") + name, *data);
     }
     fixture.Write("Grid.glb", TestModels::Grid());
+    fixture.Write("Sphere.glb", TestModels::Sphere(24));
     fixture.Write("Props/Quad.glb", TestModels::Quad("\"scale\":[-1,1,1],\"rotation\":[0.5,0.5,0.5,0.5]"));
 }
 
@@ -56,14 +57,17 @@ TEST_CASE("The cooked bytes are those of every platform")
     REQUIRE(fixture.Cook());
 
     const std::map<std::string, std::uint64_t> expected = {
-        {"Assets.rmanifest", 0xD18517C7F55E912Eull},
-        {"Grid.rmesh", 0xA71189B181018DB9ull},
+        {"Assets.rmanifest", 0x6F45D8AE3A2411DEull},
+        {"Grid.rmesh", 0xD089FFAA54B30CA2ull},
         {"Grid/Mo_ss.rmat", 0xA287B59C0ADBD61Full},
         {"Grid/Stone.rmat", 0xC631F55A5A930D91ull},
         {"Props/Cube.rmesh", 0x9AA1094245798BBEull},
         {"Props/Cube/Glass.rmat", 0xA9AD8C9E4A7223B9ull},
         {"Props/Cube/Red.rmat", 0x926A2D8897F7E0D5ull},
         {"Props/Quad.rmesh", 0x246C50461C7BD78Aull},
+        {"Sphere.rmesh", 0xA1D1A86531D68761ull},
+        {"Sphere/One.rmat", 0xB875D0F2AE30710Cull},
+        {"Sphere/Two.rmat", 0xB875D0F2AE30710Cull},
     };
     std::map<std::string, std::uint64_t> actual;
     for (const auto& [path, bytes] : fixture.ReadOutput())
