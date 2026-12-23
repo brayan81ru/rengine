@@ -601,16 +601,17 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 8 — Materiales y shaders core
 
 ### Ticket 8.1 — Jerarquía de materiales y registro de shaders
-- Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `reality-architect`, `graphics-shader-eng` | Módulo: RealityCore, RealityRenderer
 - Depende de: 7.6, 6.2 | Spec: §6 (R6.1, R6.25)
 - Alcance: contratos de Shader Base, Master, Instance y registro extensible. Cada Shader Base define la estructura de superficie que rellena un material, escrito a mano o generado por un grafo.
-- Archivos principales: `RealityRenderer/Material`
-- Aceptación: registrar un shader de prueba sin tocar el renderer.
+- Archivos principales: `RealityCore/Material`, `RealityRenderer/Material`, `docs/architecture/materials.md`
+- Hecho: los contratos (`.h` y documento), sin compilar todavía. Falta que `graphics-shader-eng` implemente el registro, el bloque de materiales, las variantes por pase y el paso de `Core_PBR` a este sistema, según «Integración en el código actual» del documento.
+- Aceptación: registrar un shader de prueba sin tocar el renderer; la imagen de `Core_PBR` no cambia.
 
 ### Ticket 8.2 — Material Master e Instance bindless
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 8.1 | Spec: §6 (R6.1, R6.2)
-- Alcance: parámetros por instancia en buffers bindless y permutaciones.
+- Alcance: parámetros por instancia en buffers bindless y permutaciones: secciones `Parent` y `Options` de `.rmat`, en el lector, el cooker (`asset-cooker-qa-eng`) y el puente de escena (`engine-ecs-anim-eng`: el master se carga antes que sus instancias y se libera después).
 - Archivos principales: `RealityRenderer/Material`
 - Aceptación: 1000 instancias sin pipelines adicionales.
 

@@ -53,10 +53,18 @@ Los nombres están en `CorePbrMaterial.h`. Significado y valores por defecto de 
 
 ## Extensiones previstas
 
-| Ticket | Cómo encaja |
-|---|---|
-| 8.2 Material Instance | Sección requerida nueva con el material padre; `Parameters` y `Textures` pasan a ser sustituciones |
-| 8.2 Permutaciones | Sección nueva con las opciones estáticas |
-| 8.3 Material Graph | El shader generado se registra con su nombre y se referencia igual |
-| 8.4 Dithered Alpha | Valor nuevo de `MaterialBlendMode` |
-| Tipos de parámetro nuevos | Valor nuevo de `MaterialParameterType` |
+La jerarquía de materiales está en [materials.md](../architecture/materials.md). Los números de sección están reservados; el lector actual rechaza estos archivos (`UnsupportedFeature`) hasta que cada ticket los añada.
+
+| Ticket | Sección | Tipo | Elemento | Cómo encaja |
+|---|---|---|---|---|
+| 8.2 Material Instance | `Parent` | 5 | `AssetId`, uno solo, stride 8 | Requerida. El material es una instancia: `Parameters` y `Textures` son sustituciones |
+| 8.2 Opciones estáticas | `Options` | 6 | `MaterialOption`, stride 12 | Requerida. Ordenadas por nombre. No puede estar junto a `Parent` |
+| 8.3 Material Graph | `Program` y sus texturas | 7 y 8 | Se fijan en 8.3 | Requeridas. Describen el shader generado: base, ruta del SPIR-V y texturas declaradas. `Parameters` tiene entonces todos los parámetros, con sus valores por defecto |
+
+Reglas de `Parent`:
+
+- Apunta siempre a un master, un `.rmat` sin `Parent`, y nunca a sí mismo. Si en origen hay una cadena de instancias, el cooker la aplana: junta las sustituciones y apunta al master.
+- El shader, el modo de transparencia y los flags de `Info` son copia de los del master. `m_alphaCutoff` es propio de la instancia.
+- El master es una dependencia directa en el manifiesto.
+
+Valores nuevos de enums: `MaterialBlendMode::Dithered = 3` (Ticket 8.4), y los tipos de parámetro nuevos en `MaterialParameterType`.
