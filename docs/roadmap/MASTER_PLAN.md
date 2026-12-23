@@ -618,9 +618,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 8.4 — Modos de transparencia
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 8.2 | Spec: §6 (R6.3, R6.4, R6.5, R6.6)
-- Alcance: Opaque, Blend, Alpha-to-Coverage (ruta MSAA en forward) y Masked.
+- Alcance: Opaque, Blend, Masked y Dithered Alpha. Dithered se dibuja en el G-Buffer como Masked: descarta según el alfa contra un ruido estable por píxel (Jimenez, «Next Generation Post Processing in Call of Duty: Advanced Warfare», SIGGRAPH 2014) que rota en cada frame solo si hay un resolve temporal (TAA o upscaler). Sin él el patrón queda fijo. El prepass, las sombras, el outline y los vectores de movimiento descartan los mismos píxeles. No hay Alpha-to-Coverage ni ruta MSAA.
 - Archivos principales: `Shaders/Material`
-- Aceptación: escena de prueba con los cuatro modos.
+- Aceptación: escena de prueba con los cuatro modos; en Dithered la fracción de píxeles dibujados sigue al alfa, y prepass y G-Buffer coinciden sin agujeros ni píxeles sueltos.
 
 ### Ticket 8.5 — POM y Silhouette POM
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
@@ -667,7 +667,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 8.11 — Core_Hair
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 8.4 | Spec: §6 (R6.22, R6.5)
-- Alcance: BSDF anisotrópica de Filament o Marschner y A2C.
+- Alcance: BSDF anisotrópica de Filament o Marschner y Dithered Alpha.
 - Archivos principales: `Shaders/Core_Hair`
 - Aceptación: brillos anisotrópicos estables en movimiento.
 
@@ -873,7 +873,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Depende de: 12.2 | Spec: §5 (R5.16)
 - Alcance: historia, variance clipping y rechazo por profundidad.
 - Archivos principales: `Shaders/AA/TAA`
-- Aceptación: sin ghosting en la secuencia de referencia.
+- Aceptación: sin ghosting en la secuencia de referencia; un material Dithered converge a una transparencia lisa con la cámara quieta y sin estelas al moverla.
 
 ### Ticket 12.4 — Exposición física y auto-exposición
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
@@ -1730,7 +1730,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R6.2 | Parámetros de instancia en buffers bindless | 2.7, 8.2 |
 | R6.3 | Modo Opaque | 8.4 |
 | R6.4 | Modo Alpha Blending | 7.6, 8.4 |
-| R6.5 | Modo Alpha-to-Coverage | 8.4, 8.11 |
+| R6.5 | Modo Dithered Alpha resuelto por TAA | 8.4, 8.11, 12.3 |
 | R6.6 | Modo Masked (cutout) | 8.4 |
 | R6.7 | Outlining de material | 6.7, 8.8 |
 | R6.8 | Parallax Occlusion Mapping | 8.5 |
@@ -1747,7 +1747,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R6.19 | Core_Skin con SSS opcional | 8.9 |
 | R6.20 | Core_Eyes (refracción y parallax) | 8.10 |
 | R6.21 | Core_Vegetation (grass SSS y viento) | 19.8 |
-| R6.22 | Core_Hair (anisotrópico, A2C) | 8.11 |
+| R6.22 | Core_Hair (anisotrópico, Dithered Alpha) | 8.11 |
 | R6.23 | Core_Terrain con Terrain Blend | 19.4 |
 | R6.24 | Core_Ocean | 19.6 |
 | R6.25 | Registro extensible de shaders core | 8.1 |

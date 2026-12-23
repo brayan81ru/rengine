@@ -58,5 +58,5 @@ Los nombres están en `CorePbrMaterial.h`. Significado y valores por defecto de 
 | 8.2 Material Instance | Sección requerida nueva con el material padre; `Parameters` y `Textures` pasan a ser sustituciones |
 | 8.2 Permutaciones | Sección nueva con las opciones estáticas |
 | 8.3 Material Graph | El shader generado se registra con su nombre y se referencia igual |
-| 8.4 Alpha-to-Coverage | Valor nuevo de `MaterialBlendMode` |
+| 8.4 Dithered Alpha | Valor nuevo de `MaterialBlendMode` |
 | Tipos de parámetro nuevos | Valor nuevo de `MaterialParameterType` |

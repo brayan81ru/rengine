@@ -125,7 +125,7 @@ El proyecto se estructura en librerías con flujo de dependencias estrictamente 
 ## 6. Materiales y Catálogo de Shaders Core
 * **Estructura Jerárquica:** `Shader Base (HLSL)` → `Material Graph (Node-Based)` → `Material Master` → `Material Instance` (parámetros en buffers *Bindless*).
 * **Características Globales de Material (Opcionales / Toggleables):**
-  * Modos de transparencia: *Opaque*, *Alpha Blending*, *Alpha-to-Coverage*, *Cutout Transparency (Masked)*.
+  * Modos de transparencia: *Opaque*, *Alpha Blending*, *Dithered Alpha* (dithering resuelto por TAA), *Cutout Transparency (Masked)*.
   * Efectos de superficie: *Outlining*, *Parallax Occlusion Mapping (POM)* y *Silhouette POM (SPOM)*.
   * **Capa Global de Humedad y Flujos de Agua:** Soporte global en los materiales para mapas/capas de humedad (oscurecimiento de albedo y reducción de rugosidad por porosidad) y flujos animados de agua escurriendo según la normal del mundo y oclusión.
 * **Catálogo de Shaders Core:**
@@ -139,7 +139,7 @@ El proyecto se estructura en librerías con flujo de dependencias estrictamente 
   8. `Core_Skin`: Shader de piel con *Subsurface Scattering (SSS)* opcional.
   9. `Core_Eyes`: Shader de ojos con refracción de córnea y *Parallax* de iris.
   10. `Core_Vegetation`: Shader de vegetación con *Grass SSS* opcional y animación por viento.
-  11. `Core_Hair`: Shader de cabello con sombreado anisotrópico y *Alpha-to-Coverage*.
+  11. `Core_Hair`: Shader de cabello con sombreado anisotrópico y *Dithered Alpha* resuelto por TAA.
   12. `Core_Terrain`: Shader de terreno con *Terrain Blend Support* (opcional/toggleable) para mezclar suavemente objetos y rocas sobre el terreno.
   13. `Core_Ocean`: Shader de océano, agua y ríos con simulación espectral, refracción, cáusticas y espuma.
   14. *Extensible:* Arquitectura preparada para registrar nuevos shaders core fácilmente.
