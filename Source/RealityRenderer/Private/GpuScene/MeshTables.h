@@ -15,6 +15,7 @@
 namespace reality::core
 {
 class MeshView;
+struct MeshClusterStreams;
 }
 
 namespace reality::rhi
@@ -33,8 +34,8 @@ struct RendererContext;
 // - Indices: all in one buffer, of 32 bits, also those that the file has in 16. So a single command draws meshes that
 //   are not the same one. Values still count from the first vertex of their LOD, because the shader reads the vertices.
 // - Vertices: a bindless buffer for each LOD, which can be loaded and released on its own (Ticket 20.6).
-// - Clusters (Ticket 7.5): their tables, and a bindless buffer for each mesh with their vertices and triangles. Before
-//   that ticket, meshes with clusters are drawn with their LODs.
+// - Clusters: their tables, and a bindless buffer for each mesh with their vertices and triangles. Only of the meshes that
+//   have them.
 //
 // Everything is only written by Load, so it is always in the state in which it is read, and the graph does not know it.
 //
@@ -77,6 +78,11 @@ public:
 
 private:
     explicit MeshTables(const RendererContext& context) noexcept;
+
+    // Fills what GpuMesh has of the clusters: nothing if there are none. false, with the reason logged, if something
+    // failed; ReleaseContents gives back what there is.
+    bool LoadClusters(core::AssetId id, const core::MeshClusterStreams& streams, rhi::ResourceUploader& uploader,
+                      GpuMesh& mesh);
 
     // Whatever the mesh has: also one that could not be loaded completely.
     void ReleaseContents(const GpuMesh& mesh);

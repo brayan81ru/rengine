@@ -128,7 +128,8 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)));
     pass->m_compositeLayout = GpuFactory::CreateLayout(context.device, compositeLayout);
     pass->m_instanceLayout = IndirectMeshPass::CreateLayout(context, false);
-    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_instanceLayout)
+    pass->m_clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_instanceLayout || !pass->m_clusterLayout)
     {
         return nullptr;
     }
@@ -203,7 +204,7 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
     using rendercore::RdgLoad;
     using rendercore::RdgPassKind;
     const std::uint32_t jumpPassCount = settings.GetJumpPassCount();
-    if (lists.instances.commands == rendercore::RdgBufferId::Invalid || jumpPassCount == 0)
+    if ((!lists.HasInstances() && !lists.HasClusters()) || jumpPassCount == 0)
     {
         return;
     }
@@ -220,13 +221,22 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
     rendercore::RdgTextureId source = graph.CreateTexture("Outline.SeedsA", desc);
     rendercore::RdgTextureId destination = graph.CreateTexture("Outline.SeedsB", desc);
 
-    rendercore::RdgPassBuilder selectionPass = graph.AddPass("OutlineSelection", RdgPassKind::Raster);
-    IndirectMeshPass::DeclareReads(selectionPass, sceneBuffers, lists);
-    selectionPass.Depth({.texture = selection, .load = RdgLoad::Clear, .clearDepth = 0.0f, .clearStencil = 0});
-    selectionPass.Execute([this, &scene, &meshes, lists](const rendercore::RdgPassContext& context) {
-        IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout, m_selectionPipelines,
-                               scene, meshes, lists);
-    });
+    const auto addSelectionPass = [&](const char* name, const SceneDrawLists& part, RdgLoad load,
+                                      rendercore::RdgPassFlags flags) {
+        rendercore::RdgPassBuilder pass = graph.AddPass(name, RdgPassKind::Raster);
+        pass.Flags(flags);
+        IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
+        pass.Depth({.texture = selection, .load = load, .clearDepth = 0.0f, .clearStencil = 0});
+        pass.Execute([this, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
+            IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout,
+                                   m_selectionPipelines, scene, meshes, part);
+        });
+    };
+    addSelectionPass("OutlineSelection", lists.GetInstances(), RdgLoad::Clear, rendercore::RdgPassFlags::None);
+    if (lists.HasClusters())
+    {
+        addSelectionPass("OutlineSelection.Clusters", lists.GetClusters(), RdgLoad::Keep, lists.GetClusterPassFlags());
+    }
 
     rendercore::RdgPassBuilder seedPass = graph.AddPass("OutlineSeeds", RdgPassKind::Raster);
     seedPass.Color(

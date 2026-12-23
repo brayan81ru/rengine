@@ -579,7 +579,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: sin grietas entre niveles en los modelos de prueba.
 
 ### Ticket 7.5 — Render de meshlets con LOD continuo
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.3, 7.4 | Spec: §5 (R5.7, R5.9)
 - Alcance: culling por cluster, DrawMeshTasks y fallback compute+indirect.
 - Archivos principales: `RealityRenderer/Meshlets`

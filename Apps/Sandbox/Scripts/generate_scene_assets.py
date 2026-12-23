@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the source assets of the 3D scene of Sandbox. Everything is original work of the project.
 
-Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb and
-Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
+Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb
+and Environment/Sky.hdr. The results are committed, so this only runs after changing it (standard library only).
 """
 import json
 import math
@@ -133,6 +133,60 @@ def material_grid():
     }, views)
 
 
+def knot():
+    """A torus knot of 1 m and 65536 triangles, with a rope pattern: enough detail for the clusters of the mesh to
+    matter. Its vertices are on both sides of the seams of the texture coordinates."""
+    along, around = 512, 64
+    turns = 24.0  # Of the strands of the rope, in the whole length.
+
+    def center(t):
+        radius = 0.33 + 0.12 * math.cos(3.0 * t)
+        return (radius * math.cos(2.0 * t), 0.15 * math.sin(3.0 * t), radius * math.sin(2.0 * t))
+
+    def surface(s, r):
+        t, angle = 2.0 * math.pi * s, 2.0 * math.pi * r
+        here, ahead = center(t), center(t + 1e-4)
+        tangent = normalized(tuple(b - a for a, b in zip(here, ahead)))
+        side = normalized(cross(tangent, (0.0, 1.0, 0.0)))
+        up = cross(side, tangent)
+        radius = 0.07 + 0.009 * math.cos(5.0 * angle + turns * t)
+        return tuple(c + radius * (math.cos(angle) * a + math.sin(angle) * b) for c, a, b in zip(here, side, up))
+
+    positions, normals, uvs, indices = [], [], [], []
+    for i in range(along + 1):
+        for j in range(around + 1):
+            # The same values, and not only near ones, on both sides of a seam.
+            s, r = (i % along) / along, (j % around) / around
+            step = 1e-4
+            ds = tuple(a - b for a, b in zip(surface(s + step, r), surface(s - step, r)))
+            dr = tuple(a - b for a, b in zip(surface(s, r + step), surface(s, r - step)))
+            positions.append(surface(s, r))
+            normals.append(normalized(cross(ds, dr)))
+            uvs.append((16.0 * i / along, j / around))
+    for i in range(along):
+        for j in range(around):
+            a = i * (around + 1) + j
+            b = a + around + 1
+            indices += [a, b, a + 1, a + 1, b, b + 1]
+    views, accessors = geometry(positions, normals, uvs, indices)
+    write_glb(ASSETS / "Props" / "Knot.glb", {
+        "materials": [{"name": "Copper", "pbrMetallicRoughness": {
+            "baseColorFactor": [0.95, 0.55, 0.42, 1.0], "metallicFactor": 1.0, "roughnessFactor": 0.35}}],
+        "meshes": [{"primitives": [primitive(0)]}],
+        "nodes": [{"mesh": 0}], "scenes": [{"nodes": [0]}], "scene": 0,
+        "accessors": accessors,
+    }, views)
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def normalized(v):
+    length = math.sqrt(sum(c * c for c in v))
+    return tuple(c / length for c in v)
+
+
 def rgbe(red, green, blue):
     largest = max(red, green, blue)
     if largest < 1e-32:
@@ -187,4 +241,5 @@ def sky():
 if __name__ == "__main__":
     floor()
     material_grid()
+    knot()
     sky()

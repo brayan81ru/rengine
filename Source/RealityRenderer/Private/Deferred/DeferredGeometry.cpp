@@ -27,7 +27,8 @@ std::unique_ptr<DeferredGeometry> DeferredGeometry::Create(const RendererContext
 {
     std::unique_ptr<DeferredGeometry> geometry(new DeferredGeometry(context, bindings));
     geometry->m_instanceLayout = IndirectMeshPass::CreateLayout(context, false);
-    if (!geometry->m_instanceLayout)
+    geometry->m_clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    if (!geometry->m_instanceLayout || !geometry->m_clusterLayout)
     {
         return nullptr;
     }
@@ -78,14 +79,26 @@ void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffe
                                     const SceneDrawLists& lists, bool isFirst)
 {
     using rendercore::RdgLoad;
-    rendercore::RdgPassBuilder pass =
-        graph.AddPass(isFirst ? "DepthPrepass" : "DepthPrepass.Second", rendercore::RdgPassKind::Raster);
-    IndirectMeshPass::DeclareReads(pass, sceneBuffers, lists);
-    pass.Depth({.texture = gbuffer.depth, .load = isFirst ? RdgLoad::Clear : RdgLoad::Keep, .clearDepth = 0.0f});
-    pass.Execute([this, &scene, &meshes, lists](const rendercore::RdgPassContext& context) {
-        IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout, m_depthPipelines,
-                               scene, meshes, lists);
-    });
+    const auto addPass = [&](const char* name, const SceneDrawLists& part, RdgLoad load, rendercore::RdgPassFlags flags) {
+        rendercore::RdgPassBuilder pass = graph.AddPass(name, rendercore::RdgPassKind::Raster);
+        pass.Flags(flags);
+        IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
+        pass.Depth({.texture = gbuffer.depth, .load = load, .clearDepth = 0.0f});
+        pass.Execute([this, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
+            IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout, m_depthPipelines,
+                                   scene, meshes, part);
+        });
+    };
+    if (isFirst || lists.HasInstances())
+    {
+        addPass(isFirst ? "DepthPrepass" : "DepthPrepass.Second", lists.GetInstances(),
+                isFirst ? RdgLoad::Clear : RdgLoad::Keep, rendercore::RdgPassFlags::None);
+    }
+    if (lists.HasClusters())
+    {
+        addPass(isFirst ? "DepthPrepass.Clusters" : "DepthPrepass.SecondClusters", lists.GetClusters(), RdgLoad::Keep,
+                lists.GetClusterPassFlags());
+    }
 }
 
 void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
@@ -97,23 +110,37 @@ void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuf
     m_gbufferPhases = {};
     std::ranges::copy(phases.first(std::min(phases.size(), m_gbufferPhases.size())), m_gbufferPhases.begin());
 
-    rendercore::RdgPassBuilder pass = graph.AddPass("GBuffer", rendercore::RdgPassKind::Raster);
-    for (const SceneDrawLists& lists : m_gbufferPhases)
-    {
-        IndirectMeshPass::DeclareReads(pass, sceneBuffers, lists);
-    }
-    pass.Color({.texture = gbuffer.baseColor, .load = RdgLoad::Discard});
-    pass.Color({.texture = gbuffer.normal, .load = RdgLoad::Discard});
-    pass.Color({.texture = gbuffer.surface, .load = RdgLoad::Discard});
-    pass.Color({.texture = gbuffer.sceneColor, .load = RdgLoad::Clear, .clearColor = nvrhi::Color(0.0f)});
-    pass.Depth({.texture = gbuffer.depth, .load = RdgLoad::Keep, .isReadOnly = true});
-    pass.Execute([this, &scene, &meshes](const rendercore::RdgPassContext& context) {
+    // The first one clears, also if it draws nothing.
+    const auto addPass = [&](const char* name, bool isOfClusters, rendercore::RdgPassFlags flags) {
+        rendercore::RdgPassBuilder pass = graph.AddPass(name, rendercore::RdgPassKind::Raster);
+        pass.Flags(flags);
         for (const SceneDrawLists& lists : m_gbufferPhases)
         {
-            IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout,
-                                   m_gbufferPipelines, scene, meshes, lists);
+            IndirectMeshPass::DeclareReads(pass, sceneBuffers, isOfClusters ? lists.GetClusters() : lists.GetInstances());
         }
-    });
+        const RdgLoad load = isOfClusters ? RdgLoad::Keep : RdgLoad::Discard;
+        pass.Color({.texture = gbuffer.baseColor, .load = load});
+        pass.Color({.texture = gbuffer.normal, .load = load});
+        pass.Color({.texture = gbuffer.surface, .load = load});
+        pass.Color({.texture = gbuffer.sceneColor,
+                    .load = isOfClusters ? RdgLoad::Keep : RdgLoad::Clear,
+                    .clearColor = nvrhi::Color(0.0f)});
+        pass.Depth({.texture = gbuffer.depth, .load = RdgLoad::Keep, .isReadOnly = true});
+        pass.Execute([this, &scene, &meshes, isOfClusters](const rendercore::RdgPassContext& context) {
+            for (const SceneDrawLists& lists : m_gbufferPhases)
+            {
+                IndirectMeshPass::Draw(context, m_context, m_bindings, m_instanceLayout, m_clusterLayout,
+                                       m_gbufferPipelines, scene, meshes,
+                                       isOfClusters ? lists.GetClusters() : lists.GetInstances());
+            }
+        });
+    };
+    addPass("GBuffer", false, rendercore::RdgPassFlags::None);
+    const auto withClusters = std::ranges::find_if(m_gbufferPhases, &SceneDrawLists::HasClusters);
+    if (withClusters != m_gbufferPhases.end())
+    {
+        addPass("GBuffer.Clusters", true, withClusters->GetClusterPassFlags());
+    }
 }
 
 } // namespace reality::renderer

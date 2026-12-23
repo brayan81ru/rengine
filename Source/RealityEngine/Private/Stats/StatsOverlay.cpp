@@ -52,6 +52,14 @@ void StatsOverlay::Draw(const FrameStats& stats, float seconds)
         ImGui::Text("Meshes: %u (%u culled)", stats.scene.meshes, stats.scene.culledMeshes);
         ImGui::Text("Occluded: %u (%.1f %% of those in view)", stats.scene.culling.occludedInstances,
                     static_cast<double>(stats.scene.culling.GetOccludedPercent()));
+        ImGui::Text("Clusters: %u of %u (%u culled, %u occluded)", stats.scene.culling.visibleClusters,
+                    stats.scene.culling.clusters, stats.scene.culling.culledClusters,
+                    stats.scene.culling.occludedClusters);
+        if (stats.scene.culling.droppedItems != 0)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "Not drawn: %u, see r.Meshlets.Max*",
+                               stats.scene.culling.droppedItems);
+        }
         ImGui::Text("Draws: %u, triangles: %llu", stats.scene.draws,
                     static_cast<unsigned long long>(stats.scene.triangles));
         ImGui::Text("Loaded: %u meshes, %u materials, %u textures", stats.scene.loadedMeshes,

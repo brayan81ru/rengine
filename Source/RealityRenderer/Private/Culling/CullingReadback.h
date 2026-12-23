@@ -20,7 +20,7 @@ namespace reality::renderer
 struct RendererContext;
 
 // Brings CullingCounters to the CPU some frames later, without waiting. It logs a warning, once until it stops
-// happening, if something was dropped. Ticket 7.5: with the CVars of MeshletSettings that solve it.
+// happening, if something was dropped, with the CVars of MeshletSettings that solve it.
 //
 // Ownership: SceneRenderer. Threads: the Render Thread.
 class CullingReadback

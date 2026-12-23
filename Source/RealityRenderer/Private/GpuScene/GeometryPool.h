@@ -45,7 +45,13 @@ public:
     // if the buffer could not grow or be written.
     std::optional<std::uint32_t> Add(std::span<const std::byte> data, rhi::ResourceUploader& uploader);
 
-    // The numbers of an Add.
+    // Add in two steps, for data that depends on its own place, such as the nodes of a tree. Allocate gives a range of
+    // count elements, not zero, whose contents are undefined until Write; Write fills it, once in each Submit, with as
+    // many elements as data has. Both log the reason of a failure, after which the caller releases the range.
+    std::optional<std::uint32_t> Allocate(std::uint32_t count, rhi::ResourceUploader& uploader);
+    bool Write(std::uint32_t first, std::span<const std::byte> data, rhi::ResourceUploader& uploader);
+
+    // The numbers of an Add or of an Allocate.
     void Release(std::uint32_t first, std::uint32_t count);
 
     // It changes when it grows: ask for it after every load of assets.

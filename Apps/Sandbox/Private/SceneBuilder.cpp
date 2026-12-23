@@ -41,6 +41,12 @@ const Prop kProps[] = {
     {"Props/Ball.rmesh", {4.9, 0.7, -0.6}, 1.4, 0.0},
     {"Props/Ball.rmesh", {4.4, 0.35, 1.0}, 0.7, 0.0},
     {"Props/Ball.rmesh", {-2.4, 0.3, 0.9}, 0.6, 0.0},
+    // Of 65536 triangles, near and far, so that the detail of its clusters is seen to change with r.Mesh.MaxErrorPixels.
+    {"Props/Knot.rmesh", {0.2, 0.45, 2.2}, 1.4, 20.0},
+    {"Props/Knot.rmesh", {-7.0, 1.0, -4.0}, 2.5, 60.0},
+    {"Props/Knot.rmesh", {7.0, 1.0, -4.0}, 2.5, 0.0},
+    {"Props/Knot.rmesh", {-3.5, 0.8, -9.5}, 2.0, 0.0},
+    {"Props/Knot.rmesh", {3.5, 0.8, -9.5}, 2.0, 45.0},
 };
 
 engine::Entity AddEntity(engine::World& world, const core::WorldTransform& transform)

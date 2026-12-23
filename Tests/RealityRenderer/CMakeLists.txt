@@ -15,6 +15,7 @@ reality_add_test(RealityRenderer
     MaterialBuilder.cpp
     MaterialResourcesTest.cpp
     MeshTablesTest.cpp
+    MeshletSettingsTest.cpp
     OutlineSettingsTest.cpp
     PersistentBufferTest.cpp
     RangeAllocatorTest.cpp
@@ -52,6 +53,7 @@ add_executable(RealityRendererGpuTests
     Gpu/LightingGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp
     Gpu/MeshSource.cpp
+    Gpu/MeshletsGpuTest.cpp
     Gpu/OcclusionGpuTest.cpp
     Gpu/OutlineGpuTest.cpp
     Gpu/PipelineLimitsGpuTest.cpp
@@ -73,7 +75,12 @@ target_link_libraries(RealityRendererGpuTests PRIVATE RealityRenderer doctest::d
 # The layouts of the structs of the test shaders.
 target_link_libraries(RealityRendererGpuTests PRIVATE RealityShaderLayouts)
 add_dependencies(RealityRendererGpuTests RealityShaders)
-target_compile_definitions(RealityRendererGpuTests PRIVATE REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}")
+# The meshes with clusters come from ClusterTestMeshes, of Tests/AssetCooker. Without the cooker there are none, and
+# their tests say so.
+target_compile_definitions(RealityRendererGpuTests PRIVATE
+    REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}"
+    REALITY_CLUSTER_MESH_DIR="${PROJECT_BINARY_DIR}/Tests/ClusterMeshes"
+)
 add_test(NAME RealityRenderer.Gpu COMMAND RealityRendererGpuTests)
 set_tests_properties(RealityRenderer.Gpu PROPERTIES SKIP_RETURN_CODE 77)
 

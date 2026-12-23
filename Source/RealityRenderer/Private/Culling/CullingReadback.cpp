@@ -53,7 +53,8 @@ rendercore::RdgBufferId CullingReadback::BeginFrame(rendercore::RenderGraph& gra
         if (isDropping && !m_isDropReported)
         {
             REALITY_LOG(LogRenderer, Warning,
-                        "{} items did not fit in the lists of the culling: there are holes in the image",
+                        "{} items did not fit in the lists of the culling: there are holes in the image. Raise "
+                        "r.Meshlets.MaxNodes, MaxCandidates, MaxVisible or MaxTriangles, or r.Mesh.MaxErrorPixels",
                         counters.droppedItems);
         }
         m_isDropReported = isDropping;

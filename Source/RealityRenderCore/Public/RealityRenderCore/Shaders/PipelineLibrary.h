@@ -89,7 +89,7 @@ public:
     GraphicsPipelineId RequestNow(const GraphicsPipelineRequest& request);
     ComputePipelineId RequestNow(const ComputePipelineRequest& request);
 
-    // Ticket 7.5. The same for pipelines with a mesh shader, which also fail if the device does not have them, see
+    // The same for pipelines with a mesh shader, which also fail if the device does not have them, see
     // rhi::DeviceFeature::MeshShader. Update, WaitAll, Recreate and GetStats include them.
     MeshletPipelineId Request(const MeshletPipelineRequest& request);
     MeshletPipelineId RequestNow(const MeshletPipelineRequest& request);

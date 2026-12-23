@@ -47,6 +47,7 @@ public:
 
     // scene and meshes must not change until the graph has been executed, and neither the set of the bindings.
     // isFirst: clears the depth to 0. Otherwise it keeps what there is. Without lists it only clears.
+    // Here and in the next one, the clusters go in a pass of their own, see SceneDrawLists.
     void AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const GpuScene& scene,
                       const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
                       bool isFirst);

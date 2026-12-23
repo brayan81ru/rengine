@@ -8,7 +8,7 @@ namespace reality::renderer
 {
 
 // A core::MeshClusterNode, where each field is explained: GpuClusterNode of Shaders/Meshlets/Cluster.hlsli, an element of
-// a structured buffer. Ticket 7.5. See MeshTables.
+// a structured buffer. See MeshTables.
 struct GpuClusterNode
 {
     glm::vec3 center{0.0f};

@@ -4,6 +4,7 @@
 #define REALITY_SCENE_SCENE_BINDINGS_HLSLI
 
 #include "Bindless/Bindless.hlsli"
+#include "Meshlets/Cluster.hlsli"
 #include "Scene/Instance.hlsli"
 #include "Scene/Material.hlsli"
 #include "Scene/MeshTables.hlsli"
@@ -19,7 +20,9 @@
 [[vk::binding(4, SCENE_SET)]] StructuredBuffer<uint> g_CommandIndices; // By batch.
 [[vk::binding(5, SCENE_SET)]] StructuredBuffer<GpuMeshData> g_Meshes;
 [[vk::binding(6, SCENE_SET)]] StructuredBuffer<GpuLodData> g_Lods;
-// 7, 8 and 9 are the tables of clusters: Ticket 7.5.
+[[vk::binding(7, SCENE_SET)]] StructuredBuffer<GpuCluster> g_Clusters;
+[[vk::binding(8, SCENE_SET)]] StructuredBuffer<GpuClusterGroup> g_ClusterGroups;
+[[vk::binding(9, SCENE_SET)]] StructuredBuffer<GpuClusterNode> g_ClusterNodes;
 [[vk::binding(10, SCENE_SET)]] StructuredBuffer<MaterialData> g_Materials;
 [[vk::binding(11, SCENE_SET)]] SamplerState g_MaterialSamplers[MATERIAL_SAMPLER_COUNT];
 

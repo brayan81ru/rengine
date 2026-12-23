@@ -6,7 +6,7 @@ namespace reality::renderer
 {
 
 // A piece of the mesh of an instance, in the queues of ClusterCulling and in the list of what is drawn:
-// ClusterWorkItem of Shaders/Meshlets/ClusterQueue.hlsli, an element of a structured buffer. Ticket 7.5.
+// ClusterWorkItem of Shaders/Meshlets/ClusterQueue.hlsli, an element of a structured buffer.
 struct ClusterWorkItem
 {
     std::uint32_t instance = 0; // Of GpuInstanceData.

@@ -8,7 +8,7 @@ namespace reality::renderer
 {
 
 // A core::MeshCluster, where each field is explained: GpuCluster of Shaders/Meshlets/Cluster.hlsli, an element of a
-// structured buffer. Ticket 7.5. See MeshTables.
+// structured buffer. See MeshTables.
 struct GpuCluster
 {
     static constexpr std::uint32_t kTriangleCountShift = 8; // Of counts. The first bits are the vertices.

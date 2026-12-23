@@ -27,6 +27,8 @@ add_library(RealityRenderer STATIC
     Private/Hzb/HzbPass.cpp
     Private/ImGui/ImGuiRenderer.cpp
     Private/Lighting/LightingPass.cpp
+    Private/Meshlets/ClusterCulling.cpp
+    Private/Meshlets/MeshletSettings.cpp
     Private/Outline/OutlinePass.cpp
     Private/Outline/OutlineSettings.cpp
     Private/Renderer/SceneRenderer.cpp

@@ -8,7 +8,7 @@ namespace reality::renderer
 {
 
 // A core::MeshClusterGroup, where each field is explained: GpuClusterGroup of Shaders/Meshlets/Cluster.hlsli, an element
-// of a structured buffer. Ticket 7.5. See MeshTables.
+// of a structured buffer. See MeshTables.
 struct GpuClusterGroup
 {
     glm::vec3 center{0.0f};

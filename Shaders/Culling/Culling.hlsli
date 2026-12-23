@@ -19,9 +19,10 @@ struct CullingConstants
     uint options;
 };
 
-// The constants of CullingConstants. kOptionDefer is not needed: FirstCS always defers. That of clusters: Ticket 7.5.
+// The constants of CullingConstants. kOptionDefer is not needed: the shaders of the first phase always defer.
 static const uint CULLING_OPTION_FRUSTUM = 1u << 0;
 static const uint CULLING_OPTION_OCCLUSION = 1u << 1;
+static const uint CULLING_OPTION_CLUSTERS = 1u << 3;
 
 // A box with the axes of the world, relative to the camera.
 struct CullingBounds

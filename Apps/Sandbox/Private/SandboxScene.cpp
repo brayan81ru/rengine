@@ -34,7 +34,8 @@ namespace
 {
 
 // The meshes that can be selected, by the name that is shown.
-constexpr std::string_view kPropMeshes[] = {"Props/MaterialGrid.rmesh", "Props/Crate.rmesh", "Props/Ball.rmesh"};
+constexpr std::string_view kPropMeshes[] = {"Props/MaterialGrid.rmesh", "Props/Crate.rmesh", "Props/Ball.rmesh",
+                                           "Props/Knot.rmesh"};
 
 // Where a name without directory goes. Empty if the system has no data folder, or the name is not valid.
 std::filesystem::path GetSceneFile(const engine::ConsoleArguments& arguments)

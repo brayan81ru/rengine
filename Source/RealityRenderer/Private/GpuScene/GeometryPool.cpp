@@ -43,10 +43,22 @@ std::optional<std::uint32_t> GeometryPool::Add(std::span<const std::byte> data, 
         REALITY_LOG(LogRenderer, Error, "The buffer '{}' cannot have {} elements more", m_name, count);
         return std::nullopt;
     }
+    const std::optional<std::uint32_t> first = Allocate(static_cast<std::uint32_t>(count), uploader);
+    if (first && !Write(*first, data, uploader))
+    {
+        m_ranges.Free(*first, static_cast<std::uint32_t>(count));
+        return std::nullopt;
+    }
+    return first;
+}
 
-    std::optional<std::uint32_t> first = m_ranges.Allocate(static_cast<std::uint32_t>(count));
+std::optional<std::uint32_t> GeometryPool::Allocate(std::uint32_t count, rhi::ResourceUploader& uploader)
+{
+    REALITY_ASSERT(count != 0);
+    std::optional<std::uint32_t> first = m_ranges.Allocate(count);
     if (!first)
     {
+        constexpr std::uint64_t kMaxCapacity = std::numeric_limits<std::uint32_t>::max();
         const std::uint32_t end = m_ranges.GetEnd();
         std::uint64_t capacity = m_ranges.GetCapacity();
         while (capacity - end < count)
@@ -68,19 +80,16 @@ std::optional<std::uint32_t> GeometryPool::Add(std::span<const std::byte> data, 
         }
         m_buffer = buffer;
         m_ranges.Grow(static_cast<std::uint32_t>(capacity));
-        first = m_ranges.Allocate(static_cast<std::uint32_t>(count));
+        first = m_ranges.Allocate(count);
         REALITY_ASSERT(first.has_value());
-        if (!first)
-        {
-            return std::nullopt;
-        }
-    }
-    if (!uploader.UploadBuffer(*m_buffer, data, std::uint64_t{*first} * m_stride))
-    {
-        m_ranges.Free(*first, static_cast<std::uint32_t>(count));
-        return std::nullopt;
     }
     return first;
+}
+
+bool GeometryPool::Write(std::uint32_t first, std::span<const std::byte> data, rhi::ResourceUploader& uploader)
+{
+    REALITY_ASSERT(!data.empty() && data.size() % m_stride == 0);
+    return uploader.UploadBuffer(*m_buffer, data, std::uint64_t{first} * m_stride);
 }
 
 void GeometryPool::Release(std::uint32_t first, std::uint32_t count)

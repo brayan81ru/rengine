@@ -19,6 +19,8 @@ namespace reality::renderer
 class GpuScene;
 class MeshTables;
 class SceneBindings;
+struct ClusterDrawLists;
+struct InstanceDrawLists;
 struct RendererContext;
 struct SceneBufferIds;
 struct SceneDrawLists;
@@ -31,7 +33,7 @@ struct SceneDrawLists;
 // precise and Invariant: two passes over the same lists have exactly the same depth.
 //
 // The calls of the CPU do not depend on the number of instances: for each variant, one drawIndexedIndirect with all its
-// commands and one more for its clusters. So at most 16 for each list.
+// commands and one more for its clusters, or two in the two-sided ones, see MeshPipelineSet. So at most 20 for each list.
 //
 // Stateless. Threads: the Render Thread.
 class IndirectMeshPass
@@ -65,10 +67,22 @@ public:
                              const SceneDrawLists& lists);
 
     // Records the draws in the whole of the framebuffer of the pass. The lists that are Invalid draw nothing.
+    // Instances and clusters with ClusterBackend::MeshShader must not be in the same pass, nor in passes that the graph
+    // may merge: NVRHI restarts the render pass between them, without a barrier.
     static void Draw(const rendercore::RdgPassContext& pass, const RendererContext& context,
                      const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& instanceLayout,
                      const nvrhi::BindingLayoutHandle& clusterLayout, const MeshPipelineSet& pipelines,
                      const GpuScene& scene, const MeshTables& meshes, const SceneDrawLists& lists);
+
+private:
+    // The two parts of Draw, with lists that are not Invalid.
+    static void DrawInstances(const rendercore::RdgPassContext& pass, const RendererContext& context,
+                              const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
+                              const MeshPipelineSet& pipelines, const GpuScene& scene, const MeshTables& meshes,
+                              const InstanceDrawLists& lists);
+    static void DrawClusters(const rendercore::RdgPassContext& pass, const RendererContext& context,
+                             const SceneBindings& bindings, const nvrhi::BindingLayoutHandle& layout,
+                             const MeshPipelineSet& pipelines, const ClusterDrawLists& lists);
 };
 
 } // namespace reality::renderer

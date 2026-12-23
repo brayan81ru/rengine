@@ -2,17 +2,21 @@
 
 #include "Culling/CullingPhase.h"
 #include "Meshlets/ClusterDrawLists.h"
+#include "ShaderTypes/ClusterCullingLimits.h"
+#include "ShaderTypes/CullingConstants.h"
 
 #include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/Shaders/ComputePipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
 namespace reality::rendercore
 {
+class RdgPassContext;
 class RenderGraph;
 }
 
@@ -66,19 +70,44 @@ public:
                                rendercore::RdgBufferId counters);
 
 private:
+    static constexpr std::uint32_t kMaxViewsPerFrame = 8; // Calls to AddPasses for each graph.
+
+    // What all the passes of a call to AddPasses share.
+    struct ViewData
+    {
+        CullingConstants constants;
+        ClusterCullingLimits limits; // Without the tables, which are those of when the graph is executed.
+    };
+
     ClusterCulling(const RendererContext& context, const SceneBindings& bindings) noexcept;
+
+    // The state of a dispatch with the sets of the scene, and the constants of the view. header: of the list that it goes
+    // through, or nullptr if the groups are not in a list. false, without setting anything, if something is missing.
+    bool SetState(const rendercore::RdgPassContext& pass, rendercore::ComputePipelineId pipeline,
+                  nvrhi::IBindingSet* set, nvrhi::IBuffer* header, const ViewData& view,
+                  std::uint32_t inputCapacity, bool isRetest = false) const;
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
     nvrhi::BufferHandle m_constantsBuffer; // Volatile, CullingConstants: with versions for several views in each frame.
+
+    // Of the last AddPasses, until their graph is executed: they do not fit in the functions of the passes. In turns.
+    std::array<ViewData, kMaxViewsPerFrame> m_views;
+    std::uint32_t m_nextView = 0;
+
     // Their sets come from the BindingSetCache: the lists are transient.
     nvrhi::BindingLayoutHandle m_traversalLayout;
+    // One for each entry of the shader, like InstanceCulling: without HZB, the first phase and the second one.
     nvrhi::BindingLayoutHandle m_clusterLayout;
+    nvrhi::BindingLayoutHandle m_firstClusterLayout;
+    nvrhi::BindingLayoutHandle m_secondClusterLayout;
     nvrhi::BindingLayoutHandle m_bucketLayout;
     nvrhi::BindingLayoutHandle m_triangleLayout;
     rendercore::ComputePipelineId m_rootPipeline = rendercore::ComputePipelineId::Invalid;
     rendercore::ComputePipelineId m_nodePipeline = rendercore::ComputePipelineId::Invalid;
     rendercore::ComputePipelineId m_clusterPipeline = rendercore::ComputePipelineId::Invalid;
+    rendercore::ComputePipelineId m_firstClusterPipeline = rendercore::ComputePipelineId::Invalid;
+    rendercore::ComputePipelineId m_secondClusterPipeline = rendercore::ComputePipelineId::Invalid;
     rendercore::ComputePipelineId m_bucketPipeline = rendercore::ComputePipelineId::Invalid; // First place of each one.
     rendercore::ComputePipelineId m_scatterPipeline = rendercore::ComputePipelineId::Invalid;
     rendercore::ComputePipelineId m_trianglePipeline = rendercore::ComputePipelineId::Invalid;

@@ -30,6 +30,7 @@ struct InstanceCullingLimits
     uint meshCount;
     uint lodCount;
     uint deferredCount;
+    uint clusterInstanceCount;
 };
 [[vk::push_constant]] InstanceCullingLimits g_Limits;
 
@@ -43,6 +44,9 @@ struct InstanceCullingLimits
 [[vk::binding(22, SCENE_PASS_SET)]] RWStructuredBuffer<WorkQueueHeader> g_OutputDeferredHeader; // Of FirstCS.
 [[vk::binding(21, SCENE_PASS_SET)]] StructuredBuffer<uint> g_Deferred; // Of DeferredCS.
 [[vk::binding(22, SCENE_PASS_SET)]] StructuredBuffer<WorkQueueHeader> g_DeferredHeader; // Of DeferredCS.
+// The slots of the visible instances that are drawn with clusters: what ClusterCulling goes through.
+[[vk::binding(23, SCENE_PASS_SET)]] RWStructuredBuffer<uint> g_ClusterInstances;
+[[vk::binding(24, SCENE_PASS_SET)]] RWStructuredBuffer<WorkQueueHeader> g_ClusterInstancesHeader;
 
 static const uint THREAD_COUNT = 64;
 static const uint MAX_GROUPS_X = 65535; // InstanceCulling.cpp: what Vulkan guarantees for each dimension.
@@ -173,7 +177,22 @@ void DrawVisible(uint index, GpuInstanceData instance, CullingBounds bounds)
     InterlockedAdd(g_Counters[0].visibleInstances, 1u);
     uint triangles = 0;
     uint dropped = 0;
-    DrawInstance(index, instance, bounds, triangles, dropped);
+    if ((g_Culling.options & CULLING_OPTION_CLUSTERS) != 0 && (instance.flags & INSTANCE_FLAG_CLUSTERS) != 0)
+    {
+        uint place;
+        if (AddToWorkQueue(g_ClusterInstancesHeader, g_Limits.clusterInstanceCount, place))
+        {
+            g_ClusterInstances[place] = index;
+        }
+        else
+        {
+            dropped = 1;
+        }
+    }
+    else
+    {
+        DrawInstance(index, instance, bounds, triangles, dropped);
+    }
     InterlockedAdd(g_Counters[0].triangles, triangles);
     if (dropped != 0)
     {

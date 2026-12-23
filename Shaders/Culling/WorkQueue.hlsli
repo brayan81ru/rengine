@@ -25,4 +25,16 @@ bool AddToWorkQueue(RWStructuredBuffer<WorkQueueHeader> header, uint capacity, o
     return true;
 }
 
+// The same for several consecutive items. Returns how many of them fit, from place on.
+uint AddManyToWorkQueue(RWStructuredBuffer<WorkQueueHeader> header, uint capacity, uint count, out uint place)
+{
+    InterlockedAdd(header[0].itemCount, count, place);
+    const uint fitting = min(count, capacity - min(place, capacity));
+    if (fitting != 0)
+    {
+        InterlockedMax(header[0].groupsX, (place + fitting - 1) / WORK_QUEUE_GROUP_SIZE + 1);
+    }
+    return fitting;
+}
+
 #endif // REALITY_CULLING_WORK_QUEUE_HLSLI

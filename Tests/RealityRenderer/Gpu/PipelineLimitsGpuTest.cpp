@@ -3,9 +3,13 @@
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "RendererFixture.h"
 
+#include <RealityRHI/Device/DeviceCaps.h>
+#include <RealityRHI/Device/DeviceFeature.h>
 #include <RealityRenderCore/Shaders/ComputePipelineId.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineId.h>
+#include <RealityRenderCore/Shaders/MeshletPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineLibraryStats.h>
 #include <RealityRenderer/ImGui/ImGuiRenderer.h>
 
@@ -72,10 +76,27 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
         last.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::NotEqual;
         last.framebufferInfo.setDepthFormat(nvrhi::Format::D32);
         const std::uint32_t graphicsCount = ToIndex(f.pipelines.RequestNow(last));
+        // The same for those with a mesh shader: one of the renderer, with another state.
+        std::uint32_t meshletCount = 0;
+        const auto getMeshlet = [&f](std::uint32_t i) {
+            return f.pipelines.Get(static_cast<rendercore::MeshletPipelineId>(i));
+        };
+        if (device.GetCaps().Has(rhi::DeviceFeature::MeshShader))
+        {
+            const nvrhi::MeshletPipelineDesc& first = getMeshlet(0)->getDesc();
+            rendercore::MeshletPipelineRequest lastMeshlet;
+            lastMeshlet.meshShader = {"GBuffer/Mesh", "clusterMS", nvrhi::ShaderType::Mesh, {}};
+            lastMeshlet.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::NotEqual;
+            lastMeshlet.bindingLayouts = first.bindingLayouts;
+            lastMeshlet.framebufferInfo.setDepthFormat(nvrhi::Format::D32);
+            meshletCount = ToIndex(f.pipelines.RequestNow(lastMeshlet));
+            CHECK(meshletCount >= 24);
+        }
         const rendercore::PipelineLibraryStats stats = f.pipelines.GetStats();
         REQUIRE(stats.failedCount == 0);
         REQUIRE(stats.pendingCount == 0);
-        const std::uint32_t computeCount = stats.readyCount - graphicsCount - 1;
+        const std::uint32_t computeCount =
+            stats.readyCount - graphicsCount - 1 - (meshletCount != 0 ? meshletCount + 1 : 0);
         CHECK(graphicsCount >= 34);
         CHECK(computeCount >= 5);
 
@@ -106,6 +127,14 @@ TEST_CASE("Pipeline limits: no pipeline of the renderer has more than 16 sampler
             const std::string name = pipeline->getDesc().CS->getDesc().debugName;
             CAPTURE(name);
             check(pipeline->getDesc().bindingLayouts, nvrhi::ShaderType::Compute);
+        }
+        for (std::uint32_t i = 0; i < meshletCount; ++i)
+        {
+            const nvrhi::IMeshletPipeline* const pipeline = getMeshlet(i);
+            REQUIRE(pipeline != nullptr);
+            CAPTURE(i);
+            check(pipeline->getDesc().bindingLayouts, nvrhi::ShaderType::Mesh);
+            check(pipeline->getDesc().bindingLayouts, nvrhi::ShaderType::Pixel);
         }
         CHECK(largest > 1); // Those of the materials: they have been counted.
     });

@@ -60,7 +60,9 @@ constexpr std::uint32_t kCountersSlot = kConstantsSlot + 3;
 constexpr std::uint32_t kHzbSlot = kConstantsSlot + 4;
 constexpr std::uint32_t kDeferredSlot = kConstantsSlot + 5;
 constexpr std::uint32_t kDeferredHeaderSlot = kConstantsSlot + 6;
-constexpr std::uint32_t kPushConstantsSlot = kConstantsSlot + 7;
+constexpr std::uint32_t kClusterInstancesSlot = kConstantsSlot + 7;
+constexpr std::uint32_t kClusterInstancesHeaderSlot = kConstantsSlot + 8;
+constexpr std::uint32_t kPushConstantsSlot = kConstantsSlot + 9;
 
 // The constants of the shader with the same names.
 constexpr std::uint32_t kThreadCount = 64;
@@ -104,6 +106,8 @@ std::unique_ptr<InstanceCulling> InstanceCulling::Create(const RendererContext& 
         {
             desc.addItem(item);
         }
+        desc.addItem(Item::StructuredBuffer_UAV(kClusterInstancesSlot))
+            .addItem(Item::StructuredBuffer_UAV(kClusterInstancesHeaderSlot));
         desc.addItem(Item::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
         return GpuFactory::CreateLayout(context.device, desc);
     };
@@ -149,7 +153,6 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
     using rendercore::RdgLoad;
     using rendercore::RdgPassContext;
     using rendercore::RdgPassKind;
-    REALITY_ASSERT_MSG(!view.isUsingClusters, "Clusters: Ticket 7.5");
     REALITY_ASSERT_MSG((phase == CullingPhase::Second) == (first != nullptr), "The lists of the first phase");
 
     InstanceDrawLists lists;
@@ -188,28 +191,47 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
             });
     }
 
-    // The list of what is deferred, with room for every slot, and its header without items nor groups.
-    const std::uint32_t deferredCapacity = std::min(slotCount, WorkQueueHeader::kMaxCapacity);
+    // The lists of instances, with room for every slot, and their headers without items nor groups. The shader always has
+    // the one of clusters: if the view does not use them, nobody goes through it.
+    const std::uint32_t listCapacity = std::min(slotCount, WorkQueueHeader::kMaxCapacity);
+    const std::uint32_t clusterCapacity = view.isUsingClusters ? listCapacity : 0;
+    const RdgBufferId clusterInstances =
+        graph.CreateBuffer("Culling.ClusterInstances", MakeBufferDesc(clusterCapacity, sizeof(std::uint32_t)));
+    const RdgBufferId clusterHeader =
+        graph.CreateBuffer("Culling.ClusterInstancesHeader", MakeBufferDesc(1, sizeof(WorkQueueHeader)));
+    if (view.isUsingClusters)
+    {
+        lists.clusterInstances = clusterInstances;
+        lists.clusterInstancesHeader = clusterHeader;
+    }
     RdgBufferId deferred = RdgBufferId::Invalid;
     RdgBufferId deferredHeader = RdgBufferId::Invalid;
     if (isFirst)
     {
-        deferred = graph.CreateBuffer("Culling.Deferred", MakeBufferDesc(deferredCapacity, sizeof(std::uint32_t)));
+        deferred = graph.CreateBuffer("Culling.Deferred", MakeBufferDesc(listCapacity, sizeof(std::uint32_t)));
         deferredHeader = graph.CreateBuffer("Culling.DeferredHeader", MakeBufferDesc(1, sizeof(WorkQueueHeader)));
         lists.deferredInstances = deferred;
         lists.deferredInstancesHeader = deferredHeader;
-        graph.AddPass("InstanceCulling.Header", RdgPassKind::Copy)
-            .Write(deferredHeader, RdgAccess::CopyWrite, RdgLoad::Discard)
-            .Execute([deferredHeader](const RdgPassContext& context) {
-                const WorkQueueHeader empty{};
-                context.GetCommandList().writeBuffer(&context.GetBuffer(deferredHeader), &empty, sizeof(empty));
-            });
     }
     else if (isSecond)
     {
         deferred = first->deferredInstances;
         deferredHeader = first->deferredInstancesHeader;
     }
+    rendercore::RdgPassBuilder headerPass = graph.AddPass("InstanceCulling.Headers", RdgPassKind::Copy);
+    headerPass.Write(clusterHeader, RdgAccess::CopyWrite, RdgLoad::Discard);
+    if (isFirst)
+    {
+        headerPass.Write(deferredHeader, RdgAccess::CopyWrite, RdgLoad::Discard);
+    }
+    headerPass.Execute([clusterHeader, deferredHeader, isFirst](const RdgPassContext& context) {
+        const WorkQueueHeader empty{};
+        context.GetCommandList().writeBuffer(&context.GetBuffer(clusterHeader), &empty, sizeof(empty));
+        if (isFirst)
+        {
+            context.GetCommandList().writeBuffer(&context.GetBuffer(deferredHeader), &empty, sizeof(empty));
+        }
+    });
 
     // The shader always counts: without somebody who wants it, in a buffer whose contents do not matter.
     const bool isCounting = counters != RdgBufferId::Invalid;
@@ -226,6 +248,8 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
     pass.Write(commandBuffer, RdgAccess::Uav, commands.empty() ? RdgLoad::Discard : RdgLoad::Keep);
     pass.Write(visibleDraws, RdgAccess::Uav, RdgLoad::Discard);
     pass.Write(usedCounters, RdgAccess::Uav, isCounting ? RdgLoad::Keep : RdgLoad::Discard);
+    pass.Write(clusterInstances, RdgAccess::Uav, RdgLoad::Discard);
+    pass.Write(clusterHeader, RdgAccess::Uav, RdgLoad::Keep);
     if (isFirst)
     {
         pass.Read(hzb.texture, RdgAccess::NonPixelShaderRead);
@@ -240,8 +264,8 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
         pass.Read(deferredHeader, RdgAccess::IndirectRead);
     }
     pass.Execute([this, &scene, commandBuffer, visibleDraws, usedCounters, deferred, deferredHeader,
-                  hzbTexture = hzb.texture, constantsIndex, deferredCapacity, isFirst,
-                  isSecond](const RdgPassContext& context) {
+                  clusterInstances, clusterHeader, hzbTexture = hzb.texture, constantsIndex, listCapacity,
+                  clusterCapacity, isFirst, isSecond](const RdgPassContext& context) {
         using SetItem = nvrhi::BindingSetItem;
         nvrhi::BindingSetDesc setDesc;
         setDesc.addItem(SetItem::ConstantBuffer(kConstantsSlot, m_constantsBuffer))
@@ -260,6 +284,8 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
                 .addItem(SetItem::StructuredBuffer_SRV(kDeferredSlot, &context.GetBuffer(deferred)))
                 .addItem(SetItem::StructuredBuffer_SRV(kDeferredHeaderSlot, &context.GetBuffer(deferredHeader)));
         }
+        setDesc.addItem(SetItem::StructuredBuffer_UAV(kClusterInstancesSlot, &context.GetBuffer(clusterInstances)))
+            .addItem(SetItem::StructuredBuffer_UAV(kClusterInstancesHeaderSlot, &context.GetBuffer(clusterHeader)));
         setDesc.addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
         nvrhi::IBindingLayout& layout = isFirst ? *m_firstLayout : isSecond ? *m_deferredLayout : *m_layout;
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(setDesc, layout);
@@ -267,7 +293,7 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
             m_context.pipelines.Get(isFirst ? m_firstPipeline : isSecond ? m_deferredPipeline : m_allPipeline);
         if (set == nullptr || pipeline == nullptr || m_bindings.Get() == nullptr)
         {
-            return; // The commands have no instances: nothing is drawn. The header has no groups.
+            return; // The commands have no instances: nothing is drawn. The headers have no groups.
         }
 
         const DrawBatches& usedBatches = scene.GetBatches();
@@ -279,7 +305,8 @@ InstanceDrawLists InstanceCulling::AddPasses(rendercore::RenderGraph& graph, con
         limits.batchCount = static_cast<std::uint32_t>(usedBatches.GetCommandIndices().size());
         limits.meshCount = m_bindings.GetCapacity(SceneBindings::kMeshesSlot);
         limits.lodCount = m_bindings.GetCapacity(SceneBindings::kLodsSlot);
-        limits.deferredCount = deferredCapacity;
+        limits.deferredCount = listCapacity;
+        limits.clusterInstanceCount = clusterCapacity;
 
         nvrhi::ICommandList& commandList = context.GetCommandList();
         commandList.writeBuffer(m_constantsBuffer, &constants, sizeof(constants));

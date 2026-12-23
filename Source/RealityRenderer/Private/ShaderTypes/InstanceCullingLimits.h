@@ -17,6 +17,7 @@ struct InstanceCullingLimits
     std::uint32_t meshCount = 0; // SceneBindings::GetCapacity of the table.
     std::uint32_t lodCount = 0;
     std::uint32_t deferredCount = 0; // Of the list between both phases. What does not fit there is drawn at once.
+    std::uint32_t clusterInstanceCount = 0; // Of the list for ClusterCulling.
 };
 
 } // namespace reality::renderer

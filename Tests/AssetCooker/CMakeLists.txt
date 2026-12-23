@@ -51,3 +51,26 @@ target_include_directories(AssetCookerTests SYSTEM PRIVATE ${Stb_INCLUDE_DIR})
 target_link_libraries(AssetCookerTests PRIVATE
     OpenEXR::OpenEXR
     $<IF:$<TARGET_EXISTS:libdeflate::libdeflate_shared>,libdeflate::libdeflate_shared,libdeflate::libdeflate_static>)
+
+# Meshes with clusters for the tests of the renderer, which cannot use the cooker: they only read the files.
+add_executable(ClusterMeshWriter
+    ClusterMeshWriter.cpp
+    GlbBuilder.cpp
+    TestModels.cpp
+)
+target_compile_features(ClusterMeshWriter PRIVATE cxx_std_20)
+reality_target_defaults(ClusterMeshWriter)
+target_link_libraries(ClusterMeshWriter PRIVATE RealityCore)
+set(cluster_models "${CMAKE_CURRENT_BINARY_DIR}/ClusterModels")
+set(cluster_meshes "${PROJECT_BINARY_DIR}/Tests/ClusterMeshes")
+add_custom_command(
+    OUTPUT "${cluster_meshes}/Assets.rmanifest"
+    COMMAND ClusterMeshWriter "${cluster_models}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cluster_meshes}"
+    COMMAND AssetCookerCli --source "${cluster_models}" --output "${cluster_meshes}"
+    DEPENDS ClusterMeshWriter AssetCookerCli
+    COMMENT "Cooking the meshes with clusters of the tests"
+    VERBATIM
+)
+add_custom_target(ClusterTestMeshes DEPENDS "${cluster_meshes}/Assets.rmanifest")
+add_dependencies(RealityRendererGpuTests ClusterTestMeshes)
