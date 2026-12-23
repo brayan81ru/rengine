@@ -609,11 +609,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: registrar un shader de prueba sin tocar el renderer; la imagen de `Core_PBR` no cambia.
 
 ### Ticket 8.2 — Material Master e Instance bindless
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: En curso | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 8.1 | Spec: §6 (R6.1, R6.2)
-- Alcance: parámetros por instancia en buffers bindless y permutaciones: secciones `Parent` y `Options` de `.rmat`, en el lector, el cooker (`asset-cooker-qa-eng`) y el puente de escena (`engine-ecs-anim-eng`: el master se carga antes que sus instancias y se libera después).
+- Alcance: parámetros por instancia en buffers bindless y permutaciones: secciones `Parent` y `Options` de `.rmat`, en el lector, el cooker (`asset-cooker-qa-eng`) y el puente de escena (`engine-ecs-anim-eng`: el master se carga antes que sus instancias y se libera después). Materiales independientes, como en Unreal y Unity (decisión del autor, 2026-12-23): el cooker lee fuentes JSON de texto, `.rmaterial` para un Master escrito desde cero (shader del registro, modo, parámetros, texturas y opciones) y `.rmatinst` para una Instance (padre y valores que sustituye), sin depender de un glTF u OBJ. Incluye cambiar parámetros en ejecución desde el juego (lo necesita 8.8).
 - Archivos principales: `RealityRenderer/Material`
-- Aceptación: 1000 instancias sin pipelines adicionales.
+- Aceptación: 1000 instancias sin pipelines adicionales. Un material y una instancia creados solo con archivos de texto se cocinan y se ven en Sandbox.
 
 ### Ticket 8.3 — Material Graph sobre los shaders base
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: AssetCooker, RealityRenderer
