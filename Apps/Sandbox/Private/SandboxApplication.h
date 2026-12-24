@@ -32,6 +32,7 @@ namespace reality::sandbox
 {
 
 class AssetShowcase;
+class BenchmarkRun;
 class GraphicsContext;
 class SandboxFrameRenderer;
 class SandboxPaths;
@@ -41,6 +42,7 @@ class SandboxTools;
 
 // The demo: initialization and frame loop. The main thread is the Game Thread: it reads the input and copies
 // what it decides into a proxy; a RenderThread draws it. The tools of SandboxTools see the input first.
+// With sys.Sandbox.Benchmark it measures the reference scene instead, and quits: see BenchmarkRun.
 //
 // CVars:
 // - sys.Sandbox.RequireScene: fails if no frame showed the 3D scene, for unattended runs.
@@ -67,6 +69,8 @@ private:
 
     SandboxExitCode Initialize(const SandboxPaths& paths);
     SandboxExitCode RunLoop();
+    // Instead of what UpdateFrame does with the scene.
+    bool UpdateBenchmark(SandboxProxy& proxy);
     // Acts on what the Render Thread says of its last frame. false to stop, with the reason in m_exitCode.
     bool HandleRenderStatus();
     // Between BeginFrame and EndFrame: the input and the proxy of the frame. false to quit.
@@ -90,6 +94,7 @@ private:
     // Null if the user has no data folder. Saved after the start and when closing.
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache;
     std::unique_ptr<SandboxRenderer> m_renderer;
+    std::unique_ptr<BenchmarkRun> m_benchmark; // Null unless it was asked for.
     std::unique_ptr<SandboxFrameRenderer> m_frameRenderer;
     // Its source filters the input, so it is destroyed after the InputSystem.
     std::unique_ptr<SandboxTools> m_tools;

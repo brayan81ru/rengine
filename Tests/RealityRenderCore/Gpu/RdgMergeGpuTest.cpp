@@ -431,8 +431,8 @@ TEST_CASE("Without timer queries left, the rest of the groups are not measured, 
     {
         const std::unique_ptr<rhi::Device> device = rhi::Device::Create(desc);
         REQUIRE(device);
-        // NVRHI has 1024 for the whole device: leave two.
-        std::vector<nvrhi::TimerQueryHandle> taken(1022);
+        // NVRHI has 2048 for the whole device: leave two.
+        std::vector<nvrhi::TimerQueryHandle> taken(2046);
         for (nvrhi::TimerQueryHandle& query : taken)
         {
             query = device->GetNvrhi().createTimerQuery();

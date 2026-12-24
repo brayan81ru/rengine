@@ -25,13 +25,13 @@ namespace
 {
 
 static_assert(shaderlayout::Shadows::ShadowCeiling::ShadowCeilingConstants::Matches<ShadowCeilingConstants>());
-static_assert(CascadeSettings::kMinResolution % ShadowCeilingPass::kTileTexels == 0);
+static_assert(CascadeSettings::kMinResolution % ShadowCeilingPass::kLastTileTexels == 0);
 
 // The bindings of Shaders/Shadows/ShadowCeiling.hlsl.
 constexpr std::uint32_t kMapsSlot = 0;
 constexpr std::uint32_t kSamplerSlot = 1;
 constexpr std::uint32_t kOutputSlot = 2;
-constexpr std::uint32_t kPushConstantsSlot = 3;
+constexpr std::uint32_t kPushConstantsSlot = kOutputSlot + ShadowCeilingPass::kLevels;
 
 constexpr std::uint32_t DivideUp(std::uint32_t value, std::uint32_t divisor) noexcept
 {
@@ -56,8 +56,11 @@ std::unique_ptr<ShadowCeilingPass> ShadowCeilingPass::Create(const RendererConte
     desc.visibility = nvrhi::ShaderType::Compute;
     desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kMapsSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
-        .addItem(nvrhi::BindingLayoutItem::Texture_UAV(kOutputSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(ShadowCeilingConstants)));
+    for (std::uint32_t level = 0; level < kLevels; ++level)
+    {
+        desc.addItem(nvrhi::BindingLayoutItem::Texture_UAV(kOutputSlot + level));
+    }
     pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
     {
@@ -96,11 +99,11 @@ void ShadowCeilingPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgT
             continue;
         }
         Dispatch& dispatch = dispatches.emplace_back();
-        dispatch.constants.firstTile = {rect.left / kTileTexels, rect.top / kTileTexels};
+        dispatch.constants.firstTile = {rect.left / kLastTileTexels, rect.top / kLastTileTexels};
         dispatch.constants.inverseResolution = 1.0f / static_cast<float>(resolution);
-        dispatch.size = glm::uvec2(DivideUp(rect.right, kTileTexels), DivideUp(rect.bottom, kTileTexels))
+        dispatch.size = glm::uvec2(DivideUp(rect.right, kLastTileTexels), DivideUp(rect.bottom, kLastTileTexels))
             - dispatch.constants.firstTile;
-        isWhole = isWhole || dispatch.size == glm::uvec2(resolution / kTileTexels);
+        isWhole = isWhole || dispatch.size == glm::uvec2(resolution / kLastTileTexels);
     }
     if (dispatches.empty())
     {
@@ -108,21 +111,24 @@ void ShadowCeilingPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgT
     }
 
     const nvrhi::TextureSubresourceSet mapSubresource(0, 1, mapSlice, 1);
-    const nvrhi::TextureSubresourceSet ceilingSubresource(0, 1, ceilingSlice, 1);
+    const nvrhi::TextureSubresourceSet ceilingSubresource(0, kLevels, ceilingSlice, 1);
     graph.AddPass("ShadowCeiling", rendercore::RdgPassKind::Compute)
         .Read(maps, RdgAccess::NonPixelShaderRead, mapSubresource)
         .Write(ceilings, RdgAccess::Uav, isWhole ? RdgLoad::Discard : RdgLoad::Keep, ceilingSubresource)
         .Execute([this, maps, ceilings, groups = std::move(dispatches), mapSubresource,
-                  ceilingSubresource](const rendercore::RdgPassContext& context) {
+                  ceilingSlice](const rendercore::RdgPassContext& context) {
             nvrhi::BindingSetDesc desc;
             // Only the slice that is read: the others are in other states.
             desc.addItem(nvrhi::BindingSetItem::Texture_SRV(kMapsSlot, &context.GetTexture(maps), nvrhi::Format::UNKNOWN,
                                                             mapSubresource, nvrhi::TextureDimension::Texture2DArray))
                 .addItem(nvrhi::BindingSetItem::Sampler(kSamplerSlot, m_pointClamp))
-                .addItem(nvrhi::BindingSetItem::Texture_UAV(kOutputSlot, &context.GetTexture(ceilings),
-                                                            nvrhi::Format::UNKNOWN, ceilingSubresource,
-                                                            nvrhi::TextureDimension::Texture2DArray))
                 .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(ShadowCeilingConstants)));
+            for (std::uint32_t level = 0; level < kLevels; ++level)
+            {
+                desc.addItem(nvrhi::BindingSetItem::Texture_UAV(
+                    kOutputSlot + level, &context.GetTexture(ceilings), nvrhi::Format::UNKNOWN,
+                    nvrhi::TextureSubresourceSet(level, 1, ceilingSlice, 1), nvrhi::TextureDimension::Texture2DArray));
+            }
             nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
             nvrhi::IComputePipeline* const pipeline = m_context.pipelines.Get(m_pipeline);
             if (set == nullptr || pipeline == nullptr)

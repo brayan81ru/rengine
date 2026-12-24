@@ -19,7 +19,7 @@ struct LocalShadowTestResult
 
 [[vk::binding(0, 0)]] ConstantBuffer<ShadowConstants> g_Shadows;
 [[vk::binding(1, 0)]] Texture2DArray<float> g_Atlas;
-[[vk::binding(2, 0)]] Texture2DArray<float> g_Ceilings;
+[[vk::binding(2, 0)]] Texture2DArray<float4> g_Ceilings;
 [[vk::binding(3, 0)]] StructuredBuffer<LocalShadowData> g_Lights;
 [[vk::binding(4, 0)]] StructuredBuffer<LocalShadowFaceData> g_Faces;
 [[vk::binding(5, 0)]] SamplerState g_PointClamp;

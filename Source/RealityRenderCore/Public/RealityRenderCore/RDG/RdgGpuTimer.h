@@ -27,7 +27,7 @@ namespace reality::rendercore
 //
 // On MoltenVK the times are approximate: Metal only writes timestamps between encoders.
 //
-// There are 1024 timer queries for the whole Device. If they run out, the remaining groups are not measured,
+// There are 2048 timer queries for the whole Device. If they run out, the remaining groups are not measured,
 // with a single warning.
 //
 // CVar r.RDG.GpuTimings, read by every BeginGraph: whether to measure. Defaults to false.
@@ -56,6 +56,11 @@ public:
     // Of the last graph that the GPU finished, in order. Empty until the first one, and while the CVar is off.
     // Valid until the next BeginGraph.
     std::span<const RdgGroupTiming> GetTimings() const noexcept;
+
+    // Which graph is the last one that began, and which one GetTimings is of: the number of its BeginGraph, from 1, counting
+    // also those that were not measured. 0: none. To know of which frame some timings are, and whether they are new.
+    std::uint64_t GetGraphNumber() const noexcept;
+    std::uint64_t GetTimedGraphNumber() const noexcept;
 
 private:
     struct Impl;

@@ -748,10 +748,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: las luces estáticas no redibujan cada frame (0 caras en 300 frames); tests de estabilidad y de referencia del documento, con sus controles negativos; sin costuras entre caras; sin errores de validación con cualquier CVar; tiempos de GPU a 1080p publicados.
 
 ### Ticket 9.5b — Escenario de referencia y medición de rendimiento
-- Estado: Pendiente | Agente: `graphics-shader-eng`, `asset-cooker-qa-eng` | Módulo: Apps, RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng`, `asset-cooker-qa-eng` | Módulo: Apps, RealityRenderer
 - Depende de: 9.5 | Spec: §5
 - Alcance: escena densa de juego (geometría, vegetación simple, muchas luces con sombra, objetos en movimiento), recorrido de cámara repetible y medición automática en Shipping a 4K con media y percentil 99 por bloque. Primera optimización de lo que supere su presupuesto, empezando por PCSS.
 - Archivos principales: `Apps/Sandbox`, `docs/architecture/performance.md`
+- Hecho: pueblo de referencia, recorrido y `--target Benchmark`, que mide de tarde, con el Sol a 5° y de noche. Frame medio en 4K: de 15,9 a 5,8 ms de tarde, de 17,9 a 10,5 con el Sol a 5° y de 15,9 a 11,5 de noche. No cumplen su presupuesto las sombras del Sol, las de luces locales ni el Render Thread, y las transparencias solo en parte: causas y propuestas en el documento. Verificado en Windows; Linux y macOS, en la CI de la fase.
 - Aceptación: un comando genera el informe; cada bloque existente cumple su presupuesto o queda documentado por qué no.
 
 ### Ticket 9.6 — Filtros PCF y PCSS

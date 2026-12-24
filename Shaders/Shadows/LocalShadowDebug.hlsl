@@ -25,7 +25,7 @@ struct DebugViewConstants
 [[vk::binding(6, 0)]] StructuredBuffer<PunctualLightData> g_PunctualLights;
 [[vk::binding(7, 0)]] StructuredBuffer<uint> g_LightCells;
 [[vk::binding(8, 0)]] Texture2DArray<float> g_ShadowAtlas;
-[[vk::binding(9, 0)]] Texture2DArray<float> g_ShadowAtlasCeilings;
+[[vk::binding(9, 0)]] Texture2DArray<float4> g_ShadowAtlasCeilings;
 [[vk::binding(10, 0)]] StructuredBuffer<LocalShadowData> g_LocalShadows;
 [[vk::binding(11, 0)]] StructuredBuffer<LocalShadowFaceData> g_LocalShadowFaces;
 [[vk::binding(12, 0)]] SamplerState g_PointClamp;

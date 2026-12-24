@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <functional>
 #include <utility>
 
 namespace reality::rendercore
@@ -37,6 +38,17 @@ bool AreSame(const nvrhi::BindingSetDesc& a, const nvrhi::BindingSetDesc& b) noe
     return true;
 }
 
+std::size_t GetHash(const nvrhi::BindingSetDesc& desc, const nvrhi::IBindingLayout& layout) noexcept
+{
+    std::size_t hash = std::hash<const void*>{}(&layout);
+    for (const nvrhi::BindingSetItem& item : desc.bindings)
+    {
+        nvrhi::hash_combine(hash, item);
+        nvrhi::hash_combine(hash, item.arrayElement);
+    }
+    return hash;
+}
+
 } // namespace
 
 BindingSetCache::BindingSetCache(rhi::Device& device)
@@ -46,8 +58,11 @@ BindingSetCache::BindingSetCache(rhi::Device& device)
 
 nvrhi::IBindingSet* BindingSetCache::Get(const nvrhi::BindingSetDesc& desc, nvrhi::IBindingLayout& layout)
 {
-    for (Entry& entry : m_entries)
+    const std::size_t hash = GetHash(desc, layout);
+    const auto [first, last] = m_entries.equal_range(hash);
+    for (auto found = first; found != last; ++found)
     {
+        Entry& entry = found->second;
         if (entry.layout.Get() == &layout && AreSame(entry.desc, desc))
         {
             entry.lastUsedFrame = m_frame;
@@ -66,7 +81,7 @@ nvrhi::IBindingSet* BindingSetCache::Get(const nvrhi::BindingSetDesc& desc, nvrh
             REALITY_LOG(LogRenderCore, Error, "Creating a binding set of {} items failed", desc.bindings.size());
             return nullptr;
         }
-        return m_entries.emplace_back(std::move(entry)).set.Get();
+        return m_entries.emplace(hash, std::move(entry))->second.set.Get();
     }
     catch (const std::exception& error)
     {
@@ -79,7 +94,7 @@ void BindingSetCache::BeginFrame()
 {
     ++m_frame;
     const auto retained = static_cast<std::uint64_t>(std::max(CVarRetainedFrames.Get(), 1));
-    std::erase_if(m_entries, [&](const Entry& entry) { return m_frame - entry.lastUsedFrame > retained; });
+    std::erase_if(m_entries, [&](const auto& item) { return m_frame - item.second.lastUsedFrame > retained; });
 }
 
 } // namespace reality::rendercore

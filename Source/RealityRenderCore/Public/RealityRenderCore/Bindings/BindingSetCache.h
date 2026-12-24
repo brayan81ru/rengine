@@ -2,8 +2,9 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <cstddef>
 #include <cstdint>
-#include <vector>
+#include <unordered_map>
 
 namespace reality::rhi
 {
@@ -57,7 +58,7 @@ private:
     };
 
     rhi::Device& m_device;
-    std::vector<Entry> m_entries; // A few dozens: a linear search is enough.
+    std::unordered_multimap<std::size_t, Entry> m_entries; // By the hash of the layout and the items: there may be hundreds.
     std::uint64_t m_frame = 0;
 };
 

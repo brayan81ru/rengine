@@ -1,5 +1,6 @@
 #include "SandboxFrameRenderer.h"
 
+#include "Benchmark/BenchmarkRecorder.h"
 #include "GraphicsContext.h"
 #include "SandboxLog.h"
 #include "SandboxProxy.h"
@@ -15,9 +16,11 @@
 namespace reality::sandbox
 {
 
-SandboxFrameRenderer::SandboxFrameRenderer(GraphicsContext& graphics, SandboxRenderer& renderer) noexcept
+SandboxFrameRenderer::SandboxFrameRenderer(GraphicsContext& graphics, SandboxRenderer& renderer,
+                                           BenchmarkRecorder* recorder) noexcept
     : m_graphics(graphics)
     , m_renderer(renderer)
+    , m_recorder(recorder)
 {
 }
 
@@ -81,6 +84,11 @@ rhi::SwapchainStatus SandboxFrameRenderer::DrawAndPresent(const SandboxProxy& pr
         if (status == rhi::SwapchainStatus::Ready)
         {
             ++m_presentedFrames;
+        }
+        if (m_recorder != nullptr && proxy.benchmark)
+        {
+            m_recorder->AddGpu(m_renderer.GetTimedGraphNumber(), timings);
+            m_recorder->AddFrame(*proxy.benchmark, m_renderer.GetGraphNumber(), m_frameStats.renderMilliseconds);
         }
         if (!isDrawn)
         {

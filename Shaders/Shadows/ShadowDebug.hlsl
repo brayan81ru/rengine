@@ -22,7 +22,7 @@ struct DebugViewConstants
 [[vk::binding(5, 0)]] Texture2D<float2> g_Normal;
 [[vk::binding(6, 0)]] Texture2DArray<float> g_FixedShadowMaps;
 [[vk::binding(7, 0)]] SamplerState g_PointClamp;
-[[vk::binding(8, 0)]] Texture2DArray<float> g_ShadowCeilings;
+[[vk::binding(8, 0)]] Texture2DArray<float4> g_ShadowCeilings;
 [[vk::binding(9, 0)]] Texture2DArray<float> g_ComposedShadowMaps;
 
 // The values of renderer::SceneDebugView.

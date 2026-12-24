@@ -140,10 +140,10 @@ ShadowPlane MakePunctualPlane(ShadowConstants shadows, LocalShadowData light, Lo
     return plane;
 }
 
-// The fraction of the light that the casters of the range hide, all of them at one height, from one tile. radius: the longest
+// The fraction of the light that the casters of the reader hide, all of them at one height, from one tile. radius: the longest
 // one of the penumbra, texels.
 float GetPunctualOcclusion(ShadowConstants shadows, ShadowMapPair maps, SamplerState pointClamp, ShadowPlane plane,
-                           CasterRange range, float height, float texelsPerMeter, float maxRadius, out float radius)
+                           ShadowReader reader, float height, float texelsPerMeter, float maxRadius, out float radius)
 {
     // Neither narrower than minRadius along each axis nor longer than what the tile has around.
     const float narrow = min(height * texelsPerMeter, maxRadius / plane.aspect);
@@ -151,7 +151,7 @@ float GetPunctualOcclusion(ShadowConstants shadows, ShadowMapPair maps, SamplerS
     const float shortest = max(narrow, shadows.minRadius);
     plane.aspect = radius / shortest;
     const float sampleCount = clamp(radius * shadows.samplesPerTexel, 8.0, float(shadows.localFilterSampleCount));
-    return GetOcclusion(shadows, maps, pointClamp, plane, range, shortest, sampleCount);
+    return GetOcclusion(shadows, maps, pointClamp, plane, reader, shortest, sampleCount);
 }
 
 struct LocalShadowSample
@@ -162,7 +162,7 @@ struct LocalShadowSample
 
 // In one face, with its two tiles: what is so near to the light that its penumbra does not fit in the first one is read in the
 // wide one, as the far layer of the Sun.
-LocalShadowSample GetFaceShadow(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float> ceilings,
+LocalShadowSample GetFaceShadow(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float4> ceilings,
                                 StructuredBuffer<LocalShadowFaceData> faces, SamplerState pointClamp, float atlasSize,
                                 LocalShadowData light, LocalShadowFaceData face, float3 position, float3 normal,
                                 float cosine)
@@ -177,7 +177,9 @@ LocalShadowSample GetFaceShadow(ShadowConstants shadows, Texture2DArray<float> a
     ShadowPlane plane = MakePunctualPlane(shadows, light, face, atlasSize, position, normal, cosine);
     if (shadows.filter != SHADOW_FILTER_PCSS)
     {
-        result.visibility -= GetOcclusion(shadows, maps, pointClamp, plane, ALL_CASTERS, shadows.maxRadius,
+        result.visibility -= GetOcclusion(shadows, maps, pointClamp, plane,
+                                          MakeShadowReader(maps, plane, ALL_CASTERS, MakeUnknownBounds()),
+                                          shadows.maxRadius,
                                           float(shadows.localFilterSampleCount));
         return result;
     }
@@ -200,18 +202,26 @@ LocalShadowSample GetFaceShadow(ShadowConstants shadows, Texture2DArray<float> a
             plane = MakePunctualPlane(shadows, light, tile, atlasSize, position, normal, cosine);
         }
         const float texelsPerMeter = light.sourceRadius * tile.focal;
-        const float highest = layer == 1 ? range.start : SHADOW_NARROW_RADIUS / max(texelsPerMeter * plane.aspect, 1.0e-6);
-        const bool hasHigh = texelsPerMeter > 0.0 && HasCastersOver(ceilings, pointClamp, plane, highest, texelsPerMeter);
-        if (layer == 1 && !hasHigh)
+        // As with the Sun, most points need no more than the bounds.
+        const CasterBounds bounds = GetCasterBounds(shadows, ceilings, plane, tile.maxRadius, texelsPerMeter);
+        if (bounds.highest <= (layer == 1 ? range.start : 0.0) || (layer == 0 && bounds.lowest >= range.end))
         {
-            break;
+            continue;
         }
-        const CasterSearch search = FindCasters(shadows, maps, pointClamp, plane, range, texelsPerMeter, !hasHigh);
+        if (IsAllHidden(plane, bounds) && (layer == 1 ? bounds.lowest >= range.end : bounds.highest <= range.start))
+        {
+            result.visibility = 0.0;
+            result.penumbra = saturate(bounds.highest * texelsPerMeter * plane.aspect / tile.maxRadius);
+            return result;
+        }
+        const bool isNarrow = layer == 0 && bounds.highest * texelsPerMeter * plane.aspect <= SHADOW_NARROW_RADIUS;
+        const ShadowReader reader = MakeShadowReader(maps, plane, range, bounds);
+        const CasterSearch search = FindCasters(shadows, maps, pointClamp, plane, reader, texelsPerMeter, isNarrow);
         if (search.confidence > 0.0)
         {
             float radius;
             const float occlusion = search.confidence
-                * GetPunctualOcclusion(shadows, maps, pointClamp, plane, range, search.height, texelsPerMeter,
+                * GetPunctualOcclusion(shadows, maps, pointClamp, plane, reader, search.height, texelsPerMeter,
                                        tile.maxRadius, radius);
             result.penumbra = layer == 0 || occlusion > 1.0 - result.visibility ? radius / tile.maxRadius : result.penumbra;
             result.visibility = saturate(result.visibility - occlusion);
@@ -222,7 +232,7 @@ LocalShadowSample GetFaceShadow(ShadowConstants shadows, Texture2DArray<float> a
 
 // 0: the light is hidden, or its map is not ready yet. 1: all of it is seen. index: PunctualLightData::shadow, not
 // PUNCTUAL_LIGHT_NO_SHADOW. position: relative to the camera. normal and shadingNormal: as in GetSunShadow.
-LocalShadowSample GetPunctualShadow(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float> ceilings,
+LocalShadowSample GetPunctualShadow(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float4> ceilings,
                                     StructuredBuffer<LocalShadowData> lights, StructuredBuffer<LocalShadowFaceData> faces,
                                     SamplerState pointClamp, uint index, float3 position, float3 normal,
                                     float3 shadingNormal)
@@ -287,7 +297,7 @@ LocalShadowSample GetPunctualShadow(ShadowConstants shadows, Texture2DArray<floa
     return result;
 }
 
-float GetPunctualVisibility(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float> ceilings,
+float GetPunctualVisibility(ShadowConstants shadows, Texture2DArray<float> atlas, Texture2DArray<float4> ceilings,
                             StructuredBuffer<LocalShadowData> lights, StructuredBuffer<LocalShadowFaceData> faces,
                             SamplerState pointClamp, uint index, float3 position, float3 normal, float3 shadingNormal)
 {

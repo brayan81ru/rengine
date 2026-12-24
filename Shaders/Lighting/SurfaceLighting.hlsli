@@ -27,10 +27,14 @@
 [[vk::binding(LIGHTING_BINDING + 8, LIGHTING_SET)]] SamplerState g_LinearClamp;
 [[vk::binding(LIGHTING_BINDING + 9, LIGHTING_SET)]] ConstantBuffer<ShadowConstants> g_Shadows;
 [[vk::binding(LIGHTING_BINDING + 10, LIGHTING_SET)]] Texture2DArray<float> g_ShadowAtlas;
-[[vk::binding(LIGHTING_BINDING + 11, LIGHTING_SET)]] Texture2DArray<float> g_ShadowAtlasCeilings;
+[[vk::binding(LIGHTING_BINDING + 11, LIGHTING_SET)]] Texture2DArray<float4> g_ShadowAtlasCeilings;
 [[vk::binding(LIGHTING_BINDING + 12, LIGHTING_SET)]] StructuredBuffer<LocalShadowData> g_LocalShadows;
 [[vk::binding(LIGHTING_BINDING + 13, LIGHTING_SET)]] StructuredBuffer<LocalShadowFaceData> g_LocalShadowFaces;
 [[vk::binding(LIGHTING_BINDING + 14, LIGHTING_SET)]] SamplerState g_PointClamp;
+
+// For ShadowConstants::localMinContribution: under it, the fraction is of this one. With the exposure, white is 1, and an error
+// of 1 / 256 of it is less than the first step of an image of 8 bits, which is 1 / 3295.
+static const float SHADOW_MIN_LUMINANCE = 1.0 / 16.0;
 
 // The luminance towards the camera, with the exposure, without the emission. At most GBUFFER_MAX_LUMINANCE: strong
 // highlights do not fit in the target. fragment: the pixel in xy, as SV_Position, and the depth of the surface in z.
@@ -58,6 +62,13 @@ float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment, float 
             * ShadeDirectionalLight(g_Lighting.directionalLights[i], brdf, surface.normal, v, reflectance);
     }
 
+    // Without environment, the maps may have never been filled.
+    if (any(g_Environment.luminance > 0.0))
+    {
+        luminance += ShadeEnvironment(g_Environment, g_EnvironmentSpecular, g_EnvironmentIrradiance, g_LinearClamp, brdf,
+                                      surface.normal, v, NoV, surface.occlusion, dfg, energyCompensation);
+    }
+
     const uint3 cell = GetLightGridCell(g_LightGrid, uint2(fragment.xy), view.nearPlane / fragment.z);
     const uint firstWord = GetLightGridFirstWord(g_LightGrid, cell);
 #ifdef LIGHTING_DEPTH
@@ -71,12 +82,17 @@ float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment, float 
             const PunctualLightData light =
                 g_PunctualLights[word * LIGHT_GRID_LIGHTS_PER_WORD + firstbitlow(mask)];
             mask &= mask - 1;
-            PunctualIncidence incidence = GetPunctualIncidence(light, position, surface.normal);
+            const PunctualIncidence incidence = GetPunctualIncidence(light, position, surface.normal);
             if (incidence.attenuation <= 0.0)
             {
                 continue;
             }
-            if (light.shadow != PUNCTUAL_LIGHT_NO_SHADOW)
+            float3 added = ShadePunctualLight(light, incidence, brdf, surface.normal, v, reflectance);
+            // The most expensive part of a light: only where it can be seen. All of the light that is known is already here.
+            const float3 share = added / max(luminance, SHADOW_MIN_LUMINANCE);
+            const float importance =
+                saturate(2.0 * max(share.r, max(share.g, share.b)) / max(g_Shadows.localMinContribution, 1.0e-9) - 1.0);
+            if (light.shadow != PUNCTUAL_LIGHT_NO_SHADOW && importance > 0.0)
             {
 #ifdef LIGHTING_DEPTH
                 if (!hasGeometricNormal)
@@ -86,21 +102,16 @@ float3 ShadeSurface(ViewConstants view, Surface surface, float3 fragment, float 
                     hasGeometricNormal = true;
                 }
 #endif
-                incidence.attenuation *=
+                const float visibility =
                     GetPunctualVisibility(g_Shadows, g_ShadowAtlas, g_ShadowAtlasCeilings, g_LocalShadows,
                                           g_LocalShadowFaces, g_PointClamp, light.shadow, position, geometricNormal,
                                           surface.normal);
+                added *= lerp(1.0, visibility, importance);
             }
-            luminance += ShadePunctualLight(light, incidence, brdf, surface.normal, v, reflectance);
+            luminance += added;
         }
     }
 
-    // Without environment, the maps may have never been filled.
-    if (any(g_Environment.luminance > 0.0))
-    {
-        luminance += ShadeEnvironment(g_Environment, g_EnvironmentSpecular, g_EnvironmentIrradiance, g_LinearClamp, brdf,
-                                      surface.normal, v, NoV, surface.occlusion, dfg, energyCompensation);
-    }
     return min(luminance, GBUFFER_MAX_LUMINANCE);
 }
 

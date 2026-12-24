@@ -23,6 +23,8 @@
 #include <RealityRenderer/ImGui/ImGuiRenderer.h>
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
+#include <algorithm>
+
 namespace reality::sandbox
 {
 
@@ -98,6 +100,16 @@ std::span<const rendercore::RdgGroupTiming> SandboxRenderer::GetGpuTimings() con
     return m_timer->GetTimings();
 }
 
+std::uint64_t SandboxRenderer::GetGraphNumber() const noexcept
+{
+    return m_timer->GetGraphNumber();
+}
+
+std::uint64_t SandboxRenderer::GetTimedGraphNumber() const noexcept
+{
+    return m_timer->GetTimedGraphNumber();
+}
+
 const renderer::SceneRendererStats& SandboxRenderer::GetSceneStats() const noexcept
 {
     return m_scene->GetStats();
@@ -116,7 +128,8 @@ void SandboxRenderer::ReleaseSwapchainResources()
 
 void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, const SandboxProxy& proxy, bool isCaptured)
 {
-    const rhi::Extent2D extent = swapchain.GetExtent();
+    const rhi::Extent2D windowExtent = swapchain.GetExtent();
+    const rhi::Extent2D extent = proxy.renderSize;
     // The format of the back buffer, so that the pipelines and a plain copy work.
     const rendercore::RdgTextureDesc screenDesc{
         .width = extent.width, .height = extent.height, .format = swapchain.GetFormat()};
@@ -124,8 +137,8 @@ void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, const Sandb
     m_graph->Reset();
     const rendercore::RdgTextureId backBuffer =
         m_graph->ImportTexture("BackBuffer", *swapchain.GetBackBuffer());
-    // The scene draws straight into the back buffer, unless the frame has to be read back.
-    const rendercore::RdgTextureId target = isCaptured ? m_graph->CreateTexture("Screen", screenDesc) : backBuffer;
+    // The scene draws straight into the back buffer, unless the frame has to be read back or has another size.
+    const rendercore::RdgTextureId target = isCaptured || extent != windowExtent ? m_graph->CreateTexture("Screen", screenDesc) : backBuffer;
     DeclareScene(proxy, target);
     if (isCaptured)
     {
@@ -137,9 +150,15 @@ void SandboxRenderer::DeclarePasses(const rhi::Swapchain& swapchain, const Sandb
         m_graph->AddPass("Composite", rendercore::RdgPassKind::Copy)
             .Read(target, rendercore::RdgAccess::CopyRead)
             .Write(backBuffer, rendercore::RdgAccess::CopyWrite, rendercore::RdgLoad::Discard)
-            .Execute([target, backBuffer](const rendercore::RdgPassContext& context) {
-                context.GetCommandList().copyTexture(&context.GetTexture(backBuffer), nvrhi::TextureSlice(),
-                                                     &context.GetTexture(target), nvrhi::TextureSlice());
+            .Execute([target, backBuffer, extent, windowExtent](const rendercore::RdgPassContext& context) {
+                nvrhi::ICommandList& commands = context.GetCommandList();
+                if (extent.width < windowExtent.width || extent.height < windowExtent.height)
+                {
+                    commands.clearTextureFloat(&context.GetTexture(backBuffer), nvrhi::AllSubresources, nvrhi::Color(0.0f));
+                }
+                const nvrhi::TextureSlice slice = nvrhi::TextureSlice().setSize(
+                    std::min(extent.width, windowExtent.width), std::min(extent.height, windowExtent.height));
+                commands.copyTexture(&context.GetTexture(backBuffer), slice, &context.GetTexture(target), slice);
             });
     }
 }
@@ -184,7 +203,7 @@ bool SandboxRenderer::Draw(const rhi::Swapchain& swapchain, const SandboxProxy& 
         const rendercore::TransientMemoryStats& memory = m_transients->GetStats();
         REALITY_LOG(LogSandbox, Info,
                     "Render graph of {}x{}: {} passes in {} groups, {} KiB of transient memory",
-                    swapchain.GetExtent().width, swapchain.GetExtent().height, m_compiled.passes.size(),
+                    proxy.renderSize.width, proxy.renderSize.height, m_compiled.passes.size(),
                     m_compiled.groups.size(), memory.usedBytes / kKibibyte);
     }
     return isDrawn;

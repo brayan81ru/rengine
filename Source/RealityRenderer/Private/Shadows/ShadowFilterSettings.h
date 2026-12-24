@@ -31,7 +31,7 @@ struct ShadowFilterSettings
 {
     static constexpr std::uint32_t kMaxSearchSamples = 32;
     static constexpr std::uint32_t kMaxFilterSamples = 64;
-    static constexpr float kMaxPenumbra = 28.0f; // GetReach has to be less than half of ShadowCeilingPass::kTileTexels.
+    static constexpr float kMaxPenumbra = 28.0f; // GetReach has to be less than half of ShadowCeilingPass::kLastTileTexels.
 
     ShadowFilter filter = ShadowFilter::Pcss;
     float pcfRadius = 1.5f;

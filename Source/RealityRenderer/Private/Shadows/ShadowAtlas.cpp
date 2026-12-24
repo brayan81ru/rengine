@@ -16,7 +16,7 @@ namespace reality::renderer
 {
 
 static_assert(ShadowAtlas::kFormat == ShadowMaps::kFormat);
-static_assert(LocalShadowSettings::kMinSide % ShadowCeilingPass::kTileTexels == 0);
+static_assert(LocalShadowSettings::kMinSide % ShadowCeilingPass::kLastTileTexels == 0);
 
 ShadowAtlas::UpdateResult ShadowAtlas::Update(std::uint32_t size, std::uint32_t pageCount)
 {
@@ -50,6 +50,7 @@ ShadowAtlas::UpdateResult ShadowAtlas::Update(std::uint32_t size, std::uint32_t 
         m_size = m_texture->getDesc().width;
         desc.width = m_size / ShadowCeilingPass::kTileTexels;
         desc.height = desc.width;
+        desc.mipLevels = ShadowCeilingPass::kLevels;
         desc.format = ShadowCeilingPass::kFormat;
         desc.isRenderTarget = false;
         desc.isUAV = true;

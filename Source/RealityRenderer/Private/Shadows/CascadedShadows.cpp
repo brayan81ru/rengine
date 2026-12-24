@@ -130,6 +130,7 @@ void SetFilter(ShadowConstants& constants, const ShadowFilterSettings& filter, c
     ShadowSampleDisk::MakeSpiral(std::span(constants.filterSamples).first(constants.filterSampleCount));
     constants.localFilterSampleCount = std::min(local.filterSamples, constants.filterSampleCount);
     constants.localFaceBlend = local.faceBlend;
+    constants.localMinContribution = local.minContribution;
 }
 
 // What the shadows of every light share.

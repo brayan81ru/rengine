@@ -2,15 +2,23 @@
 set(sandbox_dir "${PROJECT_SOURCE_DIR}/Apps/Sandbox/Private")
 add_executable(SandboxTests
     "${PROJECT_SOURCE_DIR}/Tests/TestMain.cpp"
+    "${sandbox_dir}/Benchmark/BenchmarkRecorder.cpp"
+    "${sandbox_dir}/Benchmark/BenchmarkReport.cpp"
+    "${sandbox_dir}/Benchmark/GpuBlockClassifier.cpp"
+    "${sandbox_dir}/Benchmark/SampleStatistics.cpp"
+    "${sandbox_dir}/Reference/VillageMotion.cpp"
+    "${sandbox_dir}/Reference/VillageRoute.cpp"
     "${sandbox_dir}/SandboxController.cpp"
+    BenchmarkTest.cpp
     SandboxControllerTest.cpp
+    VillageTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/FakeInputSource.cpp
 )
 target_include_directories(SandboxTests PRIVATE "${sandbox_dir}" "${PROJECT_SOURCE_DIR}/Tests/RealityCore")
 target_compile_features(SandboxTests PRIVATE cxx_std_20)
 reality_target_defaults(SandboxTests)
-target_link_libraries(SandboxTests PRIVATE RealityRHI doctest::doctest)
+target_link_libraries(SandboxTests PRIVATE RealityEngine RealityRenderCore RealityRHI doctest::doctest)
 add_test(NAME Sandbox.Unit COMMAND SandboxTests)
 
 # The real application for a few frames with synchronization validation. It fails on validation errors

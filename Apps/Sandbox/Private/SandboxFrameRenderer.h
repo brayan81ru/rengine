@@ -10,6 +10,7 @@
 namespace reality::sandbox
 {
 
+class BenchmarkRecorder;
 class GraphicsContext;
 class SandboxRenderer;
 struct SandboxProxy;
@@ -22,7 +23,8 @@ struct SandboxProxy;
 class SandboxFrameRenderer
 {
 public:
-    SandboxFrameRenderer(GraphicsContext& graphics, SandboxRenderer& renderer) noexcept;
+    // recorder: nullptr, or who keeps the times of the frames of the benchmark. It must outlive it.
+    SandboxFrameRenderer(GraphicsContext& graphics, SandboxRenderer& renderer, BenchmarkRecorder* recorder) noexcept;
 
     // Never throws. After DeviceLost it does nothing.
     void Render(const SandboxProxy& proxy) noexcept;
@@ -51,6 +53,7 @@ private:
 
     GraphicsContext& m_graphics;
     SandboxRenderer& m_renderer;
+    BenchmarkRecorder* m_recorder;
     engine::FrameStatsExchange m_exchange;
     engine::FrameStats m_frameStats; // Kept to reuse its memory.
     std::atomic<rhi::SwapchainStatus> m_status{rhi::SwapchainStatus::Ready};

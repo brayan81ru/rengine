@@ -24,7 +24,7 @@ struct RendererContext;
 // and of 38 mm with one of 1 cm: there would be acne.
 //
 // Memory: 2 * pages * size^2 * 4 bytes: 32 MiB with one page of 2048, 128 with 4096 and 512 with 8192. The ceilings, see
-// ShadowCeilingPass, add 1/4096.
+// ShadowCeilingPass, add 1/12.
 //
 // Ownership: LocalShadows. Threads: the Render Thread.
 class ShadowAtlas

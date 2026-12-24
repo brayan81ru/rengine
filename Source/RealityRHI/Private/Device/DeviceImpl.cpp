@@ -333,7 +333,7 @@ void Device::Impl::CreateNvrhi(const DeviceConfig& config)
     nvrhi::vulkan::DeviceDesc desc{};
     desc.errorCB = &sink;
     // Two timestamps each. Metal gives 4096 to a buffer of counters.
-    desc.maxTimerQueries = 1024;
+    desc.maxTimerQueries = 2048;
     desc.instance = instance.GetHandle();
     desc.physicalDevice = gpu;
     desc.device = device;

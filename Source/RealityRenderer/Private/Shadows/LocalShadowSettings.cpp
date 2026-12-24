@@ -55,6 +55,9 @@ core::CVar<std::int32_t> CVarFilterSamples("r.Shadows.Local.FilterSamples", ToIn
                                            "The most samples in the penumbra of one of these lights, from 8 to 64.");
 core::CVar<std::int32_t> CVarSearchSamples("r.Shadows.Local.SearchSamples", ToInt(kDefaults.searchSamples),
                                            "Samples to find what casts the shadow of one of these lights, from 20 to 48.");
+core::CVar<float> CVarMinContribution("r.Shadows.Local.MinContribution", kDefaults.minContribution,
+                                      "Fraction of the light of a pixel under which the shadow of a light is not read, from 0 "
+                                      "to 0.1.");
 
 // NaN is the minimum.
 float Limit(float value, float low, float high) noexcept
@@ -91,6 +94,7 @@ LocalShadowSettings LocalShadowSettings::FromCVars(std::uint32_t maxTextureSize)
     settings.maxErrorTexels = Limit(CVarMaxErrorTexels.Get(), 0.05f, 8.0f);
     settings.filterSamples = Limit(CVarFilterSamples.Get(), 8, ShadowFilterSettings::kMaxFilterSamples);
     settings.searchSamples = Limit(CVarSearchSamples.Get(), 20, kMaxSearchSamples);
+    settings.minContribution = Limit(CVarMinContribution.Get(), 0.0f, 0.1f);
     return settings;
 }
 

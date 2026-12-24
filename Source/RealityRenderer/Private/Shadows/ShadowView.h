@@ -15,7 +15,7 @@ struct ShadowView
     // Texture2DArray<float>, those of ShadowMaps. The shaders read both, see ShadowMapPair.
     rendercore::RdgTextureId fixedMaps = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId composedMaps = rendercore::RdgTextureId::Invalid;
-    rendercore::RdgTextureId ceilings = rendercore::RdgTextureId::Invalid; // Texture2DArray<float>, see ShadowCeilingPass.
+    rendercore::RdgTextureId ceilings = rendercore::RdgTextureId::Invalid; // Texture2DArray<float4>, see ShadowCeilingPass.
 
     bool hasShadows = false; // Otherwise ShadowConstants::cascadeCount is 0 and the maps have nothing.
 

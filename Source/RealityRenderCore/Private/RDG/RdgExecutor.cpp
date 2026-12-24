@@ -20,6 +20,8 @@
 #include <array>
 #include <cstdint>
 #include <exception>
+#include <numeric>
+#include <span>
 #include <vector>
 
 namespace reality::rendercore
@@ -115,8 +117,14 @@ struct RdgExecutor::Impl
     std::vector<TransientResource> results;
     std::vector<TransientResource> transients; // Indexed as the resources.
     std::vector<nvrhi::IFramebuffer*> passFramebuffers; // Indexed as RdgCompiledGraph::passes.
+    // The resources by the group that uses them first: those of group i are [firstOfGroup[i], firstOfGroup[i + 1]).
+    std::vector<std::uint32_t> resourcesByGroup;
+    std::vector<std::uint32_t> firstOfGroup;
+    std::vector<std::uint32_t> nextOfGroup; // Of SortResources.
 
     bool Prepare(const RenderGraph& graph, const RdgCompiledGraph& compiled);
+    void SortResources(const RdgCompiledGraph& compiled);
+    std::span<const std::uint32_t> GetFirstUsed(std::uint32_t group) const;
     nvrhi::IFramebuffer* GetFramebuffer(const RenderGraph& graph, const RdgPass& pass);
     nvrhi::ITexture* GetTexture(const RenderGraph& graph, std::uint32_t resource) const;
     nvrhi::IBuffer* GetBuffer(const RenderGraph& graph, std::uint32_t resource) const;
@@ -137,6 +145,34 @@ nvrhi::IBuffer* RdgExecutor::Impl::GetBuffer(const RenderGraph& graph, std::uint
 {
     const RdgResource& declared = graph.GetResources()[resource];
     return declared.IsImported() ? declared.externalBuffer : transients[resource].buffer.Get();
+}
+
+void RdgExecutor::Impl::SortResources(const RdgCompiledGraph& compiled)
+{
+    // A counting sort, which keeps their order inside of each group.
+    firstOfGroup.assign(compiled.groups.size() + 1, 0);
+    for (const RdgLifetime& lifetime : compiled.lifetimes)
+    {
+        if (lifetime.IsUsed())
+        {
+            ++firstOfGroup[lifetime.firstGroup + 1];
+        }
+    }
+    std::partial_sum(firstOfGroup.begin(), firstOfGroup.end(), firstOfGroup.begin());
+    resourcesByGroup.resize(firstOfGroup.back());
+    nextOfGroup.assign(firstOfGroup.begin(), firstOfGroup.end() - 1);
+    for (std::uint32_t i = 0; i < compiled.lifetimes.size(); ++i)
+    {
+        if (compiled.lifetimes[i].IsUsed())
+        {
+            resourcesByGroup[nextOfGroup[compiled.lifetimes[i].firstGroup]++] = i;
+        }
+    }
+}
+
+std::span<const std::uint32_t> RdgExecutor::Impl::GetFirstUsed(std::uint32_t group) const
+{
+    return std::span(resourcesByGroup).subspan(firstOfGroup[group], firstOfGroup[group + 1] - firstOfGroup[group]);
 }
 
 // Everything that can fail, before recording anything.
@@ -287,22 +323,18 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
     }
 
     bool needsFullBarrier = passGroup.needsFullBarrier;
-    for (std::size_t i = 0; i < resources.size(); ++i)
+    const std::span<const std::uint32_t> firstUsed = GetFirstUsed(group);
+    for (const std::uint32_t i : firstUsed)
     {
-        needsFullBarrier = needsFullBarrier ||
-                           (compiled.lifetimes[i].firstGroup == group && transients[i].isReusingMemory);
+        needsFullBarrier = needsFullBarrier || transients[i].isReusingMemory;
     }
     if (needsFullBarrier)
     {
         rhi::FullBarrier::Record(commandList);
     }
 
-    for (std::uint32_t i = 0; i < resources.size(); ++i)
+    for (const std::uint32_t i : firstUsed)
     {
-        if (compiled.lifetimes[i].firstGroup != group)
-        {
-            continue;
-        }
         const ResourceStates state =
             resources[i].IsImported() ? resources[i].externalStates.before : RdgAccessRules::kDiscardedState;
         if (state == ResourceStates::Unknown)
@@ -435,6 +467,7 @@ bool RdgExecutor::Execute(const RenderGraph& graph, const RdgCompiledGraph& comp
     const bool isPrepared = impl.Prepare(graph, compiled);
     if (isPrepared)
     {
+        impl.SortResources(compiled);
         const BarrierRestorer restorer(commandList);
         if (impl.timer != nullptr)
         {

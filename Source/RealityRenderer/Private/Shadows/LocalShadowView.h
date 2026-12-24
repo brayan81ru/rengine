@@ -17,7 +17,7 @@ struct LocalShadowView
     static constexpr std::uint32_t kNoShadow = 0xFFFFFFFF;
 
     rendercore::RdgTextureId atlas = rendercore::RdgTextureId::Invalid; // Texture2DArray<float>, of ShadowAtlas.
-    rendercore::RdgTextureId ceilings = rendercore::RdgTextureId::Invalid; // Texture2DArray<float>.
+    rendercore::RdgTextureId ceilings = rendercore::RdgTextureId::Invalid; // Texture2DArray<float4>, see ShadowCeilingPass.
     rendercore::RdgBufferId lights = rendercore::RdgBufferId::Invalid; // LocalShadowData.
     rendercore::RdgBufferId faces = rendercore::RdgBufferId::Invalid; // LocalShadowFaceData.
 

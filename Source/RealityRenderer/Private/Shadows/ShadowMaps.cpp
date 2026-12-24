@@ -52,6 +52,7 @@ ShadowMaps::UpdateResult ShadowMaps::Update(std::uint32_t resolution, std::uint3
     desc.width = desc.width / ShadowCeilingPass::kTileTexels;
     desc.height = desc.width;
     desc.arraySize = 2 * count;
+    desc.mipLevels = ShadowCeilingPass::kLevels;
     desc.format = ShadowCeilingPass::kFormat;
     desc.isRenderTarget = false;
     desc.isUAV = true;

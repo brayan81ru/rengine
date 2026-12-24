@@ -1,6 +1,8 @@
 #include "SandboxApplication.h"
 
 #include "AssetShowcase.h"
+#include "Benchmark/BenchmarkRecorder.h"
+#include "Benchmark/BenchmarkRun.h"
 #include "ControlsHelp.h"
 #include "DebugViewControl.h"
 #include "GraphicsContext.h"
@@ -96,11 +98,20 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     {
         m_pipelineCache->Save();
     }
+    if (BenchmarkRun::IsRequested())
+    {
+        m_benchmark = std::make_unique<BenchmarkRun>(m_registry);
+    }
     // Before the logs of the start, so that the console has them.
     rhi::WindowSystem& windows = m_graphics->GetWindowSystem();
     m_tools = std::make_unique<SandboxTools>(m_registry, windows.GetInputSource(), windows.GetClipboard());
     m_input = std::make_unique<core::InputSystem>(m_tools->GetInputSource());
-    m_scene = SandboxScene::Create(paths.GetAssetDirectory(), *m_workers, *m_input);
+    m_scene = SandboxScene::Create(paths.GetAssetDirectory(), *m_workers, *m_input, m_benchmark != nullptr);
+    if (m_benchmark && !m_scene)
+    {
+        REALITY_LOG(LogSandbox, Error, "The benchmark needs the cooked assets");
+        return SandboxExitCode::Failure;
+    }
     if (m_scene)
     {
         m_scene->RegisterCommands(m_tools->GetCommands());
@@ -110,9 +121,10 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     StatusReport::LogSettings(m_registry);
     ControlsHelp::Log();
     // In the background: each asset is logged by the frame that finds it loaded. Without them the demo goes on.
-    m_assets = AssetShowcase::Create(paths.GetAssetDirectory(), *m_workers);
+    m_assets = m_benchmark ? nullptr : AssetShowcase::Create(paths.GetAssetDirectory(), *m_workers);
     // Last: from here on, what submits to the device belongs to its thread.
-    m_frameRenderer = std::make_unique<SandboxFrameRenderer>(*m_graphics, *m_renderer);
+    m_frameRenderer =
+        std::make_unique<SandboxFrameRenderer>(*m_graphics, *m_renderer, m_benchmark ? &m_benchmark->GetRecorder() : nullptr);
     m_renderThread = std::make_unique<rendercore::RenderThread>();
     return SandboxExitCode::Success;
 }
@@ -127,7 +139,13 @@ SandboxExitCode SandboxApplication::RunLoop()
     {
         // Waits for the Render Thread: the input is read after it, for lower latency.
         const rendercore::RenderFrame frame = m_renderThread->BeginFrame();
+        const Clock::time_point start = Clock::now();
         isRunning = UpdateFrame(frame);
+        if (isRunning && m_benchmark)
+        {
+            m_benchmark->GetRecorder().AddGameThread(
+                m_benchmark->GetFrame(), std::chrono::duration<float, std::milli>(Clock::now() - start).count());
+        }
         if (isRunning)
         {
             m_renderThread->EndFrame([this, frame] { m_frameRenderer->Render(m_proxies.Read(frame)); });
@@ -158,6 +176,10 @@ SandboxExitCode SandboxApplication::RunLoop()
                 m_frameRenderer->GetPresentedFrames());
     REALITY_LOG(LogSandbox, Info, "3D scene: {} frames with meshes and sky, the last with {} draws and {} triangles",
                 m_frameRenderer->GetSceneFrames(), m_frameRenderer->GetDraws(), m_frameRenderer->GetTriangles());
+    if (m_benchmark && !m_benchmark->WriteReport(m_graphics->GetDevice().GetCaps()))
+    {
+        return SandboxExitCode::Failure;
+    }
     if (CVarRequireScene.Get() && m_frameRenderer->GetSceneFrames() == 0)
     {
         REALITY_LOG(LogSandbox, Error, "The 3D scene was never shown");
@@ -227,8 +249,17 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
 
     SandboxProxy& proxy = m_proxies.Write(frame);
     proxy.framebufferSize = window.GetFramebufferSize();
+    proxy.renderSize = proxy.framebufferSize;
     std::optional<SelectionLabel> label;
-    if (m_scene)
+    if (m_benchmark)
+    {
+        if (!UpdateBenchmark(proxy))
+        {
+            m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed, nullptr, std::nullopt, proxy.imgui);
+            return false;
+        }
+    }
+    else if (m_scene)
     {
         m_scene->Update(now, seconds);
         m_scene->Extract(proxy.framebufferSize, proxy.scene);
@@ -237,6 +268,21 @@ bool SandboxApplication::UpdateFrame(const rendercore::RenderFrame& frame)
     // After the extraction: the debug text uses the camera of this frame.
     m_tools->EndFrame(m_frameRenderer->GetStats(), elapsed,
                       proxy.scene.camera ? &*proxy.scene.camera : nullptr, label, proxy.imgui);
+    return true;
+}
+
+bool SandboxApplication::UpdateBenchmark(SandboxProxy& proxy)
+{
+    engine::FrameStats stats;
+    m_frameRenderer->GetStats().Read(stats);
+    if (!m_benchmark->Advance(stats.scene))
+    {
+        return false;
+    }
+    proxy.renderSize = m_benchmark->GetExtent();
+    proxy.benchmark = m_benchmark->GetFrame();
+    m_scene->UpdateBenchmark(m_benchmark->GetTime(), m_benchmark->GetProgress());
+    m_scene->Extract(proxy.renderSize, proxy.scene);
     return true;
 }
 

@@ -21,7 +21,7 @@ struct ShadowTestResult
 [[vk::binding(0, 0)]] ConstantBuffer<ShadowConstants> g_Shadows;
 [[vk::binding(1, 0)]] Texture2DArray<float> g_FixedShadowMaps;
 [[vk::binding(2, 0)]] SamplerState g_PointClamp;
-[[vk::binding(5, 0)]] Texture2DArray<float> g_ShadowCeilings;
+[[vk::binding(5, 0)]] Texture2DArray<float4> g_ShadowCeilings;
 [[vk::binding(6, 0)]] Texture2DArray<float> g_ComposedShadowMaps;
 [[vk::binding(3, 0)]] StructuredBuffer<ShadowTestPoint> g_Points;
 [[vk::binding(4, 0)]] RWStructuredBuffer<ShadowTestResult> g_Results;

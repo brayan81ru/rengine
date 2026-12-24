@@ -60,7 +60,8 @@ struct SandboxProxy;
 // Draws a frame of the demo with a render graph: renderer::SceneRenderer declares its passes over the back buffer,
 // the 2D of SceneProxy::ui goes on top, then the capture of the frame, and last Dear ImGui.
 //
-// The CVars of FrameCapture save a frame to a file.
+// The CVars of FrameCapture save a frame to a file. With another SandboxProxy::renderSize, the image is drawn apart, and
+// what fits of it is copied to the back buffer.
 //
 // Lifetime: the Device and the ThreadPool must outlive it.
 // Threads: the thread that submits to the Device, which is the Render Thread while there is one.
@@ -87,6 +88,9 @@ public:
 
     // Of the GPU, see rendercore::RdgGpuTimer. Empty while r.RDG.GpuTimings is off. Valid until the next Draw.
     std::span<const rendercore::RdgGroupTiming> GetGpuTimings() const noexcept;
+    // Of the last Draw, and of the one that GetGpuTimings is of. See rendercore::RdgGpuTimer.
+    std::uint64_t GetGraphNumber() const noexcept;
+    std::uint64_t GetTimedGraphNumber() const noexcept;
 
     // Records and executes. Between a successful BeginFrame of the swapchain and its Present. false, with the
     // reason logged, if the frame could not be drawn; the back buffer is then only cleared.

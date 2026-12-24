@@ -37,13 +37,16 @@ namespace reality::renderer
 //   have several. Defaults to 48, limited to [8, ShadowFilterSettings::kMaxFilterSamples].
 // - r.Shadows.Local.SearchSamples: as r.Shadows.PCSS.SearchSamples. More than the Sun, because here thin things have wide
 //   penumbras: next to a bulb. With few, those penumbras have gaps. Defaults to 48, limited to [20, kMaxSearchSamples].
+// - r.Shadows.Local.MinContribution: where a light adds less than half of this fraction to the light that is already there, its
+//   shadow is not read, since nobody could see it: a lamp in daylight. From there up to the whole of the fraction, it fades in.
+//   What is missing is never more than half of it. Defaults to 1/128, limited to [0, 0.1]; 0 reads them all.
 struct LocalShadowSettings
 {
     static constexpr std::uint32_t kMaxLights = 256;
     static constexpr std::uint32_t kMinAtlasSize = 2048;
     static constexpr std::uint32_t kMaxAtlasSize = 8192;
     static constexpr std::uint32_t kMaxPages = 4;
-    static constexpr std::uint32_t kMinSide = 128; // A multiple of ShadowCeilingPass::kTileTexels.
+    static constexpr std::uint32_t kMinSide = 128; // A multiple of ShadowCeilingPass::kLastTileTexels.
     static constexpr std::uint32_t kMaxSide = 2048;
     static constexpr std::uint32_t kMaxSearchSamples = 48;
     static constexpr std::uint32_t kMinFacesPerFrame = 6;
@@ -66,6 +69,7 @@ struct LocalShadowSettings
     float maxErrorTexels = 0.5f;
     std::uint32_t filterSamples = 48;
     std::uint32_t searchSamples = 48;
+    float minContribution = 1.0f / 128.0f;
 
     bool operator==(const LocalShadowSettings&) const = default;
 

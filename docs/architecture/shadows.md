@@ -191,14 +191,35 @@ Con el Sol real (radio 0,2666°, tangente 0,00465) la penumbra mide 9,3 mm de an
 
 ### Mapa de techos
 
-En casi toda la imagen no hay nada alto cerca, y buscar una penumbra ancha es lo que más cuesta. `ShadowCeilingPass` guarda, por cada zona de 64x64 texels, su oclusor más cercano a la luz (la idea es la del mapa jerárquico de Guennebaud et al., con un solo nivel). Una lectura da las cuatro zonas que rodean al punto, que contienen todo lo que hay a 32 texels o menos. Con eso se sabe:
+En casi toda la imagen un punto ve todo el Sol o nada, y saberlo buscando y filtrando es lo que más cuesta. `ShadowCeilingPass` guarda, por cada zona del mapa, el **plano** que mejor se ajusta a sus texels y entre qué alturas sobre él están todos. Hay cuatro niveles, mips de una textura: zonas de 8, 16, 32 y 64 texels. La idea es la del mapa jerárquico de Guennebaud et al.; el plano es lo que añade 9.5b. Con una profundidad constante por zona, una superficie que la luz roza parecía taparse a sí misma, y con el Sol bajo la respuesta era casi siempre «quizá».
 
+`GetCasterBounds` lee las zonas que rodean al punto, de la mayor a la menor. Lo más alto que hay dice hasta dónde puede llegar su penumbra, y con ese radio se lee el siguiente nivel, más ajustado. Con eso se sabe:
+
+- si no hay nada sobre el plano: visibilidad 1, sin leer el mapa;
+- si todos los texels tapan: visibilidad 0. Cuando los oclusores se reparten entre las dos capas, solo si no hay huecos en ninguno de los dos mapas;
 - si algún oclusor puede dar una penumbra de más de 4 texels. Si no, bastan los 4x4 texels y un octógono pequeño: 12 lecturas en lugar de 28;
 - si hay oclusores para la capa lejana. Si no, no se busca.
 
-La respuesta es conservadora: puede decir que sí sin haberlos, nunca lo contrario. Por eso `MaxRadius` se limita a 28. En Sandbox baja la máscara de 1,00 a 0,33 ms y, frente a buscar siempre, cambia más de 8/255 en 48 píxeles de dos millones como mucho (luz a 15°).
+La respuesta es conservadora: puede decir «quizá» sin necesidad, nunca lo contrario, así que ahorra lecturas sin cambiar el resultado del filtro. Por eso `MaxRadius` se limita a 28. Los techos ocupan 1/12 de lo que ocupan los mapas.
 
 Se probó además a saltarse el filtro donde toda la búsqueda está tapada: ahorraba de un 2 a un 6 % y podía dar saltos junto a huecos finos. Descartado.
+
+### Ahorros de 9.5b
+
+Medidos en el escenario de referencia; las cifras están en [performance.md](performance.md).
+
+- **Luces que no se notan.** `r.Shadows.Local.MinContribution` (1/128): si lo que añade una luz a un píxel es menos de la mitad de esa fracción de la luz que ya tiene, su sombra no se lee; hasta la fracción entera, se funde. El error por luz no pasa de 1/256 de la luz del píxel, menos de medio paso de una imagen de 8 bits. De día es casi todo el coste de las farolas. Con 0 se leen todas.
+- **Mapas mezclados.** Donde se funden dos cascadas, o los dos mapas de la capa lejana, cada uno usa la parte de las muestras que le toca, con un mínimo de la mitad: el resultado tiene los mismos pasos que con uno solo.
+- **De espaldas al Sol.** La máscara no lee nada donde la normal de sombreado no mira hacia él: la iluminación ya es 0.
+- **Cuentas fuera del bucle.** `ShadowReader` tiene lo que no cambia de una muestra a otra, y el reparto entre capas solo se calcula si los techos dicen que hay oclusores a los dos lados.
+
+Se probó y se descartó, porque daba peor sombra o no ahorraba:
+
+| Idea | Resultado |
+|---|---|
+| `SamplesPerTexel` de 8 a 4 | Ahorra hasta 0,3 ms, pero el escalón en la arista del cubo sube de 0,0098 a 0,0126 y falla su test |
+| Una de cada dos muestras de búsqueda en las losetas de 128 | Ahorra 0,6 ms de noche, pero un barrote de 15 mm tiene escalones de 0,042 en lugar de 0,005 |
+| Saltarse, muestra a muestra, las zonas que se sabe que están vacías o llenas | Cuesta un 30 % más: la comprobación es más cara que la lectura |
 
 ### Capa lejana
 
@@ -236,7 +257,7 @@ Los valores, límites y significado están en los headers de los `*Settings`. `C
 | `r.Shadows.Bias.` | `Depth`, `Slope`, `Normal`, `MaxSlope`, `GrazingCosine` |
 | `r.Shadows.PCF.` | `Radius`, `Samples` |
 | `r.Shadows.PCSS.` | `SearchSamples`, `FilterSamples`, `SamplesPerTexel`, `MinRadius`, `MaxRadius`, `FarLayer` |
-| `r.Shadows.Local.` (9.5) | `Enabled`, `MaxLights`, `AtlasSize`, `AtlasPages`, `MaxResolution`, `ResolutionScale`, `Hysteresis`, `BlendFrames`, `MinPixels`, `FacesPerFrame`, `AheadFacesPerFrame`, `FaceBlend`, `NearPlane`, `MaxErrorTexels`, `FilterSamples`, `SearchSamples`, `MaxDistance` |
+| `r.Shadows.Local.` (9.5) | `Enabled`, `MaxLights`, `AtlasSize`, `AtlasPages`, `MaxResolution`, `ResolutionScale`, `Hysteresis`, `BlendFrames`, `MinPixels`, `FacesPerFrame`, `AheadFacesPerFrame`, `FaceBlend`, `NearPlane`, `MaxErrorTexels`, `FilterSamples`, `SearchSamples`, `MinContribution` (9.5b), `MaxDistance` |
 | `r.Lights.` (9.5) | `MaxDistance`, `DistanceFade` |
 
 ## Vistas de depuración
@@ -562,7 +583,7 @@ Con `N` la normal geométrica y `d` el punto, ambos en ejes de la cara: `1/z(u, 
 
 **Loseta ancha.** `MaxRadius` son 24 texels, y un oclusor pegado a la bombilla da más. Con una bombilla de 3 cm y losetas de 1024 (`focal` 478) ocurre a menos de unos 60 cm de ella: una pantalla de lámpara, una mano. Cada cara de 512 o más tiene por ello una segunda loseta de 256 con menos resolución, que hace de la capa lejana del Sol, con el mismo reparto por altura y la misma CVar (`PCSS.FarLayer`). Se dibuja con las listas del mismo culling. Llega a una tangente de 0,25; más allá se limita y se ve en blanco en la vista de penumbra.
 
-**Techos.** El mismo `ShadowCeilingPass`: las losetas son múltiplos de 64 texels. Los vecinos de otra loseta solo pueden dar un falso «sí».
+**Techos.** El mismo `ShadowCeilingPass`: las losetas son múltiplos de 64 texels, los de la zona más grande. Los vecinos de otra loseta solo pueden dar un falso «sí».
 
 ### Resolución y presupuesto
 
@@ -803,6 +824,16 @@ En la caja y el poste, algunos puntos junto al borde fallan del todo: allí la p
 | `ShadowTextureFactory` | `CreateSquare` acepta un límite, para el test del dispositivo de 1 GiB |
 | `PunctualLightDistance` | Nuevo: los fundidos por distancia y sus tres CVars |
 | `SceneExtractor` | El `objectId` de un spot es el complemento del de su entidad: una entidad puede tener las dos luces |
+
+### Cambios de los contratos en 9.5b
+
+| Contrato | Cambio y motivo |
+|---|---|
+| `ShadowCeilingPass`, `ShadowView::ceilings`, `LocalShadowView::ceilings` | De `R32_FLOAT` con un nivel a `RGBA32_FLOAT` con cuatro: el plano y las dos alturas de cada zona |
+| `ShadowConstants` | `reserved0` pasa a ser `localMinContribution`: mismo tamaño |
+| `LocalShadowSettings` | `minContribution` y su CVar, en los cinco perfiles de `Scalability.ini` |
+| `ShadowFilter.hlsli` | `HasCastersOver` pasa a ser `GetCasterBounds`. `GetOcclusion` y `FindCasters` reciben un `ShadowReader` |
+| `RdgGpuTimer` | `GetGraphNumber` y `GetTimedGraphNumber`: de qué frame son los tiempos |
 
 ### Escena de Sandbox
 

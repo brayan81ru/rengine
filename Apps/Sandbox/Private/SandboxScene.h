@@ -42,9 +42,13 @@ namespace reality::sandbox
 
 class SandboxHud;
 class SandboxSceneFile;
+class VillageMotion;
 
 // The 3D scene on the Game Thread: its world and systems, the loads of its assets and the extraction of its
 // proxy, with the lights, the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
+//
+// CVar sys.Sandbox.Village, read by Create: the reference scene of docs/architecture/performance.md (see VillageBuilder), alone,
+// in place of the one of the demo. Defaults to false; the benchmark always uses it.
 //
 // Lifetime: the ThreadPool and the InputSystem must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread.
@@ -53,7 +57,8 @@ class SandboxScene
 public:
     // nullptr, logged, if there are no cooked assets.
     static std::unique_ptr<SandboxScene> Create(const std::filesystem::path& assetDirectory,
-                                                core::ThreadPool& workers, core::InputSystem& input);
+                                                core::ThreadPool& workers, core::InputSystem& input,
+                                                bool isBenchmark);
     ~SandboxScene();
 
     SandboxScene(const SandboxScene&) = delete;
@@ -74,14 +79,20 @@ public:
     // One frame of the game. seconds: of the frame, for the gizmos and the 2D.
     void Update(std::chrono::steady_clock::time_point now, float seconds);
 
+    // One frame of the benchmark, in place of Update: where everything is at that time of the game, seconds, with the camera at
+    // that part of VillageRoute.
+    void UpdateBenchmark(double time, double progress);
+
     // Exactly once per frame of the RenderThread, after Update. extent: empty if the scene is not going to be
     // shown, and then the proxy has no camera.
     void Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy);
 
 private:
     SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core::ThreadPool& workers,
-                 core::InputSystem& input);
+                 core::InputSystem& input, bool isVillage);
 
+    void BuildDemo();
+    void BuildVillage();
     void LoadScene(const std::filesystem::path& file);
     // Finds again the entities that change, after a load.
     void FindEntities();
@@ -93,9 +104,11 @@ private:
     std::unique_ptr<engine::SceneExtractor> m_extractor;
     SandboxMaterials m_materials; // It uses the extractor.
     engine::FreeCameraSystem* m_freeCamera = nullptr; // Owned by the schedule of the loop.
-    std::unique_ptr<SandboxSceneFile> m_file; // It uses the loader and the world of the loop.
+    std::unique_ptr<SandboxSceneFile> m_file; // It uses the loader and the world of the loop. Null in the village.
     SceneEntities m_entities;
-    std::unique_ptr<SandboxHud> m_hud; // It uses the loader.
+    std::unique_ptr<SandboxHud> m_hud; // It uses the loader. Null in the village.
+    std::unique_ptr<VillageMotion> m_village; // Null in the demo.
+    double m_villageTime = 0.0;
     SandboxGizmos m_gizmos;
     SandboxLights m_lights;
     SandboxFlashlight m_flashlight;

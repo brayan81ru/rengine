@@ -52,7 +52,7 @@ struct ShadowConstants
     std::uint32_t localFilterSampleCount = 1; // At most filterSampleCount.
     float localFaceBlend = 0.0f; // Texels.
     std::uint32_t localSearchSampleCount = 0;
-    std::uint32_t reserved0 = 0;
+    float localMinContribution = 0.0f; // LocalShadowSettings::minContribution.
     std::uint32_t reserved1 = 0;
     std::uint32_t reserved2 = 0;
 

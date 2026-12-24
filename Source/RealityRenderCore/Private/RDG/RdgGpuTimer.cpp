@@ -34,6 +34,7 @@ struct GraphRecord
 {
     std::vector<Sample> samples;
     nvrhi::EventQueryHandle submission;
+    std::uint64_t number = 0; // See RdgGpuTimer::GetGraphNumber.
     bool isFenced = false; // submission has been set.
 };
 
@@ -55,6 +56,8 @@ struct RdgGpuTimer::Impl
     std::vector<GraphRecord> freeRecords;
     std::vector<nvrhi::TimerQueryHandle> freeQueries;
     std::vector<RdgGroupTiming> timings;
+    std::uint64_t graphNumber = 0;
+    std::uint64_t timedGraphNumber = 0;
     bool isMeasuring = false; // The graph being recorded.
     bool isGroupOpen = false;
     bool isExhausted = false; // NVRHI had no more queries. It logs an error each time it is asked.
@@ -102,6 +105,7 @@ void RdgGpuTimer::Impl::Collect(bool publish)
         if (publish)
         {
             timings.clear();
+            timedGraphNumber = record.number;
         }
         for (Sample& sample : record.samples)
         {
@@ -155,11 +159,13 @@ void RdgGpuTimer::BeginGraph()
     Impl& impl = *m_impl;
     impl.isMeasuring = CVarGpuTimings.Get();
     impl.isGroupOpen = false;
+    ++impl.graphNumber;
     // Also while it is off, to recover the queries of the graphs that were measured.
     impl.Collect(impl.isMeasuring);
     if (!impl.isMeasuring)
     {
         impl.timings.clear();
+        impl.timedGraphNumber = 0;
         return;
     }
 
@@ -173,6 +179,7 @@ void RdgGpuTimer::BeginGraph()
     {
         record.submission = impl.device.createEventQuery();
     }
+    record.number = impl.graphNumber;
     impl.records.push_back(std::move(record));
 }
 
@@ -206,6 +213,16 @@ void RdgGpuTimer::EndGroup(nvrhi::ICommandList& commandList)
 std::span<const RdgGroupTiming> RdgGpuTimer::GetTimings() const noexcept
 {
     return m_impl->timings;
+}
+
+std::uint64_t RdgGpuTimer::GetGraphNumber() const noexcept
+{
+    return m_impl->graphNumber;
+}
+
+std::uint64_t RdgGpuTimer::GetTimedGraphNumber() const noexcept
+{
+    return m_impl->timedGraphNumber;
 }
 
 } // namespace reality::rendercore

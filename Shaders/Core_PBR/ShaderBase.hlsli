@@ -15,7 +15,7 @@
 // After those of renderer::LightingBindings, see renderer::ForwardPass.
 [[vk::binding(31, SCENE_PASS_SET)]] Texture2DArray<float> g_FixedShadowMaps;
 [[vk::binding(32, SCENE_PASS_SET)]] Texture2DArray<float> g_ComposedShadowMaps;
-[[vk::binding(33, SCENE_PASS_SET)]] Texture2DArray<float> g_ShadowCeilings;
+[[vk::binding(33, SCENE_PASS_SET)]] Texture2DArray<float4> g_ShadowCeilings;
 
 struct MaterialSurface
 {

@@ -16,7 +16,8 @@ struct ShadowCascadeData
 // The value of renderer::ShadowFilter that is another algorithm.
 static const uint SHADOW_FILTER_PCSS = 2;
 
-static const uint SHADOW_CEILING_TILE = 64; // ShadowCeilingPass::kTileTexels.
+static const uint SHADOW_CEILING_TILE = 8; // ShadowCeilingPass::kTileTexels, of the first level.
+static const uint SHADOW_CEILING_LEVELS = 4; // ShadowCeilingPass::kLevels.
 static const uint SHADOW_MAX_CASCADES = 4;
 static const uint SHADOW_MAX_SEARCH_SAMPLES = 32;
 static const uint SHADOW_MAX_LOCAL_SEARCH_SAMPLES = 48;
@@ -48,7 +49,7 @@ struct ShadowConstants
     uint localFilterSampleCount;
     float localFaceBlend;
     uint localSearchSampleCount;
-    uint reserved0;
+    float localMinContribution;
     uint reserved1;
     uint reserved2;
     float4 searchSamples[SHADOW_MAX_SEARCH_SAMPLES];

@@ -3,12 +3,20 @@
 add_executable(Sandbox
     Private/AssetReport.cpp
     Private/AssetShowcase.cpp
+    Private/Benchmark/BenchmarkRecorder.cpp
+    Private/Benchmark/BenchmarkReport.cpp
+    Private/Benchmark/BenchmarkRun.cpp
+    Private/Benchmark/GpuBlockClassifier.cpp
+    Private/Benchmark/SampleStatistics.cpp
     Private/ControlsHelp.cpp
     Private/DebugViewControl.cpp
     Private/FrameCapture.cpp
     Private/GraphicsContext.cpp
     Private/Main.cpp
     Private/NightSceneBuilder.cpp
+    Private/Reference/VillageBuilder.cpp
+    Private/Reference/VillageMotion.cpp
+    Private/Reference/VillageRoute.cpp
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
     Private/SandboxFlashlight.cpp
@@ -106,3 +114,16 @@ if(TARGET AssetCookerCli)
     add_dependencies(SandboxData SandboxAssets)
 endif()
 add_dependencies(Sandbox SandboxData)
+
+# Measures the reference scene and writes build/<preset>/Benchmark/Benchmark.md, with the rows of
+# docs/architecture/performance.md, and Benchmark.csv, with every frame. The one command of the measurement:
+#   cmake --build --preset windows-shipping --target Benchmark
+# It is not a test: it takes some minutes and needs the GPU of the budgets, idle.
+add_custom_target(Benchmark
+    COMMAND Sandbox --cvar sys.Sandbox.Benchmark=true
+        --cvar "sys.Sandbox.Benchmark.Output=${PROJECT_BINARY_DIR}/Benchmark"
+    WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
+    USES_TERMINAL
+    VERBATIM
+)
+add_dependencies(Benchmark Sandbox)

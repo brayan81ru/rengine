@@ -1,6 +1,9 @@
 #include "SandboxScene.h"
 
 #include "NightSceneBuilder.h"
+#include "Reference/VillageBuilder.h"
+#include "Reference/VillageMotion.h"
+#include "Reference/VillageRoute.h"
 #include "SandboxHud.h"
 #include "SandboxLog.h"
 #include "SandboxPaths.h"
@@ -8,8 +11,10 @@
 #include "SceneBuilder.h"
 #include "SceneSettings.h"
 
+#include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Assets/AssetLoader.h>
 #include <RealityCore/Assets/LooseAssetSource.h>
+#include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityEngine/Camera/CameraComponent.h>
@@ -37,6 +42,9 @@ namespace reality::sandbox
 namespace
 {
 
+core::CVar<bool> CVarVillage("sys.Sandbox.Village", false, "Shows the reference scene of the measurements of performance.",
+                             core::CVarFlags::StartupOnly);
+
 // The meshes that can be selected, by the name that is shown.
 constexpr std::string_view kPropMeshes[] = {"Props/MaterialGrid.rmesh", "Props/Crate.rmesh", "Props/Ball.rmesh",
                                            "Props/Knot.rmesh"};
@@ -61,7 +69,7 @@ std::filesystem::path GetSceneFile(const engine::ConsoleArguments& arguments)
 } // namespace
 
 std::unique_ptr<SandboxScene> SandboxScene::Create(const std::filesystem::path& assetDirectory,
-                                                   core::ThreadPool& workers, core::InputSystem& input)
+                                                   core::ThreadPool& workers, core::InputSystem& input, bool isBenchmark)
 {
     core::AssetLoadError error = core::AssetLoadError::None;
     auto source = core::LooseAssetSource::Open(assetDirectory, error);
@@ -70,18 +78,35 @@ std::unique_ptr<SandboxScene> SandboxScene::Create(const std::filesystem::path& 
         REALITY_LOG(LogSandbox, Warning, "No 3D scene without cooked assets");
         return nullptr;
     }
-    return std::unique_ptr<SandboxScene>(new SandboxScene(std::move(source), workers, input));
+    return std::unique_ptr<SandboxScene>(
+        new SandboxScene(std::move(source), workers, input, isBenchmark || CVarVillage.Get()));
 }
 
 SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core::ThreadPool& workers,
-                           core::InputSystem& input)
+                           core::InputSystem& input, bool isVillage)
     : m_source(std::move(source))
     , m_loader(std::make_unique<core::AssetLoader>(*m_source, workers))
     , m_loop(std::make_unique<engine::GameLoop>())
     , m_extractor(std::make_unique<engine::SceneExtractor>(*m_loader))
     , m_materials(m_extractor->GetMaterialParameters())
-    , m_hud(std::make_unique<SandboxHud>(*m_loader))
 {
+    if (isVillage)
+    {
+        BuildVillage();
+    }
+    else
+    {
+        BuildDemo();
+    }
+    auto freeCamera = std::make_unique<engine::FreeCameraSystem>(input);
+    m_freeCamera = freeCamera.get();
+    m_loop->GetSystems().Add(std::move(freeCamera), engine::SystemPhase::Update);
+    m_loop->Start();
+}
+
+void SandboxScene::BuildDemo()
+{
+    m_hud = std::make_unique<SandboxHud>(*m_loader);
     m_entities = SceneBuilder::Build(m_loop->GetWorld());
     m_file = std::make_unique<SandboxSceneFile>(m_loop->GetWorld(), *m_loader);
     m_file->CreatePrefabInstances();
@@ -92,23 +117,30 @@ SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core:
     {
         SelectNext();
     }
-    auto freeCamera = std::make_unique<engine::FreeCameraSystem>(input);
-    m_freeCamera = freeCamera.get();
-    m_loop->GetSystems().Add(std::move(freeCamera), engine::SystemPhase::Update);
-    m_loop->Start();
+}
+
+void SandboxScene::BuildVillage()
+{
+    VillageEntities village = VillageBuilder::Build(m_loop->GetWorld());
+    m_entities = std::move(village.scene);
+    m_village = std::make_unique<VillageMotion>(std::move(village.movers));
 }
 
 SandboxScene::~SandboxScene() = default;
 
 void SandboxScene::RegisterCommands(engine::ConsoleCommands& commands)
 {
+    m_materials.RegisterCommands(commands);
+    if (!m_file)
+    {
+        return;
+    }
     commands.Add({"scene.save", "[file] saves the scene, by default as Sandbox.rscene in the user folder",
                   [this](const engine::ConsoleArguments& arguments, engine::ConsoleOutput&)
                   { static_cast<void>(m_file->Save(GetSceneFile(arguments))); }});
     commands.Add({"scene.load", "[file] loads a scene in place of the current one",
                   [this](const engine::ConsoleArguments& arguments, engine::ConsoleOutput&)
                   { LoadScene(GetSceneFile(arguments)); }});
-    m_materials.RegisterCommands(commands);
 }
 
 void SandboxScene::LoadScene(const std::filesystem::path& file)
@@ -178,7 +210,7 @@ void SandboxScene::ResetCamera()
 {
     // It only fails under a parent, which the camera does not have.
     static_cast<void>(
-        m_loop->GetWorld().GetTransforms().SetLocal(m_entities.camera, SceneBuilder::GetCameraPose()));
+        m_loop->GetWorld().GetTransforms().SetLocal(m_entities.camera, m_village ? VillageRoute::GetPose(0.0) : SceneBuilder::GetCameraPose()));
 }
 
 void SandboxScene::SelectNext()
@@ -210,8 +242,15 @@ std::optional<SelectionLabel> SandboxScene::GetSelection() const
 
 void SandboxScene::Update(std::chrono::steady_clock::time_point now, float seconds)
 {
-    m_file->Update();
     SceneSettings::Apply(m_loop->GetWorld(), m_entities);
+    if (m_village)
+    {
+        m_villageTime += static_cast<double>(seconds);
+        m_village->Update(m_loop->GetWorld(), m_villageTime);
+        m_loop->Tick(now);
+        return;
+    }
+    m_file->Update();
     m_motion.Update(m_loop->GetWorld(), m_entities, seconds);
     m_lights.Update(m_loop->GetWorld(), seconds);
     m_flashlight.Update(m_loop->GetWorld(), m_entities.camera);
@@ -222,10 +261,21 @@ void SandboxScene::Update(std::chrono::steady_clock::time_point now, float secon
     m_gizmos.Update(seconds, selection ? std::optional(selection->position) : std::nullopt);
 }
 
+void SandboxScene::UpdateBenchmark(double time, double progress)
+{
+    REALITY_ASSERT(m_village);
+    SceneSettings::Apply(m_loop->GetWorld(), m_entities);
+    // It only fails under a parent, which the camera does not have.
+    static_cast<void>(m_loop->GetWorld().GetTransforms().SetLocal(m_entities.camera, VillageRoute::GetPose(progress)));
+    m_village->Update(m_loop->GetWorld(), time);
+    m_loop->Tick(std::chrono::steady_clock::time_point(
+        std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(time))));
+}
+
 void SandboxScene::Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy)
 {
     m_extractor->Extract(m_loop->GetWorld(), m_entities.camera, extent, proxy);
-    if (!extent.IsEmpty())
+    if (!extent.IsEmpty() && !m_village)
     {
         m_gizmos.CopyTo(proxy.debugDraw);
         m_extractor->ExtractUi(m_hud->Build(extent, m_seconds), proxy);
