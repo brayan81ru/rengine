@@ -383,6 +383,30 @@ TEST_CASE("MeshTables: the clusters of every mesh point to their own places, als
     CHECK(FakeBindlessTables::GetBufferCount() == bindlessCount);
 }
 
+TEST_CASE("MeshTables: only with ray tracing, and only what a BLAS reads is an input of its build")
+{
+    for (const bool isRayTracing : {false, true})
+    {
+        CAPTURE(isRayTracing);
+        const FakeRendererContext context(isRayTracing);
+        FakeRendererContext uploads;
+        FakeUploads::Get() = {};
+        const std::unique_ptr<MeshTables> tables = MeshTables::Create(context.Get());
+        REQUIRE(tables);
+        const AssetBuffer file = AssetImage::ToBuffer(BuildWithClusters(true));
+        MeshView view;
+        REQUIRE(MeshView::Open(file.GetBytes(), view) == AssetReadResult::Success);
+        REQUIRE(tables->Load(AssetId{1}, view, uploads.GetUploader()));
+        CHECK(tables->GetIndexBuffer()->getDesc().isAccelStructBuildInput == isRayTracing);
+        const GpuMesh& mesh = *tables->Find(AssetId{1});
+        CHECK(mesh.lods[0].vertexBuffer->getDesc().isAccelStructBuildInput == isRayTracing);
+        CHECK(mesh.lods[0].vertexBuffer->getDesc().keepInitialState);
+        CHECK_FALSE(mesh.lods[1].vertexBuffer->getDesc().isAccelStructBuildInput);
+        CHECK_FALSE(mesh.clusterBuffer->getDesc().isAccelStructBuildInput);
+        CHECK_FALSE(tables->GetMeshTable()->getDesc().isAccelStructBuildInput);
+    }
+}
+
 TEST_CASE("MeshTables: a mesh with clusters that fails at any step leaves nothing")
 {
     // 10 of the LODs, 2 of the buffer of the clusters and 3 of their tables, and the two tables of the meshes.

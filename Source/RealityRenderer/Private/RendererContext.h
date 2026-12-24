@@ -24,6 +24,10 @@ struct RendererContext
     rhi::BindlessTables& tables;
     rhi::SamplerCache& samplers;
     rendercore::BindingSetCache& bindingSets; // Of the SceneRenderer.
+
+    // rhi::RayTracingSupport::IsEnabled when it was created. MeshTables then creates what a BLAS reads, the indices and the
+    // vertices of LOD 0, with isAccelStructBuildInput; and there is a RayTracingScene.
+    bool isRayTracing = false;
 };
 
 } // namespace reality::renderer

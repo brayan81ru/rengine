@@ -61,6 +61,8 @@ TEST_CASE("Benchmark: a pass that several blocks have is of the one where it is"
     CHECK(classifier.Classify("Translucents") == GpuBlock::SkyAndTranslucents);
     CHECK(classifier.Classify("Tonemap") == GpuBlock::PostProcess);
     CHECK(classifier.Classify("SomethingNew") == GpuBlock::Other);
+    CHECK(classifier.Classify("BuildTlas") == GpuBlock::Other);
+    CHECK(GpuBlockClassifier::IsKnown("BuildTlas"));
     CHECK(GpuBlockClassifier::IsKnown("ShadowDepth.Clusters"));
     CHECK_FALSE(GpuBlockClassifier::IsKnown("SomethingNew"));
 }

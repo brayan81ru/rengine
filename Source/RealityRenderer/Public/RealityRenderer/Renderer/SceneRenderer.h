@@ -76,6 +76,8 @@ struct UiProxy;
 // - r.Shadows.*: the shadow of the Sun, see CascadeSettings, ShadowFilterSettings and ShadowBiasSettings, in this
 //   module, and docs/architecture/shadows.md. One of the directional lights has it: the brightest of those that cast
 //   shadows. r.Shadows.Enabled turns it off.
+// - r.RayTracing.Enabled: builds the acceleration structures of the scene, see RayTracingScene, in this module, and
+//   docs/architecture/raytracing.md. StartupOnly. Nothing traces them yet, and the image is the same. Defaults to false.
 // - r.Environment.*: see EnvironmentMaps, in this module.
 // - r.Outline.Thickness: pixels of the outline of MeshProxy::isSelected, limited to [0, 64]; 0 disables it. Defaults
 //   to 3.

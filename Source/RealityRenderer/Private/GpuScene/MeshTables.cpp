@@ -47,8 +47,9 @@ constexpr std::uint32_t kInitialNodeCapacity = 1024;
 static_assert(sizeof(core::MeshVertexPosition) == 12 && sizeof(core::MeshVertexAttributes) == 16);
 static_assert(sizeof(core::MeshVertexTexCoord) == 8 && sizeof(core::MeshVertexColor) == 4);
 
+// isBuildInput: a BLAS is built from them.
 bool CreateVertices(const RendererContext& context, const core::MeshLodStreams& streams, const std::string& name,
-                    rhi::ResourceUploader& uploader, GpuMesh::Lod& lod, GpuLodData& data)
+                    bool isBuildInput, rhi::ResourceUploader& uploader, GpuMesh::Lod& lod, GpuLodData& data)
 {
     const std::array<std::span<const std::byte>, 4> parts{
         std::as_bytes(streams.m_positions), std::as_bytes(streams.m_attributes), std::as_bytes(streams.m_texCoords1),
@@ -70,6 +71,7 @@ bool CreateVertices(const RendererContext& context, const core::MeshLodStreams& 
     nvrhi::BufferDesc desc;
     desc.byteSize = size;
     desc.canHaveRawViews = true;
+    desc.isAccelStructBuildInput = isBuildInput;
     desc.debugName = name + " vertices";
     desc.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
     lod.vertexBuffer = GpuFactory::CreateBuffer(context.device, desc);
@@ -265,8 +267,8 @@ bool MeshTables::Load(core::AssetId id, const core::MeshView& view, rhi::Resourc
         data.error = lod.error;
         data.firstSubmesh = lod.firstSubmesh;
         data.submeshCount = lod.submeshCount;
-        isLoaded = CreateVertices(m_context, streams, std::format("Mesh {:016x} LOD {}", id.m_value, i), uploader, lod,
-                                  data);
+        isLoaded = CreateVertices(m_context, streams, std::format("Mesh {:016x} LOD {}", id.m_value, i),
+                                  m_context.isRayTracing && i == 0, uploader, lod, data);
         if (isLoaded)
         {
             const std::vector<std::uint32_t> indices = ReadIndices(streams);

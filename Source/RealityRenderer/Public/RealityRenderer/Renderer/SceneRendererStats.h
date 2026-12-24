@@ -41,6 +41,11 @@ struct SceneRendererStats
     std::uint32_t waitingShadowLights = 0; // Seen, and left for another frame by the limit of faces.
     std::uint32_t usedShadowAtlasPercent = 0;
 
+    // Acceleration structures. All 0 without ray tracing, see rhi::RayTracingSupport.
+    std::uint32_t rayTracingMeshes = 0; // BLAS built.
+    std::uint32_t rayTracingInstances = 0; // Of the TLAS of this frame.
+    std::uint64_t rayTracingMeshMemory = 0; // Bytes of the BLAS.
+
     bool operator==(const SceneRendererStats&) const = default;
 };
 

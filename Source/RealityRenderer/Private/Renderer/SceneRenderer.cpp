@@ -32,6 +32,7 @@
 #include "Meshlets/MeshletSettings.h"
 #include "Outline/OutlinePass.h"
 #include "Outline/OutlineSettings.h"
+#include "RayTracing/RayTracingScene.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/SceneResources.h"
@@ -54,6 +55,8 @@
 #include <RealityCore/Math/Frustum.h>
 #include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRHI/Device/Device.h>
+#include <RealityRHI/RayTracing/BlasPoolStats.h>
+#include <RealityRHI/RayTracing/RayTracingSupport.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
@@ -171,7 +174,8 @@ struct SceneRenderer::Impl
     Impl(rhi::Device& device, rendercore::PipelineLibrary& pipelines, rhi::BindlessTables& tables,
          rhi::SamplerCache& samplers)
         : bindingSets(device)
-        , context{device, pipelines, tables, samplers, bindingSets}
+        , context{device, pipelines, tables, samplers, bindingSets,
+                  rhi::RayTracingSupport::IsEnabled(device.GetCaps())}
         , cullingReadback(context)
     {
     }
@@ -250,6 +254,20 @@ struct SceneRenderer::Impl
         stats.usedShadowAtlasPercent = localStats.usedAtlasPercent;
     }
 
+    // The BLAS and the TLAS of the scene, after GpuScene::Update. Nothing without ray tracing.
+    void AddRayTracing(rendercore::RenderGraph& graph, const SceneProxy& scene)
+    {
+        if (!rayTracing)
+        {
+            return;
+        }
+        rayTracing->AddBuildPass(graph, scene, *gpuScene);
+        const rhi::BlasPoolStats& blasStats = rayTracing->GetBlasStats();
+        stats.rayTracingMeshes = blasStats.count;
+        stats.rayTracingInstances = rayTracing->GetInstanceCount();
+        stats.rayTracingMeshMemory = blasStats.byteSize;
+    }
+
     rendercore::BindingSetCache bindingSets;
     RendererContext context; // The parts below refer to it.
     CullingReadback cullingReadback;
@@ -269,6 +287,7 @@ struct SceneRenderer::Impl
     std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
     std::unique_ptr<MaterialPrograms> programs; // Of the four passes above.
     std::unique_ptr<SceneResources> resources; // Its materials request programs.
+    std::unique_ptr<RayTracingScene> rayTracing; // nullptr without ray tracing.
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<CascadedShadows> shadows;
     std::unique_ptr<LocalShadows> localShadows;
@@ -355,6 +374,11 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     }
     impl->resources = SceneResources::Create(context, registry, *impl->programs);
 
+    if (context.isRayTracing)
+    {
+        impl->rayTracing = RayTracingScene::Create(context); // Without it the renderer works the same.
+    }
+
     impl->debugView = DebugViewPass::Create(context, outputFormat);
     impl->shadows = CascadedShadows::Create(context, *impl->instanceCulling, *impl->clusterCulling, *impl->shadowDepth);
     impl->localShadows =
@@ -392,6 +416,19 @@ bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
     {
         impl.gpuScene->Invalidate();
     }
+    if (impl.rayTracing && impl.areAssetsReady)
+    {
+        impl.rayTracing->ApplyAssets(updates, impl.resources->GetMeshes());
+    }
+    else if (impl.rayTracing)
+    {
+        // A build from undefined indices may hang the GPU, and its result would stay wrong.
+        REALITY_LOG(LogRenderer, Error, "The meshes could not be uploaded: ray tracing is disabled");
+        impl.rayTracing.reset();
+        impl.stats.rayTracingMeshes = 0;
+        impl.stats.rayTracingInstances = 0;
+        impl.stats.rayTracingMeshMemory = 0;
+    }
     impl.stats.loadedMeshes = static_cast<std::uint32_t>(impl.resources->GetMeshes().GetCount());
     impl.stats.loadedMaterials = static_cast<std::uint32_t>(impl.resources->GetMaterials().GetCount());
     impl.stats.loadedTextures = static_cast<std::uint32_t>(impl.resources->GetTextures().GetCount());
@@ -419,6 +456,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     const bool isUsingClusters =
         meshlets.isEnabled && !settings.isOnCpu && settings.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
     impl.gpuScene->Update(scene, impl.relative, *impl.resources, isUsingClusters);
+    impl.AddRayTracing(graph, scene);
     impl.frameBuffers->AddUploadPass(
         graph, FrameBuffers::MakeViewConstants(relativeCamera, camera.nearPlane, camera.extent));
     const SceneBufferIds sceneBuffers = impl.gpuScene->AddUploadPass(graph);

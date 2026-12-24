@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityRenderCore/RDG/RdgAccelStructId.h>
 #include <RealityRenderCore/RDG/RdgAccess.h>
 #include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/RDG/RdgColorAttachment.h>
@@ -42,6 +43,12 @@ public:
     RdgPassBuilder& Write(RdgTextureId texture, RdgAccess access, RdgLoad load,
                           nvrhi::TextureSubresourceSet subresources = nvrhi::AllSubresources);
     RdgPassBuilder& Write(RdgBufferId buffer, RdgAccess access, RdgLoad load);
+
+    // To trace against it, only in compute and ray tracing shaders, so in Compute passes (asserted).
+    RdgPassBuilder& Read(RdgAccelStructId accelStruct);
+
+    // To build it, in Compute passes (asserted). It always replaces the previous contents.
+    RdgPassBuilder& Write(RdgAccelStructId accelStruct);
 
     // Raster passes only (asserted). The order of the calls to Color is the one of SV_Target. All the
     // attachments must have the same size and number of layers and samples (asserted).

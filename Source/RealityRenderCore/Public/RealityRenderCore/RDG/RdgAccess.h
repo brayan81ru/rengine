@@ -5,8 +5,7 @@
 namespace reality::rendercore
 {
 
-// How a pass uses a resource. RdgAccessRules has the equivalent states of NVRHI. Acceleration structures
-// are not covered yet.
+// How a pass uses a resource. RdgAccessRules has the equivalent states of NVRHI.
 enum class RdgAccess : std::uint8_t
 {
     // Reads, for RdgPassBuilder::Read. "Buffer" and "texture" mean only that type.
@@ -30,13 +29,17 @@ enum class RdgAccess : std::uint8_t
     DepthWrite,
     DepthRead,
 
+    // Added by the overloads of Read and Write for acceleration structures, the only ones that use them.
+    AccelStructRead, // Compute and ray tracing shaders: the state of NVRHI does not cover the others.
+    AccelStructWrite,
+
     Count
 };
 
 constexpr bool IsWrite(RdgAccess access) noexcept
 {
     return access == RdgAccess::Uav || access == RdgAccess::CopyWrite || access == RdgAccess::ResolveWrite ||
-           access == RdgAccess::ColorWrite || access == RdgAccess::DepthWrite;
+           access == RdgAccess::ColorWrite || access == RdgAccess::DepthWrite || access == RdgAccess::AccelStructWrite;
 }
 
 constexpr std::uint32_t ToBit(RdgAccess access) noexcept

@@ -91,6 +91,10 @@ nvrhi::ResourceStates RdgAccessRules::ToStates(RdgAccess access, nvrhi::Format f
         return ResourceStates::DepthWrite;
     case RdgAccess::DepthRead:
         return ResourceStates::DepthRead;
+    case RdgAccess::AccelStructRead:
+        return ResourceStates::AccelStructRead;
+    case RdgAccess::AccelStructWrite:
+        return ResourceStates::AccelStructWrite;
     case RdgAccess::Count:
         break;
     }

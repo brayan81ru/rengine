@@ -16,6 +16,8 @@ reality_compile_shader(SOURCE Test/CorePbrTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Test/LightGridTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Test/LocalShadowTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 reality_compile_shader(SOURCE Test/ShadowTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
+reality_compile_shader(SOURCE Test/RayQueryTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
+reality_compile_shader(SOURCE Test/RayTracingSceneTest.hlsl PROFILE cs_6_6 ENTRY mainCS)
 # For the tests of the shader library: vertex inputs and two permutations.
 reality_compile_shader(SOURCE Test/PermutationTest.hlsl PROFILE vs_6_6 ENTRY mainVS
     DEFINES TINT=0 SCALE=1)

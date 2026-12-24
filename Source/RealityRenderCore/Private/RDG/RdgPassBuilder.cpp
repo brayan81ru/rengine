@@ -34,6 +34,11 @@ bool IsBufferOnly(RdgAccess access) noexcept
            access == RdgAccess::IndexRead || access == RdgAccess::IndirectRead;
 }
 
+bool IsAccelStructOnly(RdgAccess access) noexcept
+{
+    return access == RdgAccess::AccelStructRead || access == RdgAccess::AccelStructWrite;
+}
+
 bool Intersect(const nvrhi::TextureSubresourceSet& a, const nvrhi::TextureSubresourceSet& b) noexcept
 {
     return a.baseMipLevel < b.baseMipLevel + b.numMipLevels && b.baseMipLevel < a.baseMipLevel + a.numMipLevels &&
@@ -52,7 +57,9 @@ bool AddAccess(std::vector<RdgPass>& passes, std::vector<RdgResource>& resources
     }
     RdgResource& resource = resources[index];
     const bool isTexture = type == RdgResourceType::Texture;
-    if (!Check(resource.type == type && !(isTexture ? IsBufferOnly(access) : IsTextureOnly(access))))
+    const bool fits = !(isTexture ? IsBufferOnly(access) : IsTextureOnly(access)) &&
+                      IsAccelStructOnly(access) == (type == RdgResourceType::AccelStruct);
+    if (!Check(resource.type == type && fits))
     {
         return false;
     }
@@ -141,6 +148,28 @@ RdgPassBuilder& RdgPassBuilder::Write(RdgBufferId buffer, RdgAccess access, RdgL
     {
         AddAccess(m_graph->m_passes, m_graph->m_resources, m_graph->m_accesses, m_pass, ToIndex(buffer),
                   RdgResourceType::Buffer, access, load, {});
+    }
+    return *this;
+}
+
+RdgPassBuilder& RdgPassBuilder::Read(RdgAccelStructId accelStruct)
+{
+    if (Check(ToIndex(m_pass) + 1 == m_graph->m_passes.size()) &&
+        Check(m_graph->m_passes.back().kind == RdgPassKind::Compute))
+    {
+        AddAccess(m_graph->m_passes, m_graph->m_resources, m_graph->m_accesses, m_pass, ToIndex(accelStruct),
+                  RdgResourceType::AccelStruct, RdgAccess::AccelStructRead, RdgLoad::Keep, {});
+    }
+    return *this;
+}
+
+RdgPassBuilder& RdgPassBuilder::Write(RdgAccelStructId accelStruct)
+{
+    if (Check(ToIndex(m_pass) + 1 == m_graph->m_passes.size()) &&
+        Check(m_graph->m_passes.back().kind == RdgPassKind::Compute))
+    {
+        AddAccess(m_graph->m_passes, m_graph->m_resources, m_graph->m_accesses, m_pass, ToIndex(accelStruct),
+                  RdgResourceType::AccelStruct, RdgAccess::AccelStructWrite, RdgLoad::Discard, {});
     }
     return *this;
 }

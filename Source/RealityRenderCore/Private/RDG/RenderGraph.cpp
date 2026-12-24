@@ -116,6 +116,26 @@ RdgBufferId RenderGraph::ImportBuffer(const char* name, nvrhi::IBuffer& buffer, 
     return static_cast<RdgBufferId>(m_resources.size() - 1);
 }
 
+RdgAccelStructId RenderGraph::ImportAccelStruct(const char* name, nvrhi::rt::IAccelStruct& accelStruct)
+{
+    for (std::size_t i = 0; i < m_resources.size(); ++i)
+    {
+        if (m_resources[i].externalAccelStruct == &accelStruct)
+        {
+            const bool importedOnce = false;
+            REALITY_ASSERT(importedOnce);
+            return static_cast<RdgAccelStructId>(i);
+        }
+    }
+    REALITY_ASSERT(accelStruct.getDesc().isTopLevel);
+
+    RdgResource& resource = m_resources.emplace_back();
+    resource.name = name;
+    resource.type = RdgResourceType::AccelStruct;
+    resource.externalAccelStruct = &accelStruct;
+    return static_cast<RdgAccelStructId>(m_resources.size() - 1);
+}
+
 RdgPassBuilder RenderGraph::AddPass(const char* name, RdgPassKind kind)
 {
     RdgPass& pass = m_passes.emplace_back();

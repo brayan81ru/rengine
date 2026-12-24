@@ -2,6 +2,7 @@
 reality_add_test(RealityRenderCore
     HlslCompilerTest.cpp
     HlslFileScannerTest.cpp
+    RdgAccelStructTest.cpp
     RdgAccessRulesTest.cpp
     RdgAllocationTest.cpp
     RdgCullingTest.cpp
@@ -38,6 +39,7 @@ add_executable(RealityRenderCoreGpuTests
     Gpu/MeshletPipelineGpuTest.cpp
     Gpu/PipelineBackgroundGpuTest.cpp
     Gpu/PipelineLibraryGpuTest.cpp
+    Gpu/RdgAccelStructGpuTest.cpp
     Gpu/RdgExecutorGpuTest.cpp
     Gpu/RdgMergeGpuTest.cpp
     Gpu/RdgReadOnlyDepthGpuTest.cpp

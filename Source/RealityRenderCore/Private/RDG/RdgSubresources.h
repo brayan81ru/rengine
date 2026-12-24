@@ -7,7 +7,8 @@
 #include <algorithm>
 #include <cstdint>
 
-// How the graph counts subresources: mips and array slices of a texture, or the whole of a buffer.
+// How the graph counts subresources: mips and array slices of a texture, or the whole of a buffer or of an
+// acceleration structure.
 namespace reality::rendercore
 {
 
@@ -28,7 +29,7 @@ inline std::uint32_t GetSliceCount(const RdgTextureDesc& desc) noexcept
 
 inline std::uint32_t GetSubresourceCount(const RdgResource& resource) noexcept
 {
-    return resource.type == RdgResourceType::Buffer
+    return resource.type != RdgResourceType::Texture
                ? 1u
                : resource.texture.mipLevels * GetSliceCount(resource.texture);
 }
@@ -51,7 +52,7 @@ template <typename Function>
 void ForEachSubresource(const RdgResource& resource, const nvrhi::TextureSubresourceSet& set,
                         Function&& function)
 {
-    if (resource.type == RdgResourceType::Buffer)
+    if (resource.type != RdgResourceType::Texture)
     {
         function(0u, 0u, 0u);
         return;

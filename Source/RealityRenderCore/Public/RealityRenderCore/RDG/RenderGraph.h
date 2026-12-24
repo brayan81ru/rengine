@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityRenderCore/RDG/RdgAccelStructId.h>
 #include <RealityRenderCore/RDG/RdgBufferDesc.h>
 #include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/RDG/RdgColorAttachment.h>
@@ -80,6 +81,10 @@ public:
                                              const RdgExternalStates& states = {});
     [[nodiscard]] RdgBufferId ImportBuffer(const char* name, nvrhi::IBuffer& buffer,
                                            const RdgExternalStates& states = {});
+
+    // A TLAS (asserted), such as the one of rhi::Tlas. As with the other imports, the pass that builds it is not culled. It
+    // has no external states because NVRHI always tracks them. The BLAS are not resources of the graph: see rhi::Tlas::Build.
+    [[nodiscard]] RdgAccelStructId ImportAccelStruct(const char* name, nvrhi::rt::IAccelStruct& accelStruct);
 
     RdgPassBuilder AddPass(const char* name, RdgPassKind kind);
 

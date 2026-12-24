@@ -794,10 +794,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 10 — Ray Tracing
 
 ### Ticket 10.1 — BLAS y TLAS
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRHI
+- Estado: Hecho | Agente: `reality-architect` (contratos), `rhi-render-core-eng` (RHI y RDG), `graphics-shader-eng` (`RayTracingScene`) | Módulo: RealityRHI, RealityRenderCore, RealityRenderer
 - Depende de: 7.1, 2.5 | Spec: §5 (R5.10, R5.11)
-- Alcance: construcción, compactación, actualización y detección de soporte.
-- Archivos principales: `RealityRHI/RayTracing`
+- Alcance: construcción, compactación, actualización y detección de soporte. La TLAS como recurso del RDG. Una BLAS por malla con su LOD 0 y una TLAS por frame con los objetos de la escena. Desactivado por defecto (`r.RayTracing.Enabled`) hasta que lo use el 10.3.
+- Archivos principales: `RealityRHI/RayTracing`, `RealityRenderCore/RDG`, `RealityRenderer/RayTracing`, `docs/architecture/raytracing.md`
+- Hecho: BLAS por malla, compactadas, y TLAS por frame, con impactos comprobados por ray query en los tests. En el pueblo (5693 instancias, RX 7900 XTX, 4K, Shipping): 0,31–0,36 ms de GPU, unos 0,1 ms de Render Thread y 5 MiB. Sin soporte, la imagen es idéntica y no se crea nada. Límites: si la GPU se queda sin memoria dentro de `createAccelStruct`, NVRHI cae; y cada BLAS es una asignación de Vulkan. El resto, en el documento. Verificado en Windows; Linux y macOS, en la CI de la fase.
 - Aceptación: TLAS de la escena de prueba; arranque sin RT sigue funcionando.
 
 ### Ticket 10.2 — Pipeline RT y acceso a materiales

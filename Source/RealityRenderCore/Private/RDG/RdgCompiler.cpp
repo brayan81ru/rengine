@@ -180,11 +180,18 @@ void RdgCompiler::Impl::Initialize(const RenderGraph& graph)
         {
             initial.states = resource.externalStates.before;
         }
+        else if (resource.externalTexture != nullptr)
+        {
+            initial.states = resource.externalTexture->getDesc().initialState;
+        }
+        else if (resource.externalBuffer != nullptr)
+        {
+            initial.states = resource.externalBuffer->getDesc().initialState;
+        }
         else
         {
-            initial.states = resource.externalTexture != nullptr
-                                 ? resource.externalTexture->getDesc().initialState
-                                 : resource.externalBuffer->getDesc().initialState;
+            // Of every TLAS outside of the command lists.
+            initial.states = ResourceStates::AccelStructRead;
         }
         subresources.insert(subresources.end(), GetSubresourceCount(resource), initial);
     }

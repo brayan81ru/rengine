@@ -30,6 +30,12 @@ add_library(RealityRHI STATIC
     Private/Platform/Glfw/WindowImpl.cpp
     Private/Platform/Glfw/WindowSystem.cpp
     Private/Platform/Glfw/WindowSystemImpl.cpp
+    Private/RayTracing/AccelStructBarriers.cpp
+    Private/RayTracing/BlasPool.cpp
+    Private/RayTracing/CompactedAccelStruct.cpp
+    Private/RayTracing/CompactedSizeQuery.cpp
+    Private/RayTracing/RayTracingSupport.cpp
+    Private/RayTracing/Tlas.cpp
     Private/Resources/BufferReadback.cpp
     Private/Resources/FullBarrier.cpp
     Private/Resources/HeapSupport.cpp
@@ -51,8 +57,8 @@ add_library(RealityRHI STATIC
     Private/Swapchain/VulkanSwapchain.cpp
 )
 
-# Only the headers that the editor extended, so that CMake can check that each one compiles on its own. Not part of
-# the default build:
+# Only the headers that the editor extended and those of ray tracing, so that CMake can check that each one compiles on
+# its own. Not part of the default build:
 #   cmake --build --preset <preset> --target RealityRHI_verify_interface_header_sets
 target_sources(RealityRHI
     PUBLIC FILE_SET HEADERS
@@ -60,6 +66,12 @@ target_sources(RealityRHI
     FILES
         Public/RealityRHI/Platform/Window.h
         Public/RealityRHI/Platform/WindowSystem.h
+        Public/RealityRHI/RayTracing/BlasDesc.h
+        Public/RealityRHI/RayTracing/BlasId.h
+        Public/RealityRHI/RayTracing/BlasPool.h
+        Public/RealityRHI/RayTracing/BlasPoolStats.h
+        Public/RealityRHI/RayTracing/RayTracingSupport.h
+        Public/RealityRHI/RayTracing/Tlas.h
 )
 set_target_properties(RealityRHI PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

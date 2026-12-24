@@ -16,6 +16,8 @@
 class FakeRendererContext
 {
 public:
+    explicit FakeRendererContext(bool isRayTracing = false) noexcept { m_context.isRayTracing = isRayTracing; }
+
     const reality::renderer::RendererContext& Get() const noexcept { return m_context; }
 
     // One without anything to submit never uses its device.

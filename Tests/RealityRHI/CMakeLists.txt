@@ -21,6 +21,7 @@ reality_add_test(RealityRHI
     Platform/NativeWindowTest.cpp
     Platform/WindowLeakTest.cpp
     Platform/WindowTest.cpp
+    RayTracing/RayTracingSupportTest.cpp
     Resources/SamplerCacheTest.cpp
     Resources/TextureSubresourceLayoutTest.cpp
     Swapchain/SurfaceFormatTest.cpp
@@ -47,6 +48,7 @@ add_executable(RealityRHIGpuTests
     Gpu/BindlessTablesGpuTest.cpp
     Gpu/DeviceGpuTest.cpp
     Gpu/FramesInFlightGpuTest.cpp
+    Gpu/RayTracingGpuTest.cpp
     Gpu/ResourceUploadGpuTest.cpp
     Gpu/SamplerCacheGpuTest.cpp
     Gpu/SwapchainGpuTest.cpp

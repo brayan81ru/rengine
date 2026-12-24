@@ -31,6 +31,7 @@ constexpr NamedPass kPasses[] = {
     {"Sky", GpuBlock::SkyAndTranslucents},
     {"Translucents", GpuBlock::SkyAndTranslucents},
     {"Tonemap", GpuBlock::PostProcess},
+    {"BuildTlas", GpuBlock::Other}, // The budgets are without ray tracing.
     {"OutlineSeeds", GpuBlock::Other},
     {"OutlineJumpFlood", GpuBlock::Other},
     {"OutlineComposite", GpuBlock::Other},

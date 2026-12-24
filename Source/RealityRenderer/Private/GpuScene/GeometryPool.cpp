@@ -105,6 +105,7 @@ nvrhi::BufferHandle GeometryPool::CreateBuffer(std::uint32_t capacity) const
     if (m_isIndexBuffer)
     {
         desc.isIndexBuffer = true;
+        desc.isAccelStructBuildInput = m_context.isRayTracing;
         desc.enableAutomaticStateTracking(nvrhi::ResourceStates::IndexBuffer);
     }
     else

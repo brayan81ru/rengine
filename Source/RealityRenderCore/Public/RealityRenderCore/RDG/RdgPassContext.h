@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityRenderCore/RDG/RdgAccelStructId.h>
 #include <RealityRenderCore/RDG/RdgBufferId.h>
 #include <RealityRenderCore/RDG/RdgPassId.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
@@ -12,6 +13,10 @@ class IBuffer;
 class ICommandList;
 class IFramebuffer;
 class ITexture;
+namespace rt
+{
+class IAccelStruct;
+}
 }
 
 namespace reality::rendercore
@@ -49,6 +54,7 @@ public:
     // The pass must have declared the resource (asserted).
     nvrhi::ITexture& GetTexture(RdgTextureId texture) const;
     nvrhi::IBuffer& GetBuffer(RdgBufferId buffer) const;
+    nvrhi::rt::IAccelStruct& GetAccelStruct(RdgAccelStructId accelStruct) const;
 
     // Raster passes only (asserted). Its getFramebufferInfo has the size, and the formats that pipelines need.
     nvrhi::IFramebuffer& GetFramebuffer() const;

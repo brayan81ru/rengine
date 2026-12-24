@@ -365,6 +365,10 @@ void RdgExecutor::Impl::RecordGroup(const RenderGraph& graph, const RdgCompiledG
             SetTextureState(commandList, *GetTexture(graph, transition.resource), resource, transition.subresources,
                             transition.after);
         }
+        else if (resource.type == RdgResourceType::AccelStruct)
+        {
+            commandList.setAccelStructState(resource.externalAccelStruct, transition.after);
+        }
         else
         {
             commandList.setBufferState(GetBuffer(graph, transition.resource), transition.after);

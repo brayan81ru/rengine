@@ -56,6 +56,15 @@ nvrhi::IBuffer& RdgPassContext::GetBuffer(RdgBufferId buffer) const
     return *physical;
 }
 
+nvrhi::rt::IAccelStruct& RdgPassContext::GetAccelStruct(RdgAccelStructId accelStruct) const
+{
+    const std::uint32_t index = ToIndex(accelStruct);
+    REALITY_ASSERT(IsDeclared(m_graph, m_pass, index));
+    nvrhi::rt::IAccelStruct* const physical = m_graph.GetResources()[index].externalAccelStruct;
+    REALITY_ASSERT(physical != nullptr);
+    return *physical;
+}
+
 nvrhi::IFramebuffer& RdgPassContext::GetFramebuffer() const
 {
     REALITY_ASSERT(m_framebuffer != nullptr);

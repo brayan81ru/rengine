@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <exception>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reality::rhi
@@ -329,6 +330,15 @@ void Device::Impl::CreateNvrhi(const DeviceConfig& config)
     std::vector<const char*> instanceExtensions(instance.GetExtensions().begin(),
                                                 instance.GetExtensions().end());
     std::vector<const char*> deviceExtensions = config.extensions;
+    if (!config.caps.Has(DeviceFeature::RayTracingPipeline))
+    {
+        // With acceleration structures, NVRHI creates its upload memory also for shader binding tables, which are of the
+        // other extension (VUID-VkBufferCreateInfo-None-09499). The engine does not build them without it, see
+        // RayTracingSupport.
+        std::erase_if(deviceExtensions, [](const char* name) {
+            return std::string_view(name) == VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME;
+        });
+    }
 
     nvrhi::vulkan::DeviceDesc desc{};
     desc.errorCB = &sink;

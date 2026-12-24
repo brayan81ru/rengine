@@ -69,6 +69,12 @@ void StatsOverlay::Draw(const FrameStats& stats, float seconds)
         ImGui::Text("Shadows of lights: %u (%u waiting), atlas %u %%, faces drawn: %u static, %u with what moves",
                     stats.scene.shadowedLights, stats.scene.waitingShadowLights, stats.scene.usedShadowAtlasPercent,
                     stats.scene.staticShadowFaces, stats.scene.movableShadowFaces);
+        if (stats.scene.rayTracingMeshes != 0)
+        {
+            ImGui::Text("Ray tracing: %u meshes (%.1f MiB), %u instances", stats.scene.rayTracingMeshes,
+                        static_cast<double>(stats.scene.rayTracingMeshMemory) / (1024.0 * 1024.0),
+                        stats.scene.rayTracingInstances);
+        }
         ImGui::Text("Loaded: %u meshes, %u materials, %u textures", stats.scene.loadedMeshes,
                     stats.scene.loadedMaterials, stats.scene.loadedTextures);
         ImGui::Separator();
