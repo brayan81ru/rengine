@@ -83,6 +83,7 @@ add_executable(RealityRendererGpuTests
     Gpu/OutlineGpuTest.cpp
     Gpu/PipelineLimitsGpuTest.cpp
     Gpu/PunctualLightsGpuTest.cpp
+    Gpu/RayTracedShadowsGpuTest.cpp
     Gpu/RayTracingSceneGpuTest.cpp
     Gpu/RayTracingViewsGpuTest.cpp
     Gpu/SceneFixture.cpp

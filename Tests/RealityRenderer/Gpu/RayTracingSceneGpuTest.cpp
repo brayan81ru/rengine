@@ -311,6 +311,7 @@ TEST_CASE("Ray tracing: a hit finds the submesh, and only the objects without ho
 
 TEST_CASE("Ray tracing: the renderer counts the scene, and the image does not change")
 {
+    const ScopedCVar cascades("r.Shadows.RayTraced", false); // The only thing of the image that uses the rays.
     std::vector<std::vector<std::byte>> images[2];
     for (const bool isEnabled : {false, true})
     {
@@ -343,6 +344,7 @@ TEST_CASE("Ray tracing: the renderer counts the scene, and the image does not ch
 
 TEST_CASE("Ray tracing: a device without it draws the same, and creates nothing")
 {
+    const ScopedCVar cascades("r.Shadows.RayTraced", false); // The only thing of the image that uses the rays.
     constexpr int kCount = 4;
     std::vector<std::vector<std::byte>> images[kCount];
     const char* const features[kCount] = {"", "AccelerationStructure", "RayTracingPipeline", "RayQuery"};

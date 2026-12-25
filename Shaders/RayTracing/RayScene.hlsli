@@ -9,6 +9,10 @@
 [[vk::binding(16, SCENE_PASS_SET)]] RaytracingAccelerationStructure g_SceneTlas;
 [[vk::binding(17, SCENE_PASS_SET)]] StructuredBuffer<uint> g_Indices; // Of all the meshes. See InstanceDrawData.
 
+// RayTracingView::kAllRays and kCasterRays.
+static const uint RAY_MASK_ALL = 0xFF;
+static const uint RAY_MASK_CASTERS = 0x02;
+
 // ShaderTypes/MaterialRayColor.h.
 static const uint MATERIAL_RAY_COLOR_OFFSET_BITS = 16;
 static const uint MATERIAL_RAY_COLOR_MAX_OFFSET = (1u << MATERIAL_RAY_COLOR_OFFSET_BITS) - 1u;

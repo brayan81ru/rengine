@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Push-Location $root
 try {
-    cmake --build --preset $Preset --target $Target -- -m -v:q -nologo
+    cmake --build --preset $Preset --target $Target -- '-m' '-v:q' '-nologo'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $exe = Get-ChildItem "build/$Preset/Tests" -Recurse -Filter "$Target.exe" |

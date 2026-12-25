@@ -33,6 +33,7 @@ struct SceneRendererStats
     // Shadow maps of the Sun drawn in this frame: again, what does not move, and over it, what does.
     std::uint32_t staticShadowCascades = 0;
     std::uint32_t movableShadowCascades = 0;
+    bool isSunShadowRayTraced = false; // See r.Shadows.RayTraced.
 
     // Shadows of the point and spot lights, by faces: a point light has six.
     std::uint32_t shadowedLights = 0; // With a map that can be read.

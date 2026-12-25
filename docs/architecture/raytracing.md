@@ -1,20 +1,21 @@
 # Ray tracing
 
-Tickets 10.1 y 10.2: las estructuras de aceleración de la escena, y lo que un shader necesita para trazar rayos y leer el material de un impacto. Los detalles están en los headers de `RealityRHI/RayTracing` y en `RealityRenderer/Private/RayTracing/RayTracingScene.h`; aquí se explica cómo encajan, lo que cuestan y sus límites.
+Tickets 10.1 a 10.3: las estructuras de aceleración de la escena, lo que un shader necesita para trazar rayos y leer el material de un impacto, y las sombras del Sol. Los detalles están en los headers de `RealityRHI/RayTracing` y en `RealityRenderer/Private/RayTracing/RayTracingScene.h`; aquí se explica cómo encajan, lo que cuestan y sus límites.
 
-**Estado.** Se construyen las BLAS y la TLAS, y solo las recorren dos vistas de depuración (`r.Debug.View` 18 y 19): la imagen final es la misma con y sin ellas. Lo siguiente son las sombras (10.3).
+**Estado.** La sombra del Sol (o la luna) sobre las superficies opacas se traza con rayos. Sin soporte, o con `r.Shadows.RayTraced=false`, se usan las cascadas.
 
 ## Decisiones
 
 | Tema | Decisión |
 |---|---|
-| Activación | `r.RayTracing.Enabled`, solo al arrancar, porque los buffers necesitan un flag al crearse. Desactivado por defecto hasta 10.3 |
+| Activación | `r.RayTracing.Enabled`, solo al arrancar, porque los buffers necesitan un flag al crearse. Desactivado por defecto en el código y activado en `Config/Engine.ini` desde 10.3 |
 | Soporte | Hacen falta `AccelerationStructure`, `RayQuery` y `RayTracingPipeline`. Este último, aunque solo se usen ray queries: los estados de NVRHI incluyen la etapa de ray tracing en sus barreras. Lo decide `RayTracingSupport` y nadie más |
 | Sin soporte | No se crea nada, los contadores son 0 y todo se dibuja con raster. Es lo normal en MoltenVK |
 | BLAS | Una por malla, con su LOD 0 completo y una geometría por submesh. Se construye una vez y se compacta |
 | TLAS | Se construye entera en cada frame: las posiciones son relativas a la cámara y la compactación cambia las direcciones de las BLAS |
 | Quién entra | Los objetos con algún submesh de LOD 0 que no sea Blend, se vean o no. Fuera los de escala cero, cuya matriz no tiene inversa |
 | Opacidad | `ForceOpaque` en la instancia si ningún submesh de LOD 0 es Masked ni Blend. En las demás decide el shader |
+| Máscara | `RayTracingView::kCasterRays` solo en los objetos con `isCastingShadows`. Las sombras trazan con ella; las vistas de depuración, con `kAllRays` |
 
 ## De un impacto a sus datos
 
@@ -77,7 +78,48 @@ RayTracingScene::AddBuildPass      BlasPool::Submit (construye, compacta y liber
 - De cada instancia se guarda lo que no depende de la cámara. Solo se rehace cuando `GpuScene` dice que el objeto ha cambiado; en cada frame se copian la traslación y la dirección de la BLAS.
 - `BuildTlas` es una pasada Compute con `AutomaticBarriers` que escribe la TLAS. Quien la recorra declara `Read(tlas)`, y el grafo pone la barrera.
 
-## Coste
+## Sombras del Sol (10.3)
+
+`RayTracedShadows` da una textura con el mismo significado que la de `ShadowMaskPass`: cuánto Sol ve cada píxel. La iluminación no sabe cuál de las dos lee. Shaders en `Shaders/RayTracing/Shadows`.
+
+| Pasada | Qué hace |
+|---|---|
+| `Trace` | Un rayo por píxel hacia un punto del disco del Sol, distinto en cada frame. Guarda si llega y, si no, el radio de la penumbra en metros: distancia al oclusor × tangente del radio angular. Lo que no mira al Sol no traza y lleva una marca |
+| `Classify` | Por loseta de 8×8: solo luz, solo sombra o mezcla; radio medio, y hasta dónde llega su penumbra en píxeles |
+| `DilateTiles` | Reparte cada loseta entre las que su penumbra alcanza. Sin esto el filtro se corta en los bordes de las losetas, que no se mueven con la imagen |
+| `Filter`, dos veces | Solo donde hay mezcla. El disco del Sol proyectado sobre la superficie es una elipse en pantalla, y ese es el filtro: no emborrona el suelo rasante y se alarga con el Sol bajo |
+| `Accumulate` | Mezcla con hasta 32 frames anteriores, reproyectados con la velocidad del G-buffer |
+
+**Contra los rastros.** Lo guardado se limita a lo que el frame actual tiene alrededor, medido en la imagen filtrada. En los rayos, que son 0 o 1, la desviación en media penumbra lo admite todo. Cuanto más se aparta, antes se olvida.
+
+**Contra el parpadeo.** En superficies de uno o dos píxeles, como una pared vista entre tejas, los vecinos no dicen nada del píxel y ese límite lo haría seguir a cada rayo. Ahí se abre, según la parte del filtro que ha dado con la misma superficie. A cambio, en lo muy fino un cambio de sombra puede tardar hasta 32 frames.
+
+**Misma superficie.** La profundidad anterior se compara con la que tendría el plano del píxel, porque en un suelo rasante el píxel vecino está mucho más lejos. Lo guardado se descarta si la luz gira más de 1° en un frame.
+
+| CVar | Por defecto | |
+|---|---|---|
+| `r.Shadows.RayTraced` | true | Rayos o cascadas. `r.Shadows.Enabled=false` quita las dos |
+| `r.Shadows.RayTraced.MaxHistory` | 32 | Frames que se mezclan |
+| `r.Shadows.RayTraced.MaxFilterRadius` | 32 | Semieje mayor del filtro, en píxeles |
+| `r.Shadows.RayTraced.HistoryClamp` | 0,5 | Límite de lo guardado, en desviaciones. Menos quita antes los rastros; más es más estable |
+
+**Comprobación.** `Tests/RealityRenderer/Gpu/RayTracedShadowsGpuTest.cpp`, 256×256: 254 píxeles (0,4 %) difieren de las cascadas; con la imagen quieta ninguno cambia más de 8/255; al quitar un oclusor no queda rastro; y con uno que se mueve casi un píxel por frame y penumbra ancha, 14 píxeles se apartan más de 80/255 de la imagen asentada (634 sin el límite).
+
+**Coste.** RX 7900 XTX, Shipping, 3840×2160, pueblo de referencia. Media en ms:
+
+| | Tarde | Sol a 5° | Noche |
+|---|---|---|---|
+| `Trace` | 1,14 | 1,51 | 1,28 |
+| `Classify` | 0,05 | 0,06 | 0,06 |
+| `Filter`, las dos | 0,44 | 0,30 | 0,48 |
+| `Accumulate` | 0,26 | 0,24 | 0,31 |
+| Bloque «Sombras del Sol», con las cascadas de las transparencias | 2,25 | 2,54 | 2,52 |
+| Percentil 99 del bloque | 3,24 | 6,56 | 4,07 |
+| El mismo bloque solo con cascadas (9.5b) | 1,64 | 3,87 | 1,71 |
+
+`DilateTiles` no llega a 0,02 ms. No cumple el presupuesto de 1,2 ms, que es para las cascadas. Aceptar el primer impacto en plena sombra no lo abarata: con el Sol a 5°, `Trace` pasó de unos 1,6 a 2,5 ms.
+
+## Coste de las estructuras
 
 RX 7900 XTX, Shipping, 3840×2160, pueblo de referencia: 5693 instancias y 16 mallas.
 
@@ -95,6 +137,12 @@ La TLAS se construye aunque nada se mueva. Con la cámara y la escena quietas se
 
 ## Límites conocidos
 
+- **Transparencias.** Leen las cascadas, porque la barrera de la TLAS no cubre los pixel shaders. Si hay alguna en la vista se dibujan también las cascadas, unos 0,3–0,45 ms, y su sombra puede diferir un poco de la de los rayos. Cuando aparece la primera, las cascadas se rehacen enteras en ese frame.
+- **Primeros frames.** Lo que acaba de quedar a la vista tiene un solo rayo por píxel y el filtro: una penumbra ancha tiene ruido unos pocos frames.
+- **Penumbras de más de 32 píxeles** de radio en pantalla se filtran menos de lo que miden, y dependen más de los frames anteriores.
+- **Jitter.** `Accumulate` no tiene en cuenta el del frame anterior. Con `r.TemporalJitter.Samples` a 0 no importa; hay que añadirlo con el TAA (12.3).
+- **Sin antialiasing.** Los bordes y huecos de geometría de menos de un píxel siguen dentados: es del TAA (12.3), no de las sombras.
+
 - **Color para los rayos.** Es `factor * color de vértice * textura` y nada más: un Masked con otra fórmula es macizo para los rayos, y se avisa una vez por material maestro. Si al material le falta la textura, cuenta como 1, aunque su shader declare otro valor por defecto.
 - **Memoria agotada.** Si la GPU se queda sin memoria al crear una estructura, `createAccelStruct` de NVRHI usa el buffer nulo sin comprobarlo y el proceso cae. El motor captura excepciones y rechaza lo nulo, pero ese caso no llega a verlo. Habría que corregirlo en NVRHI o crear las estructuras sin él.
 - **Una asignación por BLAS.** Cada una tiene su propia memoria de Vulkan, y hay un máximo de asignaciones (`maxMemoryAllocationCount`, que puede ser 4096). Con miles de mallas distintas habrá que repartirlas en bloques grandes.
@@ -103,6 +151,9 @@ La TLAS se construye aunque nada se mueva. Con la cámara y la escena quietas se
 - **Si falla una subida de mallas**, el renderer desactiva el ray tracing hasta que se reinicie: construir con índices indefinidos podría colgar la GPU.
 
 ## Fuentes
+
+- Fernando, «Percentage-Closer Soft Shadows», 2005, y NVIDIA, «SIGMA», Ray Tracing Gems II, 2021: filtro del tamaño de la penumbra.
+- Salvi, «An Excursion in Temporal Supersampling», GDC 2016: límite por la desviación de los vecinos.
 
 - Khronos, especificación de Vulkan, [«Acceleration Structures»](https://docs.vulkan.org/spec/latest/chapters/accelstructures.html) y [«Ray Traversal»](https://docs.vulkan.org/spec/latest/chapters/raytraversal.html).
 - Akenine-Möller et al., «Texture Level of Detail Strategies for Real-Time Ray Tracing», Ray Tracing Gems, 2019.

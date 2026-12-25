@@ -75,7 +75,7 @@ void traceCS(uint3 id : SV_DispatchThreadID)
 
     // Every triangle is a candidate, to reject back faces, as raster does. The rays of the image do not need it.
     RayQuery<RAY_FLAG_FORCE_NON_OPAQUE> query;
-    query.TraceRayInline(g_SceneTlas, RAY_FLAG_NONE, 0xFF, ray);
+    query.TraceRayInline(g_SceneTlas, RAY_FLAG_NONE, RAY_MASK_ALL, ray);
     while (query.Proceed())
     {
         const RayHit hit = CANDIDATE_RAY_HIT(query);

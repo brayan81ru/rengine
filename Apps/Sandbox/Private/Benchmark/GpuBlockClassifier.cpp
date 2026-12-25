@@ -23,6 +23,7 @@ constexpr NamedPass kPasses[] = {
     {"ShadowCopy", GpuBlock::SunShadows},
     {"UploadShadows", GpuBlock::SunShadows},
     {"ShadowMask", GpuBlock::SunShadows},
+    {"RayShadow", GpuBlock::SunShadows}, // In place of ShadowMask.
     {"LocalShadowCopy", GpuBlock::LocalShadows},
     {"LightGrid", GpuBlock::Lighting},
     {"DfgLut", GpuBlock::Lighting},
@@ -71,7 +72,7 @@ GpuBlock GpuBlockClassifier::Classify(std::string_view pass) noexcept
         {
             m_section = GpuBlock::SunShadows;
         }
-        else if (family == "ShadowMask")
+        else if (family == "ShadowMask" || family == "RayShadow")
         {
             m_section = GpuBlock::LocalShadows;
         }

@@ -67,6 +67,8 @@ add_library(RealityRenderer STATIC
     Private/Shadows/LocalShadowPlanner.cpp
     Private/Shadows/LocalShadowSettings.cpp
     Private/Shadows/LocalShadows.cpp
+    Private/Shadows/RayShadowSettings.cpp
+    Private/Shadows/RayTracedShadows.cpp
     Private/Shadows/ShadowAtlas.cpp
     Private/Shadows/ShadowAtlasAllocator.cpp
     Private/Shadows/ShadowBiasSettings.cpp

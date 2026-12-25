@@ -31,6 +31,10 @@ struct RayTracingView
     static constexpr std::uint32_t kIndicesSlot = kTlasSlot + 1;
     static constexpr std::uint32_t kFirstPassSlot = kTlasSlot + 2;
 
+    // Masks of the rays, as in RayScene.hlsli: every object, or only those with MeshProxy::isCastingShadows.
+    static constexpr std::uint32_t kAllRays = 0xFF;
+    static constexpr std::uint32_t kCasterRays = 0x02;
+
     rendercore::RdgAccelStructId tlas = rendercore::RdgAccelStructId::Invalid; // RayTracingScene::AddBuildPass.
     nvrhi::IBuffer* indices = nullptr; // MeshTables::GetIndexBuffer.
 

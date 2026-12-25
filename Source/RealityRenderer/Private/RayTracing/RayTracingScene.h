@@ -49,8 +49,8 @@ struct SceneProxy;
 //
 // Instances: the objects with some submesh of LOD 0 that does not blend, visible or not, relative to the camera as
 // MeshInstance::localToRelative; except those with a scale of zero, see rhi::Tlas::Build. The geometries are not marked as opaque, because materials belong to the instance:
-// ForceOpaque if no submesh of LOD 0 is masked or blends. In the others the shader decides each candidate. The mask is
-// 0xFF: Ticket 10.3 tells the casters apart. Front faces are counterclockwise, also in mirrored instances, because
+// ForceOpaque if no submesh of LOD 0 is masked or blends. In the others the shader decides each candidate. The mask has
+// RayTracingView::kCasterRays only in those that cast shadows. Front faces are counterclockwise, also in mirrored instances, because
 // Vulkan decides it in the space of the mesh.
 //
 // Ownership: SceneRenderer. Threads: the Render Thread, which is the one that submits to the device.

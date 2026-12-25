@@ -42,9 +42,12 @@
 #include "Resources/SceneResources.h"
 #include "Shadows/CascadedShadows.h"
 #include "Shadows/CascadedShadowsInputs.h"
+#include "Shadows/CascadeSettings.h"
 #include "Shadows/LocalShadowDebugPass.h"
 #include "Shadows/LocalShadows.h"
 #include "Shadows/LocalShadowsInputs.h"
+#include "Shadows/RayShadowSettings.h"
+#include "Shadows/RayTracedShadows.h"
 #include "Shadows/ShadowDebugPass.h"
 #include "Shadows/ShadowDepthPass.h"
 #include "Shadows/ShadowMaskPass.h"
@@ -59,6 +62,7 @@
 #include <RealityCore/Math/Frustum.h>
 #include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRHI/Device/Device.h>
+#include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/RayTracing/BlasPoolStats.h>
 #include <RealityRHI/RayTracing/RayTracingSupport.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -216,10 +220,12 @@ struct SceneRenderer::Impl
     }
 
     // The shadow of the Sun, its maps and its mask, and the maps of the other lights. view: the main one. canDraw: otherwise
-    // there are no shadows.
+    // there are no shadows. rays: if valid, the shadow of the Sun is traced with them. areCascadesNeeded: something else
+    // reads them, so they are drawn also then.
     void AddShadows(rendercore::RenderGraph& graph, const SceneProxy& scene, const SceneBufferIds& sceneBuffers,
                     const GBuffer& gbuffer, const CullingSettings& settings, const MeshletSettings& meshlets,
-                    const CullingView& view, bool canDraw, LightingInputs& inputs)
+                    const CullingView& view, bool canDraw, const RayTracingView& rays, bool areCascadesNeeded,
+                    LightingInputs& inputs)
     {
         const MeshTables& meshes = resources->GetMeshes();
         const MaterialLibrary& materials = resources->GetMaterials();
@@ -238,11 +244,29 @@ struct SceneRenderer::Impl
         {
             inputs.shadowedLight = CascadedShadows::FindLight(scene.directionalLights);
         }
+        const DirectionalLightProxy* const sun =
+            inputs.shadowedLight ? &scene.directionalLights[*inputs.shadowedLight] : nullptr;
+        const RayShadowSettings rayShadowSettings = RayShadowSettings::FromCVars();
+        const bool isTraced = rayTracedShadows && sun != nullptr && rays.IsValid() && rayShadowSettings.isEnabled
+            && CascadeSettings::FromCVars(context.device.GetCaps().maxTextureSize2D).isEnabled
+            && rayTracedShadows->Prepare(gbuffer.extent);
+        if (!isTraced && rayTracedShadows)
+        {
+            rayTracedShadows->Invalidate();
+        }
+        if (isTraced && !areCascadesNeeded)
+        {
+            shadows->Invalidate();
+        }
         inputs.shadows = shadows->AddPasses(
             graph, {scene, relative, *gpuScene, gpuScene->GetStaticCasterChanges(), sceneBuffers, meshes, *programs,
                     settings, meshlets, view.isUsingClusters, 1.0f / view.errorScale,
-                    inputs.shadowedLight ? &scene.directionalLights[*inputs.shadowedLight] : nullptr});
-        inputs.sunVisibility = shadowMask->AddPass(graph, gbuffer, inputs.shadows);
+                    isTraced && !areCascadesNeeded ? nullptr : sun});
+        inputs.sunVisibility = isTraced
+            ? rayTracedShadows->AddPasses(graph, gbuffer, sceneBuffers, rays, relative.GetCamera(), *sun,
+                                          rayShadowSettings, scene.camera->nearPlane)
+            : shadowMask->AddPass(graph, gbuffer, inputs.shadows);
+        stats.isSunShadowRayTraced = isTraced;
         stats.staticShadowCascades = shadows->GetStats().staticCascades;
         stats.movableShadowCascades = shadows->GetStats().movableCascades;
 
@@ -320,6 +344,7 @@ struct SceneRenderer::Impl
     std::unique_ptr<CascadedShadows> shadows;
     std::unique_ptr<LocalShadows> localShadows;
     std::unique_ptr<ShadowMaskPass> shadowMask;
+    std::unique_ptr<RayTracedShadows> rayTracedShadows; // nullptr without ray tracing, or if it failed.
     std::unique_ptr<ShadowDebugPass> shadowDebug;
     std::unique_ptr<LocalShadowDebugPass> localShadowDebug;
     std::unique_ptr<DfgLut> dfg;
@@ -422,6 +447,12 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->shadowDebug = ShadowDebugPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
     impl->localShadowDebug =
         LocalShadowDebugPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
+    if (impl->rayTracing)
+    {
+        // Without it the cascades are used.
+        impl->rayTracedShadows =
+            RayTracedShadows::Create(context, *impl->sceneBindings, *impl->frameBuffers->GetViewBuffer());
+    }
     impl->dfg = DfgLut::Create(context);
     impl->environment = EnvironmentMaps::Create(context);
     impl->lightGrid = LightGrid::Create(context);
@@ -461,6 +492,7 @@ bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
         REALITY_LOG(LogRenderer, Error, "The meshes could not be uploaded: ray tracing is disabled");
         impl.rayTracing.reset();
         impl.rayTracingDebug.reset(); // Its views show the final image.
+        impl.rayTracedShadows.reset();
         impl.stats.rayTracingMeshes = 0;
         impl.stats.rayTracingInstances = 0;
         impl.stats.rayTracingMeshMemory = 0;
@@ -561,14 +593,28 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     impl.stats.movableShadowFaces = 0;
     impl.stats.waitingShadowLights = 0;
     impl.stats.usedShadowAtlasPercent = 0;
+    impl.stats.isSunShadowRayTraced = false;
     LightingInputs inputs;
+    // Before the shadows: the translucent surfaces read the cascades, also when the Sun is traced.
+    const bool hasTranslucents = debugView == SceneDebugView::None && canDraw && CVarTranslucents.Get();
+    if (hasTranslucents)
+    {
+        impl.translucentDraws.Build(scene, *impl.gpuScene, meshes, *impl.resources, view);
+    }
     const bool isLocalShadowView = IsLocalShadowView(debugView);
     if (debugView == SceneDebugView::None || IsShadowView(debugView) || isLocalShadowView)
     {
-        impl.AddShadows(graph, scene, sceneBuffers, gbuffer, settings, meshlets, view, canDraw, inputs);
+        const bool areCascadesNeeded =
+            IsShadowView(debugView) || (hasTranslucents && !impl.translucentDraws.GetDraws().empty());
+        impl.AddShadows(graph, scene, sceneBuffers, gbuffer, settings, meshlets, view, canDraw, rays,
+                        areCascadesNeeded, inputs);
     }
     else
     {
+        if (impl.rayTracedShadows)
+        {
+            impl.rayTracedShadows->Invalidate();
+        }
         impl.shadows->Invalidate();
         impl.localShadows->Invalidate();
     }
@@ -606,9 +652,8 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
                                          impl.resources->GetTextures(), inputs.exposure, inputs.environment);
         impl.lighting->AddPass(graph, gbuffer, inputs, GetShadingModels(impl.gpuScene->GetBatches(), *impl.programs));
         impl.sky->AddPass(graph, gbuffer, inputs.environment);
-        if (canDraw && CVarTranslucents.Get())
+        if (hasTranslucents)
         {
-            impl.translucentDraws.Build(scene, *impl.gpuScene, meshes, *impl.resources, view);
             const std::span<const TranslucentDraw> draws = impl.translucentDraws.GetDraws();
             impl.forward->AddPass(graph, gbuffer, *impl.programs, meshes, sceneBuffers, inputs, draws);
             impl.stats.translucentDraws = static_cast<std::uint32_t>(draws.size());

@@ -810,11 +810,12 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Hecho: ray queries en compute y vistas de depuración 18 y 19. Verificado en Windows con los casos de ray tracing; la suite completa y la CI de Linux y macOS, al cerrar la fase.
 
 ### Ticket 10.3 — RT Shadows
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 10.2, 9.6, 12.1 | Spec: §7 (R7.9)
 - Alcance: sombras trazadas con denoiser espacio-temporal.
 - Archivos principales: `Shaders/RayTracing/Shadows`
 - Aceptación: sin ruido ni ghosting según métrica de referencia; fallback a CSM.
+- Hecho: sombra del Sol con un rayo por píxel, filtro con la forma de la penumbra sobre la superficie y acumulación limitada por los vecinos. Sin soporte, cascadas; las transparencias las siguen usando. En el pueblo (RX 7900 XTX, 4K, Shipping), 2,25–2,54 ms para el bloque del Sol. Límites en `docs/architecture/raytracing.md`. Verificado en Windows con los casos de esta sombra; la suite completa y la CI de Linux y macOS, al cerrar la fase.
 
 ## Fase 11 — Entorno, atmósfera y clima
 

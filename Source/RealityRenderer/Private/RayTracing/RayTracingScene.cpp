@@ -3,6 +3,7 @@
 #include "Deferred/MeshPipelineVariant.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/MeshTables.h"
+#include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 
@@ -30,7 +31,8 @@ namespace reality::renderer
 namespace
 {
 
-constexpr std::uint32_t kAllRays = 0xFF;
+// Any other bit will do, so that the rays that look for everything find it.
+constexpr std::uint32_t kNotCasterMask = RayTracingView::kAllRays & ~RayTracingView::kCasterRays;
 
 } // namespace
 
@@ -154,7 +156,8 @@ RayTracingScene::Instance RayTracingScene::MakeInstance(const GpuScene& gpuScene
     // are clockwise in a left-handed space, so counterclockwise in the right-handed one of the meshes.
     const auto flags = isOpaque ? nvrhi::rt::InstanceFlags::ForceOpaque : nvrhi::rt::InstanceFlags::None;
     instance.desc.instanceID = slot;
-    instance.desc.instanceMask = kAllRays;
+    instance.desc.instanceMask =
+        (data.flags & GpuInstanceData::kFlagCaster) != 0 ? RayTracingView::kAllRays : kNotCasterMask;
     instance.desc.flags = static_cast<std::uint32_t>(flags);
     instance.blas = found->second.blas;
     return instance;
