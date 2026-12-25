@@ -42,7 +42,7 @@ cmake --build --preset windows-shipping --target Benchmark
 
 Escribe `build/windows-shipping/Benchmark/Benchmark.md`, con las tablas, y `Benchmark.csv`, con cada frame. Tarda unos cuatro minutos. Dibuja a una textura de 3840×2160 aunque la pantalla sea menor. No forma parte de `ctest`.
 
-**Escenario.** Un pueblo generado por `Apps/Sandbox/Scripts/generate_village_assets.py`: casas, adoquines, árboles, setos y hierba con materiales Masked, farolas con sombra, gente que anda con faroles, un molino que gira y ventanas transparentes. Para verlo en Sandbox: `--cvar sys.Sandbox.Village=1`. La cámara y lo que se mueve dependen solo del número de frame.
+**Escenario.** Un pueblo generado por `Projects/Sandbox/Generators/generate_village_assets.py`: casas, adoquines, árboles, setos y hierba con materiales Masked, farolas con sombra, gente que anda con faroles, un molino que gira y ventanas transparentes. Para verlo en Sandbox: `--cvar sys.Sandbox.Village=1`. La cámara y lo que se mueve dependen solo del número de frame.
 
 **Pasadas.** El recorrido se hace tres veces por cada hora del día (tarde, Sol a 5° y noche):
 

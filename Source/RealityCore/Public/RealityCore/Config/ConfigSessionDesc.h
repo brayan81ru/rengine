@@ -13,7 +13,7 @@ namespace reality::core
 // An empty path means that the source is not used: it is neither read nor written, without a message.
 struct ConfigSessionDesc
 {
-    std::filesystem::path m_projectFile; // Config/Engine.ini. Never written.
+    std::filesystem::path m_projectFile; // ProjectSettings/Engine.ini. Never written.
     std::filesystem::path m_scalabilityFile; // Config/Scalability.ini. Never written.
     std::filesystem::path m_userFile; // In the user's data folder. Created by the first save.
 

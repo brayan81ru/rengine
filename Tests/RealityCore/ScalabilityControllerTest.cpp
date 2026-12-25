@@ -185,7 +185,7 @@ TEST_CASE("Scalability: SetProfile replaces a Runtime choice but not the command
 TEST_CASE("Scalability: the shipped .ini files are well formed and complete")
 {
     const auto directory = Paths::FromUtf8(REALITY_CONFIG_DIR).value();
-    const auto engine = FileSystem::ReadText(directory / "Engine.ini");
+    const auto engine = FileSystem::ReadText(Paths::FromUtf8(REALITY_SAMPLE_SETTINGS_DIR).value() / "Engine.ini");
     const auto scalability = FileSystem::ReadText(directory / "Scalability.ini");
     REQUIRE(engine);
     REQUIRE(scalability);
@@ -201,8 +201,9 @@ TEST_CASE("Scalability: the shipped .ini files are well formed and complete")
     const auto checkNames = [&](const IniDocument& document, std::string_view section) {
         for (const IniDocument::Entry& entry : document.GetEntries(section))
         {
-            // Those of the renderer, the RHI and the editor are of modules that Core does not know.
-            if (entry.first.starts_with("r.") || entry.first.starts_with("sys.Editor."))
+            // Those of the renderer, the RHI, the engine and the editor are of modules that Core does not know.
+            if (entry.first.starts_with("r.") || entry.first.starts_with("sys.Editor.") ||
+                entry.first.starts_with("sys.Project."))
             {
                 continue;
             }

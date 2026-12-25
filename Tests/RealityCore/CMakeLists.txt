@@ -67,6 +67,7 @@ reality_add_test(RealityCore
     PlatformCommandLineTest.cpp
     PlatformPathsTest.cpp
     PlatformProcessTest.cpp
+    ProjectTest.cpp
     PoolAllocatorTest.cpp
     PropertyPathTest.cpp
     PropertyAccessTest.cpp
@@ -99,7 +100,8 @@ reality_add_test(RealityCore
 target_include_directories(RealityCoreTests PRIVATE "${PROJECT_SOURCE_DIR}/Source/RealityCore/Private")
 
 # The .ini files shipped with the engine are tested too.
-target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config")
+target_compile_definitions(RealityCoreTests PRIVATE REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config"
+    REALITY_SAMPLE_SETTINGS_DIR="${PROJECT_SOURCE_DIR}/Projects/Sandbox/ProjectSettings")
 
 # The generated code that is committed with the shaders is compared with its description.
 target_compile_definitions(RealityCoreTests PRIVATE REALITY_SHADER_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Shaders")

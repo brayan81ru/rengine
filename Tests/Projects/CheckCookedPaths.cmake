@@ -1,0 +1,32 @@
+# cmake -DINDEX=<index of the cooker> -DEXPECTED=<list> -P CheckCookedPaths.cmake
+# Fails if a path of the list is not among the outputs of the index. A new asset is not an error; add it to the list if
+# something refers to it.
+cmake_minimum_required(VERSION 3.28)
+
+file(READ "${INDEX}" index)
+set(outputs "")
+string(JSON source_count LENGTH "${index}" sources)
+math(EXPR last_source "${source_count} - 1")
+foreach(source RANGE ${last_source})
+    string(JSON count LENGTH "${index}" sources ${source} outputs)
+    math(EXPR last "${count} - 1")
+    foreach(output RANGE ${last})
+        string(JSON path GET "${index}" sources ${source} outputs ${output})
+        list(APPEND outputs "${path}")
+    endforeach()
+endforeach()
+
+file(STRINGS "${EXPECTED}" expected)
+list(REMOVE_ITEM expected "")
+set(missing "")
+foreach(path IN LISTS expected)
+    if(NOT path IN_LIST outputs)
+        list(APPEND missing "${path}")
+    endif()
+endforeach()
+if(missing)
+    list(JOIN missing "\n  " text)
+    message(FATAL_ERROR "The sample project no longer cooks:\n  ${text}")
+endif()
+list(LENGTH expected count)
+message(STATUS "The ${count} expected paths are cooked")

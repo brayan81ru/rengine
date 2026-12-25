@@ -104,6 +104,7 @@ add_library(AssetCooker STATIC
     Private/Output/LogicalPath.cpp
     Private/Output/ManifestWriter.cpp
     Private/Output/StringTable.cpp
+    Private/Project/ProjectCookRequest.cpp
     Private/Texture/Bc1Encoder.cpp
     Private/Texture/Bc4Encoder.cpp
     Private/Texture/Bc6hEncoder.cpp

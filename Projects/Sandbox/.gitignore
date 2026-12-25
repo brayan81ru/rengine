@@ -1,0 +1,4 @@
+# Regenerable or of each user, never in version control.
+Library/
+UserSettings/
+Builds/

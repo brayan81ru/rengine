@@ -11,7 +11,7 @@ namespace reality::core
 class CVarRegistry;
 
 // Moves one CVar layer between the registry and the [CVars] section of an .ini file.
-// The caller chooses paths and layers: Project from Config/Engine.ini, User from its data folder.
+// The caller chooses paths and layers: Project from ProjectSettings/Engine.ini, User from its data folder.
 //
 // Files larger than 1 MiB are refused as Unreadable.
 //

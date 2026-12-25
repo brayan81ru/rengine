@@ -14,6 +14,7 @@ add_library(RealityEngine STATIC
     Private/ImGui/ImGuiSession.cpp
     Private/Light/LightPresets.cpp
     Private/Light/PunctualPhotometry.cpp
+    Private/Project/ProjectSettings.cpp
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/MaterialParameters.cpp
     Private/RenderBridge/RenderAssets.cpp
@@ -41,6 +42,7 @@ add_library(RealityEngine STATIC
     Private/Serialization/SceneSerializer.cpp
     Private/Serialization/UnknownValues.cpp
     Private/Stats/StatsOverlay.cpp
+    Private/Transform/LayerFile.cpp
     Private/Transform/LayerRegistry.cpp
     Private/Transform/SiblingOrder.cpp
     Private/Transform/TagComponent.cpp
@@ -84,6 +86,7 @@ target_sources(RealityEngine
         Public/RealityEngine/Light/SpotLightComponent.h
         Public/RealityEngine/Light/SpotLightPreset.h
         Public/RealityEngine/Reflection/EngineTypes.h
+        Public/RealityEngine/Project/ProjectSettings.h
         Public/RealityEngine/RenderBridge/MaterialParameters.h
         Public/RealityEngine/RenderBridge/MeshComponent.h
         Public/RealityEngine/RenderBridge/RenderAssets.h
@@ -126,6 +129,7 @@ target_sources(RealityEngine
         Public/RealityEngine/Stats/StatsOverlay.h
         Public/RealityEngine/Transform/HierarchyComponent.h
         Public/RealityEngine/Transform/LayerMask.h
+        Public/RealityEngine/Transform/LayerFile.h
         Public/RealityEngine/Transform/LayerRegistry.h
         Public/RealityEngine/Transform/Mobility.h
         Public/RealityEngine/Transform/ReparentMode.h

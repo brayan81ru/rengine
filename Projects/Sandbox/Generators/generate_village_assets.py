@@ -2,7 +2,7 @@
 """Generates the source assets of the reference scene of Sandbox, the village where the performance is measured (see
 docs/architecture/performance.md). Everything is original work of the project.
 
-Writes Apps/Sandbox/Assets/Village. The results are committed, so this only runs after changing it (standard library
+Writes Projects/Sandbox/Assets/Village. The results are committed, so this only runs after changing it (standard library
 only). They have the detail of the assets of a game, so that clusters and levels of detail matter: the tiles of the roofs
 and the stones of the streets are geometry.
 """

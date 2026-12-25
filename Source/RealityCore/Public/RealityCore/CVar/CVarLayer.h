@@ -11,7 +11,7 @@ namespace reality::core
 enum class CVarLayer : std::uint8_t
 {
     Default, // Given in the definition. Cannot be set or cleared.
-    Project, // Config/Engine.ini
+    Project, // ProjectSettings/Engine.ini of the project
     Scalability, // Active profile of Config/Scalability.ini
     User, // Settings chosen by the user; the only layer the engine saves.
     CommandLine,

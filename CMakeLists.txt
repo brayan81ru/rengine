@@ -29,6 +29,7 @@ include(cmake/RealityLayers.cmake)
 include(cmake/RealityLinkGraph.cmake)
 include(cmake/RealityTargetDefaults.cmake)
 include(cmake/CompileShaders.cmake)
+include(cmake/RealityProject.cmake)
 
 add_subdirectory(third_party)
 
@@ -54,6 +55,9 @@ endif()
 add_subdirectory(Tools/AssetCooker)
 
 add_subdirectory(Shaders)
+
+# The sample project, cooked once for the applications that use it.
+reality_cook_project(Sandbox "${PROJECT_SOURCE_DIR}/Projects/Sandbox")
 
 # Applications are above every module and no module depends on them.
 add_subdirectory(Apps/Sandbox)

@@ -8,7 +8,7 @@ Tickets 10.1 a 10.3: las estructuras de aceleración de la escena, lo que un sha
 
 | Tema | Decisión |
 |---|---|
-| Activación | `r.RayTracing.Enabled`, solo al arrancar, porque los buffers necesitan un flag al crearse. Desactivado por defecto en el código y activado en `Config/Engine.ini` desde 10.3 |
+| Activación | `r.RayTracing.Enabled`, solo al arrancar, porque los buffers necesitan un flag al crearse. Desactivado por defecto en el código y activado en `Projects/Sandbox/ProjectSettings/Engine.ini` desde 10.3 |
 | Soporte | Hacen falta `AccelerationStructure`, `RayQuery` y `RayTracingPipeline`. Este último, aunque solo se usen ray queries: los estados de NVRHI incluyen la etapa de ray tracing en sus barreras. Lo decide `RayTracingSupport` y nadie más |
 | Sin soporte | No se crea nada, los contadores son 0 y todo se dibuja con raster. Es lo normal en MoltenVK |
 | BLAS | Una por malla, con su LOD 0 completo y una geometría por submesh. Se construye una vez y se compacta |

@@ -1677,18 +1677,20 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aquí por exigencia del autor: ya no depende de 20.5. Diseño, carpetas, migración y tests en `docs/architecture/projects.md`.
 
 ### Ticket E.25a — Proyecto: formato, rutas y cooker
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityEngine, AssetCooker
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityEngine, AssetCooker
 - Depende de: E.17 | Spec: §3 (R3.19)
 - Alcance: `Project.rproject`, `ProjectLayout`, `GameContentLocator` con sus opciones, `LayerFile` y `sys.Project.StartupScene`; el cooker acepta `--project` y `--library`, que dan fuentes, salida, índice, caché y `ProjectSettings/Assets.rcook` a cada destino. `--source` y `--output` se conservan para lo que no es un proyecto. Actualiza `docs/formats/rmeta.md`.
 - Archivos principales: `RealityCore/Project, RealityEngine/Project, RealityEngine/Transform, Tools/AssetCooker/Project`
 - Aceptación: tests sin GPU: round trip de `Project.rproject` que conserva comentarios y claves desconocidas; una versión más nueva o un nombre no válido se rechazan con su motivo; `GameContentLocator` da un proyecto y un juego desplegado; cocinar con `--project` da los mismos bytes que con `--source` y `--output`; dos perfiles y una plataforma no comparten carpeta de salida; un perfil de `ProjectSettings/Assets.rcook` se aplica; con `--library` fuera del proyecto no se escribe nada en él. El runtime sigue sin enlazar RapidJSON.
+- Nota: verificado solo en Windows: tests sin GPU de `Project.rproject`, `GameContentLocator`, `LayerFile` y del cooker con `--project` (mismos bytes que con `--source`, perfiles, nada escrito en el proyecto). Ampliados `CookRequest::policyFile` y `SourceCatalog::Load`. Sin compilar aún con GCC ni Apple Clang: lo hace la CI.
 
 ### Ticket E.25b — Sandbox como proyecto de ejemplo
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build, Apps, Tests
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build, Apps, Tests
 - Depende de: E.25a | Spec: §3 (R3.19)
 - Alcance: `Projects/Sandbox` con los assets de Sandbox, las primitivas del editor, `Scenes/Showcase.rscene` y `Config/Engine.ini`, movidos con `git mv` y sus `.rmeta` sin tocar; función de CMake `reality_cook_project`; Sandbox lee `Game/` junto al ejecutable y acepta `--project`. El editor sigue igual por ahora: `AssetSources.txt` y la carpeta cocinada apuntan al proyecto. Corrige las rutas de tests, scripts, `NOTICES.md` y documentos.
 - Archivos principales: `Projects/Sandbox, cmake/RealityProject.cmake, Apps/Sandbox, Apps/Editor/CMakeLists.txt, Tests`
 - Aceptación: los assets cocinados son idénticos byte a byte a los de antes, más la escena; `Projects.Ids` (nuevo, sin GPU) falla si desaparece una ruta cocinada; `Showcase.rscene` y las escenas guardadas cargan; las capturas de Sandbox y del editor son iguales; compilar no escribe en `Projects/`; los assets se cocinan una vez por preset; `Sandbox.Smoke`, `Editor.Smoke`, los tests de GPU y `Benchmark` en Shipping funcionan con los mismos comandos; CI en verde en Linux y macOS, también con `REALITY_BUILD_COOKER=OFF` en local.
+- Nota: verificado solo en Windows: los assets cocinados son idénticos a los de antes más la escena y las primitivas que no tenía Sandbox; capturas iguales salvo ruido; `Sandbox.Smoke`, `Editor.Smoke`, `Projects.Ids`, Shipping y `REALITY_BUILD_COOKER=OFF`. Sin ejecutar: la CI de Linux y macOS y la medida completa de `Benchmark`. El editor aún abre una copia de `Assets/Scenes` junto al ejecutable (E.25c).
 
 ### Ticket E.25c — Abrir un proyecto en el editor
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps

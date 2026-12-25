@@ -40,6 +40,7 @@ add_executable(Sandbox
     Private/StatusReport.cpp
 )
 target_include_directories(Sandbox PRIVATE Private)
+target_compile_definitions(Sandbox PRIVATE REALITY_SANDBOX_PLATFORM="${REALITY_HOST_PLATFORM}")
 target_compile_features(Sandbox PRIVATE cxx_std_20)
 reality_target_defaults(Sandbox)
 reality_link_layers(Sandbox)
@@ -81,38 +82,38 @@ add_custom_target(SandboxData
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Sandbox>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${PROJECT_SOURCE_DIR}/Config/Engine.ini"
         "${PROJECT_SOURCE_DIR}/Config/Scalability.ini"
         "$<TARGET_FILE_DIR:Sandbox>/Config"
     VERBATIM
 )
 add_dependencies(SandboxData RealityShaders)
 
-# The source assets of Sandbox, cooked into Assets/ next to the executable. They are cooked again when one of
-# them, the list of them or the cooker changes. The cooker only runs at build time, also in Shipping: Sandbox
-# does not link it. Without it (REALITY_BUILD_COOKER=OFF) Sandbox runs without assets and says so.
-if(TARGET AssetCookerCli)
-    set(source_dir "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
-    set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedAssets")
-    set(manifest "${cooked_dir}/Assets.rmanifest")
-    file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${source_dir}/*")
-    # Only rewritten when the list changes, so that removing a source cooks again too.
-    set(asset_list "${CMAKE_CURRENT_BINARY_DIR}/SandboxAssets.txt")
-    file(CONFIGURE OUTPUT "${asset_list}" CONTENT "${assets}\n")
-    add_custom_command(
-        OUTPUT "${manifest}"
-        # The cooker leaves the files of previous runs.
-        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}"
-        COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}"
-        DEPENDS ${assets} "${asset_list}" AssetCookerCli
-        COMMENT "Cooking the assets of Sandbox"
-        VERBATIM
-    )
+# The sample project goes into Game/ next to the executable, as a deployed game (core::GameContentLocator), so that
+# Sandbox starts without arguments. Its assets are those that the target SandboxCook cooks; without the cooker
+# (REALITY_BUILD_COOKER=OFF) Sandbox runs without them and says so.
+set(project_dir "${PROJECT_SOURCE_DIR}/Projects/Sandbox")
+set(game_settings "${project_dir}/ProjectSettings/Engine.ini")
+foreach(optional Scalability.ini Layers.ini)
+    if(EXISTS "${project_dir}/ProjectSettings/${optional}")
+        list(APPEND game_settings "${project_dir}/ProjectSettings/${optional}")
+    endif()
+endforeach()
+add_custom_target(SandboxGame
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:Sandbox>/Game/ProjectSettings"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${project_dir}/Project.rproject"
+        "$<TARGET_FILE_DIR:Sandbox>/Game"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${game_settings} "$<TARGET_FILE_DIR:Sandbox>/Game/ProjectSettings"
+    VERBATIM
+)
+add_dependencies(SandboxData SandboxGame)
+if(TARGET SandboxCook)
+    get_property(cooked_dir GLOBAL PROPERTY REALITY_PROJECT_Sandbox_COOKED)
     add_custom_target(SandboxAssets
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Sandbox>/Assets"
-        DEPENDS "${manifest}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}"
+            "$<TARGET_FILE_DIR:Sandbox>/Game/Cooked"
         VERBATIM
     )
+    add_dependencies(SandboxAssets SandboxCook)
     add_dependencies(SandboxData SandboxAssets)
 endif()
 add_dependencies(Sandbox SandboxData)

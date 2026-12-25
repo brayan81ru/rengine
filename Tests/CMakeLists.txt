@@ -73,6 +73,18 @@ add_test(NAME Shaders.Build
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ShaderBuild/RunShaderBuild.cmake"
 )
 
+# The sample project still cooks everything that the applications cooked before it was one. Needs no GPU: it reads the
+# index of the cook of the build.
+if(TARGET SandboxCook)
+    get_property(sandbox_index GLOBAL PROPERTY REALITY_PROJECT_Sandbox_INDEX)
+    add_test(NAME Projects.Ids
+        COMMAND "${CMAKE_COMMAND}"
+            "-DINDEX=${sandbox_index}"
+            "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/Projects/SandboxCookedPaths.txt"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/Projects/CheckCookedPaths.cmake"
+    )
+endif()
+
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     find_package(doctest CONFIG REQUIRED)

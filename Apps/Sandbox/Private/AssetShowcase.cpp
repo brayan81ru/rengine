@@ -34,6 +34,11 @@ AssetShowcase::AssetShowcase(std::unique_ptr<core::LooseAssetSource> source, cor
     std::unordered_set<std::uint64_t> used;
     for (const core::ManifestEntry& entry : manifest.GetEntries())
     {
+        // A scene or a prefab is not shown, so what it uses is still asked for.
+        if (entry.m_type == core::AssetType::Scene || entry.m_type == core::AssetType::Prefab)
+        {
+            continue;
+        }
         for (const core::AssetId dependency : manifest.GetDependencies(entry))
         {
             used.insert(dependency.m_value);

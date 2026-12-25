@@ -15,15 +15,7 @@ add_executable(Editor
 )
 target_include_directories(Editor PRIVATE Private)
 target_compile_definitions(Editor PRIVATE REALITY_EDITOR_VERSION="${PROJECT_VERSION}")
-# As AssetCooker names the platforms.
-if(WIN32)
-    set(editor_platform windows)
-elseif(APPLE)
-    set(editor_platform macos)
-else()
-    set(editor_platform linux)
-endif()
-target_compile_definitions(Editor PRIVATE REALITY_EDITOR_PLATFORM="${editor_platform}"
+target_compile_definitions(Editor PRIVATE REALITY_EDITOR_PLATFORM="${REALITY_HOST_PLATFORM}"
     REALITY_EDITOR_COOKER="${CMAKE_EXECUTABLE_PREFIX}AssetCooker${CMAKE_EXECUTABLE_SUFFIX}")
 if(WIN32)
     target_sources(Editor PRIVATE Resources/Editor.rc) # The icon of the executable and of its window.
@@ -69,20 +61,19 @@ add_custom_target(EditorData
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Editor>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${PROJECT_SOURCE_DIR}/Config/Engine.ini"
+        "${PROJECT_SOURCE_DIR}/Projects/Sandbox/ProjectSettings/Engine.ini"
         "${PROJECT_SOURCE_DIR}/Config/Scalability.ini"
         "$<TARGET_FILE_DIR:Editor>/Config"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/Scenes" "$<TARGET_FILE_DIR:Editor>/Scenes"
+        "${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets/Scenes" "$<TARGET_FILE_DIR:Editor>/Scenes"
     VERBATIM
 )
 add_dependencies(EditorData RealityShaders)
 
-# The assets of the editor are, for now, those of Sandbox and the meshes of the menu "Create" (Assets/, see
-# Scripts/generate_primitives.py), cooked together into Assets/ next to the executable: there is one manifest. Without the
-# cooker (REALITY_BUILD_COOKER=OFF) the editor runs without a scene and says so.
-if(TARGET AssetCookerCli)
-    # The editor imports and cooks with the cooker next to it, for its own platform, as the build does here.
+# The editor works, for now, on the sample project: its cooked assets go into Assets/ next to the executable. Without
+# the cooker (REALITY_BUILD_COOKER=OFF) the editor runs without a scene and says so.
+if(TARGET SandboxCook)
+    # The editor imports and cooks with the cooker next to it, for its own platform, as the build does.
     add_custom_target(EditorCooker
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:AssetCookerCli>" "$<TARGET_FILE_DIR:Editor>"
         VERBATIM
@@ -90,42 +81,23 @@ if(TARGET AssetCookerCli)
     add_dependencies(EditorCooker AssetCookerCli)
     add_dependencies(EditorData EditorCooker)
 
-    set(sandbox_dir "${PROJECT_SOURCE_DIR}/Apps/Sandbox/Assets")
-    set(editor_dir "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
-    set(source_dir "${CMAKE_CURRENT_BINARY_DIR}/SourceAssets") # Both, merged.
-    set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedAssets")
-    set(manifest "${cooked_dir}/Assets.rmanifest")
-    set(index "${CMAKE_CURRENT_BINARY_DIR}/AssetIndex.json") # Which source gave each asset, for the content browser.
-    file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${sandbox_dir}/*" "${editor_dir}/*")
-    # Only rewritten when the list changes, so that removing a source cooks again too.
-    set(asset_list "${CMAKE_CURRENT_BINARY_DIR}/EditorAssets.txt")
-    file(CONFIGURE OUTPUT "${asset_list}" CONTENT "${assets}\n")
-    add_custom_command(
-        OUTPUT "${manifest}" "${index}"
-        # The cooker leaves the files of previous runs.
-        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}" "${source_dir}"
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${sandbox_dir}" "${source_dir}"
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${editor_dir}" "${source_dir}"
-        COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}" --index "${index}"
-            --platform ${editor_platform}
-        DEPENDS ${assets} "${asset_list}" AssetCookerCli
-        COMMENT "Cooking the assets of the editor"
-        VERBATIM
-    )
+    get_property(cooked_dir GLOBAL PROPERTY REALITY_PROJECT_Sandbox_COOKED)
+    get_property(index GLOBAL PROPERTY REALITY_PROJECT_Sandbox_INDEX) # Which source gave each asset.
     add_custom_target(EditorAssets
         COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Editor>/Assets"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${index}" "$<TARGET_FILE_DIR:Editor>/AssetIndex.json"
         # Always, which keeps its time: the editor cooks again the sources that are newer than this file.
-        COMMAND "${CMAKE_COMMAND}" -E copy "${manifest}" "$<TARGET_FILE_DIR:Editor>/Assets/Assets.rmanifest"
-        DEPENDS "${manifest}" "${index}"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${cooked_dir}/Assets.rmanifest"
+            "$<TARGET_FILE_DIR:Editor>/Assets/Assets.rmanifest"
         VERBATIM
     )
+    add_dependencies(EditorAssets SandboxCook)
     add_dependencies(EditorData EditorAssets)
 
-    # The content browser shows and edits the sources where they are, not the merged copy that is cooked. The paths of this
-    # machine stay in the build directory. The first directory receives the new assets.
+    # The content browser shows and edits the sources where they are. The paths of this machine stay in the build
+    # directory.
     file(GENERATE OUTPUT "$<TARGET_FILE_DIR:Editor>/AssetSources.txt"
-        CONTENT "|${sandbox_dir}\n|${editor_dir}\nScenes/|${CMAKE_CURRENT_SOURCE_DIR}/Scenes\n")
+        CONTENT "|${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets\n")
 endif()
 add_dependencies(Editor EditorData)
 

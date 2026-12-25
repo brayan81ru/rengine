@@ -21,6 +21,7 @@ reality_add_test(AssetCooker
     MaterialSourceTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
+    ProjectCookTest.cpp
     SceneCookTest.cpp
     ShaderCookerTest.cpp
     TestImages.cpp
@@ -38,7 +39,7 @@ target_include_directories(AssetCookerTests PRIVATE
 target_compile_definitions(AssetCookerTests PRIVATE
     REALITY_COOKER_EXECUTABLE="$<TARGET_FILE:AssetCookerCli>"
     REALITY_COOKER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/Data"
-    REALITY_SANDBOX_FONTS="${PROJECT_SOURCE_DIR}/Apps/Sandbox/Assets/Fonts"
+    REALITY_SANDBOX_FONTS="${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets/Fonts"
 )
 add_dependencies(AssetCookerTests AssetCookerCli)
 target_link_libraries(AssetCookerTests PRIVATE ShaderCookerLib)

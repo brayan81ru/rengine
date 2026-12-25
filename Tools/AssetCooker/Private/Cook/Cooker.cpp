@@ -195,7 +195,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
     report.SetContext({});
     SourceCatalog catalog;
-    catalog.Load(sourceRoot, sources, settings, report);
+    catalog.Load(sourceRoot, sources, settings, report, request.policyFile);
     if (report.HasErrors() || !catalog.SelectTarget(request.platform, request.profile, report))
     {
         return false;

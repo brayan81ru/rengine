@@ -1,5 +1,7 @@
 #include <Cook/CookCommandLine.h>
 
+#include <Project/ProjectCookRequest.h>
+
 #include <RealityAssetMeta/CookPlatforms.h>
 
 #include <RealityCore/Platform/Paths.h>
@@ -12,6 +14,8 @@ namespace reality::cooker
 std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> arguments, std::string& error)
 {
     CookRequest request;
+    std::filesystem::path project;
+    std::filesystem::path library;
     for (std::size_t i = 0; i < arguments.size(); ++i)
     {
         const std::string& argument = arguments[i];
@@ -70,15 +74,18 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
             }
             continue;
         }
-        if (argument != "--source" && argument != "--output" && argument != "--cache" && argument != "--index")
+        if (argument != "--source" && argument != "--output" && argument != "--cache" && argument != "--index" &&
+            argument != "--project" && argument != "--library")
         {
             error = "unknown argument \"" + argument + "\"";
             return std::nullopt;
         }
-        std::filesystem::path& target = argument == "--source"   ? request.sourceDirectory
-                                        : argument == "--output" ? request.outputDirectory
-                                        : argument == "--cache"  ? request.cacheDirectory
-                                                                 : request.indexFile;
+        std::filesystem::path& target = argument == "--source"    ? request.sourceDirectory
+                                        : argument == "--output"  ? request.outputDirectory
+                                        : argument == "--cache"   ? request.cacheDirectory
+                                        : argument == "--index"   ? request.indexFile
+                                        : argument == "--project" ? project
+                                                                  : library;
         const auto path = i + 1 < arguments.size() ? core::Paths::FromUtf8(arguments[i + 1]) : std::nullopt;
         if (!path || path->empty())
         {
@@ -105,9 +112,28 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
         error = "--import and --create-metadata cannot be used together";
         return std::nullopt;
     }
+    if (!library.empty() && (project.empty() || !isCook))
+    {
+        error = "--library is where a cook of a --project writes";
+        return std::nullopt;
+    }
+    if (!project.empty())
+    {
+        const std::optional<core::ProjectLayout> layout = core::ProjectLayout::Find(project, library, error);
+        if (!layout)
+        {
+            return std::nullopt;
+        }
+        error = ProjectCookRequest::Apply(*layout, request);
+        if (!error.empty())
+        {
+            return std::nullopt;
+        }
+        return request;
+    }
     if (request.sourceDirectory.empty() || (request.outputDirectory.empty() && isCook))
     {
-        error = "--source and --output (or --import, or --create-metadata) are required";
+        error = "--source and --output (or --import, or --create-metadata), or --project, are required";
         return std::nullopt;
     }
     return request;
@@ -117,6 +143,9 @@ const char* CookCommandLine::Usage() noexcept
 {
     return "AssetCooker --source <dir> --output <dir> [--platform <name> | --profile <name>] [--cache <dir>]\n"
            "            [--index <file>] [--cvar name=value]...\n"
+           "AssetCooker --project <dir> [--library <dir>] (--platform <name> | --profile <name>) [--cvar name=value]...\n"
+           "Cooks Assets/ of a project into its Library/, or into --library, with ProjectSettings/Assets.rcook. --import\n"
+           "and --create-metadata take --project instead of --source too.\n"
            "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory,\n"
            "with the settings of their .rmeta and Assets.rcook, and writes Assets.rmanifest.\n"
            "AssetCooker --source <dir> --import <model>... [--cvar name=value]...\n"

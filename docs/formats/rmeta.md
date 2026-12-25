@@ -135,7 +135,7 @@ Audio, animación, `.rdata`, `.rscriptgraph`, partículas y demás añaden su `A
 
 ## `Assets.rcook`
 
-Los perfiles de despliegue y los ajustes de los assets que no dan los suyos. Está en la raíz de los fuentes, es opcional y sigue las mismas reglas de texto.
+Los perfiles de despliegue y los ajustes de los assets que no dan los suyos. En un proyecto está en `ProjectSettings/`; con `--source`, sin proyecto, en la raíz de los fuentes. Es opcional y sigue las mismas reglas de texto.
 
 ```json
 {
@@ -178,7 +178,10 @@ El asset gana siempre al proyecto, incluso a su perfil, **salvo en los límites 
 ```
 AssetCooker --source <dir> --output <dir> [--platform <nombre> | --profile <nombre>] [--cache <dir>] [--index <archivo>]
 AssetCooker --source <dir> --create-metadata
+AssetCooker --project <dir> [--library <dir>] (--platform <nombre> | --profile <nombre>)
 ```
+
+Con `--project` (`docs/architecture/projects.md`) el proyecto da las carpetas y `--source`, `--output`, `--cache` e `--index` no se admiten. Se cocina `Assets/` con `ProjectSettings/Assets.rcook` a `Library/Cooked/<destino>`, con el índice en `Library/Index/<destino>.json` y la caché en `Library/Cache`; `<destino>` es `Platform-<plataforma>` o `Profile-<perfil>` (el espacio pasa a `+`). El destino es obligatorio, salvo para `--import` y `--create-metadata`, que solo toman `Assets/`. `--library` cambia `Library/` y no puede estar dentro de `Assets/`.
 
 - Sin `--platform` ni `--profile` solo cuentan las capas 1, 2 y 5: la salida no depende de la máquina que cocina. Un perfil trae su plataforma.
 - Cocinar **no escribe** en los fuentes. `--create-metadata` crea los `.rmeta` que faltan, con la identidad de su ruta, y convierte los `.rimport`. Los existentes no se tocan.

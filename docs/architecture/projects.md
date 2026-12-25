@@ -2,7 +2,7 @@
 
 Un juego es una carpeta con `Project.rproject`. El editor, el cooker, Player, Sandbox y la exportación reciben la misma ruta (`--project`). Los contratos están en `RealityCore/Project`, `RealityEngine/Project`, `RealityEditor/Project` y `Tools/AssetCooker/Private/Project`; los tickets, E.25a a E.25f, E.27 y E.28 de `MASTER_PLAN.md`.
 
-Estado: solo diseño y headers. Nada está implementado.
+Estado: implementados el formato, las rutas, el cooker (E.25a) y la migración del Sandbox (E.25b). El editor, el Hub, las plantillas y la exportación, pendientes.
 
 ## Carpetas
 

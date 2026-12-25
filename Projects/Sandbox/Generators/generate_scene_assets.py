@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the source assets of the 3D scene of Sandbox. Everything is original work of the project.
 
-Writes, under Apps/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb,
+Writes, under Projects/Sandbox/Assets: Props/Floor.glb, Props/FloorTiles.png, Props/MaterialGrid.glb, Props/Knot.glb,
 Props/GlassPanes.glb, Props/GlassBall.glb, Props/Ground.glb, Props/Block.glb, Props/Panel.glb, Props/Fence.glb,
 Props/Fence.png, Props/Tree.glb, Props/Leaves.png and Environment/Sky.hdr. The results are committed, so this only
 runs after changing it (standard library only).

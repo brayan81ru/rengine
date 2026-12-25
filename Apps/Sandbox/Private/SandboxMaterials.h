@@ -10,7 +10,7 @@ namespace reality::sandbox
 {
 
 // The materials of the scene that change while it runs: the color and the light of Materials/PaintGlow.rmat go up
-// and down; by day only the color is seen. Those of Apps/Sandbox/Assets/Materials are made only of text files.
+// and down; by day only the color is seen. Those of Projects/Sandbox/Assets/Materials are made only of text files.
 //
 // CVars, read by every Update:
 // - sys.Sandbox.Materials.PulseSpeed: cycles per second, 0 stops it. Defaults to 0.5.

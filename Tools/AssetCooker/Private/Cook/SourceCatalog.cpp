@@ -81,16 +81,16 @@ SourceCatalog::SourceCatalog()
     m_types.Freeze();
 }
 
-void SourceCatalog::ReadPolicy(const std::filesystem::path& root, CookReport& report)
+void SourceCatalog::ReadPolicy(const std::filesystem::path& file, CookReport& report)
 {
     const std::string name(assetmeta::CookPolicyFile::kFileName);
     std::error_code error;
-    if (!std::filesystem::exists(root / name, error))
+    if (!std::filesystem::exists(file, error))
     {
         return;
     }
     report.SetContext(name);
-    const auto text = ReadText(root, name, *m_settings, report);
+    const auto text = ReadText(file.parent_path(), name, *m_settings, report);
     if (!text)
     {
         return;
@@ -108,10 +108,10 @@ void SourceCatalog::ReadPolicy(const std::filesystem::path& root, CookReport& re
 }
 
 void SourceCatalog::Load(const std::filesystem::path& root, const ScanResult& sources, const CookSettings& settings,
-                         CookReport& report)
+                         CookReport& report, const std::filesystem::path& policyFile)
 {
     m_settings = &settings;
-    ReadPolicy(root, report);
+    ReadPolicy(policyFile.empty() ? root / std::string(assetmeta::CookPolicyFile::kFileName) : policyFile, report);
 
     std::vector<std::string> paths = sources.images;
     paths.insert(paths.end(), sources.fonts.begin(), sources.fonts.end());

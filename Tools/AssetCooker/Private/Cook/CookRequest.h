@@ -22,6 +22,7 @@ struct CookRequest
     std::string profile{}; // Name of a profile of Assets.rcook.
     std::filesystem::path cacheDirectory{}; // Empty: no cache.
     std::filesystem::path indexFile{}; // Empty: no index. Out of the output directory.
+    std::filesystem::path policyFile{}; // Empty: the Assets.rcook at the root of the source directory.
     bool createMetadata = false; // Nothing is cooked and there is no output.
     bool showHelp = false;
 };

@@ -91,6 +91,10 @@ add_library(RealityCore STATIC
     Private/Platform/FileSystem.cpp
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp
+    Private/Project/GameContentCommandLine.cpp
+    Private/Project/GameContentLocator.cpp
+    Private/Project/ProjectFile.cpp
+    Private/Project/ProjectLayout.cpp
     Private/Reflection/BuiltInTypes.cpp
     Private/Reflection/MetadataValidator.cpp
     Private/Reflection/PropertyCondition.cpp
@@ -281,6 +285,13 @@ target_sources(RealityCore
         Public/RealityCore/NodeGraph/PinKind.h
         Public/RealityCore/NodeGraph/PinType.h
         Public/RealityCore/NodeGraph/PinTypeId.h
+        Public/RealityCore/Project/GameContent.h
+        Public/RealityCore/Project/GameContentCommandLine.h
+        Public/RealityCore/Project/GameContentLocator.h
+        Public/RealityCore/Project/GameContentRequest.h
+        Public/RealityCore/Project/ProjectDescriptor.h
+        Public/RealityCore/Project/ProjectFile.h
+        Public/RealityCore/Project/ProjectLayout.h
         Public/RealityCore/Reflection/PropertyPath.h
         Public/RealityCore/Reflection/PropertyTarget.h
         Public/RealityCore/Reflection/ValueComparer.h

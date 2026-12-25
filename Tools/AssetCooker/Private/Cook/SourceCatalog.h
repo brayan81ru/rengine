@@ -32,10 +32,10 @@ class SourceCatalog
 public:
     SourceCatalog();
 
-    // settings: of the run, the layer of the defaults. It must outlive the catalog. Invalid metadata and repeated
-    // identities are errors in the report.
+    // settings: of the run, the layer of the defaults. It must outlive the catalog. policyFile: CookRequest::policyFile.
+    // Invalid metadata and repeated identities are errors in the report.
     void Load(const std::filesystem::path& root, const ScanResult& sources, const CookSettings& settings,
-              CookReport& report);
+              CookReport& report, const std::filesystem::path& policyFile = {});
 
     // platform and profile: as the command line gives them, at most one. false, with an error, for an unknown profile.
     bool SelectTarget(std::optional<assetmeta::CookPlatform> platform, const std::string& profile, CookReport& report);
@@ -74,7 +74,7 @@ private:
         bool hasFile = false;
     };
 
-    void ReadPolicy(const std::filesystem::path& root, CookReport& report);
+    void ReadPolicy(const std::filesystem::path& file, CookReport& report);
     CookSettings Resolve(assetmeta::AssetImporterKind kind, const assetmeta::CookLayers* asset) const;
 
     core::TypeRegistry m_types;

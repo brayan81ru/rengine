@@ -17,7 +17,7 @@ namespace reality::sandbox
 // four balls with materials made of text files, a still lamp of each preset of LightPresets, the camera, the Sun and
 // the sky. Around them, what is needed to judge
 // the shadows, listed in docs/architecture/shadows.md, and behind the camera
-// what NightSceneBuilder adds. The meshes are those cooked from Apps/Sandbox/Assets.
+// what NightSceneBuilder adds. The meshes are those cooked from Projects/Sandbox/Assets.
 //
 // CVars of the initial pose of the camera: sys.Sandbox.Camera.Height, .Distance, .Side (meters), .Yaw and .Pitch
 // (degrees).

@@ -8,10 +8,14 @@
 #include <RealityCore/Config/ConfigSessionDesc.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/PlatformCommandLine.h>
+#include <RealityCore/Project/GameContentCommandLine.h>
+#include <RealityCore/Project/GameContentLocator.h>
 #include <RealityRHI/Device/DeviceMessageCounters.h>
 
 #include <cstdint>
 #include <exception>
+#include <optional>
+#include <string>
 #include <utility>
 
 namespace
@@ -23,7 +27,7 @@ reality::sandbox::SandboxExitCode RunSandbox()
     using sandbox::LogSandbox;
     using sandbox::SandboxExitCode;
 
-    const auto paths = sandbox::SandboxPaths::Find();
+    auto paths = sandbox::SandboxPaths::Find();
     if (!paths)
     {
         REALITY_LOG(LogSandbox, Error, "The folder of the executable is unknown");
@@ -31,13 +35,30 @@ reality::sandbox::SandboxExitCode RunSandbox()
     }
 
     core::ConfigSessionDesc config;
-    config.m_projectFile = paths->GetProjectConfig();
-    config.m_scalabilityFile = paths->GetScalabilityConfig();
     config.m_userFile = sandbox::SandboxPaths::GetUserConfig();
     if (auto arguments = core::PlatformCommandLine::GetArguments())
     {
         config.m_arguments = std::move(*arguments);
     }
+    core::GameContentRequest request;
+    request.m_platform = REALITY_SANDBOX_PLATFORM;
+    request.m_deployedDirectory = paths->GetGameDirectory();
+    if (const std::string reason = core::GameContentCommandLine::Take(config.m_arguments, request); !reason.empty())
+    {
+        REALITY_LOG(LogSandbox, Error, "{}", reason);
+        return SandboxExitCode::Failure;
+    }
+    std::string error;
+    const std::optional<core::GameContent> content = core::GameContentLocator::Find(request, error);
+    if (!content)
+    {
+        REALITY_LOG(LogSandbox, Error, "{}", error);
+        return SandboxExitCode::Failure;
+    }
+    paths->SetAssetDirectory(content->m_cookedDirectory);
+    config.m_projectFile = content->m_configFile;
+    config.m_scalabilityFile =
+        content->m_scalabilityFile.empty() ? paths->GetScalabilityConfig() : content->m_scalabilityFile;
     const core::ConfigSession session(core::CVarRegistry::Get(), config);
 
     rhi::DeviceMessageCounters counters;

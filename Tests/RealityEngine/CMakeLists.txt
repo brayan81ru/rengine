@@ -7,6 +7,7 @@ reality_add_test(RealityEngine
     GameLoopTest.cpp
     ImGuiSessionLookTest.cpp
     ImGuiSessionTest.cpp
+    LayerFileTest.cpp
     LayerTagTest.cpp
     LightPhotometryTest.cpp
     MobilityTest.cpp

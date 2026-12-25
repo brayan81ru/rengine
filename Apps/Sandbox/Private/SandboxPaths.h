@@ -1,7 +1,10 @@
 #pragma once
 
+#include <RealityCore/Project/GameContentLocator.h>
+
 #include <filesystem>
 #include <optional>
+#include <utility>
 
 namespace reality::sandbox
 {
@@ -10,13 +13,16 @@ namespace reality::sandbox
 class SandboxPaths
 {
 public:
-    // Folder of the executable, with Assets/, Config/ and Shaders/ next to it. Nothing if the system does not
+    // Folder of the executable, with Game/, Config/ and Shaders/ next to it. Nothing if the system does not
     // tell where the executable is.
     static std::optional<SandboxPaths> Find();
 
-    // Cooked assets and their manifest.
-    std::filesystem::path GetAssetDirectory() const { return m_root / "Assets"; }
-    std::filesystem::path GetProjectConfig() const { return m_root / "Config" / "Engine.ini"; }
+    // The deployed game, see core::GameContentLocator.
+    std::filesystem::path GetGameDirectory() const { return m_root / core::GameContentLocator::kDeployedFolder; }
+
+    // Cooked assets and their manifest, of the game that runs.
+    const std::filesystem::path& GetAssetDirectory() const noexcept { return m_assetDirectory; }
+    void SetAssetDirectory(std::filesystem::path directory) { m_assetDirectory = std::move(directory); }
     std::filesystem::path GetScalabilityConfig() const { return m_root / "Config" / "Scalability.ini"; }
     std::filesystem::path GetShaderDirectory() const { return m_root / "Shaders"; }
 
@@ -31,6 +37,7 @@ private:
     explicit SandboxPaths(std::filesystem::path root);
 
     std::filesystem::path m_root;
+    std::filesystem::path m_assetDirectory;
 };
 
 } // namespace reality::sandbox
