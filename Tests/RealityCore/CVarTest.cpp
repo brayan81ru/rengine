@@ -245,3 +245,16 @@ TEST_CASE("CVar: reading, writing and dispatching numbers does not allocate")
     CHECK(sum > 0);
     CHECK(calls == 99);
 }
+
+TEST_CASE("CVar: the range is optional and Set does not clamp to it")
+{
+    CVarRegistry registry;
+    CVar<float> plain("t.Plain", 1.0f, "", CVarFlags::None, registry);
+    CVar<float> ranged("t.Ranged", 1.0f, "", CVarFlags::None, {.m_min = 0.0, .m_max = 2.0, .m_unit = "m"}, registry);
+
+    CHECK(plain.GetRange() == nullptr);
+    REQUIRE(ranged.GetRange() != nullptr);
+    CHECK(ranged.GetRange()->m_max == 2.0);
+    ranged.Set(5.0f);
+    CHECK(ranged.Get() == 5.0f);
+}

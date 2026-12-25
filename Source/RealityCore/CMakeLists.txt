@@ -92,6 +92,8 @@ add_library(RealityCore STATIC
     Private/Platform/Paths.cpp
     Private/Platform/Utf8.cpp
     Private/Reflection/BuiltInTypes.cpp
+    Private/Reflection/MetadataValidator.cpp
+    Private/Reflection/PropertyCondition.cpp
     Private/Reflection/PropertyPath.cpp
     Private/Reflection/TypeRegistry.cpp
     Private/Reflection/ValueComparer.cpp
@@ -290,6 +292,13 @@ target_sources(RealityCore
         Public/RealityCore/Tween/TweenSequence.h
         Public/RealityCore/Tween/ValueTween.h
         Public/RealityCore/Tween/ValueTweenDesc.h
+        Public/RealityCore/CVar/CVarRange.h
+        Public/RealityCore/Reflection/MetadataIssue.h
+        Public/RealityCore/Reflection/MetadataValidator.h
+        Public/RealityCore/Reflection/PropertyCondition.h
+        Public/RealityCore/Reflection/PropertyMetadata.h
+        Public/RealityCore/Serialization/ArchiveElementRef.h
+        Public/RealityCore/Serialization/ArchiveElements.h
 )
 set_target_properties(RealityCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

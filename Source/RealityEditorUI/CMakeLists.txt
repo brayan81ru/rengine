@@ -116,6 +116,8 @@ target_sources(RealityEditorUI
         Public/RealityEditorUI/Widgets/TextField.h
         Public/RealityEditorUI/Widgets/ToolbarItems.h
         Public/RealityEditorUI/Widgets/VectorField.h
+        Public/RealityEditorUI/Widgets/ComponentSection.h
+        Public/RealityEditorUI/Widgets/PropertyRow.h
 )
 set_target_properties(RealityEditorUI PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

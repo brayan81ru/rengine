@@ -56,6 +56,74 @@ target_sources(RealityEditor
         Public/RealityEditor/Viewport/ViewportSize.h
         Public/RealityEditor/Viewport/ViewportToolbar.h
         Public/RealityEditor/UI/EditorImGuiCustomization.h
+        Public/RealityEditor/Application/SceneEditCommands.h
+        Public/RealityEditor/Commands/ComponentCommand.h
+        Public/RealityEditor/Commands/EntitiesCommand.h
+        Public/RealityEditor/Commands/IEditCommand.h
+        Public/RealityEditor/Commands/MoveEntitiesCommand.h
+        Public/RealityEditor/Commands/PropertyCommand.h
+        Public/RealityEditor/Commands/PropertyEditSession.h
+        Public/RealityEditor/Commands/SceneEditState.h
+        Public/RealityEditor/Commands/UndoHistory.h
+        Public/RealityEditor/Documents/SceneDocument.h
+        Public/RealityEditor/Documents/SceneDocumentCommands.h
+        Public/RealityEditor/Documents/SceneRecovery.h
+        Public/RealityEditor/Gizmos/GizmoDelta.h
+        Public/RealityEditor/Gizmos/GizmoDrag.h
+        Public/RealityEditor/Gizmos/GizmoDrawing.h
+        Public/RealityEditor/Gizmos/GizmoFrame.h
+        Public/RealityEditor/Gizmos/GizmoGeometry.h
+        Public/RealityEditor/Gizmos/GizmoHandle.h
+        Public/RealityEditor/Gizmos/GizmoMath.h
+        Public/RealityEditor/Gizmos/GizmoPivot.h
+        Public/RealityEditor/Gizmos/GizmoSettings.h
+        Public/RealityEditor/Gizmos/GizmoSpace.h
+        Public/RealityEditor/Gizmos/GizmoTool.h
+        Public/RealityEditor/Gizmos/GizmoToolbar.h
+        Public/RealityEditor/Gizmos/TransformGizmo.h
+        Public/RealityEditor/Hierarchy/HierarchyModel.h
+        Public/RealityEditor/Hierarchy/HierarchyPanel.h
+        Public/RealityEditor/Hierarchy/HierarchyRow.h
+        Public/RealityEditor/Inspector/AddComponentMenu.h
+        Public/RealityEditor/Inspector/IComponentInspector.h
+        Public/RealityEditor/Inspector/IPropertyDrawer.h
+        Public/RealityEditor/Inspector/InspectorContext.h
+        Public/RealityEditor/Inspector/InspectorPanel.h
+        Public/RealityEditor/Inspector/InspectorRegistry.h
+        Public/RealityEditor/Inspector/PropertyTree.h
+        Public/RealityEditor/Inspector/RotationDrawer.h
+        Public/RealityEditor/Inspector/StandardInspectors.h
+        Public/RealityEditor/Picking/MeshRaycaster.h
+        Public/RealityEditor/Picking/PickHit.h
+        Public/RealityEditor/Picking/PickMeshes.h
+        Public/RealityEditor/Picking/ScenePicker.h
+        Public/RealityEditor/Properties/CVarPropertySource.h
+        Public/RealityEditor/Properties/ComponentPropertySource.h
+        Public/RealityEditor/Properties/EulerAngles.h
+        Public/RealityEditor/Properties/IPropertySource.h
+        Public/RealityEditor/Properties/PropertyAddress.h
+        Public/RealityEditor/Properties/PropertyDescription.h
+        Public/RealityEditor/Properties/PropertyHandle.h
+        Public/RealityEditor/Properties/PropertyObject.h
+        Public/RealityEditor/Properties/PropertyReading.h
+        Public/RealityEditor/Properties/PropertyValue.h
+        Public/RealityEditor/Properties/PropertyWriteResult.h
+        Public/RealityEditor/Properties/TransformPropertySource.h
+        Public/RealityEditor/Scene/EntityAppearance.h
+        Public/RealityEditor/Scene/EntityTemplate.h
+        Public/RealityEditor/Scene/EntityTemplates.h
+        Public/RealityEditor/Scene/IEditedScene.h
+        Public/RealityEditor/Scene/SceneBounds.h
+        Public/RealityEditor/Scene/SceneOperations.h
+        Public/RealityEditor/Selection/Selection.h
+        Public/RealityEditor/Selection/SelectionMarks.h
+        Public/RealityEditor/Selection/SelectionState.h
+        Public/RealityEditor/Viewport/IViewportTool.h
+        Public/RealityEditor/Viewport/SceneIconTool.h
+        Public/RealityEditor/Viewport/SelectionTool.h
+        Public/RealityEditor/Viewport/ViewportProjection.h
+        Public/RealityEditor/Viewport/ViewportRay.h
+        Public/RealityEditor/Viewport/ViewportToolFrame.h
 )
 set_target_properties(RealityEditor PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

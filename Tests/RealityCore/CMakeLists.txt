@@ -19,6 +19,8 @@ reality_add_test(RealityCore
     FontViewTest.cpp
     LooseAssetSourceTest.cpp
     ManifestViewTest.cpp
+    MetadataValidatorTest.cpp
+    PropertyConditionTest.cpp
     MaterialLayoutTest.cpp
     MaterialParameterCodeTest.cpp
     MaterialShaderRegistryTest.cpp

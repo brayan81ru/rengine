@@ -1541,11 +1541,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: el autocompletado es por prefijo (el de `engine::Console`), sin sugerencias de valores; los cambios del panel no se guardan (capa Runtime). Ratón y teclado sin probar a mano.
 
 ### Ticket E.7 — Metadatos de editor
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityEngine
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityEngine
 - Depende de: 1.10, 5.3 | Spec: §3 (R3.6)
 - Alcance: claves normalizadas (presentación, números, semántica y condiciones), rango opcional en CVars y anotación de los componentes existentes.
 - Archivos principales: `RealityCore/Reflection, RealityCore/CVar, RealityEngine/Reflection`
 - Aceptación: un test falla si falta un metadato obligatorio, hay una clave desconocida o el valor por defecto está fuera de rango; los archivos de escena no cambian.
+- Nota: comprobado solo en Windows (MSVC); Linux y macOS pendientes del CI. Los metadatos no se serializan (tests de escena y prefab en verde). Ninguna CVar existente declara rango todavía.
 
 ### Ticket E.8 — Nombres de entidades y tags
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine

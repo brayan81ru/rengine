@@ -32,9 +32,24 @@ constexpr CVarType TypeOf() noexcept
 
 template <CVarValueType T>
 CVar<T>::CVar(const char* name, T defaultValue, const char* help, CVarFlags flags, CVarRegistry& registry)
+    : CVar(PrivateTag{}, name, std::move(defaultValue), help, flags, std::nullopt, registry)
+{
+}
+
+template <CVarValueType T>
+CVar<T>::CVar(const char* name, T defaultValue, const char* help, CVarFlags flags, const CVarRange& range,
+              CVarRegistry& registry)
+    : CVar(PrivateTag{}, name, std::move(defaultValue), help, flags, std::optional(range), registry)
+{
+}
+
+template <CVarValueType T>
+CVar<T>::CVar(PrivateTag, const char* name, T defaultValue, const char* help, CVarFlags flags,
+              std::optional<CVarRange> range, CVarRegistry& registry)
     : m_name(name)
     , m_help(help)
     , m_flags(flags)
+    , m_range(range)
     , m_defaultValue(defaultValue)
     , m_value(std::move(defaultValue))
     , m_registry(&registry)
@@ -77,6 +92,12 @@ template <CVarValueType T>
 CVarFlags CVar<T>::GetFlags() const noexcept
 {
     return m_flags;
+}
+
+template <CVarValueType T>
+const CVarRange* CVar<T>::GetRange() const noexcept
+{
+    return m_range ? &*m_range : nullptr;
 }
 
 template <CVarValueType T>

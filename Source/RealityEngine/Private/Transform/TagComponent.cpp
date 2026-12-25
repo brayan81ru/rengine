@@ -36,7 +36,12 @@ bool TagComponent::Has(Tag tag) const noexcept
 
 void TagComponent::RegisterType(core::TypeRegistry& registry)
 {
-    core::TypeBuilder<TagComponent>(registry, "TagComponent").Property<&TagComponent::m_tags>("Tags");
+    core::TypeBuilder<TagComponent>(registry, "TagComponent")
+        .Meta("DisplayName", "Tags")
+        .Meta("Tooltip", "Labels for the logic of the game.")
+        .Meta("Category", "General")
+        .Property<&TagComponent::m_tags>("Tags",
+            {{"DisplayName", "Tags"}, {"Tooltip", "Labels of the entity, without repetitions."}});
 }
 
 } // namespace reality::engine

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/CVar/CVarFlags.h>
+#include <RealityCore/CVar/CVarRange.h>
 #include <RealityCore/CVar/CVarValue.h>
 
 #include <string_view>
@@ -25,6 +26,9 @@ public:
     virtual std::string_view GetHelp() const noexcept = 0;
     virtual CVarType GetType() const noexcept = 0;
     virtual CVarFlags GetFlags() const noexcept = 0;
+
+    // Only for presentation; nullptr without one. Valid as long as the CVar.
+    virtual const CVarRange* GetRange() const noexcept { return nullptr; }
 
     // Effective value.
     virtual CVarValue GetValue() const = 0;

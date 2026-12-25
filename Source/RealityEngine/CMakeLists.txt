@@ -130,6 +130,16 @@ target_sources(RealityEngine
         Public/RealityEngine/Transform/TransformHierarchy.h
         Public/RealityEngine/Transform/TransformResult.h
         Public/RealityEngine/Transform/WorldTransformComponent.h
+        Public/RealityEngine/Scene/NameComponent.h
+        Public/RealityEngine/Serialization/FragmentPlace.h
+        Public/RealityEngine/Serialization/FragmentPrefabLink.h
+        Public/RealityEngine/Serialization/SceneFragment.h
+        Public/RealityEngine/Serialization/SceneFragments.h
+        Public/RealityEngine/Serialization/UnknownComponentData.h
+        Public/RealityEngine/Serialization/UnknownDataComponent.h
+        Public/RealityEngine/Transform/RootOrderComponent.h
+        Public/RealityEngine/Transform/SiblingOrder.h
+        Public/RealityEngine/Transform/TagNames.h
 )
 set_target_properties(RealityEngine PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

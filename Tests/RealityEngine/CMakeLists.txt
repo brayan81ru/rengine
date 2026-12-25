@@ -1,5 +1,6 @@
 reality_add_test(RealityEngine
     CameraOpticsTest.cpp
+    ComponentMetadataTest.cpp
     ConsoleTest.cpp
     FrameClockTest.cpp
     FreeCameraTest.cpp
