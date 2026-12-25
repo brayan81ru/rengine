@@ -18,6 +18,7 @@ class TagNames;
 namespace reality::editor
 {
 
+class AssetPicker;
 class InspectorRegistry;
 class SceneEditState;
 
@@ -41,6 +42,8 @@ public:
     InspectorPanel(const InspectorPanel&) = delete;
     InspectorPanel& operator=(const InspectorPanel&) = delete;
 
+    void SetAssetPicker(AssetPicker* assets) noexcept { m_assets = assets; } // It must outlive the panel.
+
     // The content of its window.
     void Draw();
 
@@ -53,6 +56,7 @@ private:
     editorui::DialogManager& m_dialogs;
     const engine::LayerRegistry* m_layers;
     engine::TagNames* m_tags;
+    AssetPicker* m_assets = nullptr;
     AddComponentMenu m_addMenu;
     std::string m_search;
     std::string m_name; // While it is typed.

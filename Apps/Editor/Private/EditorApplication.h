@@ -3,6 +3,8 @@
 #include "EditorExitCode.h"
 #include "EditorProxy.h"
 
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityCore/Math/Glm.h>
 #include <RealityEditor/Application/EditorOptions.h>
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityRenderCore/RenderThread/ProxyBuffer.h>
@@ -21,6 +23,10 @@ class ThreadPool;
 
 namespace reality::editor
 {
+class AssetBrowserPanel;
+class AssetCatalog;
+class AssetPicker;
+class SceneOpenDialog;
 class ConsolePanel;
 class GizmoToolbar;
 class SceneDocument;
@@ -116,6 +122,9 @@ private:
     void OpenStartScene(const EditorPaths& paths);
     void CreateEditingTools(); // With a scene: selection, undo, inspector and tools of the viewport.
     void CreateDocument(); // With a scene: the file commands and the recovery copy.
+    void CreateAssetTools(const EditorPaths& paths); // With a scene: catalog, browser, fields and drops.
+    void AddToScene(core::AssetId mesh, const glm::dvec3& position);
+    void DropOnViewport(); // A mesh dragged from the browser.
     void SelectFromOptions(); // --select
     void AddCommands();
     void AddPanels();
@@ -160,6 +169,10 @@ private:
     std::unique_ptr<editor::SceneDocument> m_document;
     std::unique_ptr<editor::SceneRecovery> m_recovery;
     std::unique_ptr<editor::SceneDocumentCommands> m_documentCommands;
+    std::unique_ptr<editor::AssetCatalog> m_assetCatalog; // Its scan runs in m_workers.
+    std::unique_ptr<editor::AssetPicker> m_assetPicker;
+    std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
+    std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;
     std::unique_ptr<editor::EditorShell> m_shell;

@@ -78,6 +78,7 @@ struct DialogManager::Impl
     std::shared_ptr<Request> current;
     bool isPopupOpen = false;
     bool isFocusWanted = false;
+    bool isCloseWanted = false; // CloseCurrent.
 
     void Queue(Request request) { pending.push_back(std::make_shared<Request>(std::move(request))); }
     void Draw();
@@ -235,6 +236,11 @@ void DialogManager::Impl::Draw()
         choice = Choice::Cancel;
     }
 
+    if (std::exchange(isCloseWanted, false) && choice == Choice::None)
+    {
+        choice = Choice::Cancel;
+    }
+
     if (choice == Choice::None)
     {
         ImGui::EndPopup();
@@ -340,6 +346,11 @@ void DialogManager::ShowCustom(std::string title, std::function<void()> draw, st
 void DialogManager::Draw()
 {
     m_impl->Draw();
+}
+
+void DialogManager::CloseCurrent() noexcept
+{
+    m_impl->isCloseWanted = m_impl->current != nullptr;
 }
 
 void DialogManager::Clear()

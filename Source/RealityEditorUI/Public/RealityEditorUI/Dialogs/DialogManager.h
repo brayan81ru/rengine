@@ -64,6 +64,9 @@ public:
 
     void Draw();
 
+    // From the draw of a ShowCustom: closes it as its button does.
+    void CloseCurrent() noexcept;
+
     // Closes the current one and forgets the rest.
     void Clear();
 

@@ -1,7 +1,10 @@
 #pragma once
 
+#include <RealityEditor/Assets/AssetSourceRoot.h>
+
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace reality::editorapp
 {
@@ -18,6 +21,10 @@ public:
     std::filesystem::path GetScalabilityConfig() const { return m_root / "Config" / "Scalability.ini"; }
     const std::filesystem::path& GetRoot() const noexcept { return m_root; }
     std::filesystem::path GetShaderDirectory() const { return m_root / "Shaders"; }
+
+    // The source directories of the project, from AssetSources.txt, which the build writes next to the executable: a line
+    // "prefix|directory" each. Empty without it.
+    std::vector<editor::AssetSourceRoot> FindSourceRoots() const;
 
     // In the data folder of the user, apart from that of Sandbox. Empty if the system has none.
     static std::filesystem::path GetUserConfig();

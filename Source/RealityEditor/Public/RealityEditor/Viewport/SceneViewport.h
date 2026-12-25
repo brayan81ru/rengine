@@ -10,8 +10,10 @@
 #include <imgui.h>
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reality::core
@@ -78,6 +80,9 @@ public:
     // In order of right to the mouse, see IViewportTool. tool: must outlive this object.
     void AddTool(IViewportTool& tool) { m_tools.push_back(&tool); }
 
+    // Called while something is dragged over the image, inside its drop target of Dear ImGui.
+    void SetDropHandler(std::function<void()> handler) { m_drop = std::move(handler); }
+
     // A tool wanted the mouse in the last Draw: the keys of the shortcuts are of what it is doing.
     bool IsToolUsingMouse() const noexcept { return m_isToolUsingMouse; }
 
@@ -109,6 +114,7 @@ private:
     bool m_isFocused = false;
     std::vector<IViewportTool*> m_tools;
     bool m_isToolUsingMouse = false;
+    std::function<void()> m_drop{};
 };
 
 } // namespace reality::editor

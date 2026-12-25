@@ -88,6 +88,34 @@ engine::SceneEntityId SceneOperations::Create(EntityTemplate kind, engine::Scene
     return id;
 }
 
+engine::SceneEntityId SceneOperations::CreateMesh(core::AssetId mesh, std::string_view name, const glm::dvec3& position)
+{
+    m_state.GetSession().Finish();
+    const engine::SceneContext context = m_state.GetScene().GetContext();
+    const engine::Entity entity = context.world.Create();
+    engine::Registry& registry = context.world.GetRegistry();
+    registry.emplace<engine::NameComponent>(entity, std::string(name));
+    registry.emplace<engine::MeshComponent>(entity).m_mesh = mesh;
+    core::WorldTransform local;
+    local.m_position = position;
+    // Cannot fail: a new entity without parent.
+    static_cast<void>(context.world.GetTransforms().Add(entity, {.m_local = local}));
+    const engine::SceneEntityId id = context.ids.GetOrCreate(entity);
+    UndoHistory& history = m_state.GetHistory();
+    history.Begin("Add " + std::string(name));
+    auto command = EntitiesCommand::Created(m_state.GetScene(), {&entity, 1});
+    if (!command)
+    {
+        context.world.Destroy(entity);
+        history.Cancel();
+        return {};
+    }
+    history.Add(std::move(command));
+    m_state.GetSelection().Select(id);
+    history.Commit();
+    return id;
+}
+
 bool SceneOperations::Duplicate(std::span<const engine::SceneEntityId> entities)
 {
     m_state.GetSession().Finish();

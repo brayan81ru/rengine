@@ -16,6 +16,13 @@
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEditor/Application/EditorLayoutFile.h>
+#include <RealityEditor/Assets/AssetBrowserPanel.h>
+#include <RealityEditor/Assets/AssetCatalog.h>
+#include <RealityEditor/Assets/AssetDragPayload.h>
+#include <RealityEditor/Assets/AssetPicker.h>
+#include <RealityEditor/Assets/SceneOpenDialog.h>
+#include <RealityEditor/Scene/SceneOperations.h>
+#include <RealityEditor/Viewport/ViewportProjection.h>
 #include <RealityEditor/Application/EditorMenus.h>
 #include <RealityEditor/Application/EditorShell.h>
 #include <RealityEditor/Application/SceneEditCommands.h>
@@ -79,6 +86,9 @@ core::CVar<std::string> CVarProjectName("sys.Editor.ProjectName", "Sandbox",
                                         "Name of the project, shown to the user.");
 core::CVar<std::string> CVarStartupScene("sys.Editor.StartupScene", "",
                                          "Scene opened without --scene, relative to the executable.");
+
+core::CVar<float> CVarDropDistance("sys.Editor.Assets.DropDistance", 5.0f,
+                                   "Meters in front of the camera where an asset is added without ground under it.");
 
 constexpr float kMaxTimeStep = 0.1f; // Seconds: a longer frame does not move the camera further.
 constexpr float kSmoothing = 0.05f; // Weight of each frame in the time that the status bar shows.
@@ -164,6 +174,7 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     // Before the menus, which keep the commands that already exist.
     CreateEditingTools();
     CreateDocument();
+    CreateAssetTools(paths);
     AddCommands();
     AddBranding();
     AddPanels();
@@ -260,6 +271,84 @@ void EditorApplication::CreateDocument()
     });
 }
 
+void EditorApplication::CreateAssetTools(const EditorPaths& paths)
+{
+    if (!m_scene)
+    {
+        return;
+    }
+    editor::AssetCatalogDesc desc;
+    desc.m_cookedDirectory = m_options.assets.empty() ? paths.GetAssetDirectory() : m_options.assets;
+    if (!m_options.sources.empty())
+    {
+        desc.m_roots.push_back({m_options.sources, {}});
+    }
+    else if (m_options.assets.empty())
+    {
+        desc.m_roots = paths.FindSourceRoots();
+    }
+    if (m_options.assets.empty())
+    {
+        desc.m_indexFile = paths.GetRoot() / "AssetIndex.json";
+    }
+    m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), *m_workers);
+    m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
+    m_inspector->SetAssetPicker(m_assetPicker.get());
+
+    const auto open = [this](const std::filesystem::path& file) { m_scene->Open(file); };
+    m_openDialog = std::make_unique<editor::SceneOpenDialog>(*m_assetCatalog, m_shell->GetDialogs(), open);
+    m_documentCommands->SetOpenPicker([this] { m_openDialog->Show(); });
+    m_assetBrowser = std::make_unique<editor::AssetBrowserPanel>(
+        *m_assetCatalog, m_shell->GetDialogs(), m_shell->GetToasts(),
+        editor::AssetBrowserActions{
+            .m_addToScene =
+                [this](const editor::AssetCatalogEntry& entry) {
+                    const editor::EditorCamera& camera = m_viewport->GetCamera();
+                    AddToScene(entry.m_id,
+                               camera.GetPosition() + camera.GetForward() * double{CVarDropDistance.Get()});
+                },
+            .m_openScene =
+                [this, open](const editor::AssetCatalogEntry& entry) {
+                    m_documentCommands->ConfirmChanges([open, file = entry.m_file] { open(file); });
+                }});
+    m_viewport->SetDropHandler([this] { DropOnViewport(); });
+}
+
+void EditorApplication::AddToScene(core::AssetId mesh, const glm::dvec3& position)
+{
+    const editor::AssetCatalogEntry* const entry = m_assetCatalog->Find(mesh);
+    if (entry != nullptr)
+    {
+        static_cast<void>(editor::SceneOperations(*m_editState).CreateMesh(mesh, entry->m_name, position));
+    }
+}
+
+void EditorApplication::DropOnViewport()
+{
+    const ImGuiPayload* const dragged = ImGui::GetDragDropPayload();
+    if (dragged == nullptr || !dragged->IsDataType(editor::AssetDragPayload::kName))
+    {
+        return;
+    }
+    const auto asset = *static_cast<const editor::AssetDragPayload*>(dragged->Data);
+    if (asset.m_type != core::AssetType::Mesh
+        || ImGui::AcceptDragDropPayload(editor::AssetDragPayload::kName) == nullptr)
+    {
+        return;
+    }
+    // On the ground under the mouse; without ground there, in front of the camera.
+    const editor::ViewportProjection projection(m_viewport->GetCamera(), m_viewport->GetContentPosition(),
+                                                m_viewport->GetContentSize());
+    const editor::ViewportRay ray = projection.GetRay(ImGui::GetMousePos());
+    const double distance = CVarDropDistance.Get();
+    double along = ray.m_direction.y < -1e-3 ? -ray.m_origin.y / ray.m_direction.y : distance;
+    if (along <= 0.0 || along > distance * 20.0)
+    {
+        along = distance;
+    }
+    AddToScene(asset.m_id, ray.m_origin + ray.m_direction * along);
+}
+
 void EditorApplication::SelectFromOptions()
 {
     const engine::SceneContext context = m_scene->GetContext();
@@ -329,8 +418,9 @@ void EditorApplication::AddPanels()
         placeholder("The settings of the project are not implemented yet."));
     add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30,
         placeholder("Build and deployment are not implemented yet."));
-    add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0,
-        placeholder("The content browser is not implemented yet."));
+    add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0, [this] {
+        m_assetBrowser ? m_assetBrowser->Draw() : editor::PlaceholderPanel::Draw("No assets");
+    });
     add("console", "Console", Icon::Console, PanelRegion::Bottom, 10, [this] { m_console->Draw(); });
     add("cvars", "CVars", Icon::Sliders, PanelRegion::Bottom, 20, [this] { m_cvarPanel->Draw(); });
 }
@@ -525,6 +615,10 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     }
     m_shell->BeginFrame();
 
+    if (m_assetCatalog)
+    {
+        m_assetCatalog->Update();
+    }
     UpdateScene();
     const bool isOpening = m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening;
     char title[128];
@@ -625,6 +719,7 @@ void EditorApplication::UpdateScene()
 bool EditorApplication::IsScreenshotFrame()
 {
     if (m_options.screenshot.empty() || m_screenshot->GetStatus() != WindowScreenshot::Status::None
+        || (m_assetCatalog && m_assetCatalog->IsScanning())
         || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening))
     {
         return false;

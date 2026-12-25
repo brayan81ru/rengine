@@ -55,6 +55,11 @@ void SceneDocumentCommands::Add(editorui::CommandRegistry& commands)
                   .shortcut = ImGuiMod_Ctrl | ImGuiKey_O,
                   .execute = [this] {
                       ConfirmChanges([this] {
+                          if (m_openPicker)
+                          {
+                              m_openPicker();
+                              return;
+                          }
                           m_dialogs.ShowPrompt(
                               {.title = "Open Scene", .label = "File (.rscene)", .confirmLabel = "Open"},
                               [this](const std::string& value) {

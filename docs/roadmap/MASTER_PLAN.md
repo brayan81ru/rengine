@@ -1649,11 +1649,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: con caché y sin ella, los mismos bytes; sin cambios no se comprime ni simplifica nada; cambiar un ajuste solo recocina los assets a los que llega, y uno de otra plataforma, ninguno; cambiar el uso de una textura la recocina; una entrada dañada o borrada se vuelve a cocinar.
 
 ### Ticket E.16 — Catálogo y navegador de assets
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.5b, E.11b, E.26b, 4.5 | Spec: §3 (R3.19)
 - Alcance: catálogo con los fuentes, sus `.rmeta`, el índice del cooker y el manifiesto, que relaciona `AssetId`, ruta actual, identidad, tipo y fuente; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector. Los materiales y las instancias aparecen como cualquier otro asset y se crean desde el navegador, con su `.rmeta`. Un fuente nuevo recibe su `.rmeta` al descubrirse, y una copia con la identidad repetida, una nueva, con aviso.
 - Archivos principales: `RealityEditor/Assets`
 - Aceptación: 10 000 assets sin bloquear la UI; asignar una malla desde el navegador se ve y se deshace; el navegador y el campo de asset muestran la ruta actual de un asset movido; un asset ausente muestra su id sin borrarlo.
+- Nota: verificado solo en Windows con capturas y tests filtrados; sin probar a mano el ratón (arrastrar, menús, doble clic, "Open Scene"). Iconos por tipo, sin miniaturas de textura. Un asset creado en el navegador se cocina en la siguiente compilación (E.17). El catálogo lee las fuentes de `AssetSources.txt`, que genera la compilación, o de `--sources`. Mover, renombrar y borrar son de E.26f.
 
 ### Ticket E.26e — Ajustes de assets en el inspector
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

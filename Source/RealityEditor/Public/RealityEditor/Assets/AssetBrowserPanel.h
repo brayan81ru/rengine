@@ -1,0 +1,76 @@
+#pragma once
+
+#include <RealityEditor/Assets/AssetBrowserActions.h>
+#include <RealityEditor/Assets/AssetListing.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace reality::editorui
+{
+class DialogManager;
+class ToastManager;
+}
+
+namespace reality::editor
+{
+
+class AssetCatalog;
+
+// The content browser, with the layout of that of the previous editor of the author (C) Brayan Rivas: a toolbar with
+// create, refresh, views and the breadcrumbs; the tree of folders; search, filters by type and the assets as cards or as
+// a list; and a footer. Only what is visible is drawn, and nothing is computed again while nothing changes.
+//
+// Assets are dragged from it (AssetDragPayload). Moving, renaming and deleting are of Ticket E.26f.
+//
+// CVars: sys.Editor.Assets.Folder, .IsGrid, .TileSize, .FolderWidth, .SortByType and .SortDescending.
+//
+// Ownership: the application, which adds it to PanelHost as "assets". Everything given must outlive it.
+// Threads: the Game Thread.
+class AssetBrowserPanel
+{
+public:
+    AssetBrowserPanel(AssetCatalog& catalog, editorui::DialogManager& dialogs, editorui::ToastManager& toasts,
+                      AssetBrowserActions actions);
+
+    AssetBrowserPanel(const AssetBrowserPanel&) = delete;
+    AssetBrowserPanel& operator=(const AssetBrowserPanel&) = delete;
+
+    // The content of its window.
+    void Draw();
+
+private:
+    void DrawToolbar();
+    void DrawCreateMenu();
+    void DrawFolders();
+    void DrawFolderNode(std::size_t folder);
+    void DrawFilters();
+    void DrawGrid(const std::vector<AssetListItem>& items);
+    void DrawList(const std::vector<AssetListItem>& items);
+    // After the button or row of an item: selection, double click, drag, menu and tooltip.
+    void HandleItem(const AssetListItem& item, bool isPressed);
+    void Enter(std::string_view folder);
+    void Activate(const AssetCatalogEntry& entry);
+    void Ask(const char* title, const char* initial, std::string parent);
+    void Sync(); // The tree and the breadcrumbs, after a new scan or another folder.
+
+    AssetCatalog& m_catalog;
+    editorui::DialogManager& m_dialogs;
+    editorui::ToastManager& m_toasts;
+    AssetBrowserActions m_actions;
+    AssetListing m_listing;
+    AssetQuery m_query;
+    std::string m_selected; // Path of an asset or a folder.
+    std::vector<std::vector<std::size_t>> m_children; // By folder; the last one, those of the root.
+    std::vector<std::pair<std::string, std::string>> m_crumbs; // Label and folder.
+    std::vector<std::string> m_history{std::string()};
+    std::size_t m_historyIndex = 0;
+    std::uint64_t m_generation = ~std::uint64_t{0};
+    std::string m_syncedFolder;
+};
+
+} // namespace reality::editor

@@ -6,6 +6,8 @@
 #include <RealityCore/Math/Glm.h>
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityCore/Reflection/TypeInfo.h>
+#include <RealityEditor/Assets/AssetPicker.h>
+#include <RealityEditor/Assets/AssetPresentation.h>
 #include <RealityEditor/Inspector/InspectorContext.h>
 #include <RealityEditor/Scene/EntityAppearance.h>
 #include <RealityEditor/Scene/IEditedScene.h>
@@ -344,6 +346,14 @@ EditResult ValueField::Draw(const InspectorContext& context, const core::TypeInf
     case core::TypeKind::Struct:
         if (type.m_name == "AssetId")
         {
+            if (context.assets != nullptr)
+            {
+                const char* const kind = MetadataReader::GetText(metadata, PropertyMetadata::kAssetType);
+                return context.assets->Draw(*static_cast<core::AssetId*>(value),
+                                            kind != nullptr ? AssetPresentation::FindType(kind)
+                                                            : core::AssetType::Unknown,
+                                            isMixed);
+            }
             return Asset(*static_cast<core::AssetId*>(value), isMixed);
         }
         if (type.m_name == "Tag")

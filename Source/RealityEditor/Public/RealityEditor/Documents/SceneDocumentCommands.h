@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <utility>
 
 namespace reality::editorui
 {
@@ -31,6 +32,9 @@ public:
     SceneDocumentCommands(const SceneDocumentCommands&) = delete;
     SceneDocumentCommands& operator=(const SceneDocumentCommands&) = delete;
 
+    // What "scene.open" shows instead of asking for a path.
+    void SetOpenPicker(std::function<void()> picker) { m_openPicker = std::move(picker); }
+
     // Once, before EditorMenus::Add.
     void Add(editorui::CommandRegistry& commands);
 
@@ -52,6 +56,7 @@ private:
     SceneRecovery& m_recovery;
     editorui::DialogManager& m_dialogs;
     editorui::ToastManager& m_toasts;
+    std::function<void()> m_openPicker{};
 };
 
 } // namespace reality::editor

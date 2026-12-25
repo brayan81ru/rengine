@@ -76,27 +76,34 @@ if(TARGET AssetCookerCli)
     set(source_dir "${CMAKE_CURRENT_BINARY_DIR}/SourceAssets") # Both, merged.
     set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedAssets")
     set(manifest "${cooked_dir}/Assets.rmanifest")
+    set(index "${CMAKE_CURRENT_BINARY_DIR}/AssetIndex.json") # Which source gave each asset, for the content browser.
     file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${sandbox_dir}/*" "${editor_dir}/*")
     # Only rewritten when the list changes, so that removing a source cooks again too.
     set(asset_list "${CMAKE_CURRENT_BINARY_DIR}/EditorAssets.txt")
     file(CONFIGURE OUTPUT "${asset_list}" CONTENT "${assets}\n")
     add_custom_command(
-        OUTPUT "${manifest}"
+        OUTPUT "${manifest}" "${index}"
         # The cooker leaves the files of previous runs.
         COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}" "${source_dir}"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${sandbox_dir}" "${source_dir}"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${editor_dir}" "${source_dir}"
-        COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}"
+        COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}" --index "${index}"
         DEPENDS ${assets} "${asset_list}" AssetCookerCli
         COMMENT "Cooking the assets of the editor"
         VERBATIM
     )
     add_custom_target(EditorAssets
         COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Editor>/Assets"
-        DEPENDS "${manifest}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${index}" "$<TARGET_FILE_DIR:Editor>/AssetIndex.json"
+        DEPENDS "${manifest}" "${index}"
         VERBATIM
     )
     add_dependencies(EditorData EditorAssets)
+
+    # The content browser shows and edits the sources where they are, not the merged copy that is cooked. The paths of this
+    # machine stay in the build directory. The first directory receives the new assets.
+    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:Editor>/AssetSources.txt"
+        CONTENT "|${sandbox_dir}\n|${editor_dir}\nScenes/|${CMAKE_CURRENT_SOURCE_DIR}/Scenes\n")
 endif()
 add_dependencies(Editor EditorData)
 

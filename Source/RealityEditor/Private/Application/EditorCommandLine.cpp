@@ -74,7 +74,7 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             result.isDefaultLayout = true;
             continue;
         }
-        if (name != "--cvar" && name != "--scene" && name != "--assets" && name != "--screenshot"
+        if (name != "--cvar" && name != "--scene" && name != "--assets" && name != "--screenshot" && name != "--sources"
             && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel"
             && name != "--select" && name != "--gizmo")
         {
@@ -93,6 +93,10 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         else if (name == "--assets")
         {
             isValid = ParsePath(value, result.assets);
+        }
+        else if (name == "--sources")
+        {
+            isValid = ParsePath(value, result.sources);
         }
         else if (name == "--screenshot")
         {

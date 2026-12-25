@@ -23,6 +23,10 @@ struct EditorOptions
     std::filesystem::path scene{}; // --scene <file.rscene>. Empty: DefaultScene.
     std::filesystem::path assets{}; // --assets <directory of cooked assets>. Empty: those next to the executable.
 
+    // --sources <directory>: the sources that the content browser shows. Empty: those of AssetSources.txt, next to the
+    // executable, unless --assets was given.
+    std::filesystem::path sources{};
+
     // --screenshot <file.png>: saves the window and quits. The exit code says whether it could.
     std::filesystem::path screenshot{};
     // --screenshot-frames <n>: drawn since the scene is ready, so that its assets have time to load. At least 1.

@@ -223,6 +223,11 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
                                    | ImGuiButtonFlags_MouseButtonMiddle);
         isHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && !panels.IsResizing();
         ImGui::SetItemKeyOwner(ImGuiMod_Alt); // Alt must not open the menus.
+        if (m_drop && ImGui::BeginDragDropTarget())
+        {
+            m_drop();
+            ImGui::EndDragDropTarget();
+        }
         moveCamera(isHovered);
         const ImVec2 end = Add(m_contentPosition, m_contentSize);
         ImDrawList& drawList = *ImGui::GetWindowDrawList();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityCore/Math/Glm.h>
 #include <RealityEditor/Scene/EntityTemplate.h>
 #include <RealityEngine/Serialization/SceneEntityId.h>
 #include <RealityEngine/Transform/TransformResult.h>
@@ -29,6 +31,9 @@ public:
 
     // The last one of the children of parent (zero: none), and selected. Zero if parent cannot have children.
     engine::SceneEntityId Create(EntityTemplate kind, engine::SceneEntityId parent = {});
+
+    // An entity with that mesh at position, named name, and selected.
+    engine::SceneEntityId CreateMesh(core::AssetId mesh, std::string_view name, const glm::dvec3& position);
 
     // With their descendants, each copy after its original, and selected. false if nothing was copied.
     bool Duplicate(std::span<const engine::SceneEntityId> entities);

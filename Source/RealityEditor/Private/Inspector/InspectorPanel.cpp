@@ -206,7 +206,8 @@ void InspectorPanel::DrawComponents()
                                      .scene = &m_state.GetScene(),
                                      .layers = m_layers,
                                      .tags = m_tags,
-                                     .filter = m_search};
+                                     .filter = m_search,
+                                     .assets = m_assets};
     int rows = 0;
 
     if (std::ranges::all_of(entities, [&registry](engine::Entity entity) {

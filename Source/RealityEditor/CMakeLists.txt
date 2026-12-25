@@ -1,5 +1,14 @@
 add_library(RealityEditor STATIC
     Private/EditorLogCategories.cpp
+    Private/Assets/AssetAuthoring.cpp
+    Private/Assets/AssetBrowserPanel.cpp
+    Private/Assets/AssetCardDrawing.cpp
+    Private/Assets/AssetCatalog.cpp
+    Private/Assets/AssetCatalogScanner.cpp
+    Private/Assets/AssetListing.cpp
+    Private/Assets/AssetPicker.cpp
+    Private/Assets/AssetPresentation.cpp
+    Private/Assets/SceneOpenDialog.cpp
     Private/Application/EditorCommandLine.cpp
     Private/Console/ConsoleInput.cpp
     Private/Console/ConsolePanel.cpp
@@ -77,6 +86,23 @@ target_sources(RealityEditor
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityEditor/Assets/AssetAuthoring.h
+        Public/RealityEditor/Assets/AssetBrowserActions.h
+        Public/RealityEditor/Assets/AssetBrowserPanel.h
+        Public/RealityEditor/Assets/AssetCardDrawing.h
+        Public/RealityEditor/Assets/AssetCatalog.h
+        Public/RealityEditor/Assets/AssetCatalogData.h
+        Public/RealityEditor/Assets/AssetCatalogDesc.h
+        Public/RealityEditor/Assets/AssetCatalogEntry.h
+        Public/RealityEditor/Assets/AssetCatalogScanner.h
+        Public/RealityEditor/Assets/AssetDragPayload.h
+        Public/RealityEditor/Assets/AssetListItem.h
+        Public/RealityEditor/Assets/AssetListing.h
+        Public/RealityEditor/Assets/AssetPicker.h
+        Public/RealityEditor/Assets/AssetPresentation.h
+        Public/RealityEditor/Assets/AssetQuery.h
+        Public/RealityEditor/Assets/AssetSourceRoot.h
+        Public/RealityEditor/Assets/SceneOpenDialog.h
         Public/RealityEditor/Console/ConsolePanel.h
         Public/RealityEditor/Console/CVarList.h
         Public/RealityEditor/Console/CVarPanel.h
