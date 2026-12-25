@@ -1,5 +1,7 @@
 # Importar un modelo (`.rimport`)
 
+> El Ticket E.26c pasa el contenido de este archivo al [`.rmeta`](rmeta.md) del modelo y retira el `.rimport`. Hasta entonces, vale lo que dice este documento.
+
 Cocinar un `.glb` u `.obj` genera sus materiales dentro de la salida, y no se pueden editar. **Importarlo** los convierte en assets propios, con fuente en el directorio de fuentes, como en Unreal y Unity. El runtime no distingue nada: la malla cocinada referencia materiales por `AssetId`.
 
 ```

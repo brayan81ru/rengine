@@ -32,6 +32,7 @@ Cubre los requisitos de las secciones 1–10 de `REALITY_ENGINE_SPEC.md`. La sec
 | 17 | Editor | Fase E en paralelo al renderer, en `RealityEditorUI`, `RealityEditor` y `Apps/Editor`, fuera de Shipping. Confirmado por el autor. Análisis en `docs/roadmap/EDITOR_PROPOSAL.md`. |
 | 18 | Aspecto del editor | Mismo layout, skin, iconos y gráficos que el editor anterior del autor. Docking de Dear ImGui dentro de una sola ventana del sistema, como en aquel. Confirmado por el autor. |
 | 19 | Datos del editor | Un único modelo de propiedades para componentes, scripts, assets, CVars y nodos; inspectores y undo pasan por él. |
+| 20 | Metadatos de assets | Un `.rmeta` junto a cada fuente y `Assets.rcook` por proyecto deciden identidad, importación y cocinado por plataforma y perfil. Exigencia del autor. Solo los leen el cooker y el editor (`RealityAssetMeta`) y nunca se despliegan. El id sigue siendo el hash de una ruta, la de identidad, que ya no cambia al mover el fuente. Formato en `docs/formats/rmeta.md`. |
 
 ## Sandbox (demo incremental)
 
@@ -125,7 +126,7 @@ Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 s
 | 19 | Partículas, terreno, agua y vegetación | 10 | 6, 7, 8, 9, 11, 12, 13, 15 |
 | 20 | Paquetes, datos y streaming | 7 | 1, 2, 4, 6, 16, 17, 18, 19 |
 | 21 | Integración y cierre | 4 | 2, 14, 19, 20 |
-| E | Editor (en paralelo desde la Fase 7) | 31 | 6; los últimos tickets, también 8, 9, 17 y 20 |
+| E | Editor (en paralelo desde la Fase 7) | 38 | 6; los últimos tickets, también 8, 9, 17 y 20 |
 
 Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de otro posterior. La Fase E no sigue el orden numérico: avanza junto a las demás y cada ticket espera a los que indica.
 
@@ -1380,16 +1381,16 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ### Ticket 20.1 — Formato .pak
 - Estado: Pendiente | Agente: `reality-architect` | Módulo: RealityCore
 - Depende de: 4.1 | Spec: §2, §10 (R10.29, R10.30, R10.31, R2.6)
-- Alcance: cabecera, índice, bloques comprimidos, bundles y cifrado autenticado.
+- Alcance: cabecera, índice, bloques comprimidos, bundles y cifrado autenticado. Solo contiene assets cocinados y su manifiesto; la cabecera dice la plataforma del perfil, para que Player rechace un paquete de otra.
 - Archivos principales: `RealityCore/Pak`
 - Aceptación: especificación revisada, con versionado y modelo de amenazas.
 
 ### Ticket 20.2 — Empaquetador .pak
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
-- Depende de: 20.1, 4.2 | Spec: §10 (R10.29, R10.30, R10.31)
-- Alcance: LZ4, Zstd, AES y bundles; clave fuera del repositorio.
+- Depende de: 20.1, 4.2, E.26b | Spec: §10 (R10.29, R10.30, R10.31)
+- Alcance: LZ4, Zstd, AES y bundles; clave fuera del repositorio. Empaqueta la salida de un perfil de despliegue; compresión, bundles y nombre de la clave son opciones que este ticket añade a `CookProfile` y a `Assets.rcook`.
 - Archivos principales: `Tools/AssetCooker/Pak`
-- Aceptación: salida reproducible y verificable.
+- Aceptación: salida reproducible y verificable; solo entra lo que está en `Assets.rmanifest`, así que un fuente o un metadato en la carpeta no llega al `.pak`.
 
 ### Ticket 20.3 — Lector y descifrador .pak
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityCore
@@ -1405,11 +1406,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityCore/Data`
 - Aceptación: cargar tabla y consultar por clave.
 
-### Ticket 20.5 — Cooker incremental y formatos restantes
+### Ticket 20.5 — Formatos restantes y proyecto completo
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
-- Depende de: 20.2, 16.2, 19.1, 17.5, 6.10 | Spec: §10 (R10.18, R10.19, R10.22, R10.23, R10.28)
-- Alcance: grafo de dependencias, caché y cocinado de todos los assets a .pak.
-- Archivos principales: `Tools/AssetCooker/Build`
+- Depende de: 20.2, E.26d, 16.2, 19.1, 17.5, 6.10 | Spec: §10 (R10.18, R10.19, R10.22, R10.23, R10.28)
+- Alcance: cocinado de todos los assets a .pak, con los importadores que falten y sus ajustes de `.rmeta`, sobre la caché de E.26d.
+- Archivos principales: `Tools/AssetCooker/Cook`
 - Aceptación: un proyecto de prueba completo se ejecuta solo desde .pak.
 
 ### Ticket 20.6 — Streaming asíncrono de assets
@@ -1460,7 +1461,7 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se reproduce y la lista de recursos están en `docs/roadmap/EDITOR_PROPOSAL.md`. El editor antiguo (`C:\dev\ReallityEngineC++`, del autor) se porta por piezas.
 
-**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18) y H4 «Autoría» (E.19 a E.26). Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.26a a E.26f) y H4 «Autoría» (E.19 a E.25). E.27 y E.28 son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
 
@@ -1619,19 +1620,61 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Archivos principales: `RealityEditor/Play`
 - Aceptación: tras Play y Stop la escena guardada es idéntica byte a byte y conserva el undo; 50 ciclos no aumentan la memoria.
 
+### Ticket E.26a — Metadatos de assets: modelo y archivos
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta (nuevo), Build
+- Depende de: E.7, 4.3, 7.4 | Spec: §10 (R10.18, R10.22)
+- Alcance: **va antes que E.16** (exigencia del autor). Módulo de herramientas `RealityAssetMeta`, que solo depende de Core y solo enlazan el cooker y el editor: ajustes por importador con su reflexión y metadatos de editor, lectura y escritura de `.rmeta` y `Assets.rcook`, capas y su resolución, e identidad. RapidJSON pasa a una feature de vcpkg que activan el cooker y el editor. La fila del módulo en `CLAUDE.md` necesita permiso del autor.
+- Archivos principales: `Source/RealityAssetMeta, cmake/RealityLayers.cmake, vcpkg.json, docs/formats/rmeta.md`
+- Aceptación: round trip exacto y texto estable de ambos archivos; claves, tipos, rangos y versiones no válidos dan un error con su motivo; un test por cada par de capas contiguas de la precedencia; `MetadataValidator` pasa con todos los ajustes; un test comprueba que los defectos son los de las CVars del cooker; `CheckLayers` falla, con su caso de prueba, si un módulo del runtime, Sandbox o Player incluye o enlaza `RealityAssetMeta`.
+
+### Ticket E.26b — Cocinar con metadatos y perfiles
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, Apps
+- Depende de: E.26a | Spec: §10 (R10.18, R10.20, R10.22, R10.24)
+- Alcance: el cooker lee `.rmeta` y `Assets.rcook`, resuelve los ajustes de cada asset, nombra las salidas por la identidad y busca las rutas de los textos por identidad y luego por ruta actual. `--platform`, `--profile`, `--index` y `--create-metadata`; este último sin `.rimport` todavía. `CookSettings` conserva los límites de la ejecución y sus CVars dan la capa de defecto. `.rmeta` de los assets de `Apps/`, con sus dependencias en CMake.
+- Archivos principales: `Tools/AssetCooker/Cook, Tools/AssetCooker/Texture, Apps/*/Assets`
+- Aceptación: con los `.rmeta` recién creados, la salida de Sandbox y del editor es idéntica byte a byte a la anterior, y la escena guardada `Showcase.rscene` carga; mover una imagen, un modelo y un material con sus `.rmeta` da la misma salida byte a byte; una identidad duplicada se rechaza nombrando los dos fuentes; dos texturas con distinto `MaxDimension` por perfil salen con su tamaño; sin destino, la salida no depende de la plataforma que cocina; el directorio de salida no contiene ningún metadato.
+
+### Ticket E.26c — Importación de modelos en los metadatos
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: E.26b, 8.2b | Spec: §10 (R10.32, R10.34)
+- Alcance: los huecos del `.rimport` pasan a los ajustes de importación del modelo y el `.rimport` se retira: cocinar con uno da un error que indica `--create-metadata`, que lo convierte. Los assets que nacen al importar reciben la identidad que tenían dentro del modelo.
+- Archivos principales: `Tools/AssetCooker/Import, docs/formats/rimport.md`
+- Aceptación: los casos de prueba de 8.2b siguen en verde con `.rmeta`; convertir un `.rimport` conserva todas las asignaciones; una escena que usa un material embebido lo sigue encontrando tras importar el modelo; reimportar no pierde ajustes ni asignaciones.
+
+### Ticket E.26d — Caché del cooker por asset
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: E.26c | Spec: §10 (R10.20, R10.24)
+- Alcance: `--cache` con la clave de `CookCacheRecord`: bytes de los fuentes, ajustes resueltos, contexto y versiones de formato y de código. Adelanta la caché de 20.5, que E.17 necesita para no recocinar todo en cada cambio.
+- Archivos principales: `Tools/AssetCooker/Cache`
+- Aceptación: con caché y sin ella, los mismos bytes; sin cambios no se comprime ni simplifica nada; cambiar un ajuste solo recocina los assets a los que llega, y uno de otra plataforma, ninguno; cambiar el uso de una textura la recocina; una entrada dañada o borrada se vuelve a cocinar.
+
 ### Ticket E.16 — Catálogo y navegador de assets
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, AssetCooker
-- Depende de: E.5b, E.11b, 4.5 | Spec: §3 (R3.19)
-- Alcance: índice que relaciona `AssetId`, ruta, tipo y fuente, generado por el cooker; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector. Los materiales y las instancias aparecen como cualquier otro asset y se crean desde el navegador.
-- Archivos principales: `RealityEditor/Assets, Tools/AssetCooker`
-- Aceptación: 10 000 assets sin bloquear la UI; asignar una malla desde el navegador se ve y se deshace; un asset ausente muestra su id sin borrarlo.
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.5b, E.11b, E.26b, 4.5 | Spec: §3 (R3.19)
+- Alcance: catálogo con los fuentes, sus `.rmeta`, el índice del cooker y el manifiesto, que relaciona `AssetId`, ruta actual, identidad, tipo y fuente; navegador con carpetas, búsqueda, orden y lista; campo de asset en el inspector. Los materiales y las instancias aparecen como cualquier otro asset y se crean desde el navegador, con su `.rmeta`. Un fuente nuevo recibe su `.rmeta` al descubrirse, y una copia con la identidad repetida, una nueva, con aviso.
+- Archivos principales: `RealityEditor/Assets`
+- Aceptación: 10 000 assets sin bloquear la UI; asignar una malla desde el navegador se ve y se deshace; el navegador y el campo de asset muestran la ruta actual de un asset movido; un asset ausente muestra su id sin borrarlo.
+
+### Ticket E.26e — Ajustes de assets en el inspector
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.16 | Spec: §3 (R3.20, R3.21)
+- Alcance: al seleccionar assets en el navegador, el inspector común muestra sus ajustes: importación, cocinado y una pestaña por plataforma y por perfil. `AssetMetaPropertySource` sobre el modelo de propiedades existente; casilla de sustituir en cada fila (`IPropertyOverrides`, que reutilizará E.18) y capa de la que sale cada valor; selección múltiple; undo propio; aplicar y revertir.
+- Archivos principales: `RealityEditor/Assets, RealityEditor/Properties, RealityEditor/Commands, RealityEditor/Inspector`
+- Aceptación: editar, deshacer y rehacer restauran el valor y también si estaba sustituido o heredado; el valor heredado que se muestra es el que cocina el cooker; diez texturas se editan a la vez; nada se escribe hasta aplicar; un `.rmeta` no válido o cambiado en disco no se sobrescribe; un ajuste nuevo aparece sin código de interfaz; el editor no enlaza el cooker.
 
 ### Ticket E.17 — Importar con AssetCooker
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
-- Depende de: E.16, 4.2, 4.3 | Spec: §10 (R10.32, R10.35)
-- Alcance: lanzar el cooker como proceso, progreso y errores legibles, cola y recarga del asset.
+- Depende de: E.16, E.26d, E.26e, 4.2, 4.3 | Spec: §10 (R10.32, R10.35)
+- Alcance: lanzar el cooker como proceso con la caché, progreso y errores legibles, cola y recarga del asset; importar crea el `.rmeta` y aplicar ajustes recocina. El editor cocina para su plataforma o para el perfil de despliegue que se elija, de modo que el viewport muestre los mismos datos que el juego desplegado.
 - Archivos principales: `RealityEditor/Import, Tools/AssetCooker`
-- Aceptación: importar glTF y PNG sin cerrar el editor; un fallo del cooker no afecta al editor ni sustituye el asset válido; el editor no enlaza Assimp, DXC ni `stb`.
+- Aceptación: importar glTF y PNG sin cerrar el editor; cambiar `MaxDimension` de una textura y aplicar recocina solo esa textura y se ve en el viewport; cambiar de perfil muestra sus assets; un fallo del cooker no afecta al editor ni sustituye el asset válido; el editor no enlaza Assimp, DXC ni `stb`.
+
+### Ticket E.26f — Mover y renombrar assets
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Depende de: E.17 | Spec: §10 (R10.18, R10.22)
+- Alcance: mover, renombrar, duplicar y borrar desde el navegador, archivos y carpetas, siempre con su `.rmeta` y con el `.mtl` de un OBJ. Duplicar da una identidad nueva. Borrar avisa de quién lo usa.
+- Archivos principales: `RealityEditor/Assets`
+- Aceptación: mover y renombrar conserva todas las referencias de escenas, prefabs, materiales y modelos; si falla a medias, el fuente y su `.rmeta` siguen juntos; un movimiento hecho fuera del editor con el `.rmeta` también se reconoce.
 
 ### Ticket E.18 — Prefabs en el editor
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
@@ -1685,16 +1728,11 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 ### Ticket E.25 — Proyecto y Project Hub
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.13, E.17, 20.5 | Spec: §3 (R3.19)
-- Alcance: archivo de proyecto, recientes, crear y abrir, ajustes de proyecto con el inspector común y paneles Project y Deploy.
+- Alcance: archivo de proyecto, recientes, crear y abrir, ajustes de proyecto con el inspector común y paneles Project y Deploy. Incluye crear y editar los perfiles de despliegue y los ajustes de cocinado por tipo de `Assets.rcook`, con el mismo inspector que E.26e.
 - Archivos principales: `RealityEditor/Project, Apps/Editor`
 - Aceptación: crear un proyecto, reabrirlo y empaquetarlo; cambiar de proyecto sin recrear el dispositivo gráfico. **Cierra H4.**
 
-### Ticket E.26 — Identidad permanente de los assets
-- Estado: Pendiente | Agente: `reality-architect` (headers), `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker, RealityEditor
-- Depende de: E.16 | Spec: §10 (R10.18, R10.22)
-- Alcance: id permanente en un archivo junto al fuente, en lugar del hash de la ruta; conversión de los assets existentes; mover y renombrar desde el navegador. Conviene hacerlo nada más cerrar E.16, antes de tener mucho contenido.
-- Archivos principales: `RealityCore/Assets, Tools/AssetCooker, RealityEditor/Assets`
-- Aceptación: mover y renombrar un asset conserva todas sus referencias; un fuente copiado con su id se detecta y se avisa; las escenas anteriores cargan.
+El Ticket E.26 (identidad permanente) se amplió a los metadatos de assets y se dividió en E.26a a E.26f, que están arriba, entre E.15 y E.18, en su orden de ejecución.
 
 ### Ticket E.27 — Player: el juego desplegado
 - Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
@@ -1702,14 +1740,14 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Alcance: `Apps/Player`, el ejecutable del juego, como el Player de Unity: abre la escena inicial del proyecto con los assets cocinados, usa la cámara de la escena y se construye en Shipping sin ningún módulo del editor. El bucle de aplicación y render, hoy repetido en Sandbox y Editor, pasa a un anfitrión común que comparten Player y el modo Play (E.15), para que lo que se ve al probar sea lo que se despliega.
 - Archivos principales: `Apps/Player`, `RealityEngine/Application`
 - WYSIWYG (exigencia del autor): el editor muestra el mismo resultado visual que el juego. Editor y Player comparten el camino de render (extracción, `SceneRenderer`, ajustes del proyecto y de la escena, exposición y postproceso); cada uno decide cómo lo gestiona. Lo propio del editor (gizmos, iconos, selección) se dibuja encima y no altera la imagen de la escena.
-- Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, Assimp ni DXC.
+- Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, `RealityAssetMeta`, Assimp ni DXC; arranca con solo los assets cocinados, sin perfiles ni metadatos.
 
 ### Ticket E.28 — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
-- Depende de: E.27, E.25, 20.3
-- Alcance: desde el panel Deploy, cocinar, empaquetar en `.pak` y copiar Player a una carpeta de salida. La lógica de juego en C# entra con los tickets de scripting.
+- Depende de: E.27, E.25, E.26d, 20.3
+- Alcance: desde el panel Deploy, elegir un perfil de despliegue, cocinar con `--profile` en una carpeta limpia, empaquetar en `.pak` y copiar el Player de la plataforma del perfil a una carpeta de salida. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
 - Archivos principales: `RealityEditor/Project`, `Tools/AssetCooker/Pak`
-- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets.
+- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test recorre la carpeta y el índice de cada `.pak` y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño.
 
 Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20.
 
@@ -1772,7 +1810,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
 | R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.23, E.25 |
 | R3.20 | Editor: modelo de datos común (componentes del motor y de scripts), undo y selección múltiple | E.9, E.11a, E.24 |
-| R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19 |
+| R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19, E.26e |
 | R4.1 | CoreCLR embebido multiplataforma | 17.1 |
 | R4.2 | Hot-reload de ensamblados | 17.4 |
 | R4.3 | Interop zero-allocation con punteros de función | 17.2 |
@@ -1930,11 +1968,11 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R10.15 | Keyframe Animation: crear y reproducir | 16.8 |
 | R10.16 | Audio espacial 3D | 18.4 |
 | R10.17 | Audio Cues sobre Node Graph | 18.5 |
-| R10.18 | Formato .rscene | 6.10, 20.5 |
+| R10.18 | Formato .rscene | 6.10, 20.5, E.26a, E.26b, E.26f |
 | R10.19 | Formato .rprefab | 6.10, 20.5 |
 | R10.20 | Texturas DDS con mipmaps, BC1-BC7 y BC6H | 4.1, 4.3 |
 | R10.21 | LUT .cube / .dds | 12.7 |
-| R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3, 20.5 |
+| R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3, 20.5, E.26a, E.26b, E.26f |
 | R10.23 | Formato .rparticle | 19.1, 20.5 |
 | R10.24 | Formato .rmesh con LOD y meshlets | 4.1, 4.2, 7.4 |
 | R10.25 | Formato .rskel con sockets y colisionadores | 16.1, 16.2 |

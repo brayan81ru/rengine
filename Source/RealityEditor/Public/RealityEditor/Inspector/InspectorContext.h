@@ -12,6 +12,7 @@ namespace reality::editor
 {
 
 class IEditedScene;
+class IPropertyOverrides;
 class InspectorRegistry;
 class PropertyEditSession;
 
@@ -24,6 +25,7 @@ struct InspectorContext
     const engine::LayerRegistry* layers = nullptr; // May be null: then, the numbers.
     engine::TagNames* tags = nullptr; // May be null: then, the hashes.
     std::string_view filter{}; // What the user searches. Empty: everything.
+    IPropertyOverrides* overrides = nullptr; // Null: the values are not inherited (Ticket E.26e).
 };
 
 } // namespace reality::editor
