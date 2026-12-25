@@ -61,6 +61,7 @@ target_compile_definitions(RealityRendererTests PRIVATE
 add_executable(RealityRendererGpuTests
     ../RealityRHI/Gpu/GpuTestMain.cpp
     FilamentReference.cpp
+    Gpu/BackgroundPipelinesGpuTest.cpp
     Gpu/CorePbrGpuTest.cpp
     Gpu/DfgLutGpuTest.cpp
     Gpu/EnvironmentGpuTest.cpp
@@ -97,6 +98,7 @@ add_executable(RealityRendererGpuTests
     Gpu/ShadowPenumbraGpuTest.cpp
     Gpu/ShadowsGpuTest.cpp
     Gpu/ShadowStabilityGpuTest.cpp
+    Gpu/StartupScreenGpuTest.cpp
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     Gpu/VelocityGpuTest.cpp

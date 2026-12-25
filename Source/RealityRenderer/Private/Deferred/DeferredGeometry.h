@@ -44,8 +44,10 @@ public:
     DeferredGeometry(const DeferredGeometry&) = delete;
     DeferredGeometry& operator=(const DeferredGeometry&) = delete;
 
-    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency) override;
+    void RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency) override;
     rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+    rendercore::PipelineStatus GetMeshletStatus(MaterialProgramId id) const override;
 
     // programs: where this pass was added. It, scene and meshes must not change until the graph has been executed, and
     // neither the set of the bindings.

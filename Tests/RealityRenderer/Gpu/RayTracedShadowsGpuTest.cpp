@@ -1,6 +1,7 @@
 // The shadow of the Sun traced with rays, through the view of its visibility: the same as that of the cascades, still
 // while nothing moves, and without a trail when something does.
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
+#include "../../RealityRenderCore/Gpu/WorkerBlocker.h"
 #include "RendererFixture.h"
 
 #include <RealityRHI/RayTracing/RayTracingSupport.h>
@@ -11,6 +12,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <memory>
 
 using namespace reality;
 using renderer::SceneDebugView;
@@ -21,8 +23,8 @@ namespace
 // A white floor seen from above and, over it, a square that casts its shadow on it.
 struct ShadowScene : RendererFixture
 {
-    explicit ShadowScene(rhi::Device& usedDevice, float angularRadius)
-        : RendererFixture(usedDevice, nvrhi::Format::RGBA8_UNORM, 256, 256)
+    explicit ShadowScene(rhi::Device& usedDevice, float angularRadius, core::ThreadPool* pipelineWorkers = nullptr)
+        : RendererFixture(usedDevice, nvrhi::Format::RGBA8_UNORM, 256, 256, nullptr, pipelineWorkers)
     {
         const core::AssetId material = AddMaterial("White", MaterialBuilder());
         const core::AssetId quad = AddMesh("Quad", MeshSource::Quad());
@@ -94,6 +96,44 @@ TEST_CASE("Ray traced shadows: where the cascades are sure, they say the same")
         const std::uint32_t apart = ShadowScene::CountApart(traced, cascades, 64);
         MESSAGE(apart, " pixels apart from the cascades");
         CHECK(apart < 256 * 256 / 100); // Only the edges.
+    });
+}
+
+TEST_CASE("Ray traced shadows: the cascades until their pipelines are ready, and then they enter without a flicker")
+{
+    RunWithRays([](rhi::Device& device) {
+        core::ThreadPool workers(1);
+        auto rayTraced = std::make_unique<ScopedCVar>("r.Shadows.RayTraced", false); // So the start does not ask for them.
+        ShadowScene f(device, 0.0047f, &workers);
+        f.Settle(2);
+        f.pipelines.WaitAll(); // That of the view.
+        const Image cascades = f.Settle(3);
+
+        WorkerBlocker blocker(workers);
+        rayTraced = nullptr;
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            CHECK(ShadowScene::CountApart(f.Render(SceneDebugView::ShadowVisibility), cascades, 0) == 0);
+            CHECK_FALSE(f.sceneRenderer->GetStats().isSunShadowRayTraced);
+        }
+        CHECK(f.pipelines.GetStats().pendingCount != 0);
+        blocker.Release();
+        f.pipelines.WaitAll();
+        Image previous = cascades;
+        for (int frame = 0; frame < 30; ++frame)
+        {
+            const Image next = f.Render(SceneDebugView::ShadowVisibility);
+            CHECK(f.sceneRenderer->GetStats().isSunShadowRayTraced);
+            // Only the edges, as in the comparison of both, and never a frame that is not one nor the other.
+            CAPTURE(frame);
+            const std::uint32_t apart = ShadowScene::CountApart(previous, next, 64);
+            if (frame < 3)
+            {
+                MESSAGE("frame ", frame, ": ", apart, " pixels change");
+            }
+            CHECK(apart < (frame == 0 ? 256 * 256 / 100 : 32));
+            previous = next;
+        }
     });
 }
 

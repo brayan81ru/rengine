@@ -33,7 +33,7 @@ public:
     // Vulkan requires that every device can draw to and sample it.
     static constexpr nvrhi::Format kFormat = nvrhi::Format::R16_FLOAT;
 
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipeline is ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     // view: FrameBuffers::GetViewBuffer.
     static std::unique_ptr<ShadowMaskPass> Create(const RendererContext& context, nvrhi::IBuffer& view);
 

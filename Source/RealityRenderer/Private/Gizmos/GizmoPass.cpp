@@ -2,13 +2,11 @@
 
 #include "Gizmos/GizmoDrawList.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ViewConstants.h"
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/DebugDraw/DebugDepthMode.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
@@ -66,7 +64,7 @@ GizmoPass::GizmoPass(const RendererContext& context, nvrhi::IBuffer& view, nvrhi
 }
 
 std::unique_ptr<GizmoPass> GizmoPass::Create(const RendererContext& context, nvrhi::IBuffer& view,
-                                             nvrhi::Format outputFormat)
+                                             nvrhi::Format outputFormat, bool isRequired)
 {
     std::unique_ptr<GizmoPass> pass(new GizmoPass(context, view, outputFormat));
     pass->m_lines = DynamicBuffer::Create(context, "GizmoLines", sizeof(GizmoLineData), kInitialLines);
@@ -96,19 +94,17 @@ std::unique_ptr<GizmoPass> GizmoPass::Create(const RendererContext& context, nvr
         .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
     request.bindingLayouts.push_back(pass->m_layout);
     request.framebufferInfo.addColorFormat(outputFormat);
-    const auto create = [&](const char* shader) {
+    const auto create = [&](const char* shader, OnDemandGraphicsPipeline& pipeline) {
         request.vertexShader = {shader, "mainVS", nvrhi::ShaderType::Vertex, {}};
         request.pixelShader = rendercore::ShaderKey{shader, "mainPS", nvrhi::ShaderType::Pixel, {}};
-        return context.pipelines.RequestNow(request);
+        pipeline.SetRequest(request);
+        if (isRequired)
+        {
+            pipeline.Prepare(context.pipelines, rendercore::PipelineUrgency::Required);
+        }
     };
-    pass->m_linePipeline = create("Gizmos/GizmoLine");
-    pass->m_trianglePipeline = create("Gizmos/GizmoTriangle");
-    if (context.pipelines.GetStatus(pass->m_linePipeline) != rendercore::PipelineStatus::Ready
-        || context.pipelines.GetStatus(pass->m_trianglePipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the debug draw could not be created");
-        return nullptr;
-    }
+    create("Gizmos/GizmoLine", pass->m_linePipeline);
+    create("Gizmos/GizmoTriangle", pass->m_trianglePipeline);
     return pass;
 }
 
@@ -121,6 +117,13 @@ void GizmoPass::AddPass(rendercore::RenderGraph& graph, const GizmoDrawList& dra
     }
     const std::span<const GizmoLineData> lines = draws.GetLines();
     const std::span<const GizmoTriangleData> triangles = draws.GetTriangles();
+    // Those that are used and are not ready yet are not drawn.
+    const bool areLinesReady = lines.empty() || m_linePipeline.Prepare(m_context.pipelines);
+    const bool areTrianglesReady = triangles.empty() || m_trianglePipeline.Prepare(m_context.pipelines);
+    if (!areLinesReady || !areTrianglesReady)
+    {
+        return;
+    }
     const rendercore::RdgBufferId lineBuffer = m_lines->AddUploadPass(graph, std::as_bytes(lines));
     const rendercore::RdgBufferId triangleBuffer = m_triangles->AddUploadPass(graph, std::as_bytes(triangles));
     const bool hasLines = lineBuffer != rendercore::RdgBufferId::Invalid;
@@ -152,7 +155,8 @@ void GizmoPass::AddPass(rendercore::RenderGraph& graph, const GizmoDrawList& dra
     pass.Execute([this, sceneDepth, lineCount, triangleCount](const rendercore::RdgPassContext& context) {
         nvrhi::IFramebuffer& framebuffer = context.GetFramebuffer();
         nvrhi::ICommandList& commands = context.GetCommandList();
-        const auto draw = [&](rendercore::GraphicsPipelineId id, nvrhi::IBuffer* elements, std::uint32_t vertexCount) {
+        const auto draw = [&](const OnDemandGraphicsPipeline& usedPipeline, nvrhi::IBuffer* elements,
+                              std::uint32_t vertexCount) {
             if (vertexCount == 0)
             {
                 return;
@@ -163,7 +167,7 @@ void GizmoPass::AddPass(rendercore::RenderGraph& graph, const GizmoDrawList& dra
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(kDepthSlot, &context.GetTexture(sceneDepth)))
                 .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(m_constants)));
             nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
-            nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(id);
+            nvrhi::IGraphicsPipeline* const pipeline = usedPipeline.Get(m_context.pipelines);
             if (set == nullptr || pipeline == nullptr)
             {
                 return;

@@ -46,7 +46,7 @@ public:
     // Each dispatch writes several mips, with the memory shared by its group of threads.
     static constexpr std::uint32_t kMipsPerDispatch = 4;
 
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     static std::unique_ptr<HzbPass> Create(const RendererContext& context);
 
     HzbPass(const HzbPass&) = delete;

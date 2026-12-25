@@ -5,13 +5,11 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/RayShadowConstants.h"
 #include "Shadows/RayShadowSettings.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -59,7 +57,7 @@ struct Bindings
 };
 
 void Dispatch(const RendererContext& context, nvrhi::ICommandList& commands, nvrhi::IBindingLayout& layout,
-              rendercore::ComputePipelineId pipelineId, const Bindings& bindings, const RayShadowConstants& constants,
+              const OnDemandComputePipeline& usedPipeline, const Bindings& bindings, const RayShadowConstants& constants,
               std::uint32_t groupsX, std::uint32_t groupsY)
 {
     nvrhi::BindingSetDesc desc;
@@ -78,7 +76,7 @@ void Dispatch(const RendererContext& context, nvrhi::ICommandList& commands, nvr
     }
     desc.addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
     nvrhi::IBindingSet* const set = context.bindingSets.Get(desc, layout);
-    nvrhi::IComputePipeline* const pipeline = context.pipelines.Get(pipelineId);
+    nvrhi::IComputePipeline* const pipeline = usedPipeline.Get(context.pipelines);
     if (set == nullptr || pipeline == nullptr)
     {
         return;
@@ -106,10 +104,10 @@ std::unique_ptr<RayTracedShadows> RayTracedShadows::Create(const RendererContext
 {
     REALITY_ASSERT(context.isRayTracing);
     std::unique_ptr<RayTracedShadows> shadows(new RayTracedShadows(context, bindings, view));
-    return shadows->CreatePipelines() ? std::move(shadows) : nullptr;
+    return shadows->CreateLayouts() ? std::move(shadows) : nullptr;
 }
 
-bool RayTracedShadows::CreatePipelines()
+bool RayTracedShadows::CreateLayouts()
 {
     using Item = nvrhi::BindingLayoutItem;
     nvrhi::BindingLayoutDesc trace;
@@ -163,18 +161,27 @@ bool RayTracedShadows::CreatePipelines()
             request.bindingLayouts.push_back(m_bindings.GetLayout());
         }
         request.bindingLayouts.push_back(m_layouts[pass]);
-        m_pipelines[pass] = m_context.pipelines.RequestNow(request);
-        if (m_context.pipelines.GetStatus(m_pipelines[pass]) != rendercore::PipelineStatus::Ready)
-        {
-            REALITY_LOG(LogRenderer, Error, "The pipelines of the traced shadows could not be created");
-            return false;
-        }
+        m_pipelines[pass].SetRequest(std::move(request));
     }
     return true;
 }
 
+bool RayTracedShadows::PreparePipelines()
+{
+    bool isReady = true;
+    for (OnDemandComputePipeline& pipeline : m_pipelines)
+    {
+        isReady = pipeline.Prepare(m_context.pipelines) && isReady; // All of them are requested at once.
+    }
+    return isReady;
+}
+
 bool RayTracedShadows::Prepare(rhi::Extent2D extent)
 {
+    if (!PreparePipelines())
+    {
+        return false;
+    }
     if (extent == m_extent && m_history[0])
     {
         return true;
@@ -274,7 +281,7 @@ rendercore::RdgTextureId RayTracedShadows::AddPasses(rendercore::RenderGraph& gr
             .addItem(SetItem::Texture_UAV(RayTracingView::kFirstPassSlot + 2, &context.GetTexture(traced)))
             .addItem(SetItem::PushConstants(kTracePushConstantsSlot, sizeof(constants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layouts[kTrace]);
-        nvrhi::IComputePipeline* const pipeline = m_context.pipelines.Get(m_pipelines[kTrace]);
+        nvrhi::IComputePipeline* const pipeline = m_pipelines[kTrace].Get(m_context.pipelines);
         if (set == nullptr || pipeline == nullptr || m_bindings.Get() == nullptr)
         {
             return;

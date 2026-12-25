@@ -110,13 +110,7 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
     for (const core::ShaderBaseDesc* const base : programs.GetShadingModels())
     {
         request.pixelShader = rendercore::ShaderKey{base->m_lightingShader, "mainPS", nvrhi::ShaderType::Pixel, {}};
-        const rendercore::GraphicsPipelineId pipeline = context.pipelines.RequestNow(request);
-        pass->m_pipelines.push_back(pipeline);
-        if (context.pipelines.GetStatus(pipeline) != rendercore::PipelineStatus::Ready)
-        {
-            REALITY_LOG(LogRenderer, Error, "The pipeline of the lighting of {} could not be created", base->m_name);
-            return nullptr;
-        }
+        pass->m_pipelines.push_back(context.pipelines.Request(request, rendercore::PipelineUrgency::Required));
     }
     return pass;
 }

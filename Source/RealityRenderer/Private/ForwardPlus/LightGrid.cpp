@@ -87,12 +87,7 @@ std::unique_ptr<LightGrid> LightGrid::Create(const RendererContext& context)
     rendercore::ComputePipelineRequest request;
     request.shader = {"ForwardPlus/BuildLightGrid", "MainCS", nvrhi::ShaderType::Compute, {}};
     request.bindingLayouts.push_back(grid->m_layout);
-    grid->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(grid->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the grid of lights could not be created");
-        return nullptr;
-    }
+    grid->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return grid;
 }
 

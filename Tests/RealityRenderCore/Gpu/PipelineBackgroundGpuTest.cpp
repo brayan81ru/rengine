@@ -1,6 +1,7 @@
 // Creation of pipelines in workers, fallbacks, recreation and reload of HLSL, with synchronization validation.
 #include "../../RealityCore/ScopedTempDirectory.h"
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
+#include "WorkerBlocker.h"
 
 #include <RealityCore/Log/ILogSink.h>
 #include <RealityCore/Log/LogRecord.h>
@@ -46,43 +47,6 @@ namespace
 constexpr std::uint32_t kSize = 4;
 
 using Pixel = std::array<std::uint8_t, 4>;
-
-// Keeps a worker busy until released, so that what is submitted behind it stays pending.
-class WorkerBlocker
-{
-public:
-    explicit WorkerBlocker(core::ThreadPool& workers)
-    {
-        m_task = workers.Submit(
-            [this]
-            {
-                m_hasStarted = true;
-                while (!m_isReleased)
-                {
-                    std::this_thread::sleep_for(1ms);
-                }
-            });
-        while (!m_hasStarted)
-        {
-            std::this_thread::sleep_for(1ms);
-        }
-        m_workers = &workers;
-    }
-
-    ~WorkerBlocker()
-    {
-        Release();
-        m_workers->Wait(m_task);
-    }
-
-    void Release() noexcept { m_isReleased = true; }
-
-private:
-    core::ThreadPool* m_workers = nullptr;
-    core::TaskHandle m_task;
-    std::atomic<bool> m_hasStarted{false};
-    std::atomic<bool> m_isReleased{false};
-};
 
 class ErrorSink final : public core::ILogSink
 {

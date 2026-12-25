@@ -21,6 +21,7 @@ namespace reality::renderer
 
 class MaterialPrograms;
 class TextureResources;
+struct MaterialProgram;
 
 // Resolves a .rmat against its shader: names into places of a block, and options into a program. What does not fit is
 // logged as a warning with id, see MaterialLibrary::Load.
@@ -31,9 +32,10 @@ class MaterialFileReader
 public:
     MaterialFileReader() = delete;
 
-    // The defaults of the shader, opaque. registry: it must outlive the result.
+    // The defaults of the shader, opaque. registry: it must outlive the result. program: the one of its options, or nullptr
+    // for the one of their default values.
     static MaterialMaster MakeMaster(const core::MaterialShaderRegistry& registry, MaterialPrograms& programs,
-                                     const core::MaterialShaderDesc& shader);
+                                     const core::MaterialShaderDesc& shader, const MaterialProgram* program = nullptr);
 
     // view: without a parent. Nothing if its shader is not registered.
     static std::optional<MaterialMaster> ReadMaster(core::AssetId id, const core::MaterialView& view,

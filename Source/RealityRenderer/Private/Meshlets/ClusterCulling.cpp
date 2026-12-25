@@ -8,7 +8,6 @@
 #include "Hzb/HzbView.h"
 #include "Meshlets/MeshletSettings.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ClusterBucketCount.h"
 #include "ShaderTypes/ClusterWorkItem.h"
@@ -17,7 +16,6 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Formats/MeshClusterFormat.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -205,9 +203,7 @@ std::unique_ptr<ClusterCulling> ClusterCulling::Create(const RendererContext& co
         context.tables.AddLayouts(request.bindingLayouts);
         request.bindingLayouts.push_back(bindings.GetLayout());
         request.bindingLayouts.push_back(layout);
-        const rendercore::ComputePipelineId id = context.pipelines.RequestNow(request);
-        isReady = context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready && isReady;
-        return id;
+        return context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     };
     culling->m_rootPipeline = createPipeline("Meshlets/ClusterTraversal", "RootCS", culling->m_traversalLayout);
     culling->m_nodePipeline = createPipeline("Meshlets/ClusterTraversal", "NodeCS", culling->m_traversalLayout);
@@ -218,11 +214,6 @@ std::unique_ptr<ClusterCulling> ClusterCulling::Create(const RendererContext& co
     culling->m_bucketPipeline = createPipeline("Meshlets/ClusterBuckets", "BucketCS", culling->m_bucketLayout);
     culling->m_scatterPipeline = createPipeline("Meshlets/ClusterBuckets", "ScatterCS", culling->m_bucketLayout);
     culling->m_trianglePipeline = createPipeline("Meshlets/ClusterTriangles", "TriangleCS", culling->m_triangleLayout);
-    if (!isReady)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the culling of clusters could not be created");
-        return nullptr;
-    }
     return culling;
 }
 

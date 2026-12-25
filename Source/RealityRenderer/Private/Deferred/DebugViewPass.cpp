@@ -2,12 +2,10 @@
 
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/DebugViewConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -18,6 +16,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 
 namespace reality::renderer
 {
@@ -68,13 +67,13 @@ std::unique_ptr<DebugViewPass> DebugViewPass::Create(const RendererContext& cont
     context.tables.AddLayouts(request.bindingLayouts);
     request.bindingLayouts.push_back(pass->m_layout);
     request.framebufferInfo.addColorFormat(outputFormat);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the debug views could not be created");
-        return nullptr;
-    }
+    pass->m_pipeline.SetRequest(std::move(request));
     return pass;
+}
+
+bool DebugViewPass::Prepare()
+{
+    return m_pipeline.Prepare(m_context.pipelines);
 }
 
 void DebugViewPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, SceneDebugView view,
@@ -101,7 +100,7 @@ void DebugViewPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuff
         }
         desc.addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(desc, *m_layout);
-        nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_pipeline);
+        nvrhi::IGraphicsPipeline* const pipeline = m_pipeline.Get(m_context.pipelines);
         if (set == nullptr || pipeline == nullptr)
         {
             return;

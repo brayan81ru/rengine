@@ -27,6 +27,7 @@ namespace reality::renderer
 {
 
 class GpuScene;
+class MaterialPrograms;
 class MeshTables;
 struct RendererContext;
 struct SceneAssetUpdates;
@@ -72,8 +73,10 @@ public:
     // Exactly once after each GpuScene::Update, with the same scene: it only looks again at the objects that this one says
     // that have changed. Submits the pending builds and compactions, and declares the pass that builds the TLAS. Invalid
     // if there is no memory, which is logged: trace nothing.
+    // programs: the objects that it hides whole are not there, so that they have no shadow. nullptr: none.
     rendercore::RdgAccelStructId AddBuildPass(rendercore::RenderGraph& graph, const SceneProxy& scene,
-                                              const GpuScene& gpuScene);
+                                              const GpuScene& gpuScene,
+                                              const MaterialPrograms* programs = nullptr);
 
     // Of the last AddBuildPass.
     std::uint32_t GetInstanceCount() const noexcept { return static_cast<std::uint32_t>(m_instances.size()); }
@@ -91,9 +94,14 @@ private:
     {
         nvrhi::rt::IndirectInstanceDesc desc; // Without the translation nor the address of the BLAS.
         rhi::BlasId blas = rhi::BlasId::Invalid; // Invalid: the rays do not see it.
+        std::uint32_t firstDraw = 0; // Of LOD 0, see GpuScene::GetDraws.
+        std::uint32_t drawCount = 0;
     };
 
     Instance MakeInstance(const GpuScene& gpuScene, std::uint32_t slot, core::AssetId mesh) const;
+
+    // Whether every submesh of an object that the rays see is hidden.
+    static bool IsHidden(const GpuScene& gpuScene, const MaterialPrograms& programs, const Instance& instance);
 
     RayTracingScene(std::unique_ptr<rhi::BlasPool> pool, std::unique_ptr<rhi::Tlas> tlas) noexcept;
 

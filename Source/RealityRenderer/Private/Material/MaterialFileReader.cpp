@@ -183,13 +183,15 @@ void LogIgnored(core::AssetId id, const std::string& ignored)
 } // namespace
 
 MaterialMaster MaterialFileReader::MakeMaster(const core::MaterialShaderRegistry& registry, MaterialPrograms& programs,
-                                              const MaterialShaderDesc& shader)
+                                              const MaterialShaderDesc& shader, const MaterialProgram* program)
 {
     const core::ShaderBaseDesc* const base = registry.FindShaderBase(shader.m_shaderBase);
     REALITY_ASSERT(base != nullptr);
     MaterialMaster master{.shader = {std::shared_ptr<void>{}, &shader}, // The registry owns it.
                           .layout = core::MaterialLayout(shader),
-                          .program = programs.Request(MaterialPrograms::MakeDefaultProgram(registry, shader)),
+                          .program = programs.Request(program != nullptr
+                                                          ? *program
+                                                          : MaterialPrograms::MakeDefaultProgram(registry, shader)),
                           .blendMode = MaterialBlendMode::Opaque,
                           .isTwoSided = false,
                           .block = {}};
@@ -216,24 +218,20 @@ std::optional<MaterialMaster> MaterialFileReader::ReadMaster(core::AssetId id, c
         return std::nullopt;
     }
 
-    MaterialMaster master = MakeMaster(registry, programs, *shader);
     std::string ignored;
-    if (!view.GetOptions().empty())
+    MaterialProgram program = MaterialPrograms::MakeDefaultProgram(registry, *shader);
+    for (const core::MaterialOption& option : view.GetOptions())
     {
-        MaterialProgram program = MaterialPrograms::MakeDefaultProgram(registry, *shader);
-        for (const core::MaterialOption& option : view.GetOptions())
+        const std::string_view name = view.GetString(option.m_name);
+        const std::size_t index = FindName(shader->m_options, name);
+        if (index == shader->m_options.size() || option.m_value >= shader->m_options[index].m_valueCount)
         {
-            const std::string_view name = view.GetString(option.m_name);
-            const std::size_t index = FindName(shader->m_options, name);
-            if (index == shader->m_options.size() || option.m_value >= shader->m_options[index].m_valueCount)
-            {
-                AddName(ignored, name);
-                continue;
-            }
-            program.options.Set(name, option.m_value);
+            AddName(ignored, name);
+            continue;
         }
-        master.program = programs.Request(program);
+        program.options.Set(name, option.m_value);
     }
+    MaterialMaster master = MakeMaster(registry, programs, *shader, &program);
 
     const core::MaterialInfo& info = view.GetInfo();
     const core::ShaderBaseDesc& base = *registry.FindShaderBase(shader->m_shaderBase);

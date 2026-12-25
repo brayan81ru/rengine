@@ -41,7 +41,7 @@ struct SceneProxy;
 class LightGrid
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipeline is ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     static std::unique_ptr<LightGrid> Create(const RendererContext& context);
 
     LightGrid(const LightGrid&) = delete;

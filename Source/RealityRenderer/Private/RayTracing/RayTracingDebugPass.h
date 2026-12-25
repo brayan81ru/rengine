@@ -1,8 +1,8 @@
 #pragma once
 
+#include "Resources/OnDemandPipeline.h"
+
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/ComputePipelineId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 
 #include <nvrhi/nvrhi.h>
@@ -39,7 +39,7 @@ class RayTracingDebugPass
 {
 public:
     // Requires RendererContext::isRayTracing (asserted). nullptr, with the reason logged, if something could not be created:
-    // the renderer continues without these views. It blocks until the pipelines are ready.
+    // the renderer continues without these views. The pipelines are not requested until they are used.
     // bindings: must outlive it.
     static std::unique_ptr<RayTracingDebugPass> Create(const RendererContext& context, const SceneBindings& bindings,
                                                        nvrhi::Format outputFormat);
@@ -47,6 +47,10 @@ public:
     RayTracingDebugPass(const RayTracingDebugPass&) = delete;
     RayTracingDebugPass& operator=(const RayTracingDebugPass&) = delete;
 
+    // Requests its pipelines the first time. false while they are not ready, or if one failed: show the final image.
+    bool Prepare();
+
+    // After Prepare has said that they are ready.
     // In place of DebugViewPass, for the views of IsRayTracingView (asserted). gbuffer: already with its geometry.
     // sceneBuffers and rayTracing: valid (asserted).
     void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const SceneBufferIds& sceneBuffers,
@@ -62,8 +66,8 @@ private:
     nvrhi::Format m_outputFormat;
     nvrhi::BindingLayoutHandle m_traceLayout;
     nvrhi::BindingLayoutHandle m_copyLayout;
-    rendercore::ComputePipelineId m_tracePipeline = rendercore::ComputePipelineId::Invalid;
-    rendercore::GraphicsPipelineId m_copyPipeline = rendercore::GraphicsPipelineId::Invalid;
+    OnDemandComputePipeline m_tracePipeline;
+    OnDemandGraphicsPipeline m_copyPipeline;
 };
 
 } // namespace reality::renderer

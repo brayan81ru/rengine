@@ -2,13 +2,11 @@
 
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ViewConstants.h"
 #include "Shadows/ShadowView.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -77,12 +75,7 @@ std::unique_ptr<ShadowMaskPass> ShadowMaskPass::Create(const RendererContext& co
     request.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Less;
     request.bindingLayouts.push_back(pass->m_layout);
     request.framebufferInfo.addColorFormat(kFormat).setDepthFormat(GBuffer::kDepthFormat);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the shadow mask could not be created");
-        return nullptr;
-    }
+    pass->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return pass;
 }
 

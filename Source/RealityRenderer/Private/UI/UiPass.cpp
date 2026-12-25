@@ -1,12 +1,10 @@
 #include "UI/UiPass.h"
 
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/UiConstants.h"
 #include "UI/UiDrawList.h"
 
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -82,17 +80,11 @@ std::unique_ptr<UiPass> UiPass::Create(const RendererContext& context, nvrhi::Fo
     const auto create = [&](UiQuadKind kind, const char* shader) {
         request.vertexShader = {shader, "mainVS", nvrhi::ShaderType::Vertex, {}};
         request.pixelShader = rendercore::ShaderKey{shader, "mainPS", nvrhi::ShaderType::Pixel, {}};
-        const rendercore::GraphicsPipelineId pipeline = context.pipelines.RequestNow(request);
-        pass->m_pipelines[static_cast<std::size_t>(kind)] = pipeline;
-        return context.pipelines.GetStatus(pipeline) == rendercore::PipelineStatus::Ready;
+        pass->m_pipelines[static_cast<std::size_t>(kind)] =
+            context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     };
-    const bool hasSprites = create(UiQuadKind::Sprite, "Core_UI/Core_2D_Sprites_UI");
-    const bool hasText = create(UiQuadKind::Text, "Core_UI/Core_Fonts_UI");
-    if (!hasSprites || !hasText)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the UI could not be created");
-        return nullptr;
-    }
+    create(UiQuadKind::Sprite, "Core_UI/Core_2D_Sprites_UI");
+    create(UiQuadKind::Text, "Core_UI/Core_Fonts_UI");
     return pass;
 }
 

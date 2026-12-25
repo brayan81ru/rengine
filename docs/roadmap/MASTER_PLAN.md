@@ -1812,11 +1812,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Nota: verificado en Windows (Debug). `Request` sin urgencia pide como `InUse`. La CVar para ocultar lo que aún se dibuja en gris queda para E.29c, que es del renderer.
 
 ### Ticket E.29c — Renderer: pedir sin bloquear y pantalla de arranque
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: E.29b, 8.2b | Spec: §5 (R5.11, R5.12, R5.13)
 - Alcance: los pases piden sus pipelines sin `RequestNow` y `SceneRenderer::FinishCreation` comprueba el resultado; `MaterialPrograms::Prewarm` y urgencia al usarse; vistas de depuración bajo demanda; alternativas mientras falta un pipeline (cascadas por sombras RT, clusters indexados por meshlets); `StartupScreen` y su shader. No cambia la imagen final.
 - Archivos principales: `RealityRenderer/Renderer, RealityRenderer/Material, RealityRenderer/Startup, Shaders/Startup`
 - Aceptación: la misma imagen que antes con todo listo; el arranque sin caché usa varios workers y su tiempo, medido, baja respecto al actual; con el pipeline de las sombras RT retenido se ven las cascadas, y al llegar entra RT sin parpadeo; sin RT ni mesh shaders (`r.Device.DisabledFeatures`) no se pide ninguno de los suyos; un pase imprescindible que falla detiene el arranque con su motivo.
+- Nota: verificado en Windows (Debug, RX 7900). Sin caché de la aplicación ni del driver, el arranque del renderer pasa de 5,6 s a 1,1 s (191 pipelines en serie frente a 133 en 15 workers); con caché, 3 ms de espera. `r.Pipelines.HideUnready` oculta lo pendiente en lugar de dibujarlo en gris. La pantalla se configura con `r.StartupScreen.*` y admite fondo y logotipo; mostrarla en la ventana es de E.29e: hasta entonces `FrameRenderer::Create` espera sin ella. Con `Precompile`, `PipelineStartup` debe esperar también a los `InUse`. Linux y macOS quedan para la CI.
 
 ### Ticket E.29d — Lista de pipelines del proyecto
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker

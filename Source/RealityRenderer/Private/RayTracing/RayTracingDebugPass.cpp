@@ -5,12 +5,10 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/RayTracingDebugConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -23,6 +21,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace reality::renderer
 {
@@ -85,7 +84,7 @@ std::unique_ptr<RayTracingDebugPass> RayTracingDebugPass::Create(const RendererC
     context.tables.AddLayouts(traceRequest.bindingLayouts);
     traceRequest.bindingLayouts.push_back(bindings.GetLayout());
     traceRequest.bindingLayouts.push_back(pass->m_traceLayout);
-    pass->m_tracePipeline = context.pipelines.RequestNow(traceRequest);
+    pass->m_tracePipeline.SetRequest(std::move(traceRequest));
 
     rendercore::GraphicsPipelineRequest copyRequest;
     copyRequest.vertexShader = {"RayTracing/PrimaryRays", "mainVS", nvrhi::ShaderType::Vertex, {}};
@@ -97,14 +96,14 @@ std::unique_ptr<RayTracingDebugPass> RayTracingDebugPass::Create(const RendererC
     context.tables.AddLayouts(copyRequest.bindingLayouts);
     copyRequest.bindingLayouts.push_back(pass->m_copyLayout);
     copyRequest.framebufferInfo.addColorFormat(outputFormat);
-    pass->m_copyPipeline = context.pipelines.RequestNow(copyRequest);
-    if (context.pipelines.GetStatus(pass->m_tracePipeline) != rendercore::PipelineStatus::Ready
-        || context.pipelines.GetStatus(pass->m_copyPipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the debug views of ray tracing could not be created");
-        return nullptr;
-    }
+    pass->m_copyPipeline.SetRequest(std::move(copyRequest));
     return pass;
+}
+
+bool RayTracingDebugPass::Prepare()
+{
+    const bool isTraceReady = m_tracePipeline.Prepare(m_context.pipelines);
+    return m_copyPipeline.Prepare(m_context.pipelines) && isTraceReady;
 }
 
 void RayTracingDebugPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
@@ -145,7 +144,7 @@ void RayTracingDebugPass::AddPass(rendercore::RenderGraph& graph, const GBuffer&
             .addItem(SetItem::Texture_UAV(kTracedSlot, &context.GetTexture(traced)))
             .addItem(SetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(setDesc, *m_traceLayout);
-        nvrhi::IComputePipeline* const pipeline = m_context.pipelines.Get(m_tracePipeline);
+        nvrhi::IComputePipeline* const pipeline = m_tracePipeline.Get(m_context.pipelines);
         if (set == nullptr || pipeline == nullptr || m_bindings.Get() == nullptr)
         {
             return;
@@ -169,7 +168,7 @@ void RayTracingDebugPass::AddPass(rendercore::RenderGraph& graph, const GBuffer&
         setDesc.addItem(nvrhi::BindingSetItem::Texture_SRV(kSourceSlot, &context.GetTexture(traced)))
             .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(setDesc, *m_copyLayout);
-        nvrhi::IGraphicsPipeline* const pipeline = m_context.pipelines.Get(m_copyPipeline);
+        nvrhi::IGraphicsPipeline* const pipeline = m_copyPipeline.Get(m_context.pipelines);
         if (set == nullptr || pipeline == nullptr)
         {
             return;

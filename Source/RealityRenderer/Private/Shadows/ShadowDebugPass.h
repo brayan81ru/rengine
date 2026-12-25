@@ -1,7 +1,8 @@
 #pragma once
 
+#include "Resources/OnDemandPipeline.h"
+
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 
 #include <nvrhi/nvrhi.h>
@@ -40,6 +41,10 @@ public:
     ShadowDebugPass(const ShadowDebugPass&) = delete;
     ShadowDebugPass& operator=(const ShadowDebugPass&) = delete;
 
+    // Requests its pipeline the first time. false while it is not ready, or if it failed: show the final image.
+    bool Prepare();
+
+    // After Prepare has said that it is ready.
     // In place of DebugViewPass, for the views of the shadows (asserted). mask: of ShadowMaskPass.
     void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const ShadowView& shadows,
                  rendercore::RdgTextureId mask, SceneDebugView view, rendercore::RdgTextureId output);
@@ -52,7 +57,7 @@ private:
     nvrhi::Format m_outputFormat;
     nvrhi::SamplerHandle m_pointClamp;
     nvrhi::BindingLayoutHandle m_layout;
-    rendercore::GraphicsPipelineId m_pipeline = rendercore::GraphicsPipelineId::Invalid;
+    OnDemandGraphicsPipeline m_pipeline;
 };
 
 } // namespace reality::renderer

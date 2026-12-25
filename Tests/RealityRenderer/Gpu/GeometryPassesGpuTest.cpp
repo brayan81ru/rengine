@@ -76,6 +76,7 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
             renderer::SceneResources::Create(context, coreMaterials.registry, *coreMaterials.programs);
         REQUIRE(resources);
         REQUIRE(depthView);
+        REQUIRE(depthView->Prepare());
 
         // Many small triangles, with 16-bit and 32-bit indices, that cross each other in every variant.
         std::vector<std::array<std::uint8_t, 4>> texels;

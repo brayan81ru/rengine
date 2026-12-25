@@ -1,12 +1,10 @@
 #include "Hzb/HzbPass.h"
 
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/HzbConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityCore/Math/WorldOrigin.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -78,12 +76,7 @@ std::unique_ptr<HzbPass> HzbPass::Create(const RendererContext& context)
     rendercore::ComputePipelineRequest request;
     request.shader = {"HZB/BuildHzb", "MainCS", nvrhi::ShaderType::Compute, {}};
     request.bindingLayouts.push_back(pass->m_layout);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the HZB could not be created");
-        return nullptr;
-    }
+    pass->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return pass;
 }
 

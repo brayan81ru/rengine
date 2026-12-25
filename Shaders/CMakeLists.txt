@@ -102,5 +102,7 @@ reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE vs_6_6 ENTRY ma
 reality_compile_shader(SOURCE Core_UI/Core_Fonts_UI.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE ImGui/ImGui.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE ImGui/ImGui.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Startup/StartupScreen.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Startup/StartupScreen.hlsl PROFILE ps_6_6 ENTRY mainPS)
 
 reality_finish_shaders()

@@ -6,8 +6,10 @@
 #include "RendererLogCategories.h"
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Formats/CorePbrMaterial.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/MaterialProgramRef.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 
 #include <algorithm>
@@ -24,8 +26,13 @@ namespace
 {
 
 using rendercore::PipelineStatus;
+using rendercore::PipelineUrgency;
 
 constexpr const char* kFallbackShader = "Material/Fallback";
+
+core::CVar<bool> CVarHideUnready("r.Pipelines.HideUnready", false,
+                                 "While the pipelines of a material are being created, does not draw its objects. "
+                                 "Otherwise they are drawn in grey.");
 
 struct Entry
 {
@@ -42,21 +49,59 @@ std::size_t ToPlace(MaterialProgramId id) noexcept
 
 struct MaterialPrograms::Impl
 {
-    explicit Impl(std::span<IMaterialPass* const> usedPasses)
-        : passes(usedPasses.begin(), usedPasses.end())
+    Impl(const core::MaterialShaderRegistry& usedRegistry, std::span<IMaterialPass* const> usedPasses)
+        : registry(usedRegistry)
+        , passes(usedPasses.begin(), usedPasses.end())
     {
     }
 
-    MaterialProgramId Add(const MaterialProgram& program, bool isBlocking)
+    MaterialProgramId Add(const MaterialProgram& program, PipelineUrgency urgency)
     {
         const auto id = static_cast<MaterialProgramId>(entries.size());
         entries.push_back({program, PipelineStatus::Pending});
         for (IMaterialPass* const pass : passes)
         {
-            pass->AddProgram(id, entries.back().program, isBlocking);
+            pass->AddProgram(id, entries.back().program, urgency);
         }
         UpdateStatus(id);
+        UpdateMeshlets();
         return id;
+    }
+
+    // The same, or the one that was already there, at least with that urgency.
+    MaterialProgramId Require(const MaterialProgram& program, PipelineUrgency urgency)
+    {
+        const auto found = std::ranges::find(entries, program, &Entry::program);
+        if (found == entries.end())
+        {
+            return Add(program, urgency);
+        }
+        const auto id = static_cast<MaterialProgramId>(found - entries.begin());
+        if (found->status == PipelineStatus::Pending)
+        {
+            for (IMaterialPass* const pass : passes)
+            {
+                pass->RaiseProgram(id, urgency);
+            }
+        }
+        return id;
+    }
+
+    void UpdateMeshlets()
+    {
+        areMeshletsReady = true;
+        for (std::size_t i = 0; i < entries.size(); ++i)
+        {
+            if (entries[i].status != PipelineStatus::Ready)
+            {
+                continue;
+            }
+            for (const IMaterialPass* const pass : passes)
+            {
+                areMeshletsReady = areMeshletsReady
+                    && pass->GetMeshletStatus(static_cast<MaterialProgramId>(i)) == PipelineStatus::Ready;
+            }
+        }
     }
 
     // One that failed may become ready, when its shader is reloaded. One that is ready never stops being so.
@@ -71,19 +116,29 @@ struct MaterialPrograms::Impl
         for (const IMaterialPass* const pass : passes)
         {
             status = ProgramStatus::Combine(status, pass->GetProgramStatus(id));
+            if (areMeshletsReady && status == PipelineStatus::Ready
+                && pass->GetMeshletStatus(id) == PipelineStatus::Pending)
+            {
+                status = PipelineStatus::Pending; // See AreMeshletsReady.
+            }
         }
         if (status == PipelineStatus::Failed && entry.status != PipelineStatus::Failed)
         {
             REALITY_LOG(LogRenderer, Error, "The material shader {} [{}] could not be used: the fallback is drawn",
                         entry.program.shader, entry.program.options.ToString());
         }
+        version += status != entry.status ? 1u : 0u;
         entry.status = status;
         readyCount += status == PipelineStatus::Ready ? 1u : 0u;
     }
 
+    const core::MaterialShaderRegistry& registry;
     std::vector<IMaterialPass*> passes;
     std::deque<Entry> entries; // By id. They never move.
     std::size_t readyCount = 0;
+    std::uint32_t version = 0;
+    bool isHiding = false; // r.Pipelines.HideUnready, in the last Update.
+    bool areMeshletsReady = false;
     std::vector<const core::ShaderBaseDesc*> shadingModels;
     std::unordered_map<std::string_view, std::uint32_t> shadingModelsByShader; // By m_lightingShader.
 };
@@ -108,7 +163,7 @@ std::unique_ptr<MaterialPrograms> MaterialPrograms::Create(const core::MaterialS
         return nullptr;
     }
 
-    auto impl = std::make_unique<Impl>(passes);
+    auto impl = std::make_unique<Impl>(registry, passes);
     const auto addShadingModel = [&impl](const core::ShaderBaseDesc& base) {
         const auto number = static_cast<std::uint32_t>(impl->shadingModels.size());
         if (impl->shadingModelsByShader.try_emplace(base.m_lightingShader, number).second)
@@ -129,20 +184,16 @@ std::unique_ptr<MaterialPrograms> MaterialPrograms::Create(const core::MaterialS
         return nullptr;
     }
 
-    const MaterialProgramId fallback = impl->Add({standard, kFallbackShader, {}}, true);
+    const MaterialProgramId fallback = impl->Add({standard, kFallbackShader, {}}, PipelineUrgency::Required);
     REALITY_ASSERT(fallback == MaterialProgramId::Fallback);
-    if (impl->entries[ToPlace(fallback)].status != PipelineStatus::Ready)
+    if (impl->entries[ToPlace(fallback)].status == PipelineStatus::Failed)
     {
         return nullptr;
     }
     for (const core::MaterialShaderDesc* const shader : registry.GetShaders())
     {
-        const MaterialProgram program = MakeDefaultProgram(registry, *shader);
         // Two names may have the same shader.
-        if (std::ranges::find(impl->entries, program, &Entry::program) == impl->entries.end())
-        {
-            impl->Add(program, true);
-        }
+        impl->Require(MakeDefaultProgram(registry, *shader), PipelineUrgency::Predicted);
     }
     return std::unique_ptr<MaterialPrograms>(new MaterialPrograms(std::move(impl)));
 }
@@ -162,14 +213,50 @@ MaterialProgram MaterialPrograms::MakeDefaultProgram(const core::MaterialShaderR
 MaterialProgramId MaterialPrograms::Request(const MaterialProgram& program)
 {
     REALITY_ASSERT(program.shaderBase != nullptr);
-    const auto found = std::ranges::find(m_impl->entries, program, &Entry::program);
-    return found != m_impl->entries.end() ? static_cast<MaterialProgramId>(found - m_impl->entries.begin())
-                                          : m_impl->Add(program, false);
+    return m_impl->Require(program, PipelineUrgency::InUse);
+}
+
+void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> programs)
+{
+    for (const core::MaterialProgramRef& ref : programs)
+    {
+        const core::MaterialShaderDesc* const shader = m_impl->registry.FindShader(ref.m_shader);
+        if (shader == nullptr)
+        {
+            REALITY_LOG(LogRenderer, Warning, "The material shader {} of the programs to prepare does not exist",
+                        ref.m_shader);
+            continue;
+        }
+        MaterialProgram program = MakeDefaultProgram(m_impl->registry, *shader);
+        bool isKnown = true;
+        for (const auto& [name, value] : ref.m_options)
+        {
+            const auto option = std::ranges::find(shader->m_options, name, &core::MaterialOptionDesc::m_name);
+            if (option == shader->m_options.end() || value >= option->m_valueCount)
+            {
+                REALITY_LOG(LogRenderer, Warning, "{} = {} is not an option of the material shader {}: not prepared", name,
+                            value, ref.m_shader);
+                isKnown = false;
+                break;
+            }
+            program.options.Set(name, value);
+        }
+        if (isKnown)
+        {
+            m_impl->Require(program, PipelineUrgency::Predicted);
+        }
+    }
 }
 
 void MaterialPrograms::Update()
 {
-    if (m_impl->readyCount == m_impl->entries.size())
+    const bool areAllReady = m_impl->readyCount == m_impl->entries.size();
+    if (const bool isHiding = CVarHideUnready.Get(); isHiding != m_impl->isHiding)
+    {
+        m_impl->isHiding = isHiding;
+        m_impl->version += areAllReady ? 0u : 1u;
+    }
+    if (areAllReady && m_impl->areMeshletsReady)
     {
         return;
     }
@@ -177,6 +264,7 @@ void MaterialPrograms::Update()
     {
         m_impl->UpdateStatus(static_cast<MaterialProgramId>(i));
     }
+    m_impl->UpdateMeshlets();
 }
 
 MaterialProgramId MaterialPrograms::GetUsable(MaterialProgramId id) const noexcept
@@ -185,9 +273,25 @@ MaterialProgramId MaterialPrograms::GetUsable(MaterialProgramId id) const noexce
     return m_impl->entries[ToPlace(id)].status == PipelineStatus::Ready ? id : MaterialProgramId::Fallback;
 }
 
-std::uint32_t MaterialPrograms::GetReadyCount() const noexcept
+bool MaterialPrograms::IsHidden(MaterialProgramId id) const noexcept
 {
-    return static_cast<std::uint32_t>(m_impl->readyCount);
+    REALITY_ASSERT(ToPlace(id) < m_impl->entries.size());
+    return m_impl->isHiding && m_impl->entries[ToPlace(id)].status == PipelineStatus::Pending;
+}
+
+bool MaterialPrograms::HasHidden() const noexcept
+{
+    return m_impl->isHiding && m_impl->readyCount != m_impl->entries.size();
+}
+
+bool MaterialPrograms::AreMeshletsReady() const noexcept
+{
+    return m_impl->areMeshletsReady;
+}
+
+std::uint32_t MaterialPrograms::GetVersion() const noexcept
+{
+    return m_impl->version;
 }
 
 const MaterialProgram& MaterialPrograms::Get(MaterialProgramId id) const noexcept

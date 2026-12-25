@@ -36,7 +36,7 @@ std::unique_ptr<DeferredGeometry> DeferredGeometry::Create(const RendererContext
                                                                                                  : nullptr;
 }
 
-void DeferredGeometry::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+void DeferredGeometry::AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency)
 {
     REALITY_ASSERT(static_cast<std::size_t>(id) == m_depthPipelines.programs.size());
     MeshPipelineSet& depthPipelines = m_depthPipelines.programs.emplace_back();
@@ -50,7 +50,7 @@ void DeferredGeometry::AddProgram(MaterialProgramId id, const MaterialProgram& p
                 const MeshPipelineVariant variant{isMasked, isTwoSided, isMirrored};
                 MeshPipelineDesc depth = IndirectMeshPass::MakeDepthDesc(variant, program);
                 depth.framebufferInfo.setDepthFormat(GBuffer::kDepthFormat);
-                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_depthPipelines, depth, isBlocking,
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_depthPipelines, depth, urgency,
                                                    depthPipelines);
 
                 MeshPipelineDesc gbuffer;
@@ -66,7 +66,7 @@ void DeferredGeometry::AddProgram(MaterialProgramId id, const MaterialProgram& p
                 gbuffer.renderState.depthStencilState.depthFunc =
                     isMasked ? nvrhi::ComparisonFunc::Equal : nvrhi::ComparisonFunc::GreaterOrEqual;
                 gbuffer.framebufferInfo = GBuffer::GetFramebufferInfo();
-                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_gbufferPipelines, gbuffer, isBlocking,
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_gbufferPipelines, gbuffer, urgency,
                                                    gbufferPipelines);
             }
         }
@@ -78,6 +78,20 @@ rendercore::PipelineStatus DeferredGeometry::GetProgramStatus(MaterialProgramId 
     const auto place = static_cast<std::size_t>(id);
     return ProgramStatus::Combine(IndirectMeshPass::GetStatus(m_context, m_depthPipelines.programs[place]),
                                   IndirectMeshPass::GetStatus(m_context, m_gbufferPipelines.programs[place]));
+}
+
+rendercore::PipelineStatus DeferredGeometry::GetMeshletStatus(MaterialProgramId id) const
+{
+    const auto place = static_cast<std::size_t>(id);
+    return ProgramStatus::Combine(IndirectMeshPass::GetMeshletStatus(m_context, m_depthPipelines.programs[place]),
+                                  IndirectMeshPass::GetMeshletStatus(m_context, m_gbufferPipelines.programs[place]));
+}
+
+void DeferredGeometry::RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency)
+{
+    const auto place = static_cast<std::size_t>(id);
+    IndirectMeshPass::RaisePipelines(m_context, m_depthPipelines.programs[place], urgency);
+    IndirectMeshPass::RaisePipelines(m_context, m_gbufferPipelines.programs[place], urgency);
 }
 
 void DeferredGeometry::AddDepthPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer,

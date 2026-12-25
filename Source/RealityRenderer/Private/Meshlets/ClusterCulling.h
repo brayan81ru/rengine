@@ -53,7 +53,7 @@ struct SceneBufferIds;
 class ClusterCulling
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     static std::unique_ptr<ClusterCulling> Create(const RendererContext& context, const SceneBindings& bindings);
 
     ClusterCulling(const ClusterCulling&) = delete;

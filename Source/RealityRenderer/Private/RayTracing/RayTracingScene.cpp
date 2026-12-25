@@ -3,6 +3,7 @@
 #include "Deferred/MeshPipelineVariant.h"
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/MeshTables.h"
+#include "Material/MaterialPrograms.h"
 #include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
@@ -19,6 +20,7 @@
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <span>
@@ -160,13 +162,25 @@ RayTracingScene::Instance RayTracingScene::MakeInstance(const GpuScene& gpuScene
         (data.flags & GpuInstanceData::kFlagCaster) != 0 ? RayTracingView::kAllRays : kNotCasterMask;
     instance.desc.flags = static_cast<std::uint32_t>(flags);
     instance.blas = found->second.blas;
+    instance.firstDraw = data.firstDraw;
+    instance.drawCount = found->second.submeshCount;
     return instance;
 }
 
+bool RayTracingScene::IsHidden(const GpuScene& gpuScene, const MaterialPrograms& programs, const Instance& instance)
+{
+    return std::ranges::all_of(
+        gpuScene.GetDraws().subspan(instance.firstDraw, instance.drawCount), [&](const InstanceDrawData& draw) {
+            return draw.batch == InstanceDrawData::kNotOpaque
+                || programs.IsHidden(static_cast<MaterialProgramId>(draw.bucket / MeshPipelineVariant::kCount));
+        });
+}
+
 rendercore::RdgAccelStructId RayTracingScene::AddBuildPass(rendercore::RenderGraph& graph, const SceneProxy& scene,
-                                                           const GpuScene& gpuScene)
+                                                           const GpuScene& gpuScene, const MaterialPrograms* programs)
 {
     m_pool->Submit(); // Changes the addresses.
+    const bool hasHidden = programs != nullptr && programs->HasHidden();
 
     const std::span<const std::uint32_t> slots = gpuScene.GetProxySlots();
     const std::span<const std::uint8_t> moved = gpuScene.GetMovedProxies();
@@ -186,7 +200,7 @@ rendercore::RdgAccelStructId RayTracingScene::AddBuildPass(rendercore::RenderGra
             instance = MakeInstance(gpuScene, slot, scene.meshes[proxy].mesh);
         }
         const std::uint64_t address = m_pool->GetAddress(instance.blas); // 0 if it is Invalid.
-        if (address == 0)
+        if (address == 0 || (hasHidden && IsHidden(gpuScene, *programs, instance)))
         {
             continue;
         }

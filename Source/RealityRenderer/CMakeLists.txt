@@ -80,6 +80,8 @@ add_library(RealityRenderer STATIC
     Private/Shadows/ShadowMaskPass.cpp
     Private/Shadows/ShadowSampleDisk.cpp
     Private/Shadows/ShadowTextureFactory.cpp
+    Private/Startup/StartupScreen.cpp
+    Private/Startup/StartupScreenStyle.cpp
     Private/Tonemap/TonemapPass.cpp
     Private/UI/TextLayout.cpp
     Private/UI/UiDrawList.cpp
@@ -118,6 +120,9 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Scene/RelativeScene.h
         Public/RealityRenderer/Scene/SceneAssetUpdates.h
         Public/RealityRenderer/Scene/SceneProxy.h
+        Public/RealityRenderer/Startup/StartupScreen.h
+        Public/RealityRenderer/Startup/StartupScreenProxy.h
+        Public/RealityRenderer/Startup/StartupScreenStyle.h
         Public/RealityRenderer/UI/TextLayout.h
         Public/RealityRenderer/UI/TextMetrics.h
         Public/RealityRenderer/UI/TextStyle.h

@@ -22,8 +22,9 @@ namespace reality::renderer
 
 struct StartupScreenProxy;
 
-// A plain background with a progress bar, while the pipelines of the renderer are created. It uses one small pipeline of its
-// own, without assets, vertex buffers nor bindless tables, so it can be shown almost at once and before SceneRenderer works.
+// A background, a logo and a progress bar, with the look that StartupScreenStyle says, while the pipelines of the renderer
+// are created. It uses one small pipeline of its own, without assets of its own, vertex buffers nor bindless tables, so it
+// can be shown almost at once and before SceneRenderer works.
 //
 // Ownership: engine::FrameRenderer, which may destroy it when the start finishes. The Device and the library must outlive
 // it.

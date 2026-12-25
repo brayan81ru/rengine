@@ -57,7 +57,7 @@ struct RendererContext;
 class LightingPass
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready: they
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines: they
     // have no fallback. view: FrameBuffers::GetViewBuffer. programs: only used here.
     static std::unique_ptr<LightingPass> Create(const RendererContext& context, nvrhi::IBuffer& view,
                                                 const MaterialPrograms& programs);

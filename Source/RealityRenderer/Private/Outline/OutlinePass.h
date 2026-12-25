@@ -3,9 +3,9 @@
 #include "Deferred/MeshPassPipelines.h"
 #include "Material/IMaterialPass.h"
 #include "Outline/OutlineSettings.h"
+#include "Resources/OnDemandPipeline.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -76,15 +76,22 @@ public:
     static bool IsSupported(const rhi::Device& device);
 
     // Without the pipelines of the meshes, which MaterialPrograms adds. nullptr, with the reason logged, if something
-    // could not be created.
+    // could not be created. isRequired: there will be a selection, as in the editor, so everything is requested from the
+    // start and a program is not used until its outline is ready too. Otherwise, when Prepare is called.
     static std::unique_ptr<OutlinePass> Create(const RendererContext& context, const SceneBindings& bindings,
-                                               nvrhi::Format outputFormat);
+                                               nvrhi::Format outputFormat, bool isRequired);
 
     OutlinePass(const OutlinePass&) = delete;
     OutlinePass& operator=(const OutlinePass&) = delete;
 
-    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency) override;
+    void RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency) override;
     rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+    rendercore::PipelineStatus GetMeshletStatus(MaterialProgramId id) const override;
+
+    // Before AddPasses, in a frame that needs it. programs: where this pass was added. Requests what has not been requested,
+    // without waiting. false while something is missing: there is no outline yet.
+    bool Prepare(const MaterialPrograms& programs);
 
     // Nothing is declared without lists or without thickness. After DeferredGeometry.
     // lists: of CullingView::ForSelection. programs: where this pass was added. It, scene and meshes must not change until the graph has been executed, and
@@ -96,18 +103,24 @@ public:
                    rendercore::RdgTextureId output);
 
 private:
-    OutlinePass(const RendererContext& context, const SceneBindings& bindings, nvrhi::Format outputFormat) noexcept;
+    OutlinePass(const RendererContext& context, const SceneBindings& bindings, nvrhi::Format outputFormat,
+                bool isRequired) noexcept;
+
+    void RequestProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency);
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
     nvrhi::Format m_outputFormat;
+    bool m_isRequired;
+    std::uint32_t m_requestedCount = 0; // Programs, without m_isRequired. See Prepare.
+    std::uint32_t m_finishedCount = 0;
     nvrhi::BindingLayoutHandle m_jumpFloodLayout;
     nvrhi::BindingLayoutHandle m_compositeLayout;
     MeshPassPipelines m_selectionPipelines;
     MeshPassPipelines m_identityPipelines; // With the layouts of m_selectionPipelines.
-    rendercore::GraphicsPipelineId m_seedPipeline = rendercore::GraphicsPipelineId::Invalid;
-    rendercore::GraphicsPipelineId m_jumpFloodPipeline = rendercore::GraphicsPipelineId::Invalid;
-    rendercore::GraphicsPipelineId m_compositePipeline = rendercore::GraphicsPipelineId::Invalid;
+    OnDemandGraphicsPipeline m_seedPipeline;
+    OnDemandGraphicsPipeline m_jumpFloodPipeline;
+    OnDemandGraphicsPipeline m_compositePipeline;
 };
 
 } // namespace reality::renderer

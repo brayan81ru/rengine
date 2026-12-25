@@ -1,7 +1,8 @@
 #pragma once
 
+#include "Resources/OnDemandPipeline.h"
+
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 
 #include <nvrhi/nvrhi.h>
@@ -25,12 +26,16 @@ struct RendererContext;
 class DebugViewPass
 {
 public:
-    // nullptr, with the reason logged, if the pipeline could not be created.
+    // nullptr, with the reason logged, if something could not be created. The pipeline is not requested until it is used.
     static std::unique_ptr<DebugViewPass> Create(const RendererContext& context, nvrhi::Format outputFormat);
 
     DebugViewPass(const DebugViewPass&) = delete;
     DebugViewPass& operator=(const DebugViewPass&) = delete;
 
+    // Requests its pipeline the first time. false while it is not ready, or if it failed: show the final image.
+    bool Prepare();
+
+    // After Prepare has said that it is ready.
     // view: neither None nor Count (asserted). After DeferredGeometry, and before anything else writes sceneColor.
     void AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, SceneDebugView view,
                  rendercore::RdgTextureId output);
@@ -41,7 +46,7 @@ private:
     const RendererContext& m_context;
     nvrhi::Format m_outputFormat;
     nvrhi::BindingLayoutHandle m_layout;
-    rendercore::GraphicsPipelineId m_pipeline = rendercore::GraphicsPipelineId::Invalid;
+    OnDemandGraphicsPipeline m_pipeline;
 };
 
 } // namespace reality::renderer

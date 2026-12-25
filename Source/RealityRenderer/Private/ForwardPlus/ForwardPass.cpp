@@ -72,7 +72,7 @@ std::unique_ptr<ForwardPass> ForwardPass::Create(const RendererContext& context,
     return pass->m_resources.IsValid() && pass->m_layout ? std::move(pass) : nullptr;
 }
 
-void ForwardPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+void ForwardPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency)
 {
     REALITY_ASSERT(static_cast<std::size_t>(id) == m_pipelines.size());
     Pipelines& pipelines = m_pipelines.emplace_back();
@@ -105,8 +105,7 @@ void ForwardPass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
             request.renderState.rasterState.cullMode =
                 isDrawingBackFaces ? nvrhi::RasterCullMode::Front : nvrhi::RasterCullMode::Back;
             request.renderState.rasterState.frontCounterClockwise = !isMirrored;
-            pipelines[GetPipelineIndex(isDrawingBackFaces, isMirrored)] =
-                isBlocking ? m_context.pipelines.RequestNow(request) : m_context.pipelines.Request(request);
+            pipelines[GetPipelineIndex(isDrawingBackFaces, isMirrored)] = m_context.pipelines.Request(request, urgency);
         }
     }
 }
@@ -122,6 +121,22 @@ rendercore::PipelineStatus ForwardPass::GetProgramStatus(MaterialProgramId id) c
         }
     }
     return status;
+}
+
+rendercore::PipelineStatus ForwardPass::GetMeshletStatus(MaterialProgramId) const
+{
+    return rendercore::PipelineStatus::Ready;
+}
+
+void ForwardPass::RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency)
+{
+    for (const rendercore::GraphicsPipelineId pipeline : m_pipelines[static_cast<std::size_t>(id)])
+    {
+        if (pipeline != rendercore::GraphicsPipelineId::Invalid)
+        {
+            m_context.pipelines.Raise(pipeline, urgency);
+        }
+    }
 }
 
 void ForwardPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer, const MaterialPrograms& programs,
@@ -191,6 +206,10 @@ void ForwardPass::AddPass(rendercore::RenderGraph& graph, const GBuffer& gbuffer
         };
         for (const TranslucentDraw& draw : draws)
         {
+            if (programs.IsHidden(draw.program))
+            {
+                continue;
+            }
             if (draw.isTwoSided)
             {
                 drawFaces(draw, true);

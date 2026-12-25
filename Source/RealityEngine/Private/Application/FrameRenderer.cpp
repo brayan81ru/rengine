@@ -1,5 +1,10 @@
 #include <RealityEngine/Application/FrameRenderer.h>
 
+#include "Scene/SceneLog.h"
+
+#include <RealityCore/CVar/CVarRegistry.h>
+#include <RealityCore/CVar/ICVar.h>
+#include <RealityCore/Log/Log.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityEngine/Application/ApplicationShaders.h>
@@ -9,6 +14,7 @@
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
+#include <RealityRenderCore/Shaders/PipelineCreationMode.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
 #include <RealityRenderCore/RDG/RdgCompiler.h>
@@ -21,6 +27,9 @@
 #include <RealityRenderer/Renderer/SceneRenderer.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <thread>
 
 namespace reality::engine
 {
@@ -55,6 +64,31 @@ void AddCopy(rendercore::RenderGraph& graph, rendercore::RdgTextureId source, re
         });
 }
 
+bool IsPrecompiling()
+{
+    const core::ICVar* const variable = core::CVarRegistry::Get().Find("r.Pipelines.CreationMode");
+    return variable == nullptr
+        || variable->GetValue() == core::CVarValue(static_cast<std::int32_t>(rendercore::PipelineCreationMode::Precompile));
+}
+
+// Until those that the first frame needs have finished and, with PipelineCreationMode::Precompile, all of them.
+void WaitForPipelines(rendercore::PipelineLibrary& pipelines)
+{
+    const bool isPrecompiling = IsPrecompiling();
+    const auto start = std::chrono::steady_clock::now();
+    pipelines.Update();
+    while (!pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).IsFinished()
+           || (isPrecompiling && pipelines.GetStats().pendingCount != 0))
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        pipelines.Update();
+    }
+    const rendercore::PipelineProgress progress = pipelines.GetProgress();
+    REALITY_LOG(LogScene, Info, "Waited {} ms for the pipelines: {} compiled and {} from the cache, {} still pending",
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count(),
+                progress.compiled, progress.known, pipelines.GetStats().pendingCount);
+}
+
 } // namespace
 
 FrameRenderer::FrameRenderer(rhi::Device& device) noexcept
@@ -84,7 +118,7 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     renderer->m_materialShaders->Freeze();
     renderer->m_scene = renderer::SceneRenderer::Create(device, renderer->m_shaders->GetPipelines(),
                                                         *renderer->m_tables, *renderer->m_samplers,
-                                                        *renderer->m_materialShaders, colorFormat);
+                                                        *renderer->m_materialShaders, colorFormat, hasImGui);
     if (hasImGui)
     {
         renderer->m_imgui = renderer::ImGuiRenderer::Create(device, renderer->m_shaders->GetPipelines(),
@@ -105,7 +139,8 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     {
         return nullptr;
     }
-    return renderer;
+    WaitForPipelines(renderer->m_shaders->GetPipelines());
+    return renderer->m_scene->FinishCreation() ? std::move(renderer) : nullptr;
 }
 
 rendercore::PipelineLibrary& FrameRenderer::GetPipelines() noexcept

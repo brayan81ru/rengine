@@ -5,6 +5,8 @@
 #include "Deferred/SceneDrawLists.h"
 #include "GpuScene/SceneBufferIds.h"
 #include "Material/MaterialProgram.h"
+#include "Material/MaterialPrograms.h"
+#include "Material/ProgramStatus.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
@@ -87,10 +89,11 @@ void DrawFullscreen(const rendercore::RdgPassContext& context, nvrhi::IGraphicsP
 } // namespace
 
 OutlinePass::OutlinePass(const RendererContext& context, const SceneBindings& bindings,
-                         nvrhi::Format outputFormat) noexcept
+                         nvrhi::Format outputFormat, bool isRequired) noexcept
     : m_context(context)
     , m_bindings(bindings)
     , m_outputFormat(outputFormat)
+    , m_isRequired(isRequired)
 {
 }
 
@@ -113,9 +116,9 @@ bool OutlinePass::IsSupported(const rhi::Device& device)
 }
 
 std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context, const SceneBindings& bindings,
-                                                 nvrhi::Format outputFormat)
+                                                 nvrhi::Format outputFormat, bool isRequired)
 {
-    std::unique_ptr<OutlinePass> pass(new OutlinePass(context, bindings, outputFormat));
+    std::unique_ptr<OutlinePass> pass(new OutlinePass(context, bindings, outputFormat, isRequired));
 
     nvrhi::BindingLayoutDesc jumpFloodLayout;
     jumpFloodLayout.visibility = nvrhi::ShaderType::Pixel;
@@ -141,11 +144,12 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         return nullptr;
     }
 
-    bool isReady = true;
-    const auto create = [&](const rendercore::GraphicsPipelineRequest& request) {
-        const rendercore::GraphicsPipelineId id = context.pipelines.RequestNow(request);
-        isReady = isReady && context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready;
-        return id;
+    const auto create = [&](OnDemandGraphicsPipeline& pipeline, const rendercore::GraphicsPipelineRequest& request) {
+        pipeline.SetRequest(request);
+        if (isRequired)
+        {
+            pipeline.Prepare(context.pipelines, rendercore::PipelineUrgency::Required);
+        }
     };
 
     rendercore::GraphicsPipelineRequest seed = MakeFullscreenRequest("Outline/JumpFlood", "seedPS");
@@ -156,12 +160,12 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
     seedState.frontFaceStencil.stencilFunc = nvrhi::ComparisonFunc::Equal;
     seedState.backFaceStencil.stencilFunc = nvrhi::ComparisonFunc::Equal;
     seed.framebufferInfo.addColorFormat(kSeedFormat).setDepthFormat(kSelectionFormat);
-    pass->m_seedPipeline = create(seed);
+    create(pass->m_seedPipeline, seed);
 
     rendercore::GraphicsPipelineRequest jumpFlood = MakeFullscreenRequest("Outline/JumpFlood", "mainPS");
     jumpFlood.bindingLayouts.push_back(pass->m_jumpFloodLayout);
     jumpFlood.framebufferInfo.addColorFormat(kSeedFormat);
-    pass->m_jumpFloodPipeline = create(jumpFlood);
+    create(pass->m_jumpFloodPipeline, jumpFlood);
 
     rendercore::GraphicsPipelineRequest composite = MakeFullscreenRequest("Outline/Outline", "mainPS");
     composite.renderState.blendState.targets[0]
@@ -172,20 +176,26 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
     composite.bindingLayouts.push_back(pass->m_compositeLayout);
     composite.framebufferInfo.addColorFormat(outputFormat);
-    pass->m_compositePipeline = create(composite);
-    if (!isReady)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the outline could not be created");
-        return nullptr;
-    }
+    create(pass->m_compositePipeline, composite);
     return pass;
 }
 
-void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency)
 {
     REALITY_ASSERT(static_cast<std::size_t>(id) == m_selectionPipelines.programs.size());
-    MeshPipelineSet& pipelines = m_selectionPipelines.programs.emplace_back();
-    MeshPipelineSet& identities = m_identityPipelines.programs.emplace_back();
+    m_selectionPipelines.programs.emplace_back();
+    m_identityPipelines.programs.emplace_back();
+    if (m_isRequired)
+    {
+        RequestProgram(id, program, urgency);
+    }
+}
+
+void OutlinePass::RequestProgram(MaterialProgramId id, const MaterialProgram& program,
+                                 rendercore::PipelineUrgency urgency)
+{
+    MeshPipelineSet& pipelines = m_selectionPipelines.programs[static_cast<std::size_t>(id)];
+    MeshPipelineSet& identities = m_identityPipelines.programs[static_cast<std::size_t>(id)];
     for (const bool isMasked : {false, true})
     {
         for (const bool isTwoSided : {false, true})
@@ -200,7 +210,7 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
                 state.frontFaceStencil.passOp = nvrhi::StencilOp::Replace;
                 state.backFaceStencil.passOp = nvrhi::StencilOp::Replace;
                 description.framebufferInfo.setDepthFormat(kSelectionFormat);
-                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_selectionPipelines, description, isBlocking,
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_selectionPipelines, description, urgency,
                                                    pipelines);
 
                 // The holes of masked materials are already in the depth: one pixel shader for all.
@@ -210,7 +220,7 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
                 state.depthWriteEnable = false;
                 state.stencilEnable = false;
                 description.framebufferInfo.addColorFormat(kIdentityFormat);
-                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_identityPipelines, description, isBlocking,
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_identityPipelines, description, urgency,
                                                    identities);
             }
         }
@@ -219,11 +229,59 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
 
 rendercore::PipelineStatus OutlinePass::GetProgramStatus(MaterialProgramId id) const
 {
-    const rendercore::PipelineStatus status =
-        IndirectMeshPass::GetStatus(m_context, m_selectionPipelines.programs[static_cast<std::size_t>(id)]);
-    return status != rendercore::PipelineStatus::Ready
-        ? status
-        : IndirectMeshPass::GetStatus(m_context, m_identityPipelines.programs[static_cast<std::size_t>(id)]);
+    const auto place = static_cast<std::size_t>(id);
+    return m_isRequired
+        ? ProgramStatus::Combine(IndirectMeshPass::GetStatus(m_context, m_selectionPipelines.programs[place]),
+                                 IndirectMeshPass::GetStatus(m_context, m_identityPipelines.programs[place]))
+        : rendercore::PipelineStatus::Ready;
+}
+
+rendercore::PipelineStatus OutlinePass::GetMeshletStatus(MaterialProgramId id) const
+{
+    const auto place = static_cast<std::size_t>(id);
+    return m_isRequired
+        ? ProgramStatus::Combine(IndirectMeshPass::GetMeshletStatus(m_context, m_selectionPipelines.programs[place]),
+                                 IndirectMeshPass::GetMeshletStatus(m_context, m_identityPipelines.programs[place]))
+        : rendercore::PipelineStatus::Ready;
+}
+
+void OutlinePass::RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency)
+{
+    const auto place = static_cast<std::size_t>(id);
+    IndirectMeshPass::RaisePipelines(m_context, m_selectionPipelines.programs[place], urgency);
+    IndirectMeshPass::RaisePipelines(m_context, m_identityPipelines.programs[place], urgency);
+}
+
+bool OutlinePass::Prepare(const MaterialPrograms& programs)
+{
+    const bool isSeedReady = m_seedPipeline.Prepare(m_context.pipelines);
+    const bool isJumpFloodReady = m_jumpFloodPipeline.Prepare(m_context.pipelines);
+    const bool isCompositeReady = m_compositePipeline.Prepare(m_context.pipelines);
+    const bool isReady = isSeedReady && isJumpFloodReady && isCompositeReady;
+    if (m_isRequired)
+    {
+        return isReady; // Those of the meshes are in the status of their programs.
+    }
+    const auto count = static_cast<std::uint32_t>(m_selectionPipelines.programs.size());
+    for (; m_requestedCount < count; ++m_requestedCount)
+    {
+        const auto id = static_cast<MaterialProgramId>(m_requestedCount);
+        RequestProgram(id, programs.Get(id), rendercore::PipelineUrgency::InUse);
+    }
+    // In order: only the first one that is missing is looked at in each frame. One that failed draws nothing.
+    for (; m_finishedCount < count; ++m_finishedCount)
+    {
+        for (const MeshPassPipelines* const pass : {&m_selectionPipelines, &m_identityPipelines})
+        {
+            const MeshPipelineSet& set = pass->programs[m_finishedCount];
+            if (IndirectMeshPass::GetStatus(m_context, set) == rendercore::PipelineStatus::Pending
+                || IndirectMeshPass::GetMeshletStatus(m_context, set) == rendercore::PipelineStatus::Pending)
+            {
+                return false;
+            }
+        }
+    }
+    return isReady;
 }
 
 void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
@@ -293,7 +351,7 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
         {.texture = source, .load = RdgLoad::Clear, .clearColor = nvrhi::Color(static_cast<float>(kNoSeed))});
     seedPass.Depth({.texture = selection, .load = RdgLoad::Keep, .isReadOnly = true});
     seedPass.Execute([this](const rendercore::RdgPassContext& context) {
-        DrawFullscreen(context, m_context.pipelines.Get(m_seedPipeline), nullptr, nullptr, 0);
+        DrawFullscreen(context, m_seedPipeline.Get(m_context.pipelines), nullptr, nullptr, 0);
     });
 
     // The powers of two down to 1, and 1 again.
@@ -311,7 +369,7 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
             nvrhi::IBindingSet* const set = m_context.bindingSets.Get(bindings, *m_jumpFloodLayout);
             if (set != nullptr)
             {
-                DrawFullscreen(context, m_context.pipelines.Get(m_jumpFloodPipeline), set, &constants,
+                DrawFullscreen(context, m_jumpFloodPipeline.Get(m_context.pipelines), set, &constants,
                                sizeof(constants));
             }
         });
@@ -343,7 +401,7 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(bindings, *m_compositeLayout);
         if (set != nullptr)
         {
-            DrawFullscreen(context, m_context.pipelines.Get(m_compositePipeline), set, &constants, sizeof(constants));
+            DrawFullscreen(context, m_compositePipeline.Get(m_context.pipelines), set, &constants, sizeof(constants));
         }
     });
 }

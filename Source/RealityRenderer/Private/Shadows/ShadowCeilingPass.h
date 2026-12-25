@@ -39,7 +39,7 @@ public:
     static constexpr std::uint32_t kLevels = 4; // SHADOW_CEILING_LEVELS. Mips of the texture, each one with twice the side.
     static constexpr std::uint32_t kLastTileTexels = kTileTexels << (kLevels - 1); // Divides every resolution.
 
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipeline is ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     static std::unique_ptr<ShadowCeilingPass> Create(const RendererContext& context);
 
     ShadowCeilingPass(const ShadowCeilingPass&) = delete;

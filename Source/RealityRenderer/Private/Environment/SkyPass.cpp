@@ -86,12 +86,7 @@ std::unique_ptr<SkyPass> SkyPass::Create(const RendererContext& context, nvrhi::
     context.tables.AddLayouts(request.bindingLayouts);
     request.bindingLayouts.push_back(pass->m_layout);
     request.framebufferInfo.addColorFormat(GBuffer::kSceneColorFormat).setDepthFormat(GBuffer::kDepthFormat);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the sky could not be created");
-        return nullptr;
-    }
+    pass->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return pass;
 }
 

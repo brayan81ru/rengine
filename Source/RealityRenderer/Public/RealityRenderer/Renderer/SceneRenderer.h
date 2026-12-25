@@ -6,11 +6,14 @@
 
 #include <nvrhi/nvrhi.h>
 
+#include <cstdint>
 #include <memory>
+#include <span>
 
 namespace reality::core
 {
 class MaterialShaderRegistry;
+struct MaterialProgramRef;
 }
 
 namespace reality::rendercore
@@ -59,6 +62,8 @@ struct UiProxy;
 //
 // CVars, read by every AddPasses:
 // - r.Debug.View: a SceneDebugView as an integer, clamped to the valid range. Defaults to None. DevelopmentOnly.
+// - r.Pipelines.HideUnready: does not draw the objects whose material is still being compiled, instead of drawing them in
+//   grey. Defaults to false.
 // - r.Tonemap.Mode: a TonemapMode as an integer, clamped to the valid range. Defaults to PbrNeutral.
 // - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to -1:
 //   the least detailed one whose error is acceptable, by r.Mesh.MaxErrorPixels.
@@ -95,20 +100,35 @@ struct UiProxy;
 class SceneRenderer
 {
 public:
-    // nullptr, with the reason logged, if something could not be created: a shader, a pipeline, a format. It blocks
-    // until the pipelines are ready, except those of a material shader that fails, which is drawn in grey.
+    // nullptr, with the reason logged, if something could not be created: a shader, a format. It requests its pipelines
+    // without waiting: with a library that has workers, nothing else may be called until FinishCreation, except Prewarm.
+    // Without workers they are ready, or it is nullptr, and FinishCreation is not needed.
+    //
+    // What has something else to show instead is not PipelineUrgency::Required: a material shader is drawn in grey or not at
+    // all, see r.Pipelines.HideUnready, the Sun has its cascades without rays, the clusters have an index buffer without mesh
+    // shaders, and the debug views, the final image.
     // registry: the material shaders that the scene can use. Frozen, and with those of core::CoreMaterialShaders. A
     // shader base with core::ShaderBaseDesc::m_hasCustomData is not supported yet: nullptr.
     // outputFormat: of the texture that AddPasses writes, such as Swapchain::GetFormat. sRGB formats are written with
     // linear values; for any other, the shader applies the curve of sRGB.
+    // hasTools: there will be a selection and debug draw from the start, as in the editor. Otherwise the pipelines of the
+    // outline and of the debug draw are only requested when something uses them, and it appears some frames later.
     static std::unique_ptr<SceneRenderer> Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                  rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
                                                  const core::MaterialShaderRegistry& registry,
-                                                 nvrhi::Format outputFormat);
+                                                 nvrhi::Format outputFormat, bool hasTools = true);
     ~SceneRenderer();
 
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
+
+    // Once, when the Required group of PipelineLibrary::GetProgress has finished (asserted). false, with the reason logged, if
+    // one of its pipelines failed: it cannot draw, and must be destroyed.
+    bool FinishCreation();
+
+    // Requests the pipelines of the materials that the game is going to use, as PipelineUrgency::Predicted. Those that do not
+    // exist are logged and skipped.
+    void Prewarm(std::span<const core::MaterialProgramRef> programs);
 
     // Creates and releases the GPU resources of the assets, with the rules of SceneAssetUpdates, and submits the
     // copies. Exactly once for each frame of the RenderThread, before recording anything that draws them. It keeps no
@@ -145,6 +165,8 @@ public:
 private:
     struct Impl;
     explicit SceneRenderer(std::unique_ptr<Impl> impl) noexcept;
+
+    bool HasFailedPipelines() const; // It logs them.
 
     std::unique_ptr<Impl> m_impl;
 };

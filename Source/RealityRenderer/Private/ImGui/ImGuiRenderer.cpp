@@ -188,8 +188,8 @@ bool ImGuiRenderer::Impl::Initialize()
     context.tables.AddLayouts(request.bindingLayouts);
     request.bindingLayouts.push_back(layout);
     request.framebufferInfo.addColorFormat(outputFormat);
-    pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pipeline) != rendercore::PipelineStatus::Ready)
+    pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
+    if (context.pipelines.GetStatus(pipeline) == rendercore::PipelineStatus::Failed)
     {
         REALITY_LOG(LogRenderer, Error, "The pipeline of Dear ImGui could not be created");
         return false;

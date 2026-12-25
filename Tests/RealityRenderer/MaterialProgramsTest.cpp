@@ -5,13 +5,16 @@
 
 #include "../RealityCore/MemoryLogSink.h"
 #include "../RealityCore/ScopedLogSink.h"
+#include "../RealityRHI/Gpu/ScopedCVar.h"
 
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialParameterCode.h>
+#include <RealityCore/Material/MaterialProgramRef.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -24,6 +27,7 @@
 using namespace reality::renderer;
 using reality::core::MaterialShaderRegistry;
 using reality::rendercore::PipelineStatus;
+using reality::rendercore::PipelineUrgency;
 
 namespace
 {
@@ -32,13 +36,25 @@ namespace
 class FakePass final : public IMaterialPass
 {
 public:
-    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, PipelineUrgency urgency) override
     {
         CHECK(static_cast<std::size_t>(id) == programs.size());
         programs.push_back(program);
-        blocking.push_back(isBlocking);
+        urgencies.push_back(urgency);
+        meshlets.push_back(nextMeshlet);
         const bool isFailed = program.shader == failedShader;
-        statuses.push_back(isFailed ? PipelineStatus::Failed : isBlocking ? PipelineStatus::Ready : next);
+        statuses.push_back(isFailed ? PipelineStatus::Failed : next);
+    }
+
+    void RaiseProgram(MaterialProgramId id, PipelineUrgency urgency) override
+    {
+        PipelineUrgency& current = urgencies.at(static_cast<std::size_t>(id));
+        current = std::min(current, urgency);
+    }
+
+    PipelineStatus GetMeshletStatus(MaterialProgramId id) const override
+    {
+        return meshlets.at(static_cast<std::size_t>(id));
     }
 
     PipelineStatus GetProgramStatus(MaterialProgramId id) const override
@@ -47,9 +63,11 @@ public:
     }
 
     std::string failedShader;
-    PipelineStatus next = PipelineStatus::Pending;
+    PipelineStatus next = PipelineStatus::Ready;
+    PipelineStatus nextMeshlet = PipelineStatus::Ready;
     std::vector<MaterialProgram> programs;
-    std::vector<bool> blocking;
+    std::vector<PipelineUrgency> urgencies;
+    std::vector<PipelineStatus> meshlets;
     std::vector<PipelineStatus> statuses;
 };
 
@@ -93,7 +111,9 @@ TEST_CASE("MaterialPrograms: the fallback and those of the registry are requeste
     REQUIRE(programs);
     CHECK(programs->GetCount() == 5);
     CHECK(f.first.programs == f.second.programs);
-    CHECK(f.first.blocking == std::vector<bool>(5, true));
+    std::vector<PipelineUrgency> urgencies(5, PipelineUrgency::Predicted);
+    urgencies[0] = PipelineUrgency::Required;
+    CHECK(f.first.urgencies == urgencies);
     CHECK(f.first.programs[0].shader == "Material/Fallback");
     // The same shader with another default value of its option is another program.
     const MaterialProgramId stripes = programs->Request(f.MakeProgram(TestMaterialShaders::kStripes));
@@ -111,10 +131,11 @@ TEST_CASE("MaterialPrograms: the fallback in every pass until the last pipeline 
     ProgramsFixture f;
     const auto programs = MaterialPrograms::Create(f.registry, f.passes);
     REQUIRE(programs);
-    const std::uint32_t ready = programs->GetReadyCount();
+    const std::uint32_t version = programs->GetVersion();
+    f.first.next = f.second.next = PipelineStatus::Pending;
     const MaterialProgramId id = programs->Request(f.MakeOther());
     CHECK(programs->Request(f.MakeOther()) == id);
-    CHECK_FALSE(f.first.blocking.back());
+    CHECK(f.first.urgencies.back() == PipelineUrgency::InUse);
     CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback);
 
     f.first.statuses.back() = PipelineStatus::Ready;
@@ -122,10 +143,57 @@ TEST_CASE("MaterialPrograms: the fallback in every pass until the last pipeline 
     CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback);
     f.second.statuses.back() = PipelineStatus::Ready;
     CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback); // Only Update changes it.
-    CHECK(programs->GetReadyCount() == ready);
+    CHECK(programs->GetVersion() == version);
     programs->Update();
-    CHECK(programs->GetReadyCount() == ready + 1);
+    CHECK(programs->GetVersion() == version + 1);
     CHECK(programs->GetUsable(id) == id);
+}
+
+TEST_CASE("MaterialPrograms: a prepared one is predicted until a material uses it")
+{
+    ProgramsFixture f;
+    const auto programs = MaterialPrograms::Create(f.registry, f.passes);
+    REQUIRE(programs);
+    f.first.next = PipelineStatus::Pending;
+    using reality::core::MaterialProgramRef;
+    // kPlain with its option at 1 is kStripes, which is there; the last three are wrong.
+    const std::vector<MaterialProgramRef> refs{{TestMaterialShaders::kPlain, {{"MATERIAL_STRIPES", 1}}},
+                                               {"Missing", {}},
+                                               {TestMaterialShaders::kPlain, {{"MISSING", 1}}},
+                                               {TestMaterialShaders::kPlain, {{"MATERIAL_STRIPES", 2}}}};
+    programs->Prewarm(refs);
+    CHECK(programs->GetCount() == 5);
+    CHECK(f.log->m_entries.size() == 3);
+}
+
+TEST_CASE("MaterialPrograms: only what is pending can be hidden, and mesh shaders are used when they all are ready")
+{
+    ProgramsFixture f;
+    f.first.nextMeshlet = PipelineStatus::Pending;
+    const auto programs = MaterialPrograms::Create(f.registry, f.passes);
+    REQUIRE(programs);
+    CHECK_FALSE(programs->AreMeshletsReady());
+    CHECK(programs->GetUsable(MaterialProgramId{1}) == MaterialProgramId{1}); // With the index buffer.
+    f.first.meshlets.assign(5, PipelineStatus::Ready);
+    programs->Update();
+    CHECK(programs->AreMeshletsReady());
+
+    // From then on, a new one waits for its mesh shaders, and the others go on with theirs.
+    const MaterialProgramId id = programs->Request(f.MakeOther());
+    CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback);
+    CHECK(programs->AreMeshletsReady());
+    CHECK_FALSE(programs->IsHidden(id));
+    const std::uint32_t version = programs->GetVersion();
+    {
+        const ScopedCVar hide("r.Pipelines.HideUnready", true);
+        programs->Update();
+        CHECK(programs->IsHidden(id));
+        CHECK_FALSE(programs->IsHidden(MaterialProgramId{1}));
+        CHECK(programs->GetVersion() != version);
+        f.first.statuses.back() = PipelineStatus::Failed;
+        programs->Update();
+        CHECK_FALSE(programs->IsHidden(id)); // It would never appear.
+    }
 }
 
 TEST_CASE("MaterialPrograms: one that fails is logged once and recovers when its shader is reloaded")

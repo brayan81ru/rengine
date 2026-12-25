@@ -5,6 +5,7 @@
 #include "Deferred/MeshPipelineSet.h"
 
 #include <RealityRenderCore/Shaders/PipelineStatus.h>
+#include <RealityRenderCore/Shaders/PipelineUrgency.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -41,7 +42,7 @@ struct TexelRect;
 //
 // The calls of the CPU do not depend on the number of instances: for each bucket that some of them uses, see
 // DrawBatchKey::GetBucket, one drawIndexedIndirect with all its commands and one more for its clusters, or two in the
-// two-sided ones, see MeshPipelineSet. So at most 20 for each list and program.
+// two-sided ones, see MeshPipelineSet. So at most 20 for each list and program. What MaterialPrograms hides is not drawn.
 //
 // Stateless. Threads: the Render Thread.
 class IndirectMeshPass
@@ -63,14 +64,17 @@ public:
     // materials. Without the format of the target.
     static MeshPipelineDesc MakeDepthDesc(const MeshPipelineVariant& variant, const MaterialProgram& program);
 
-    // Requests the pipelines of a variant, all those that the device can use. layouts: those of the pass. isBlocking:
-    // see IMaterialPass::AddProgram.
+    // Requests the pipelines of a variant, all those that the device can use. layouts: those of the pass. Those with mesh
+    // shaders are never Required: the clusters have the index buffer.
     static void RequestPipelines(const RendererContext& context, const SceneBindings& bindings,
-                                 const MeshPassPipelines& layouts, const MeshPipelineDesc& desc, bool isBlocking,
-                                 MeshPipelineSet& pipelines);
+                                 const MeshPassPipelines& layouts, const MeshPipelineDesc& desc,
+                                 rendercore::PipelineUrgency urgency, MeshPipelineSet& pipelines);
+    static void RaisePipelines(const RendererContext& context, const MeshPipelineSet& pipelines,
+                               rendercore::PipelineUrgency urgency);
 
-    // Of all the pipelines of the set, see ProgramStatus.
+    // Of the pipelines of the set without mesh shaders, see ProgramStatus; and of those with them, Ready if there are none.
     static rendercore::PipelineStatus GetStatus(const RendererContext& context, const MeshPipelineSet& pipelines);
+    static rendercore::PipelineStatus GetMeshletStatus(const RendererContext& context, const MeshPipelineSet& pipelines);
 
     // Everything that Draw reads, in a pass that is being declared. Nothing if both lists are Invalid.
     static void DeclareReads(rendercore::RdgPassBuilder& pass, const SceneBufferIds& sceneBuffers,

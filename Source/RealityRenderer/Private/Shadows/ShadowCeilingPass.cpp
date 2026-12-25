@@ -1,13 +1,11 @@
 #include "Shadows/ShadowCeilingPass.h"
 
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ShadowCeilingConstants.h"
 #include "Shadows/CascadeSettings.h"
 #include "Shadows/TexelRect.h"
 
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -70,12 +68,7 @@ std::unique_ptr<ShadowCeilingPass> ShadowCeilingPass::Create(const RendererConte
     rendercore::ComputePipelineRequest request;
     request.shader = {"Shadows/ShadowCeiling", "mainCS", nvrhi::ShaderType::Compute, {}};
     request.bindingLayouts.push_back(pass->m_layout);
-    pass->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the ceilings of the shadow maps could not be created");
-        return nullptr;
-    }
+    pass->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return pass;
 }
 

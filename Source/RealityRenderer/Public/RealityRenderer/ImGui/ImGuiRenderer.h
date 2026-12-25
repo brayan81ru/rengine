@@ -57,7 +57,7 @@ struct ImGuiProxy;
 class ImGuiRenderer
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipeline is ready.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for its pipelines.
     // outputFormat: of the texture that AddPass writes. See SceneRenderer::Create.
     static std::unique_ptr<ImGuiRenderer> Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                  rhi::BindlessTables& tables, rhi::SamplerCache& samplers,

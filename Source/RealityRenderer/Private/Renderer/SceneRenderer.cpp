@@ -66,6 +66,7 @@
 #include <RealityRHI/RayTracing/BlasPoolStats.h>
 #include <RealityRHI/RayTracing/RayTracingSupport.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
 #include <RealityRenderer/Scene/MeshInstance.h>
@@ -230,13 +231,13 @@ struct SceneRenderer::Impl
         const MeshTables& meshes = resources->GetMeshes();
         const MaterialLibrary& materials = resources->GetMaterials();
         // What the maps that are kept were drawn with.
-        const std::uint32_t readyCount = programs->GetReadyCount();
+        const std::uint32_t programsVersion = programs->GetVersion();
         const std::uint32_t maskVersion = materials.GetMaskVersion();
-        if (readyCount != shadowReadyCount || maskVersion != shadowMaskVersion)
+        if (programsVersion != shadowProgramsVersion || maskVersion != shadowMaskVersion)
         {
             shadows->Invalidate();
             localShadows->Invalidate();
-            shadowReadyCount = readyCount;
+            shadowProgramsVersion = programsVersion;
             shadowMaskVersion = maskVersion;
         }
         const bool canDrawShadows = canDraw && shadowDepth->Update(*gpuScene, meshes, *materials.GetBuffer());
@@ -292,7 +293,7 @@ struct SceneRenderer::Impl
             return {};
         }
         RayTracingView view;
-        view.tlas = rayTracing->AddBuildPass(graph, scene, *gpuScene);
+        view.tlas = rayTracing->AddBuildPass(graph, scene, *gpuScene, programs.get());
         view.indices = resources->GetMeshes().GetIndexBuffer();
         const rhi::BlasPoolStats& blasStats = rayTracing->GetBlasStats();
         stats.rayTracingMeshes = blasStats.count;
@@ -301,13 +302,17 @@ struct SceneRenderer::Impl
         return view;
     }
 
-    // r.Debug.View, or the final image if it needs rays and there are none.
+    // r.Debug.View, or the final image if it needs rays and there are none, or while its pipelines are not ready.
     SceneDebugView GetDebugView(const RayTracingView& rays)
     {
         const auto view = GetEnum<SceneDebugView>(CVarDebugView);
         if (!IsRayTracingView(view))
         {
-            return view;
+            const bool isReady = view == SceneDebugView::None
+                || (IsLocalShadowView(view)    ? localShadowDebug->Prepare()
+                        : IsShadowView(view) ? shadowDebug->Prepare()
+                                             : debugView->Prepare());
+            return isReady ? view : SceneDebugView::None;
         }
         if (!rayTracingDebug && !hasLoggedRayTracingView)
         {
@@ -316,7 +321,7 @@ struct SceneRenderer::Impl
                         "r.Debug.View {} needs ray tracing, which is off or not supported: the final image is shown",
                         static_cast<std::int32_t>(view));
         }
-        return rayTracingDebug && rays.IsValid() ? view : SceneDebugView::None;
+        return rayTracingDebug && rays.IsValid() && rayTracingDebug->Prepare() ? view : SceneDebugView::None;
     }
 
     rendercore::BindingSetCache bindingSets;
@@ -363,8 +368,9 @@ struct SceneRenderer::Impl
     GizmoDrawList gizmoDraws;
     UiDrawList uiDraws;
     SceneRendererStats stats;
-    std::uint32_t shadowReadyCount = 0; // See AddShadows.
+    std::uint32_t shadowProgramsVersion = 0; // See AddShadows.
     std::uint32_t shadowMaskVersion = 0;
+    std::uint32_t otherFailedPipelines = 0; // Required ones of others, from before this. See FinishCreation.
     bool hasLoggedRayTracingView = false; // See GetDebugView.
     bool areAssetsReady = true; // The last ApplyAssets. Otherwise the buffer of materials may lack some.
 };
@@ -379,7 +385,7 @@ SceneRenderer::~SceneRenderer() = default;
 std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                      rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
                                                      const core::MaterialShaderRegistry& registry,
-                                                     nvrhi::Format outputFormat)
+                                                     nvrhi::Format outputFormat, bool hasTools)
 {
     if (!GBuffer::IsSupported(device) || !IsSupported(registry))
     {
@@ -387,6 +393,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     }
     auto impl = std::make_unique<Impl>(device, pipelines, tables, samplers);
     const RendererContext& context = impl->context;
+    impl->otherFailedPipelines = pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).failed;
     impl->frameBuffers = FrameBuffers::Create(context);
     impl->gpuScene = GpuScene::Create(context);
     impl->sceneBindings = SceneBindings::Create(context);
@@ -416,7 +423,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     std::vector<IMaterialPass*> materialPasses{impl->geometry.get(), impl->forward.get(), impl->shadowDepth.get()};
     if (OutlinePass::IsSupported(device))
     {
-        impl->outline = OutlinePass::Create(context, *impl->sceneBindings, outputFormat);
+        impl->outline = OutlinePass::Create(context, *impl->sceneBindings, outputFormat, hasTools);
         if (!impl->outline)
         {
             return nullptr;
@@ -452,6 +459,10 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
         // Without it the cascades are used.
         impl->rayTracedShadows =
             RayTracedShadows::Create(context, *impl->sceneBindings, *impl->frameBuffers->GetViewBuffer());
+        if (impl->rayTracedShadows && RayShadowSettings::FromCVars().isEnabled)
+        {
+            impl->rayTracedShadows->PreparePipelines();
+        }
     }
     impl->dfg = DfgLut::Create(context);
     impl->environment = EnvironmentMaps::Create(context);
@@ -459,7 +470,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->lighting = LightingPass::Create(context, *impl->frameBuffers->GetViewBuffer(), *impl->programs);
     impl->sky = SkyPass::Create(context, *impl->frameBuffers->GetViewBuffer());
     impl->tonemap = TonemapPass::Create(context, outputFormat);
-    impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat);
+    impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat, hasTools);
     impl->ui = UiPass::Create(context, outputFormat);
     if (!impl->shadows || !impl->localShadows || !impl->shadowMask || !impl->shadowDebug
         || !impl->localShadowDebug)
@@ -471,7 +482,34 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     {
         return nullptr;
     }
-    return std::unique_ptr<SceneRenderer>(new SceneRenderer(std::move(impl)));
+    std::unique_ptr<SceneRenderer> renderer(new SceneRenderer(std::move(impl)));
+    // Without workers, everything has been created already.
+    return renderer->HasFailedPipelines() ? nullptr : std::move(renderer);
+}
+
+bool SceneRenderer::HasFailedPipelines() const
+{
+    const rendercore::PipelineProgress progress = m_impl->context.pipelines.GetProgress();
+    const std::uint32_t failed =
+        progress.Get(rendercore::PipelineUrgency::Required).failed - m_impl->otherFailedPipelines;
+    if (failed != 0)
+    {
+        REALITY_LOG(LogRenderer, Error, "The renderer cannot work without {} pipelines that could not be created", failed);
+    }
+    return failed != 0;
+}
+
+bool SceneRenderer::FinishCreation()
+{
+    REALITY_ASSERT_MSG(
+        m_impl->context.pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).IsFinished(),
+        "The required pipelines are still being created");
+    return !HasFailedPipelines();
+}
+
+void SceneRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs)
+{
+    m_impl->programs->Prewarm(programs);
 }
 
 bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
@@ -520,7 +558,11 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     const RelativeCamera& relativeCamera = impl.relative.GetCamera();
     const MeshTables& meshes = impl.resources->GetMeshes();
     const CullingSettings settings = CullingSettings::FromCVars();
-    const MeshletSettings meshlets = MeshletSettings::FromCVars(impl.context.device.GetCaps());
+    MeshletSettings meshlets = MeshletSettings::FromCVars(impl.context.device.GetCaps());
+    if (!impl.programs->AreMeshletsReady())
+    {
+        meshlets.backend = ClusterBackend::IndexBuffer; // The image is the same.
+    }
     // CpuCulling and r.Mesh.Lod only know the LODs.
     const bool isUsingClusters =
         meshlets.isEnabled && !settings.isOnCpu && settings.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
@@ -665,7 +707,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     if (selectedCount != 0)
     {
         const OutlineSettings outline = OutlineSettings::FromCVars();
-        if (outline.GetJumpPassCount() != 0)
+        if (outline.GetJumpPassCount() != 0 && impl.outline->Prepare(*impl.programs))
         {
             const SceneDrawLists selection =
                 impl.AddCulling(graph, scene, sceneBuffers, view.ForSelection(), meshlets, settings.isOnCpu,

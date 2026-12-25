@@ -1,10 +1,8 @@
 #include "Environment/DfgLut.h"
 
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 
-#include <RealityCore/Log/Log.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
@@ -58,12 +56,7 @@ std::unique_ptr<DfgLut> DfgLut::Create(const RendererContext& context)
     rendercore::ComputePipelineRequest request;
     request.shader = {"Environment/DfgLut", "mainCS", nvrhi::ShaderType::Compute, {}};
     request.bindingLayouts.push_back(lut->m_layout);
-    lut->m_pipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(lut->m_pipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline of the DFG table could not be created");
-        return nullptr;
-    }
+    lut->m_pipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return lut;
 }
 

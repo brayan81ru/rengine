@@ -6,7 +6,6 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "Hzb/HzbView.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/CullingConstants.h"
 #include "ShaderTypes/CullingCounters.h"
@@ -17,7 +16,6 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Formats/MeshFormat.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -130,16 +128,11 @@ std::unique_ptr<InstanceCulling> InstanceCulling::Create(const RendererContext& 
         context.tables.AddLayouts(request.bindingLayouts);
         request.bindingLayouts.push_back(bindings.GetLayout());
         request.bindingLayouts.push_back(layout);
-        id = context.pipelines.RequestNow(request);
-        return context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready;
+        id = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     };
-    if (!createPipeline("AllCS", culling->m_layout, culling->m_allPipeline)
-        || !createPipeline("FirstCS", culling->m_firstLayout, culling->m_firstPipeline)
-        || !createPipeline("DeferredCS", culling->m_deferredLayout, culling->m_deferredPipeline))
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the culling of instances could not be created");
-        return nullptr;
-    }
+    createPipeline("AllCS", culling->m_layout, culling->m_allPipeline);
+    createPipeline("FirstCS", culling->m_firstLayout, culling->m_firstPipeline);
+    createPipeline("DeferredCS", culling->m_deferredLayout, culling->m_deferredPipeline);
     return culling;
 }
 

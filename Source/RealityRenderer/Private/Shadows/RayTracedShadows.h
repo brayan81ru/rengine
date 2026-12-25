@@ -1,9 +1,10 @@
 #pragma once
 
+#include "Resources/OnDemandPipeline.h"
+
 #include <RealityCore/Math/Glm.h>
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/ComputePipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -41,7 +42,7 @@ class RayTracedShadows
 {
 public:
     // Requires RendererContext::isRayTracing (asserted). nullptr, with the reason logged, if something could not be
-    // created: the cascades are used. It blocks until the pipelines are ready.
+    // created: the cascades are used. It does not request its pipelines.
     // bindings: must outlive it. view: FrameBuffers::GetViewBuffer.
     static std::unique_ptr<RayTracedShadows> Create(const RendererContext& context, const SceneBindings& bindings,
                                                     nvrhi::IBuffer& view);
@@ -49,8 +50,11 @@ public:
     RayTracedShadows(const RayTracedShadows&) = delete;
     RayTracedShadows& operator=(const RayTracedShadows&) = delete;
 
-    // Creates the textures that are kept between frames, if the size has changed. false, with the reason logged, if it
-    // could not: use the cascades.
+    // Requests the pipelines, the first time, without waiting. true once all of them are ready.
+    bool PreparePipelines();
+
+    // The same, and creates the textures that are kept between frames, if the size has changed. false if the pipelines are not
+    // ready or, with the reason logged, if something could not be created: use the cascades.
     bool Prepare(rhi::Extent2D extent);
 
     // At most once for each graph, after the G-buffer and after Prepare with its size (asserted). rayTracing: valid
@@ -77,13 +81,13 @@ private:
 
     RayTracedShadows(const RendererContext& context, const SceneBindings& bindings, nvrhi::IBuffer& view) noexcept;
 
-    bool CreatePipelines();
+    bool CreateLayouts();
 
     const RendererContext& m_context;
     const SceneBindings& m_bindings;
     nvrhi::BufferHandle m_viewBuffer;
     std::array<nvrhi::BindingLayoutHandle, kPassCount> m_layouts;
-    std::array<rendercore::ComputePipelineId, kPassCount> m_pipelines{};
+    std::array<OnDemandComputePipeline, kPassCount> m_pipelines;
     std::array<nvrhi::TextureHandle, 2> m_history; // One is read while the other is written.
     std::array<nvrhi::TextureHandle, 2> m_distances;
     glm::vec3 m_toLight{0.0f}; // Of the previous frame.

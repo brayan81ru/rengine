@@ -10,6 +10,7 @@
 namespace reality::core
 {
 class MaterialShaderRegistry;
+struct MaterialProgramRef;
 struct MaterialShaderDesc;
 struct ShaderBaseDesc;
 }
@@ -42,11 +43,11 @@ public:
     // They are stored in 8 bits, in the alpha of GBuffer::surface.
     static constexpr std::uint32_t kMaxShadingModels = 256;
 
-    // Adds the passes and, to them, the fallback and every program of the registry with its default options. Blocks
-    // until those are ready. nullptr, with the reason logged, if the fallback failed or there are too many shading
-    // models. The others that fail are logged and use the fallback.
+    // Adds the passes and, to them, the fallback, as Required, and every program of the registry with its default options, as
+    // Predicted. It does not wait: nothing can be drawn until the fallback is ready. nullptr, with the reason logged, if the
+    // fallback has failed already or there are too many shading models. The others that fail are logged and use the fallback.
     //
-    // registry: frozen (asserted).
+    // registry: frozen (asserted). It must outlive this.
     static std::unique_ptr<MaterialPrograms> Create(const core::MaterialShaderRegistry& registry,
                                                     std::span<IMaterialPass* const> passes);
     ~MaterialPrograms();
@@ -58,8 +59,13 @@ public:
     MaterialPrograms(const MaterialPrograms&) = delete;
     MaterialPrograms& operator=(const MaterialPrograms&) = delete;
 
-    // The id of the program, the same one for equal programs. A new one is requested to every pass, without blocking.
+    // The id of the program, the same one for equal programs. It is requested to every pass as
+    // PipelineUrgency::InUse, without waiting, or raised to it if it was there.
     MaterialProgramId Request(const MaterialProgram& program);
+
+    // Requests as PipelineUrgency::Predicted those that the game is going to use, so that no material has to wait for them
+    // later. Those that the registry does not have, or with an option that it does not know, are logged and skipped.
+    void Prewarm(std::span<const core::MaterialProgramRef> programs);
 
     // Once per frame, after PipelineLibrary::Update and before drawing.
     void Update();
@@ -67,8 +73,18 @@ public:
     // The program itself if all its pipelines are ready, and otherwise Fallback.
     MaterialProgramId GetUsable(MaterialProgramId id) const noexcept;
 
-    // How many are ready. It only grows, and when it does, something that was drawn with the fallback no longer is.
-    std::uint32_t GetReadyCount() const noexcept;
+    // Whether its objects must not be drawn at all, nor have a shadow: r.Pipelines.HideUnready, and its pipelines are
+    // pending. One that failed is drawn with the fallback, because it would never appear.
+    bool IsHidden(MaterialProgramId id) const noexcept;
+    bool HasHidden() const noexcept;
+
+    // Whether the pipelines with mesh shaders of all those that are ready can be used. Otherwise the clusters of the frame need
+    // ClusterBackend::IndexBuffer. Once it is true, a new program is not usable until its own are ready, because changing the
+    // backend for some frames would allocate its buffers.
+    bool AreMeshletsReady() const noexcept;
+
+    // Changes, in Update, when something is drawn in another way: what was drawn with the old one is not valid.
+    std::uint32_t GetVersion() const noexcept;
 
     const MaterialProgram& Get(MaterialProgramId id) const noexcept;
     std::uint32_t GetCount() const noexcept; // Ids are in [0, GetCount()).

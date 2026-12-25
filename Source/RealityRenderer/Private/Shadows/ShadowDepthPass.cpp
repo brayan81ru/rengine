@@ -6,14 +6,12 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "Material/MaterialProgram.h"
 #include "RendererContext.h"
-#include "RendererLogCategories.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ViewConstants.h"
 #include "Shadows/ShadowDepthTarget.h"
 #include "Shadows/ShadowMaps.h"
 
 #include <RealityCore/Assert/Assert.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
@@ -75,16 +73,11 @@ std::unique_ptr<ShadowDepthPass> ShadowDepthPass::Create(const RendererContext& 
     request.renderState.depthStencilState.depthWriteEnable = true;
     request.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::Always;
     request.framebufferInfo.setDepthFormat(ShadowMaps::kFormat);
-    pass->m_clearPipeline = context.pipelines.RequestNow(request);
-    if (context.pipelines.GetStatus(pass->m_clearPipeline) != rendercore::PipelineStatus::Ready)
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipeline that clears the shadow maps could not be created");
-        return nullptr;
-    }
+    pass->m_clearPipeline = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     return pass;
 }
 
-void ShadowDepthPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking)
+void ShadowDepthPass::AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency)
 {
     REALITY_ASSERT(static_cast<std::size_t>(id) == m_pipelines.programs.size());
     MeshPipelineSet& pipelines = m_pipelines.programs.emplace_back();
@@ -94,13 +87,23 @@ void ShadowDepthPass::AddProgram(MaterialProgramId id, const MaterialProgram& pr
         MeshPipelineDesc desc = IndirectMeshPass::MakeDepthDesc(MeshPipelineVariant::FromIndex(i), program);
         desc.framebufferInfo.setDepthFormat(ShadowMaps::kFormat);
         desc.isDrawingBothFaces = true;
-        IndirectMeshPass::RequestPipelines(m_context, *m_bindings, m_pipelines, desc, isBlocking, pipelines);
+        IndirectMeshPass::RequestPipelines(m_context, *m_bindings, m_pipelines, desc, urgency, pipelines);
     }
 }
 
 rendercore::PipelineStatus ShadowDepthPass::GetProgramStatus(MaterialProgramId id) const
 {
     return IndirectMeshPass::GetStatus(m_context, m_pipelines.programs[static_cast<std::size_t>(id)]);
+}
+
+rendercore::PipelineStatus ShadowDepthPass::GetMeshletStatus(MaterialProgramId id) const
+{
+    return IndirectMeshPass::GetMeshletStatus(m_context, m_pipelines.programs[static_cast<std::size_t>(id)]);
+}
+
+void ShadowDepthPass::RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency)
+{
+    IndirectMeshPass::RaisePipelines(m_context, m_pipelines.programs[static_cast<std::size_t>(id)], urgency);
 }
 
 bool ShadowDepthPass::Update(const GpuScene& scene, const MeshTables& meshes, nvrhi::IBuffer& materials)

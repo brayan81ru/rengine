@@ -58,8 +58,10 @@ public:
     ShadowDepthPass(const ShadowDepthPass&) = delete;
     ShadowDepthPass& operator=(const ShadowDepthPass&) = delete;
 
-    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency) override;
+    void RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency) override;
     rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+    rendercore::PipelineStatus GetMeshletStatus(MaterialProgramId id) const override;
 
     // As SceneBindings::Update: once per frame, after GpuScene::AddUploadPass and before AddPasses. false: do not draw.
     bool Update(const GpuScene& scene, const MeshTables& meshes, nvrhi::IBuffer& materials);

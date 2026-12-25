@@ -56,8 +56,10 @@ public:
     ForwardPass& operator=(const ForwardPass&) = delete;
 
     // Nothing to do for the bases without core::ShaderBaseDesc::m_canBlend.
-    void AddProgram(MaterialProgramId id, const MaterialProgram& program, bool isBlocking) override;
+    void AddProgram(MaterialProgramId id, const MaterialProgram& program, rendercore::PipelineUrgency urgency) override;
+    void RaiseProgram(MaterialProgramId id, rendercore::PipelineUrgency urgency) override;
     rendercore::PipelineStatus GetProgramStatus(MaterialProgramId id) const override;
+    rendercore::PipelineStatus GetMeshletStatus(MaterialProgramId id) const override;
 
     // At most once for each graph. Without draws it declares nothing. inputs: those of LightingPass, with the grid and
     // the shadows.

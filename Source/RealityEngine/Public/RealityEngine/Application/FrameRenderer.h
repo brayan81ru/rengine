@@ -71,7 +71,8 @@ struct FrameProxy;
 class FrameRenderer
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready.
+    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines that
+    // the first frame needs are ready and, with rendercore::PipelineCreationMode::Precompile, all those requested.
     // colorFormat: of the targets of Draw. hasImGui: false in a program without Dear ImGui, which then needs none of its
     // shaders; FrameProxy::m_imgui must stay empty and m_sceneImage, Invalid. knownPipelines: the keys of the pipeline
     // cache, see rendercore::PipelineLibrary::SetKnownKeys.

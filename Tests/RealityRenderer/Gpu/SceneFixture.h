@@ -44,7 +44,9 @@ struct SceneFixture
     // A camera at the origin that looks along -Z, with a field of view of 90 degrees and its near plane at kNear.
     static constexpr float kNear = 0.5f;
 
-    explicit SceneFixture(reality::rhi::Device& usedDevice, std::uint32_t size = 64);
+    // pipelineWorkers: they create the pipelines. nullptr: Request creates them before it returns.
+    explicit SceneFixture(reality::rhi::Device& usedDevice, std::uint32_t size = 64,
+                          reality::core::ThreadPool* pipelineWorkers = nullptr);
 
     // Announce the asset in the next frame. The name gives the id.
     reality::core::AssetId AddMesh(const std::string& name, const MeshSource& mesh);

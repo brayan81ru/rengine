@@ -2,7 +2,7 @@
 
 Cómo se cumple la política de compilación de shaders de la spec (§5, R5.12 y R5.13) en el juego desplegado, sin tirones. Tickets E.29a a E.29e de `MASTER_PLAN.md`.
 
-Estado: E.29a y E.29b implementados. El resto, diseñado.
+Estado: E.29a, E.29b y E.29c implementados. El resto, diseñado.
 
 Hay tres pasos distintos, y solo el tercero puede causar tirones en un juego desplegado:
 
@@ -134,8 +134,8 @@ La pantalla se dibuja desde el hilo principal antes de que exista el Render Thre
 
 | Pipeline | Mientras tanto |
 |---|---|
-| Material raster (vértices o meshlets) | El programa `Material/Fallback` en todos los pases a la vez, como hoy |
-| Meshlets de un programa con el camino indexado ya listo | El camino indexado de clusters, que da la misma imagen. El cambio es de todo el programa en un frame, porque mezclar caminos entre el prepass y el G-Buffer daría agujeros |
+| Material raster (vértices o meshlets) | El programa `Material/Fallback` en todos los pases a la vez, en gris; con `r.Pipelines.HideUnready`, nada, ni su sombra |
+| Meshlets de un programa con el camino indexado ya listo | El camino indexado de clusters, que da la misma imagen. El cambio es de todo el frame a la vez, porque mezclar caminos entre el prepass y el G-Buffer daría agujeros. Una vez activos los mesh shaders, un programa nuevo espera en el respaldo a los suyos, para no volver a reservar los buffers del camino indexado |
 | Compute sin alternativa: culling, rejilla de luces, HZB, DFG, filtro del entorno | Son `Required`: ningún frame empieza sin ellos |
 | Sombras RT (compute con ray query) | Cascadas, que ya son su alternativa. Al llegar, `Invalidate` empieza su historial |
 | Vistas de depuración, outline y gizmos | Se piden al usarse por primera vez, y no al arrancar. La vista muestra la imagen final hasta entonces. Con el editor abierto, outline y gizmos son `Required` |
@@ -181,9 +181,10 @@ Los hace quien implementa cada ticket:
 | `Shader` | `contentHash` | E.29a |
 | `PipelineCreationMode` | `Immediate` pasa a `Precompile` | E.29b |
 | `PipelineLibrary` | `Request(request, PipelineUrgency)`, `Raise`, `GetProgress`, `GetKeys`, `SetKnownKeys`, `SetPlaying`. `RequestNow` queda para `StartupScreen`, herramientas y tests | E.29b |
-| `IMaterialPass` | `AddProgram` recibe la urgencia en lugar de `isBlocking` | E.29c |
-| `MaterialPrograms` | `Prewarm` con la lista; sube la urgencia al usarse un programa | E.29c |
-| `SceneRenderer` | Creación en dos pasos: pedir, y `FinishCreation` cuando los `Required` acaban | E.29c |
+| `IMaterialPass` | `AddProgram` recibe la urgencia en lugar de `isBlocking`; `RaiseProgram`; `GetMeshletStatus` separa los pipelines con mesh shader del estado del programa | E.29c |
+| `MaterialPrograms` | `Prewarm` con la lista; sube la urgencia al usarse un programa; `IsHidden` (`r.Pipelines.HideUnready`: no dibuja lo pendiente en lugar de en gris) y `AreMeshletsReady` | E.29c |
+| `SceneRenderer` | Creación en dos pasos: pedir, y `FinishCreation` cuando los `Required` acaban. `Prewarm`. `Create` recibe `hasTools`: sin él (Player), el contorno y los gizmos se piden al usarse | E.29c |
+| `StartupScreenProxy` | `StartupScreenStyle` (colores y medidas, de las CVars `r.StartupScreen.*`) y texturas opcionales de fondo y logotipo, que E.29f llenará | E.29c |
 | `ProjectLayout` | `GetPipelineListFile` | E.29d |
 | `ApplicationHostDesc` | Carpeta de la caché y archivo de la lista | E.29e |
 

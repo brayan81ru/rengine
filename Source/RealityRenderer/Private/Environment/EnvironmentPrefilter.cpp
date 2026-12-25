@@ -128,17 +128,12 @@ std::unique_ptr<EnvironmentPrefilter> EnvironmentPrefilter::Create(const Rendere
         request.shader = {"Environment/Prefilter", entry, nvrhi::ShaderType::Compute, {}};
         context.tables.AddLayouts(request.bindingLayouts);
         request.bindingLayouts.push_back(layout);
-        id = context.pipelines.RequestNow(request);
-        return context.pipelines.GetStatus(id) == rendercore::PipelineStatus::Ready;
+        id = context.pipelines.Request(request, rendercore::PipelineUrgency::Required);
     };
-    if (!createPipeline("ProjectCS", prefilter->m_projectLayout, prefilter->m_project)
-        || !createPipeline("DownsampleCS", prefilter->m_cubeLayout, prefilter->m_downsample)
-        || !createPipeline("SpecularCS", prefilter->m_cubeLayout, prefilter->m_specular)
-        || !createPipeline("IrradianceCS", prefilter->m_irradianceLayout, prefilter->m_irradiance))
-    {
-        REALITY_LOG(LogRenderer, Error, "The pipelines of the environment filter could not be created");
-        return nullptr;
-    }
+    createPipeline("ProjectCS", prefilter->m_projectLayout, prefilter->m_project);
+    createPipeline("DownsampleCS", prefilter->m_cubeLayout, prefilter->m_downsample);
+    createPipeline("SpecularCS", prefilter->m_cubeLayout, prefilter->m_specular);
+    createPipeline("IrradianceCS", prefilter->m_irradianceLayout, prefilter->m_irradiance);
     return prefilter;
 }
 

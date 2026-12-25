@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Resources/DynamicBuffer.h"
+#include "Resources/OnDemandPipeline.h"
 #include "ShaderTypes/GizmoConstants.h"
 
 #include <RealityRenderCore/RDG/RdgTextureId.h>
-#include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 
 #include <nvrhi/nvrhi.h>
 
@@ -43,9 +43,10 @@ struct RendererContext;
 class GizmoPass
 {
 public:
-    // view: the one of FrameBuffers. nullptr, with the reason logged, if something could not be created.
+    // view: the one of FrameBuffers. nullptr, with the reason logged, if something could not be created. isRequired: the
+    // pipelines are requested now, and otherwise when there is something to draw.
     static std::unique_ptr<GizmoPass> Create(const RendererContext& context, nvrhi::IBuffer& view,
-                                             nvrhi::Format outputFormat);
+                                             nvrhi::Format outputFormat, bool isRequired);
 
     GizmoPass(const GizmoPass&) = delete;
     GizmoPass& operator=(const GizmoPass&) = delete;
@@ -64,8 +65,8 @@ private:
     std::unique_ptr<DynamicBuffer> m_lines;
     std::unique_ptr<DynamicBuffer> m_triangles;
     nvrhi::BindingLayoutHandle m_layout;
-    rendercore::GraphicsPipelineId m_linePipeline = rendercore::GraphicsPipelineId::Invalid;
-    rendercore::GraphicsPipelineId m_trianglePipeline = rendercore::GraphicsPipelineId::Invalid;
+    OnDemandGraphicsPipeline m_linePipeline;
+    OnDemandGraphicsPipeline m_trianglePipeline;
     GizmoConstants m_constants; // Until the graph is executed.
 };
 

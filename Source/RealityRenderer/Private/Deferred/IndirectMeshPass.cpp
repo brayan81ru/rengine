@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <span>
-#include <type_traits>
 
 namespace reality::renderer
 {
@@ -47,7 +46,7 @@ static_assert(shaderlayout::GBuffer::Mesh::DrawListConstants::Matches<DrawListCo
 // The least that Vulkan guarantees for maxDrawIndirectCount with multiDrawIndirect.
 constexpr std::uint32_t kMaxDrawCount = 65535;
 
-// The pipelines of a bucket: the program, or the fallback, and the variant.
+// The pipelines of a bucket: the program, or the fallback, and the variant. None if the program is hidden.
 struct BucketPipelines
 {
     const MeshPipelineSet& set;
@@ -57,9 +56,29 @@ struct BucketPipelines
 BucketPipelines GetBucketPipelines(const MeshPassPipelines& pipelines, const MaterialPrograms& programs,
                                    std::uint32_t bucket)
 {
+    static const MeshPipelineSet kNone; // All of them Invalid.
     const auto program = static_cast<MaterialProgramId>(bucket / MeshPipelineVariant::kCount);
-    return {pipelines.programs[static_cast<std::size_t>(programs.GetUsable(program))],
+    return {programs.IsHidden(program) ? kNone : pipelines.programs[static_cast<std::size_t>(programs.GetUsable(program))],
             bucket % MeshPipelineVariant::kCount};
+}
+
+// The clusters can be drawn without mesh shaders, so nothing waits for them.
+constexpr rendercore::PipelineUrgency GetMeshletUrgency(rendercore::PipelineUrgency urgency) noexcept
+{
+    return std::max(urgency, rendercore::PipelineUrgency::InUse); // From the most to the least urgent.
+}
+
+// Calls function with those that are not Invalid.
+template <class Ids, class Function>
+void ForEach(const Ids& ids, Function&& function)
+{
+    for (const auto id : ids)
+    {
+        if (id != Ids::value_type::Invalid)
+        {
+            function(id);
+        }
+    }
 }
 
 // The culling and the front faces of a variant.
@@ -132,12 +151,9 @@ MeshPipelineDesc IndirectMeshPass::MakeDepthDesc(const MeshPipelineVariant& vari
 }
 
 void IndirectMeshPass::RequestPipelines(const RendererContext& context, const SceneBindings& bindings,
-                                        const MeshPassPipelines& layouts, const MeshPipelineDesc& desc, bool isBlocking,
-                                        MeshPipelineSet& pipelines)
+                                        const MeshPassPipelines& layouts, const MeshPipelineDesc& desc,
+                                        rendercore::PipelineUrgency urgency, MeshPipelineSet& pipelines)
 {
-    const auto request = [&](const auto& pipeline) {
-        return isBlocking ? context.pipelines.RequestNow(pipeline) : context.pipelines.Request(pipeline);
-    };
     rendercore::GraphicsPipelineRequest graphics;
     graphics.vertexShader = {desc.vertexShader, "mainVS", nvrhi::ShaderType::Vertex, {}};
     graphics.pixelShader = desc.pixelShader;
@@ -149,7 +165,7 @@ void IndirectMeshPass::RequestPipelines(const RendererContext& context, const Sc
     graphics.framebufferInfo = desc.framebufferInfo;
 
     const std::uint32_t variant = desc.variant.ToIndex();
-    pipelines.instances[variant] = request(graphics);
+    pipelines.instances[variant] = context.pipelines.Request(graphics, urgency);
 
     // The same for the clusters, with the faces that cullMode leaves.
     graphics.vertexShader.entry = "clusterVS";
@@ -157,7 +173,7 @@ void IndirectMeshPass::RequestPipelines(const RendererContext& context, const Sc
     const auto requestClusters = [&](nvrhi::RasterCullMode cullMode, rendercore::GraphicsPipelineId& indices,
                                      rendercore::MeshletPipelineId& meshes) {
         graphics.renderState.rasterState.cullMode = cullMode;
-        indices = request(graphics);
+        indices = context.pipelines.Request(graphics, urgency);
         if (!context.device.GetCaps().Has(rhi::DeviceFeature::MeshShader))
         {
             return;
@@ -168,7 +184,7 @@ void IndirectMeshPass::RequestPipelines(const RendererContext& context, const Sc
         meshlets.renderState = graphics.renderState;
         meshlets.bindingLayouts = graphics.bindingLayouts;
         meshlets.framebufferInfo = graphics.framebufferInfo;
-        meshes = request(meshlets);
+        meshes = context.pipelines.Request(meshlets, GetMeshletUrgency(urgency));
     };
     const bool isInTwoParts = desc.variant.isTwoSided && !desc.framebufferInfo.colorFormats.empty();
     requestClusters(isInTwoParts ? nvrhi::RasterCullMode::Back : graphics.renderState.rasterState.cullMode,
@@ -180,23 +196,35 @@ void IndirectMeshPass::RequestPipelines(const RendererContext& context, const Sc
     }
 }
 
+void IndirectMeshPass::RaisePipelines(const RendererContext& context, const MeshPipelineSet& pipelines,
+                                      rendercore::PipelineUrgency urgency)
+{
+    const auto raise = [&](auto id) { context.pipelines.Raise(id, urgency); };
+    ForEach(pipelines.instances, raise);
+    ForEach(pipelines.clusterIndices, raise);
+    ForEach(pipelines.clusterBackIndices, raise);
+    const auto raiseMeshes = [&](auto id) { context.pipelines.Raise(id, GetMeshletUrgency(urgency)); };
+    ForEach(pipelines.clusterMeshes, raiseMeshes);
+    ForEach(pipelines.clusterBackMeshes, raiseMeshes);
+}
+
 rendercore::PipelineStatus IndirectMeshPass::GetStatus(const RendererContext& context, const MeshPipelineSet& pipelines)
 {
     auto status = rendercore::PipelineStatus::Ready;
-    const auto add = [&](const auto& ids) {
-        for (const auto id : ids)
-        {
-            if (id != std::remove_cvref_t<decltype(id)>::Invalid)
-            {
-                status = ProgramStatus::Combine(status, context.pipelines.GetStatus(id));
-            }
-        }
-    };
-    add(pipelines.instances);
-    add(pipelines.clusterIndices);
-    add(pipelines.clusterMeshes);
-    add(pipelines.clusterBackIndices);
-    add(pipelines.clusterBackMeshes);
+    const auto add = [&](auto id) { status = ProgramStatus::Combine(status, context.pipelines.GetStatus(id)); };
+    ForEach(pipelines.instances, add);
+    ForEach(pipelines.clusterIndices, add);
+    ForEach(pipelines.clusterBackIndices, add);
+    return status;
+}
+
+rendercore::PipelineStatus IndirectMeshPass::GetMeshletStatus(const RendererContext& context,
+                                                              const MeshPipelineSet& pipelines)
+{
+    auto status = rendercore::PipelineStatus::Ready;
+    const auto add = [&](auto id) { status = ProgramStatus::Combine(status, context.pipelines.GetStatus(id)); };
+    ForEach(pipelines.clusterMeshes, add);
+    ForEach(pipelines.clusterBackMeshes, add);
     return status;
 }
 

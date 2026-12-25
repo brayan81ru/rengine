@@ -24,8 +24,9 @@ struct RendererFixture : SceneFixture
 
     explicit RendererFixture(reality::rhi::Device& usedDevice, nvrhi::Format format = nvrhi::Format::SRGBA8_UNORM,
                              std::uint32_t outputSize = 64, std::uint32_t imageSize = 64,
-                             RegisterShaders registerShaders = nullptr)
-        : SceneFixture(usedDevice, imageSize)
+                             RegisterShaders registerShaders = nullptr,
+                             reality::core::ThreadPool* pipelineWorkers = nullptr)
+        : SceneFixture(usedDevice, imageSize, pipelineWorkers)
         , materialShaders(MakeMaterialShaders(registerShaders))
         , target(CreateTarget({outputSize, outputSize}, format))
         , sceneRenderer(reality::renderer::SceneRenderer::Create(usedDevice, pipelines, *tables, samplers,
@@ -33,6 +34,8 @@ struct RendererFixture : SceneFixture
     {
         REQUIRE(target);
         REQUIRE(sceneRenderer);
+        pipelines.WaitAll();
+        REQUIRE(sceneRenderer->FinishCreation());
     }
 
     static std::unique_ptr<reality::core::MaterialShaderRegistry> MakeMaterialShaders(RegisterShaders registerShaders)

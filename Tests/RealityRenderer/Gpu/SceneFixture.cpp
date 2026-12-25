@@ -14,14 +14,29 @@ using namespace reality;
 using core::AssetId;
 using core::AssetType;
 
-SceneFixture::SceneFixture(rhi::Device& usedDevice, std::uint32_t size)
+namespace
+{
+
+rendercore::PipelineLibrary MakePipelines(rhi::Device& device, rendercore::ShaderLibrary& shaders,
+                                          core::ThreadPool* workers)
+{
+    if (workers != nullptr)
+    {
+        return rendercore::PipelineLibrary(device, shaders, *workers);
+    }
+    return rendercore::PipelineLibrary(device, shaders);
+}
+
+} // namespace
+
+SceneFixture::SceneFixture(rhi::Device& usedDevice, std::uint32_t size, core::ThreadPool* pipelineWorkers)
     : device(usedDevice)
     , frames(usedDevice)
     , tables(rhi::BindlessTables::Create(usedDevice))
     , samplers(usedDevice)
     , directory(REALITY_SHADER_OUTPUT_DIR)
     , shaders(usedDevice, directory)
-    , pipelines(usedDevice, shaders)
+    , pipelines(MakePipelines(usedDevice, shaders, pipelineWorkers))
     , pool(usedDevice)
     , executor(usedDevice, pool)
     , commands(usedDevice.GetNvrhi().createCommandList())
