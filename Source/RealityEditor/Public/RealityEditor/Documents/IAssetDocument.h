@@ -1,0 +1,39 @@
+#pragma once
+
+#include <RealityCore/Formats/AssetId.h>
+#include <RealityEditor/Documents/ISettingsEditor.h>
+#include <RealityEditor/Preview/PreviewFrame.h>
+
+namespace reality::editor
+{
+
+struct AssetDocumentArea;
+
+// An asset open in a tab of the central area: the material, texture and mesh editors, and later the graphs. AssetDocumentHost
+// owns it, draws its tab and its actions, and asks before closing it.
+//
+// From ISettingsEditor: ApplyChanges is Save, which writes the source and has it cooked; until then what changes is only
+// seen in the preview. The documents that are open are asked about like the panels of settings.
+//
+// Threads: the Game Thread.
+class IAssetDocument : public ISettingsEditor
+{
+public:
+    // Stable while it is open, also if the source is moved.
+    virtual core::AssetId GetAsset() const noexcept = 0;
+
+    // Inside the window of the central area. Only of the active document, once per frame.
+    virtual void Draw(const AssetDocumentArea& area) = 0;
+
+    // The content of the window of the inspector. Only of the active document, after Draw.
+    virtual void DrawDetails() = 0;
+
+    // Of the last Draw.
+    virtual PreviewFrame GetPreviewFrame() const = 0;
+
+    // The assets have been cooked again, or the catalog has changed. What was read of cooked files is read again; what the
+    // user has not saved stays.
+    virtual void OnAssetsChanged() = 0;
+};
+
+} // namespace reality::editor
