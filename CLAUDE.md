@@ -21,6 +21,7 @@ Plataformas: Windows x64, Linux x64, macOS ARM64. Gráficos: NVRHI sobre Vulkan 
 | `RealityEngine` | todos los anteriores | ECS, escena, cámaras, luces, animación, streaming, puentes con los demás módulos |
 | `RealityEditorUI` | Core | tema, fuentes, iconos, widgets, diálogos y paneles del editor sobre Dear ImGui |
 | `RealityEditor` | RealityEditorUI y todos los del runtime | propiedades, selección, undo, inspectores, viewport y documentos del editor |
+| `RealityAssetMeta` | Core | metadatos de assets (`.rmeta`): ajustes de importación y de cocinado. Solo lo enlazan el cooker y el editor; nunca se distribuye |
 | `Apps/` (`Sandbox`, `Editor`) | la API pública de cualquier módulo | ejecutables de demostración y el del editor; ningún módulo depende de ellos |
 | `Tools/AssetCooker` | Core | Assimp, DXC/Slang, MikkTSpace, meshoptimizer, empaquetado |
 
@@ -66,6 +67,8 @@ El editor (`RealityEditorUI`, `RealityEditor`, `Apps/Editor`) no se construye en
 3. Implementa el agente asignado, sin salirse del alcance.
 4. Verificar cada criterio de aceptación; reportar lo que no se pudo verificar.
 5. Actualizar el `Estado` del ticket (`Pendiente`, `En curso`, `Hecho`, `Bloqueado`).
+
+**Regla de entrega del editor:** todo ticket que añada o cambie un componente, un asset editable o una CVar entrega sus metadatos de editor (nombre, ayuda, categoría, unidad y límites); si el inspector automático no basta, su personalización en `RealityEditor`; y un test sin GPU de metadatos y de editar, deshacer y rehacer.
 
 **Definición de terminado:** compila sin warnings, tests en verde, cero errores de Vulkan Validation Layers y CI en verde en Linux y macOS (tests sin GPU).
 
