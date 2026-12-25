@@ -188,6 +188,21 @@ TEST_CASE("Only what the engine uses is enabled")
     CHECK(config->features.meshShader.multiviewMeshShader == VK_FALSE);
 }
 
+TEST_CASE("The memory budget is optional")
+{
+    GpuProfile gpu = CompleteGpu();
+    auto config = Build(gpu);
+    REQUIRE(config);
+    CHECK_FALSE(config->hasMemoryBudget);
+    CHECK_FALSE(Enables(*config, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME));
+
+    gpu.extensions.emplace_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+    config = Build(gpu);
+    REQUIRE(config);
+    CHECK(config->hasMemoryBudget);
+    CHECK(Enables(*config, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME));
+}
+
 TEST_CASE("Old Vulkan and missing requirements are reported")
 {
     std::vector<std::string> missing;

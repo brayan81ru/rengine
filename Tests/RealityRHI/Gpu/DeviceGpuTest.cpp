@@ -80,6 +80,13 @@ TEST_CASE("Every validation level starts, works and ends without errors")
                 CHECK(device->GetCaps().portability == PortabilityCaps{});
             }
             SubmitWork(*device);
+            // Empty where VK_EXT_memory_budget is missing.
+            if (const auto memory = device->QueryMemory())
+            {
+                CHECK(memory->used > 0);
+                CHECK(memory->budget > 0);
+                MESSAGE("GPU memory: ", memory->used >> 20, " of ", memory->budget >> 20, " MiB");
+            }
         }
         CHECK(counters.errors == 0);
         MESSAGE("warnings: ", counters.warnings.load());

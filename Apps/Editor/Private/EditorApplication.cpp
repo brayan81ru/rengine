@@ -63,6 +63,7 @@
 #include <RealityEditor/Console/CVarPanel.h>
 #include <RealityEditor/Console/ConsolePanel.h>
 #include <RealityEditor/Panels/PlaceholderPanel.h>
+#include <RealityEditor/Profiler/ProfilerPanel.h>
 #include <RealityEditor/Scene/SceneSession.h>
 #include <RealityEditor/Selection/SelectionMarks.h>
 #include <RealityEditor/UI/EditorImGuiCustomization.h>
@@ -199,6 +200,7 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     // First, so that the console has what the scene says.
     m_console = std::make_unique<editor::ConsolePanel>(m_registry);
     m_cvarPanel = std::make_unique<editor::CVarPanel>(m_registry);
+    m_profiler = std::make_unique<editor::ProfilerPanel>(m_registry, &m_host->GetGraphics().GetDevice());
     m_shell = std::make_unique<editor::EditorShell>();
     m_branding = BrandingAssets::Create(paths.GetRoot() / "Branding", m_host->GetWorkers(), m_imgui->GetImages());
     if (m_project == nullptr)
@@ -780,6 +782,16 @@ void EditorApplication::AddPanels()
     });
     add("console", "Console", Icon::Console, PanelRegion::Bottom, 10, [this] { m_console->Draw(); });
     add("cvars", "CVars", Icon::Sliders, PanelRegion::Bottom, 20, [this] { m_cvarPanel->Draw(); });
+    panels.AddPanel({.id = "profiler",
+                     .title = "Profiler",
+                     .icon = Icon::Clock,
+                     .region = PanelRegion::Bottom,
+                     .order = 30,
+                     .isVisible = false,
+                     .draw = [this] {
+                         m_isProfilerDrawn = true;
+                         m_profiler->Draw();
+                     }});
 }
 
 void EditorApplication::AddStatusItems()
@@ -982,6 +994,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         m_editState->BeginFrame();
     }
     m_drawnDocument = nullptr;
+    m_profiler->Update(frame, std::exchange(m_isProfilerDrawn, false)); // Before the shell draws the panels.
     m_shell->BeginFrame();
     DragFromOptions();
 

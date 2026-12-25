@@ -10,6 +10,8 @@
 #include <nvrhi/vulkan.h>
 #include <vulkan/vulkan.h>
 
+#include <optional>
+
 namespace reality::rhi
 {
 
@@ -33,6 +35,8 @@ struct Device::Impl
 
     bool WaitIdle();
 
+    std::optional<GpuMemoryStats> QueryMemory() const noexcept;
+
     // Destruction runs from the last member to the first one: the sink goes last.
     DeviceMessageSink sink;
     VulkanInstance instance{sink};
@@ -51,6 +55,7 @@ struct Device::Impl
 
     DeviceCaps caps;
     bool canPresent = false;
+    bool hasMemoryBudget = false; // VK_EXT_memory_budget is enabled.
 
 private:
     // Creates the device and its queues, and loads its functions in the table of VulkanInstance.

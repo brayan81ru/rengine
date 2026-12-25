@@ -113,7 +113,7 @@ void LogPortability(const PortabilityCaps& caps)
 }
 
 void LogCaps(const DeviceCaps& caps, const QueueFamilySelection& queues, ValidationLevel validation,
-             bool canPresent)
+             bool canPresent, bool hasMemoryBudget)
 {
     const GpuInfo& gpu = caps.gpu;
     REALITY_LOG(LogRHI, Info, "GPU: {} ({}, vendor {:#06x}, device {:#06x})", gpu.name, ToText(gpu.type),
@@ -135,6 +135,7 @@ void LogCaps(const DeviceCaps& caps, const QueueFamilySelection& queues, Validat
     REALITY_LOG(LogRHI, Info, "Largest allocation: {} MiB", caps.maxMemoryAllocationSize >> 20);
     REALITY_LOG(LogRHI, Info, "Max bindless textures: {}; max bindless buffers: {}",
                 caps.maxBindlessTextures, caps.maxBindlessBuffers);
+    REALITY_LOG(LogRHI, Info, "Memory budget: {}", hasMemoryBudget ? "yes" : "no");
     REALITY_LOG(LogRHI, Info, "Portability subset: {}", caps.isPortabilitySubset ? "yes" : "no");
     if (caps.isPortabilitySubset)
     {
@@ -257,6 +258,7 @@ DeviceCreateStatus Device::Impl::Initialize(const DeviceDesc& desc)
     DeviceConfig& config = candidates[*chosen].config;
     caps = config.caps;
     canPresent = needsPresentation;
+    hasMemoryBudget = config.hasMemoryBudget;
 
     if (!CreateDevice(config))
     {
@@ -269,7 +271,7 @@ DeviceCreateStatus Device::Impl::Initialize(const DeviceDesc& desc)
         return DeviceCreateStatus::Failed;
     }
 
-    LogCaps(caps, queues, instance.GetValidationLevel(), canPresent);
+    LogCaps(caps, queues, instance.GetValidationLevel(), canPresent, hasMemoryBudget);
     return DeviceCreateStatus::Success;
 }
 
@@ -386,6 +388,30 @@ void Device::Impl::CreateNvrhi(const DeviceConfig& config)
     {
         nvrhiDevice = nvrhi::validation::createValidationLayer(vulkanDevice);
     }
+}
+
+std::optional<GpuMemoryStats> Device::Impl::QueryMemory() const noexcept
+{
+    if (!hasMemoryBudget)
+    {
+        return std::nullopt;
+    }
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{};
+    budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+    VkPhysicalDeviceMemoryProperties2 memory{};
+    memory.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+    memory.pNext = &budget;
+    VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceMemoryProperties2(gpu, &memory);
+    GpuMemoryStats stats;
+    for (std::uint32_t heap = 0; heap < memory.memoryProperties.memoryHeapCount; ++heap)
+    {
+        if ((memory.memoryProperties.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0)
+        {
+            stats.used += budget.heapUsage[heap];
+            stats.budget += budget.heapBudget[heap];
+        }
+    }
+    return stats;
 }
 
 bool Device::Impl::WaitIdle()

@@ -1951,12 +1951,13 @@ El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en heade
 - Hecho: capturas en Windows sobre el viewport (material y mesh) y sobre campos compatible e incompatible. Carpetas, Scene Explorer, previsualizaciones y el soltar con el ratón real no se han comprobado a mano.
 
 ### Ticket E.30c — Panel de rendimiento
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`Device::QueryMemory`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityRHI
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`Device::QueryMemory`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityRHI
 - Depende de: E.12 | Spec: §3 (R3.19)
 - Alcance: tiempos de CPU por hilo y de GPU por pase con historial, memoria de GPU si el dispositivo la da, y objetos y triángulos dibujados, con los datos que el renderer ya publica.
 - Archivos principales: `RealityEditor/Profiler, RealityRHI/Device`
 - Nota: el motor no mide la CPU por pase, y la GPU la mide por grupo de pases unidos; el panel puede dejar de unirlos. La memoria de GPU no se consulta hoy: falta `VK_EXT_memory_budget`, opcional.
 - Aceptación: los tiempos coinciden con los de `GetGpuTimings`; cerrado no cuesta nada.
+- Hecho: verificado en Windows (Debug) con los casos `Profiler*`, el de `DeviceConfig`, la consulta de memoria con validación y capturas del panel, unido y con «Each Pass»; Linux y macOS (sin la extensión, el panel lo dice) quedan para la CI. Añadido al contrato: `sys.Editor.Profiler.TargetFps`, con cuyo presupuesto se colorean los tiempos como en el editor anterior. No se mide el coste de las miniaturas, que usan su propio grafo.
 
 ### Ticket E.24 — Datos de scripts C#
 - Estado: Pendiente | Agente: `scripting-csharp-eng` | Módulo: RealityScripting, RealityEngine, RealityEditor

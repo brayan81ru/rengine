@@ -237,6 +237,13 @@ std::optional<DeviceConfig> DeviceConfig::Build(const GpuProfile& gpu, DeviceFea
         enabled.rayTracingPipeline.rayTracingPipeline = VK_TRUE;
     }
 
+    // Not a DeviceFeature: only Device::QueryMemory cares.
+    if (gpu.HasExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME))
+    {
+        config.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+        config.hasMemoryBudget = true;
+    }
+
     // Not a DeviceFeature: only NVRHI cares, to build bindless layouts.
     enabled.vulkan12.descriptorBindingUniformBufferUpdateAfterBind =
         supported.vulkan12.descriptorBindingUniformBufferUpdateAfterBind;

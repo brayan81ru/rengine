@@ -65,6 +65,11 @@ ValidationLevel Device::GetValidationLevel() const noexcept
     return m_impl->instance.GetValidationLevel();
 }
 
+std::optional<GpuMemoryStats> Device::QueryMemory() const noexcept
+{
+    return m_impl->QueryMemory();
+}
+
 bool Device::WaitIdle()
 {
     return m_impl->WaitIdle();

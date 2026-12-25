@@ -1,9 +1,11 @@
 #pragma once
 
 #include <RealityRHI/Device/DeviceCreateStatus.h>
+#include <RealityRHI/Device/GpuMemoryStats.h>
 #include <RealityRHI/Device/ValidationLevel.h>
 
 #include <memory>
+#include <optional>
 
 namespace nvrhi
 {
@@ -69,6 +71,10 @@ public:
     bool CanPresent() const noexcept;
 
     ValidationLevel GetValidationLevel() const noexcept;
+
+    // Asks the driver: not for every frame. Empty if the GPU does not have VK_EXT_memory_budget, which is optional: some
+    // drivers and MoltenVK versions lack it.
+    std::optional<GpuMemoryStats> QueryMemory() const noexcept;
 
     // Blocks until every queue has finished. Not for every frame. false, with the reason logged, if
     // the device was lost: it must then be destroyed and created again. On success, the event queries of

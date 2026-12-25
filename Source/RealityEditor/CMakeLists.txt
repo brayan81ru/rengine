@@ -35,6 +35,11 @@ add_library(RealityEditor STATIC
     Private/Console/CVarList.cpp
     Private/Console/CVarPanel.cpp
     Private/Panels/PlaceholderPanel.cpp
+    Private/Profiler/FrameHistory.cpp
+    Private/Profiler/FrameHistoryGraph.cpp
+    Private/Profiler/GpuTimingRequest.cpp
+    Private/Profiler/PassTimingHistory.cpp
+    Private/Profiler/ProfilerPanel.cpp
     Private/Application/EditorMenus.cpp
     Private/Application/LevelToolbar.cpp
     Private/Application/EditorLayoutFile.cpp
@@ -198,6 +203,10 @@ target_sources(RealityEditor
         Public/RealityEditor/Console/CVarPanel.h
         Public/RealityEditor/Console/CVarRow.h
         Public/RealityEditor/Panels/PlaceholderPanel.h
+        Public/RealityEditor/Profiler/FrameHistory.h
+        Public/RealityEditor/Profiler/GpuTimingRequest.h
+        Public/RealityEditor/Profiler/PassTimingHistory.h
+        Public/RealityEditor/Profiler/ProfilerPanel.h
         Public/RealityEditor/Application/EditorMenus.h
         Public/RealityEditor/Application/LevelToolbar.h
         Public/RealityEditor/Application/EditorCommandLine.h

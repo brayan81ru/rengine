@@ -44,6 +44,7 @@ struct DeviceConfig
 
     VulkanFeatures features; // To enable.
     DeviceCaps caps;
+    bool hasMemoryBudget = false; // VK_EXT_memory_budget, which has no features.
 };
 
 } // namespace reality::rhi

@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30b y E.30d implementados. E.30a y E.30c tienen sus headers nuevos escritos, sin implementar.
+Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30b, E.30c y E.30d implementados. E.30a tiene sus headers nuevos escritos, sin implementar.
 
 ## Principios
 
@@ -178,7 +178,7 @@ Cambios en lo que ya existe:
 - No hay tiempo de CPU por pase, solo por hilo. Medirlo sería un ticket del RDG.
 
 Cambios en lo que ya existe:
-- `rhi::Device::QueryMemory() -> std::optional<GpuMemoryStats>`, con `VK_EXT_memory_budget` como extensión opcional en `DeviceConfig::Build`. **No existe hoy ninguna consulta de memoria de GPU.** Es un complemento de `VkPhysicalDeviceMemoryProperties2`; MoltenVK la ofrece con Metal 2.0. Sin ella, vacío.
+- `rhi::Device::QueryMemory() -> std::optional<GpuMemoryStats>`, con `VK_EXT_memory_budget` como extensión opcional en `DeviceConfig::Build`. Es un complemento de `VkPhysicalDeviceMemoryProperties2`; MoltenVK la ofrece con Metal 2.0. Sin ella, vacío.
 - `FrameStats::graphNumber` y `timedGraphNumber`, de `FrameRenderer::GetGraphNumber` y `GetTimedGraphNumber`, para no contar dos veces un grafo.
 - `ApplicationFrame::m_gameMilliseconds`: el Game Thread en el frame anterior, sin la espera al Render Thread.
 
@@ -198,7 +198,6 @@ Nodos de la primera versión: los que se calculan con lo que el shader base da a
 | Calidad: perfiles de escalabilidad, sombras, RT, tonemap, LOD, meshlets | Lista de CVars sin agrupar | E.30a |
 | Presets de luces y temperatura de color | Solo en Sandbox | E.30b |
 | Nombres de los huecos en `MeshComponent`; soltar un material sobre un objeto | No | E.30b |
-| Tiempos de GPU por pase | Existen en el renderer, sin panel | E.30c |
 | Prefabs, modo Play | No | E.18, E.15 |
 | Fuentes: ver sus glifos | Solo ajustes | E.23b |
 

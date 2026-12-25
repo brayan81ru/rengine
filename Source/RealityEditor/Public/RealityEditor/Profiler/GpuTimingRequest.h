@@ -34,6 +34,8 @@ private:
     core::CVarRegistry& m_registry;
     bool m_isMeasuring = false; // This object wrote r.RDG.GpuTimings.
     bool m_isEachPass = false; // And r.RDG.MergePasses.
+    bool m_isMeasuringAsked = false; // Of the last Set.
+    bool m_isEachPassAsked = false;
 };
 
 } // namespace reality::editor

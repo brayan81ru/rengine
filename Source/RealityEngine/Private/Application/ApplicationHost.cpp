@@ -271,6 +271,7 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
     std::int32_t settledFrames = 0;
     std::uint64_t loadingFrames = 0;
     bool wasLoading = isLoading;
+    float gameMilliseconds = 0.0f; // Of the previous frame.
     while (isRunning)
     {
         if (!HandleRenderStatus())
@@ -280,6 +281,7 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
         }
         // Waits for the Render Thread: the input is read after it, for lower latency.
         const rendercore::RenderFrame frame = m_renderThread->BeginFrame();
+        const Clock::time_point gameStart = Clock::now();
         rhi::Window& window = m_graphics->GetWindow();
         const auto events = m_graphics->GetWindowSystem().PollEvents();
         bool isCloseRequested = false;
@@ -300,6 +302,7 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
             isRunning = client.Update({.m_number = count + 1,
                                        .m_now = isLoading ? loadingStart : now - loadingTime,
                                        .m_elapsedSeconds = elapsed,
+                                       .m_gameMilliseconds = gameMilliseconds,
                                        .m_events = events,
                                        .m_isCloseRequested = isCloseRequested,
                                        .m_stats = m_stats},
@@ -336,6 +339,7 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
         {
             m_renderThread->EndFrame([] {});
         }
+        gameMilliseconds = std::chrono::duration<float, std::milli>(Clock::now() - gameStart).count();
         // Asked for during the frame: rare, so it may wait for the Render Thread.
         if (m_hasPendingPrograms)
         {

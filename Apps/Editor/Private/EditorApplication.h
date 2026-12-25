@@ -50,6 +50,7 @@ class SceneDocumentCommands;
 class SceneRecovery;
 class TransformGizmo;
 class CVarPanel;
+class ProfilerPanel;
 class ProjectHub;
 class EditorImGuiCustomization;
 class EditorLayoutFile;
@@ -232,6 +233,8 @@ private:
     // Before the shell, which draws them.
     std::unique_ptr<editor::ConsolePanel> m_console;
     std::unique_ptr<editor::CVarPanel> m_cvarPanel;
+    std::unique_ptr<editor::ProfilerPanel> m_profiler;
+    bool m_isProfilerDrawn = false; // In the last frame: neither hidden nor behind another tab.
     // Without a scene, none of these.
     std::unique_ptr<editor::SceneEditState> m_editState;
     std::unique_ptr<editor::InspectorRegistry> m_inspectors;

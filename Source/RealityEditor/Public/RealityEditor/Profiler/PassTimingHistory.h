@@ -41,7 +41,14 @@ public:
     const FrameHistory& GetTotal() const noexcept { return m_total; } // Sum of the groups of each graph.
 
 private:
+    struct Sum
+    {
+        float m_milliseconds = 0.0f;
+        std::uint32_t m_passCount = 0;
+    };
+
     std::vector<Row> m_rows;
+    std::vector<Sum> m_sums; // Of the graph that is being added, one for each row. Kept to reuse its memory.
     FrameHistory m_total;
     std::uint64_t m_graphNumber = 0;
 };
