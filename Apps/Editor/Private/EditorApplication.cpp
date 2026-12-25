@@ -17,11 +17,24 @@
 #include <RealityEditor/Application/EditorLayoutFile.h>
 #include <RealityEditor/Application/EditorMenus.h>
 #include <RealityEditor/Application/EditorShell.h>
+#include <RealityEditor/Application/SceneEditCommands.h>
+#include <RealityEditor/Commands/SceneEditState.h>
+#include <RealityEditor/Hierarchy/HierarchyPanel.h>
+#include <RealityEditor/Inspector/InspectorPanel.h>
+#include <RealityEditor/Inspector/InspectorRegistry.h>
+#include <RealityEditor/Inspector/StandardInspectors.h>
+#include <RealityEditor/Scene/EntityAppearance.h>
+#include <RealityEditor/Viewport/SceneIconTool.h>
+#include <RealityEditor/Viewport/SelectionTool.h>
+#include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Serialization/SceneContext.h>
+#include <RealityEngine/Serialization/SceneEntityIds.h>
+#include <RealityEngine/Transform/TagNames.h>
 #include <RealityEditor/Console/CVarPanel.h>
 #include <RealityEditor/Console/ConsolePanel.h>
 #include <RealityEditor/Panels/PlaceholderPanel.h>
-#include <RealityEditor/Panels/SceneListPanel.h>
 #include <RealityEditor/Scene/SceneSession.h>
+#include <RealityEditor/Selection/SelectionMarks.h>
 #include <RealityEditor/UI/EditorImGuiCustomization.h>
 #include <RealityEditor/Viewport/SceneViewport.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
@@ -139,10 +152,11 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
         m_options.assets.empty() ? paths.GetAssetDirectory() : m_options.assets, *m_workers);
     m_shell = std::make_unique<editor::EditorShell>();
     m_viewport = std::make_unique<editor::SceneViewport>(m_imgui->GetImages(), *m_input, m_registry);
-    m_sceneList = std::make_unique<editor::SceneListPanel>(m_scene.get());
     m_project = CVarProjectName.Get();
     m_branding = BrandingAssets::Create(paths.GetRoot() / "Branding", *m_workers, m_imgui->GetImages());
     m_splash = std::make_unique<SplashScreen>(m_options.screenshot.empty(), m_options.isSplashScreenshot);
+    // Before the menus, which keep the commands that already exist.
+    CreateEditingTools();
     AddCommands();
     AddBranding();
     AddPanels();
@@ -177,6 +191,50 @@ void EditorApplication::OpenStartScene(const EditorPaths& paths)
     {
         m_scene->Open(file);
     }
+}
+
+void EditorApplication::CreateEditingTools()
+{
+    if (!m_scene)
+    {
+        return;
+    }
+    m_editState = std::make_unique<editor::SceneEditState>(*m_scene);
+    m_tagNames = std::make_unique<engine::TagNames>();
+    m_inspectors = std::make_unique<editor::InspectorRegistry>();
+    editor::StandardInspectors::Register(*m_inspectors);
+    m_inspector = std::make_unique<editor::InspectorPanel>(*m_editState, *m_inspectors, m_shell->GetDialogs(), nullptr,
+                                                           m_tagNames.get());
+    m_hierarchy = std::make_unique<editor::HierarchyPanel>(*m_editState, m_shell->GetCommands());
+    m_icons = std::make_unique<editor::SceneIconTool>(*m_editState);
+    m_selectionTool =
+        std::make_unique<editor::SelectionTool>(*m_editState, &m_scene->GetPickMeshes(), m_icons.get());
+    m_viewport->AddTool(*m_icons);
+    m_viewport->AddTool(*m_selectionTool);
+    editor::SceneEditCommands::Add(m_shell->GetCommands(), *m_editState, m_viewport->GetCamera(),
+                                   m_shell->GetDialogs(), m_shell->GetToasts());
+}
+
+void EditorApplication::SelectFromOptions()
+{
+    const engine::SceneContext context = m_scene->GetContext();
+    std::vector<engine::SceneEntityId> selected;
+    std::string_view names = m_options.select;
+    while (!names.empty())
+    {
+        const std::size_t comma = names.find(',');
+        const std::string_view name = names.substr(0, comma);
+        names.remove_prefix(comma == std::string_view::npos ? names.size() : comma + 1);
+        for (const engine::Entity entity : context.world.GetRegistry().view<engine::Entity>())
+        {
+            if (editor::EntityAppearance::GetName(context.world, entity) == name)
+            {
+                selected.push_back(context.ids.GetOrCreate(entity));
+                break;
+            }
+        }
+    }
+    m_editState->GetSelection().Set(selected);
 }
 
 void EditorApplication::AddCommands()
@@ -241,9 +299,17 @@ void EditorApplication::AddPanels()
     };
     using editorui::Icon;
     using editorui::PanelRegion;
-    add("scene.explorer", "Scene Explorer", Icon::Hierarchy, PanelRegion::RightTop, 0, [this] { m_sceneList->Draw(); });
-    add("inspector", "Inspector", Icon::Inspector, PanelRegion::RightBottom, 0,
-        placeholder("Select an entity to inspect it.\n\nSelection and the inspector are not implemented yet."));
+    add("scene.explorer", "Scene Explorer", Icon::Hierarchy, PanelRegion::RightTop, 0, [this] {
+        if (!m_hierarchy)
+        {
+            editor::PlaceholderPanel::Draw("No scene");
+            return;
+        }
+        m_hierarchy->Draw(m_scene->GetName() + (m_scene->GetFile().empty() ? "" : ".rscene"));
+    });
+    add("inspector", "Inspector", Icon::Inspector, PanelRegion::RightBottom, 0, [this] {
+        m_inspector ? m_inspector->Draw() : editor::PlaceholderPanel::Draw("No scene");
+    });
     add("environment", "Environment", Icon::Environment, PanelRegion::RightBottom, 10,
         placeholder("The settings of the environment are not implemented yet."));
     add("project", "Project", Icon::Project, PanelRegion::RightBottom, 20,
@@ -253,7 +319,7 @@ void EditorApplication::AddPanels()
     add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0,
         placeholder("The content browser is not implemented yet."));
     add("console", "Console", Icon::Console, PanelRegion::Bottom, 10, [this] { m_console->Draw(); });
-    add("cvars", "CVars", Icon::Sliders, PanelRegion::RightBottom, 40, [this] { m_cvarPanel->Draw(); });
+    add("cvars", "CVars", Icon::Sliders, PanelRegion::Bottom, 20, [this] { m_cvarPanel->Draw(); });
 }
 
 void EditorApplication::AddStatusItems()
@@ -289,7 +355,11 @@ void EditorApplication::AddStatusItems()
                             m_frameSeconds > 0.0f ? static_cast<double>(1.0f / m_frameSeconds) : 0.0,
                             m_scene ? m_scene->GetEntityCount() : 0, static_cast<double>(m_frameSeconds * 1000.0f));
     });
-    status.AddRight([] { ImGui::TextDisabled("All saved"); }); // Nothing can be changed yet (Ticket E.13).
+    status.AddRight([this] {
+        // Saving is of Ticket E.13.
+        const bool isModified = m_editState && m_editState->GetHistory().IsModified();
+        ImGui::TextDisabled(isModified ? "Unsaved changes" : "All saved");
+    });
 }
 
 void EditorApplication::AddBranding()
@@ -437,6 +507,10 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
     m_console->Update();
+    if (m_editState)
+    {
+        m_editState->BeginFrame();
+    }
     m_shell->BeginFrame();
 
     UpdateScene();
@@ -445,12 +519,14 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     std::snprintf(title, sizeof(title), "Scene - %s", m_scene ? m_scene->GetName().c_str() : "No Scene");
     m_viewport->Draw(m_shell->GetPanels(),
                      {.title = title,
+                      .isModified = m_editState && m_editState->GetHistory().IsModified(),
                       .message = !m_scene ? std::string_view("No cooked assets: there is no scene to show")
                           : isOpening     ? std::string_view("Loading...")
                                           : std::string_view(),
                       .seconds = seconds,
                       .frameSeconds = m_frameSeconds,
                       .entityCount = m_scene ? m_scene->GetEntityCount() : 0,
+                      .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
                       .stats = &m_stats,
                       .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0});
     m_splash->Update(elapsed, !isOpening);
@@ -459,9 +535,16 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
         m_splash->Draw(m_branding.get(), m_project.c_str());
     }
     // While the splash covers the editor, no shortcut acts.
+    // A tool that is in use has the keys, such as Escape; merely hovering an icon does not.
+    const bool isToolDragging = m_viewport->IsToolUsingMouse() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
     m_shell->EndFrame({.toastOrigin = m_viewport->GetContentPosition(),
-                       .isNavigating = m_splash->IsActive() || m_viewport->IsNavigating(),
+                       .isNavigating = m_splash->IsActive() || m_viewport->IsNavigating() || isToolDragging,
                        .isViewportFocused = m_viewport->IsFocused()});
+    if (m_editState)
+    {
+        // What the shell changed, such as with a dialog or a shortcut, is in this frame.
+        m_editState->EndFrame();
+    }
 
     proxy.framebufferSize = window.GetFramebufferSize();
     proxy.viewportExtent = m_viewport->GetExtent();
@@ -511,6 +594,14 @@ void EditorApplication::UpdateScene()
         if (m_options.camera)
         {
             camera.SetPose(m_options.camera->position, m_options.camera->yaw, m_options.camera->pitch);
+        }
+        if (m_editState && !m_options.select.empty()
+            && m_scene->GetStatus() == editor::SceneSessionStatus::Ready)
+        {
+            // The state takes the new scene before the selection, so that it does not clear it.
+            m_editState->BeginFrame();
+            SelectFromOptions();
+            editor::SelectionMarks::Apply(*m_scene, m_editState->GetSelection());
         }
     }
 }

@@ -26,7 +26,12 @@ class CVarPanel;
 class EditorImGuiCustomization;
 class EditorLayoutFile;
 class EditorShell;
-class SceneListPanel;
+class HierarchyPanel;
+class InspectorPanel;
+class InspectorRegistry;
+class SceneEditState;
+class SceneIconTool;
+class SelectionTool;
 class SceneSession;
 class SceneViewport;
 }
@@ -39,6 +44,7 @@ class EditorTheme;
 namespace reality::engine
 {
 class ImGuiSession;
+class TagNames;
 }
 
 namespace reality::rendercore
@@ -103,6 +109,8 @@ private:
     EditorExitCode Initialize(const EditorPaths& paths);
     bool InitializeInterface(const EditorPaths& paths);
     void OpenStartScene(const EditorPaths& paths);
+    void CreateEditingTools(); // With a scene: selection, undo, inspector and tools of the viewport.
+    void SelectFromOptions(); // --select
     void AddCommands();
     void AddPanels();
     void AddStatusItems();
@@ -133,7 +141,14 @@ private:
     // Before the shell, which draws them.
     std::unique_ptr<editor::ConsolePanel> m_console;
     std::unique_ptr<editor::CVarPanel> m_cvarPanel;
-    std::unique_ptr<editor::SceneListPanel> m_sceneList;
+    // Without a scene, none of these.
+    std::unique_ptr<editor::SceneEditState> m_editState;
+    std::unique_ptr<engine::TagNames> m_tagNames;
+    std::unique_ptr<editor::InspectorRegistry> m_inspectors;
+    std::unique_ptr<editor::InspectorPanel> m_inspector;
+    std::unique_ptr<editor::HierarchyPanel> m_hierarchy;
+    std::unique_ptr<editor::SceneIconTool> m_icons;
+    std::unique_ptr<editor::SelectionTool> m_selectionTool;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;
     std::unique_ptr<editor::EditorShell> m_shell;

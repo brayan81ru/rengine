@@ -33,6 +33,8 @@ struct EditorOptions
     std::optional<CameraPose> camera{}; // --camera x,y,z,yaw,pitch
     std::string panel{}; // --panel <id>: brings it to the front.
     bool isGalleryOpen = false; // --gallery
+    // --select <name,name>: selects the first entity of each name once the scene is open, the last one active.
+    std::string select{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

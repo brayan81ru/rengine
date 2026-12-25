@@ -70,7 +70,7 @@ void ViewportInput::SetGesture(CameraGesture gesture)
     m_gesture = gesture;
 }
 
-CameraInput ViewportInput::Update(bool isHovered)
+CameraInput ViewportInput::Update(bool isHovered, bool isMouseTaken)
 {
     const ImGuiIO& io = ImGui::GetIO();
     if (m_gesture != CameraGesture::None && !ImGui::IsMouseDown(GetButton(m_gesture)))
@@ -78,7 +78,7 @@ CameraInput ViewportInput::Update(bool isHovered)
         SetGesture(CameraGesture::None);
     }
     bool hasStarted = false;
-    if (m_gesture == CameraGesture::None && isHovered)
+    if (m_gesture == CameraGesture::None && isHovered && !isMouseTaken)
     {
         SetGesture(GetPressedGesture());
         hasStarted = m_gesture != CameraGesture::None;

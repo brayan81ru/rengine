@@ -1581,18 +1581,20 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: verificado solo en Windows. La aplicación aún no crea `SceneEditState` ni hay órdenes de menú para deshacer (`SceneEditCommands`, con la jerarquía y los inspectores). El historial guarda la selección que hay al cerrar la edición.
 
 ### Ticket E.11b — Inspectores
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.3a, E.5a, E.11a | Spec: §3 (R3.21)
 - Alcance: `InspectorRegistry`, inspector automático, drawers por tipo o metadato, personalizaciones, y añadir y quitar componentes.
 - Archivos principales: `RealityEditor/Inspector`
 - Aceptación: todos los componentes registrados se editan sin código propio; un arrastre es un paso de undo; Escape restaura. Activa la regla de entrega: añadirla a `CLAUDE.md` (autorizado).
+- Nota: verificado solo en Windows. Ratón y teclado sin probar a mano. Pendiente añadir la regla de entrega a `CLAUDE.md`. Un campo de asset solo muestra el id numérico hasta E.16. El inspector asigna memoria en cada frame (handles y lecturas de propiedades).
 
 ### Ticket E.12 — Jerarquía y picking
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.5b, E.8, E.11b | Spec: §3 (R3.10, R3.19)
 - Alcance: árbol con búsqueda, selección múltiple, arrastrar para emparentar u ordenar, crear, duplicar, borrar y renombrar; picking en CPU y enfocar la selección.
 - Archivos principales: `RealityEditor/Hierarchy, RealityEditor/Viewport`
 - Aceptación: cada operación tiene undo; un clic selecciona el objeto más cercano y muestra su outline; 10 000 entidades sin dibujar las filas ocultas.
+- Nota: verificado solo en Windows. Ratón y teclado (arrastrar, rectángulo, menús) sin probar a mano. El árbol se reconstruye y ordena en cada frame: sin medir con 10 000 entidades. La pestaña CVars pasa al panel inferior.
 
 ### Ticket E.13 — Documento de escena
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

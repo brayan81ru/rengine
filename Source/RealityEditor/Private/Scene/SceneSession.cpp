@@ -1,5 +1,7 @@
 #include <RealityEditor/Scene/SceneSession.h>
 
+#include <RealityEditor/Picking/PickMeshes.h>
+
 #include "../EditorLogCategories.h"
 
 #include <RealityCore/Assets/AssetBuffer.h>
@@ -85,6 +87,7 @@ struct SceneSession::Impl
         , loader(*source, workers)
         , prefabs(loader, types)
         , extractor(loader)
+        , pickMeshes(loader)
     {
         engine::EngineTypes::Register(types);
         engine::EngineTypes::RegisterComponents(components, types);
@@ -133,6 +136,7 @@ struct SceneSession::Impl
     engine::ComponentRegistry components;
     engine::PrefabLibrary prefabs;
     engine::SceneExtractor extractor;
+    PickMeshes pickMeshes;
     std::unique_ptr<Scene> scene;
     std::optional<engine::SceneData> pending;
     std::filesystem::path pendingFile;
@@ -271,6 +275,11 @@ std::size_t SceneSession::GetEntityCount() const
 const engine::RenderMeshInfo* SceneSession::FindMesh(core::AssetId mesh) const
 {
     return m_impl->extractor.FindMesh(mesh);
+}
+
+PickMeshes& SceneSession::GetPickMeshes() noexcept
+{
+    return m_impl->pickMeshes;
 }
 
 engine::CameraComponent SceneSession::GetViewOptics() const

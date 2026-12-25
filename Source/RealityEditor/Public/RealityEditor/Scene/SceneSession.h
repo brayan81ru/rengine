@@ -32,6 +32,7 @@ namespace reality::editor
 {
 
 class EditorCamera;
+class PickMeshes;
 
 // The scene that is being edited, with what it takes to open it and to draw it: the World, the ids, the types, the
 // prefabs, the assets and the SceneExtractor.
@@ -76,6 +77,9 @@ public:
     engine::SceneContext GetContext() noexcept override; // For editing. Valid until the next Update.
     const engine::RenderMeshInfo* FindMesh(core::AssetId mesh) const override;
     std::size_t GetEntityCount() const;
+
+    // To pick the triangles of the meshes of this scene.
+    PickMeshes& GetPickMeshes() noexcept;
 
     // Of the first camera of the scene, for EditorCamera::SetOptics; the default one if there is none.
     engine::CameraComponent GetViewOptics() const;

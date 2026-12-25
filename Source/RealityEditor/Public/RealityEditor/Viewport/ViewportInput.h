@@ -28,7 +28,7 @@ namespace reality::editor
 // Alt must not move the focus to the menus: the window of the viewport has ImGuiWindowFlags_NoNav, and takes the key with
 // ImGui::SetItemKeyOwner or its equivalent.
 //
-// The gizmo (Ticket E.14) and the game (Ticket E.15) will be asked before the camera here.
+// A tool of the viewport that owns the mouse (IViewportTool) keeps the camera from starting a gesture.
 //
 // Lifetime: the InputSystem must outlive it; the destructor releases the cursor if it was captured here.
 // Threads: the Game Thread, between ImGuiSession::BeginFrame and EndFrame.
@@ -42,7 +42,8 @@ public:
     ViewportInput& operator=(const ViewportInput&) = delete;
 
     // Once per frame. isHovered: the mouse is over the image, and no separator of PanelHost is being dragged.
-    CameraInput Update(bool isHovered);
+    // isMouseTaken: a tool wants it, so no gesture starts.
+    CameraInput Update(bool isHovered, bool isMouseTaken = false);
 
     CameraGesture GetGesture() const noexcept { return m_gesture; }
 

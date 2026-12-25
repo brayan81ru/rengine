@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reality::core
 {
@@ -32,6 +33,8 @@ struct FrameStats;
 
 namespace reality::editor
 {
+
+class IViewportTool;
 
 // The scene in the central area of PanelHost: the tab, the toolbar and the image, with its camera and, over it, the
 // statistics and the axes of the world.
@@ -60,6 +63,7 @@ public:
         // For the statistics over the image (sys.Editor.Viewport.ShowStatistics and .ShowProfiler).
         float frameSeconds = 0.0f; // Smoothed.
         std::size_t entityCount = 0;
+        std::size_t selectionCount = 0;
         const engine::FrameStats* stats = nullptr; // May be null.
         bool isInputBlocked = false; // A dialog is open.
     };
@@ -70,6 +74,12 @@ public:
     SceneViewport& operator=(const SceneViewport&) = delete;
 
     void Draw(const editorui::PanelHost& panels, const Frame& frame);
+
+    // In order of right to the mouse, see IViewportTool. tool: must outlive this object.
+    void AddTool(IViewportTool& tool) { m_tools.push_back(&tool); }
+
+    // A tool wanted the mouse in the last Draw: the keys of the shortcuts are of what it is doing.
+    bool IsToolUsingMouse() const noexcept { return m_isToolUsingMouse; }
 
     ViewportToolbar& GetToolbar() noexcept { return m_toolbar; }
 
@@ -97,6 +107,8 @@ private:
     ImVec2 m_contentPosition;
     ImVec2 m_contentSize;
     bool m_isFocused = false;
+    std::vector<IViewportTool*> m_tools;
+    bool m_isToolUsingMouse = false;
 };
 
 } // namespace reality::editor

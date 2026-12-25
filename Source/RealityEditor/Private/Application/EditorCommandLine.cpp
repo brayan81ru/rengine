@@ -75,7 +75,8 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             continue;
         }
         if (name != "--cvar" && name != "--scene" && name != "--assets" && name != "--screenshot"
-            && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel")
+            && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel"
+            && name != "--select")
         {
             return "Unknown option: " + arguments[i];
         }
@@ -118,6 +119,10 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         else if (name == "--panel")
         {
             result.panel = value;
+        }
+        else if (name == "--select")
+        {
+            result.select = value;
         }
         if (!isValid)
         {

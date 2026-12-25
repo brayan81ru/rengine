@@ -1,6 +1,8 @@
 #include <RealityEditor/Viewport/SceneViewport.h>
 
 #include <RealityEditor/Viewport/EditorCameraController.h>
+#include <RealityEditor/Viewport/IViewportTool.h>
+#include <RealityEditor/Viewport/ViewportToolFrame.h>
 #include <RealityEditor/Viewport/ViewportLayout.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
@@ -80,8 +82,8 @@ void DrawOverlay(ImDrawList& drawList, const SceneViewport::Frame& frame, const 
     char text[128];
     if (CVarShowStatistics.Get())
     {
-        std::snprintf(text, sizeof(text), "%.0f FPS  |  %zu entities  |  0 selection", static_cast<double>(fps),
-                      frame.entityCount);
+        std::snprintf(text, sizeof(text), "%.0f FPS  |  %zu entities  |  %zu selection", static_cast<double>(fps),
+                      frame.entityCount, frame.selectionCount);
         const float height = ImGui::GetTextLineHeight() + ImGui::GetStyle().FramePadding.x;
         OverlayText(drawList, ImVec2(position.x + margin, position.y + size.y - height - margin), text);
     }
@@ -201,6 +203,18 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
     m_size.Update(wanted, panels.IsResizing(), frame.seconds);
 
     bool isHovered = false;
+    bool isToolUsingMouse = false;
+    // Before the image: the tools and the axes use the camera of this frame.
+    const auto moveCamera = [this, &frame](bool hovered) {
+        if (frame.isInputBlocked)
+        {
+            m_input.Cancel();
+            return;
+        }
+        const CameraInput input = m_input.Update(hovered, m_isToolUsingMouse);
+        EditorCameraController::Update(m_camera, input, static_cast<double>(frame.seconds),
+                                       static_cast<double>(m_contentSize.y));
+    };
     if (m_contentSize.x >= 1.0f && m_contentSize.y >= 1.0f)
     {
         ImGui::SetCursorScreenPos(m_contentPosition);
@@ -209,11 +223,34 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
                                    | ImGuiButtonFlags_MouseButtonMiddle);
         isHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && !panels.IsResizing();
         ImGui::SetItemKeyOwner(ImGuiMod_Alt); // Alt must not open the menus.
+        moveCamera(isHovered);
         const ImVec2 end = Add(m_contentPosition, m_contentSize);
         ImDrawList& drawList = *ImGui::GetWindowDrawList();
         if (!m_size.Get().IsEmpty())
         {
             drawList.AddImage(static_cast<ImTextureID>(m_image), m_contentPosition, end);
+        }
+        if (!m_tools.empty())
+        {
+            const ViewportProjection projection(m_camera, m_contentPosition, m_contentSize);
+            const bool isInterrupted = frame.isInputBlocked || ImGui::GetIO().AppFocusLost;
+            const bool isFree = isHovered && !isInterrupted && m_input.GetGesture() == CameraGesture::None
+                && !ImGui::GetIO().KeyAlt;
+            const int count = static_cast<int>(m_tools.size());
+            drawList.PushClipRect(m_contentPosition, end, true);
+            // A channel for each, so that the first tool is drawn on top.
+            drawList.ChannelsSplit(count);
+            for (int i = 0; i < count; ++i)
+            {
+                drawList.ChannelsSetCurrent(count - 1 - i);
+                const ViewportToolFrame tool{.projection = projection,
+                                             .drawList = drawList,
+                                             .canStart = isFree && !isToolUsingMouse,
+                                             .isInterrupted = isInterrupted};
+                isToolUsingMouse = m_tools[static_cast<std::size_t>(i)]->Update(tool) || isToolUsingMouse;
+            }
+            drawList.ChannelsMerge();
+            drawList.PopClipRect();
         }
         DrawOverlay(drawList, frame, m_camera, m_contentPosition, m_contentSize);
         if (!frame.message.empty())
@@ -228,16 +265,12 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
                              begin + frame.message.size());
         }
     }
-    ImGui::End();
-
-    if (frame.isInputBlocked)
+    else
     {
-        m_input.Cancel();
-        return;
+        moveCamera(false);
     }
-    const CameraInput input = m_input.Update(isHovered);
-    EditorCameraController::Update(m_camera, input, static_cast<double>(frame.seconds),
-                                   static_cast<double>(m_contentSize.y));
+    ImGui::End();
+    m_isToolUsingMouse = isToolUsingMouse;
 }
 
 } // namespace reality::editor

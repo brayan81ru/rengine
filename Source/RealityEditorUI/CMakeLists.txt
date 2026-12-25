@@ -18,6 +18,7 @@ add_library(RealityEditorUI STATIC
     Private/Widgets/CheckboxField.cpp
     Private/Widgets/ColorField.cpp
     Private/Widgets/ComboField.cpp
+    Private/Widgets/ComponentSection.cpp
     Private/Widgets/ContextMenu.cpp
     Private/Widgets/EditTracker.cpp
     Private/Widgets/FieldDrawing.cpp
@@ -26,6 +27,7 @@ add_library(RealityEditorUI STATIC
     Private/Widgets/MenuItem.cpp
     Private/Widgets/NumberDrag.cpp
     Private/Widgets/NumericField.cpp
+    Private/Widgets/PropertyRow.cpp
     Private/Widgets/SearchField.cpp
     Private/Widgets/Section.cpp
     Private/Widgets/Splitter.cpp

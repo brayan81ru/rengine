@@ -5,7 +5,6 @@ add_library(RealityEditor STATIC
     Private/Console/ConsolePanel.cpp
     Private/Console/CVarList.cpp
     Private/Console/CVarPanel.cpp
-    Private/Panels/SceneListPanel.cpp
     Private/Panels/PlaceholderPanel.cpp
     Private/Application/EditorMenus.cpp
     Private/Application/LevelToolbar.cpp
@@ -36,6 +35,29 @@ add_library(RealityEditor STATIC
     Private/Viewport/ViewportLayout.cpp
     Private/Viewport/ViewportSize.cpp
     Private/Viewport/ViewportToolbar.cpp
+    Private/Application/SceneEditCommands.cpp
+    Private/Hierarchy/HierarchyModel.cpp
+    Private/Hierarchy/HierarchyPanel.cpp
+    Private/Inspector/AddComponentMenu.cpp
+    Private/Inspector/InspectorPanel.cpp
+    Private/Inspector/InspectorRegistry.cpp
+    Private/Inspector/MetadataReader.cpp
+    Private/Inspector/PropertyTree.cpp
+    Private/Inspector/RotationDrawer.cpp
+    Private/Inspector/StandardInspectors.cpp
+    Private/Inspector/TagComponentInspector.cpp
+    Private/Inspector/ValueDrawer.cpp
+    Private/Inspector/ValueField.cpp
+    Private/Picking/MeshRaycaster.cpp
+    Private/Picking/PickMeshes.cpp
+    Private/Picking/ScenePicker.cpp
+    Private/Scene/EntityAppearance.cpp
+    Private/Scene/EntityTemplates.cpp
+    Private/Scene/SceneBounds.cpp
+    Private/Scene/SceneOperations.cpp
+    Private/Viewport/SceneIconTool.cpp
+    Private/Viewport/SelectionTool.cpp
+    Private/Viewport/ViewportProjection.cpp
     Private/UI/EditorImGuiCustomization.cpp
 )
 
@@ -49,7 +71,6 @@ target_sources(RealityEditor
         Public/RealityEditor/Console/CVarList.h
         Public/RealityEditor/Console/CVarPanel.h
         Public/RealityEditor/Console/CVarRow.h
-        Public/RealityEditor/Panels/SceneListPanel.h
         Public/RealityEditor/Panels/PlaceholderPanel.h
         Public/RealityEditor/Application/EditorMenus.h
         Public/RealityEditor/Application/LevelToolbar.h
