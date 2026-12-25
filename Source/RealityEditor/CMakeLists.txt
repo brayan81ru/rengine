@@ -32,6 +32,7 @@ add_library(RealityEditor STATIC
     Private/Deploy/CookPolicyDocument.cpp
     Private/Deploy/CookPolicyPropertySource.cpp
     Private/Deploy/DeployPanel.cpp
+    Private/Deploy/GameExport.cpp
     Private/Deploy/ProfileUsageScan.cpp
     Private/Documents/SettingsActionBar.cpp
     Private/Project/ProjectPropertySource.cpp
@@ -176,6 +177,9 @@ target_sources(RealityEditor
         Public/RealityEditor/Deploy/CookPolicyPropertySource.h
         Public/RealityEditor/Deploy/DeployPanel.h
         Public/RealityEditor/Deploy/DeployPanelDesc.h
+        Public/RealityEditor/Deploy/GameExport.h
+        Public/RealityEditor/Deploy/GameExportDesc.h
+        Public/RealityEditor/Deploy/GameExportResult.h
         Public/RealityEditor/Deploy/ProfileUsage.h
         Public/RealityEditor/Deploy/ProfileUsageScan.h
         Public/RealityEditor/Documents/ISettingsEditor.h

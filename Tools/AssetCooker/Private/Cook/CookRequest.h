@@ -26,6 +26,8 @@ struct CookRequest
     std::filesystem::path pipelineListFile{}; // ProjectSettings/Pipelines.txt. Empty: none.
     // Compiled shaders, to warn of the programs that have none. Empty: they are not checked.
     std::filesystem::path shaderDirectory{};
+    // For an export: a material program that is not registered, not valid or without SPIR-V is an error, not a warning.
+    bool requirePrograms = false;
     bool createMetadata = false; // Nothing is cooked and there is no output.
     bool showHelp = false;
 };

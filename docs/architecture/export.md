@@ -2,7 +2,7 @@
 
 Ticket E.28a de `MASTER_PLAN.md`. Los contratos están en `Tools/AssetCooker/Private/Project` y `RealityEditor/Deploy`. El juego desplegado y sus carpetas, en `projects.md`; la lista de pipelines, en `pipeline-cache.md`.
 
-Estado: contratos escritos, sin implementar.
+Estado: implementado (E.28a). Verificado en Windows; Linux queda para la CI y el paquete de macOS está sin probar en un Mac.
 
 ```
 cmake --build --preset windows-shipping --target PlayerPackage
@@ -80,7 +80,7 @@ Cancelar es terminar el proceso: por lo anterior, es seguro en cualquier punto. 
 
 ## Editor
 
-Sección «Export» del panel Deploy: perfil elegido, carpeta de salida, «Export Game», «Export To...», y durante la exportación la etapa y «Cancel». Al acabar, la ruta y «Run», si es de la plataforma del editor.
+Sección «Export» del panel Deploy: perfil elegido, carpeta de salida, «Export Game», «Export To...» (pide la carpeta con `onExportTo`, porque el diálogo del sistema se abre entre dos frames), y durante la exportación la etapa y «Cancel». Al acabar, la ruta y «Run», si es de la plataforma del editor.
 
 - «Export To...» no se guarda: una ruta absoluta es de un equipo y `Assets.rcook` es de todos.
 - Antes ofrece guardar la escena y aplicar los ajustes, porque se exporta lo que hay en disco.

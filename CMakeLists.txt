@@ -30,6 +30,7 @@ include(cmake/RealityLinkGraph.cmake)
 include(cmake/RealityTargetDefaults.cmake)
 include(cmake/CompileShaders.cmake)
 include(cmake/RealityProject.cmake)
+include(cmake/PlayerPackage.cmake)
 
 add_subdirectory(third_party)
 

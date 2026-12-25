@@ -5,6 +5,8 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
+
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -160,4 +162,25 @@ TEST_CASE("PlatformProcess: several at once do not keep each other's pipes open"
         CHECK(result.status == ProcessStatus::Exited);
         CHECK(result.output == "started");
     }
+}
+
+TEST_CASE("PlatformProcess: lines arrive while it runs, and it can be cancelled")
+{
+    std::atomic<bool> isCancelled{false};
+    std::vector<std::string> lines;
+    reality::core::ProcessRunOptions options;
+    options.m_timeout = 30s;
+    options.m_isCancelled = &isCancelled;
+    options.m_onLine = [&](std::string_view line) {
+        lines.emplace_back(line);
+        isCancelled = true;
+    };
+    const std::vector<std::string> arguments = {"lines", "30000"};
+    const auto started = std::chrono::steady_clock::now();
+    const ProcessResult result = PlatformProcess::Run(Probe(), arguments, options);
+    CHECK(result.status == ProcessStatus::Cancelled);
+    CHECK(std::chrono::steady_clock::now() - started < 10s);
+    REQUIRE(lines.size() >= 1);
+    CHECK(lines.front() == "first");
+    CHECK(PlatformProcess::Run(Probe(), arguments, options).status == ProcessStatus::Cancelled);
 }

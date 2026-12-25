@@ -6,6 +6,7 @@ add_executable(Editor
     Private/SplashScreen.cpp
     Private/EditorApplication.cpp
     Private/EditorImport.cpp
+    Private/EditorExport.cpp
     Private/EditorHub.cpp
     Private/EditorProjectAssets.cpp
     Private/EditorPaths.cpp
@@ -88,6 +89,7 @@ if(TARGET SandboxCook)
     add_dependencies(EditorData SandboxCook)
 endif()
 add_dependencies(Editor EditorData)
+reality_generate_players_ini(Editor) # Where its cooker finds the Player to export with.
 
 # The logos and the splash, cooked apart from the assets of the project into Branding/ next to the executable. The
 # editor only reads DDS: it does not link a PNG decoder.

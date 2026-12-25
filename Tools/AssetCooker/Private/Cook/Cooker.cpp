@@ -350,7 +350,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
-    PipelineProgramCollector pipelines(*shaders, report);
+    PipelineProgramCollector pipelines(*shaders, report, request.requirePrograms);
     for (const CookedAsset& asset : assets)
     {
         if (asset.type == core::AssetType::Material)

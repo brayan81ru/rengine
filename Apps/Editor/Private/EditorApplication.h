@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace reality::core
@@ -34,6 +35,7 @@ class SceneOpenDialog;
 class ConsolePanel;
 class CookQueue;
 class DeployPanel;
+class GameExport;
 class ProjectSettingsPanel;
 class ISettingsEditor;
 class GizmoToolbar;
@@ -151,6 +153,11 @@ private:
     void CookUncooked(); // The sources that the manifest does not have, once each.
     void RunImportOptions(); // --import and --add.
     bool IsImporting() const; // For --screenshot, which waits.
+    // EditorExport.cpp: the export of the game.
+    std::unique_ptr<editor::GameExport> MakeExport() const; // Null without cooker or read only.
+    void RequestExport(std::string profile, std::filesystem::path output); // Asks about the changes first.
+    void ChooseExportFolder(std::string profile);
+    void UpdateExport();
     // Asks about the settings that were not applied, one editor after another from first.
     void ConfirmSettings(std::function<void()> proceed, std::size_t first = 0);
     void SelectFromOptions(); // --select
@@ -211,11 +218,13 @@ private:
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
     std::unique_ptr<editor::ProjectSettingsPanel> m_projectSettings;
+    std::unique_ptr<editor::GameExport> m_export; // Before the panel, which shows it.
     std::unique_ptr<editor::DeployPanel> m_deploy;
     std::unique_ptr<editor::CookQueue> m_cook; // Null without cooker, and in a read only run with cooked assets.
     std::unique_ptr<editor::ProjectHub> m_hub; // Only without a project.
     std::unordered_set<std::uint64_t> m_requestedCooks; // Ids that CookUncooked has asked for.
     std::function<void()> m_pendingDialog{}; // Of the system, opened between two frames.
+    std::optional<std::pair<std::string, std::filesystem::path>> m_pendingExport; // Profile and output; waits for the cook.
     std::uint64_t m_checkedGeneration = 0; // Of the catalog, for CookUncooked.
     bool m_hasImportedFromOptions = false;
     bool m_hasAddedFromOptions = false;

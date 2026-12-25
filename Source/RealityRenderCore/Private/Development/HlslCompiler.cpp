@@ -182,6 +182,7 @@ bool HlslCompiler::Compile(const ShaderKey& key, std::vector<std::byte>& spirv, 
     case core::ProcessStatus::Crashed:
         error = compiler + " crashed\n" + result.output;
         return false;
+    case core::ProcessStatus::Cancelled: // Never: it is run without ProcessRunOptions.
     case core::ProcessStatus::Exited:
         break;
     }

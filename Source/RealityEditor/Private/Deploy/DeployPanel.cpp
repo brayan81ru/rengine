@@ -3,7 +3,9 @@
 #include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityAssetMeta/AssetMetaTypes.h>
 #include <RealityAssetMeta/CookPlatforms.h>
+#include <RealityCore/Platform/Paths.h>
 #include <RealityEditor/Deploy/CookPolicyDocument.h>
+#include <RealityEditor/Deploy/GameExport.h>
 #include <RealityEditor/Documents/SettingsActionBar.h>
 #include <RealityEditor/Inspector/InspectorContext.h>
 #include <RealityEditor/Inspector/PropertyTree.h>
@@ -148,6 +150,9 @@ void DeployPanel::Draw()
         DrawTarget();
         ImGui::BeginDisabled(isReadOnly);
         DrawProfiles();
+        ImGui::EndDisabled();
+        DrawExport();
+        ImGui::BeginDisabled(isReadOnly);
         DrawDefaults();
         ImGui::EndDisabled();
     }
@@ -326,6 +331,69 @@ void DeployPanel::DrawProfiles()
         ImGui::PushID(m_selected.c_str());
         PropertyTree::Draw(context, MakeHandle(*m_document, "Profile/" + m_selected));
         ImGui::PopID();
+    }
+    ImGui::PopID();
+}
+
+void DeployPanel::SetExported(std::filesystem::path executable, std::string profile)
+{
+    m_exported = std::move(executable);
+    m_exportedProfile = std::move(profile);
+}
+
+void DeployPanel::DrawExport()
+{
+    if (!editorui::SectionHeader("Export", editorui::Icon::Package))
+    {
+        return;
+    }
+    ImGui::PushID("Export");
+    if (m_desc.gameExport != nullptr && m_desc.gameExport->IsBusy())
+    {
+        const CookProgress progress = m_desc.gameExport->GetProgress();
+        ImGui::TextWrapped("%s", progress.m_title.c_str());
+        editorui::MutedText(progress.m_detail.c_str());
+        if (ImGui::Button("Cancel") && m_desc.onCancelExport)
+        {
+            m_desc.onCancelExport();
+        }
+        ImGui::PopID();
+        return;
+    }
+    const char* const reason = m_desc.project.IsReadOnly() ? "The project is open read only."
+        : m_desc.gameExport == nullptr                     ? "There is no AssetCooker next to the editor."
+        : m_selected.empty()                               ? "Create a deployment profile to export."
+        : m_desc.isCooking && m_desc.isCooking()           ? "Waiting for the cook to end."
+                                                           : nullptr;
+    if (!m_selected.empty())
+    {
+        ImGui::TextWrapped("Profile \"%s\", into Builds/%s", m_selected.c_str(), m_selected.c_str());
+    }
+    ImGui::BeginDisabled(reason != nullptr);
+    if (editorui::IconTextButton("##ExportGame", editorui::Icon::Package, "Export Game") && m_desc.onExport)
+    {
+        m_desc.onExport(m_selected, {});
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Export To...") && m_desc.onExportTo)
+    {
+        m_desc.onExportTo(m_selected);
+    }
+    ImGui::EndDisabled();
+    if (reason != nullptr)
+    {
+        editorui::MutedText(reason);
+    }
+    if (!m_exported.empty())
+    {
+        ImGui::TextWrapped("Exported \"%s\": %s", m_exportedProfile.c_str(),
+                           core::Paths::ToUtf8(m_exported).value_or("?").c_str());
+        const auto target = m_document->GetPolicy().MakeTarget(m_exportedProfile);
+        if (target && target->m_platform == assetmeta::CookPlatforms::FindByName(m_desc.editorPlatform)
+            && ImGui::Button("Run") && m_desc.onRunGame)
+        {
+            m_desc.onRunGame(m_exported);
+        }
     }
     ImGui::PopID();
 }

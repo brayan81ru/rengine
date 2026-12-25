@@ -30,6 +30,8 @@
 #include <RealityEditor/Commands/SceneEditState.h>
 #include <RealityEditor/Deploy/DeployPanel.h>
 #include <RealityEditor/Deploy/DeployPanelDesc.h>
+#include <RealityEditor/Deploy/GameExport.h>
+#include <RealityCore/Platform/PlatformProcess.h>
 #include <RealityEditor/Documents/ISettingsEditor.h>
 #include <RealityEditor/Project/ProjectSettingsPanel.h>
 #include <RealityEditor/Project/ProjectSettingsPanelDesc.h>
@@ -414,6 +416,7 @@ void EditorApplication::CreateSettingsPanels()
             }
             return {};
         }});
+    m_export = MakeExport();
     m_deploy = std::make_unique<editor::DeployPanel>(editor::DeployPanelDesc{
         .project = *m_project,
         .registry = *m_inspectors,
@@ -432,6 +435,26 @@ void EditorApplication::CreateSettingsPanels()
                 if (m_assetInspector)
                 {
                     m_assetInspector->ReloadPolicy();
+                }
+            },
+        .gameExport = m_export.get(),
+        .isCooking = [this] { return m_cook && m_cook->IsBusy(); },
+        .onExport =
+            [this](const std::string& profile, const std::filesystem::path& output) { RequestExport(profile, output); },
+        .onExportTo = [this](const std::string& profile) { ChooseExportFolder(profile); },
+        .onCancelExport =
+            [this] {
+                if (m_export)
+                {
+                    m_export->Cancel();
+                }
+            },
+        .onRunGame =
+            [this](const std::filesystem::path& executable) {
+                const std::string reason = core::PlatformProcess::StartDetached(executable, {});
+                if (!reason.empty())
+                {
+                    m_shell->GetToasts().Show(editorui::MessageSeverity::Error, "The game cannot be run", reason);
                 }
             }});
     for (const char* const panel : {"project", "deploy"})
@@ -774,6 +797,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     {
         m_assetCatalog->Update();
         UpdateImport();
+        UpdateExport();
         UpdateProjectScene();
         SaveSceneFromOptions();
     }
@@ -814,6 +838,11 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     if (m_cook)
     {
         editor::CookProgressOverlay::Draw(m_cook->GetProgress(), m_viewport->GetContentPosition(),
+                                          m_viewport->GetContentSize());
+    }
+    if (m_export)
+    {
+        editor::CookProgressOverlay::Draw(m_export->GetProgress(), m_viewport->GetContentPosition(),
                                           m_viewport->GetContentSize());
     }
     if (m_recovery)

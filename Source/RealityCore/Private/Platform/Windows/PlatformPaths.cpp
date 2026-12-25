@@ -31,6 +31,16 @@ std::optional<std::filesystem::path> PlatformPaths::ExecutablePath()
     }
 }
 
+std::optional<std::filesystem::path> PlatformPaths::ResourceDirectory()
+{
+    std::optional<std::filesystem::path> executable = ExecutablePath();
+    if (!executable)
+    {
+        return std::nullopt;
+    }
+    return executable->parent_path();
+}
+
 std::optional<std::filesystem::path> PlatformPaths::UserDataDirectory()
 {
     PWSTR folder = nullptr;

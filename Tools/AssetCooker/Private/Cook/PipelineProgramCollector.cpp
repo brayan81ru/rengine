@@ -22,10 +22,17 @@ constexpr std::uintmax_t kMaxListBytes = 1024 * 1024;
 
 } // namespace
 
-PipelineProgramCollector::PipelineProgramCollector(const core::MaterialShaderRegistry& registry, CookReport& report)
+PipelineProgramCollector::PipelineProgramCollector(const core::MaterialShaderRegistry& registry, CookReport& report,
+                                                   bool requirePrograms)
     : m_registry(registry)
     , m_report(report)
+    , m_requirePrograms(requirePrograms)
 {
+}
+
+void PipelineProgramCollector::Reject(const std::string& message) const
+{
+    m_requirePrograms ? m_report.AddError(message) : m_report.AddWarning(message);
 }
 
 void PipelineProgramCollector::AddMaterial(const std::string& path, std::span<const std::byte> bytes)
@@ -89,7 +96,7 @@ void PipelineProgramCollector::Add(const std::string& context, const core::Mater
     const core::MaterialShaderDesc* const shader = m_registry.FindShader(given.m_shader);
     if (shader == nullptr)
     {
-        m_report.AddWarning("the material shader \"" + given.m_shader + "\" is not registered: its pipelines are not "
+        Reject("the material shader \"" + given.m_shader + "\" is not registered: its pipelines are not "
                             "prepared");
         return;
     }
@@ -110,7 +117,7 @@ void PipelineProgramCollector::Add(const std::string& context, const core::Mater
         // In a material the renderer ignores the option and draws with the default, so that is the program to prepare.
         if (strict)
         {
-            m_report.AddWarning(name + "=" + std::to_string(value) + " is not an option of the material shader \"" +
+            Reject(name + "=" + std::to_string(value) + " is not an option of the material shader \"" +
                                 given.m_shader + "\": the program is not prepared");
             return;
         }
@@ -158,7 +165,7 @@ void PipelineProgramCollector::CheckShaders(const std::filesystem::path& directo
             if (checked.insert(file).second &&
                 (!relative || !std::filesystem::is_regular_file(directory / *relative, status)))
             {
-                m_report.AddWarning("the material shader \"" + program.m_shader + "\" has no compiled SPIR-V: " + file);
+                Reject("the material shader \"" + program.m_shader + "\" has no compiled SPIR-V: " + file);
             }
         }
     }

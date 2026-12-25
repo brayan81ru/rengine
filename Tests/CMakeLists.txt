@@ -125,6 +125,24 @@ if(REALITY_BUILD_TESTS AND TARGET SandboxCook)
     endif()
 endif()
 
+# A whole export with the Player package of the build, which only Shipping makes. Needs no GPU except to run the game.
+if(REALITY_SHIPPING AND TARGET AssetCookerCli)
+    set(export_profile_windows Windows)
+    set(export_profile_linux Linux)
+    set(export_profile_macos macOS)
+    add_test(NAME Player.Export
+        COMMAND "${CMAKE_COMMAND}"
+            "-DCOOKER=$<TARGET_FILE:AssetCookerCli>"
+            "-DPROJECT=${PROJECT_SOURCE_DIR}/Projects/Sandbox"
+            "-DPACKAGE=${PROJECT_BINARY_DIR}/PlayerPackage"
+            "-DPLATFORM=${REALITY_HOST_PLATFORM}"
+            "-DPROFILE=${export_profile_${REALITY_HOST_PLATFORM}}"
+            "-DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/PlayerExport"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/Player/CheckExport.cmake")
+    set_tests_properties(Player.Export PROPERTIES RUN_SERIAL TRUE TIMEOUT 900
+        SKIP_REGULAR_EXPRESSION "No Player package: skipped")
+endif()
+
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     find_package(doctest CONFIG REQUIRED)

@@ -25,6 +25,7 @@ bool ShaderToolRunner::Run(const std::filesystem::path& tool, std::span<const st
     case core::ProcessStatus::Crashed:
         error = name + " crashed\n" + result.output;
         return false;
+    case core::ProcessStatus::Cancelled: // Never: it is run without ProcessRunOptions.
     case core::ProcessStatus::Exited:
         break;
     }

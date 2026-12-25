@@ -23,7 +23,19 @@ namespace reality::core
 ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
                                    std::span<const std::string> arguments, std::chrono::milliseconds timeout)
 {
-    REALITY_ASSERT(timeout.count() > 0);
+    ProcessRunOptions options;
+    options.m_timeout = timeout;
+    return Run(executable, arguments, options);
+}
+
+ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
+                                   std::span<const std::string> arguments, const ProcessRunOptions& options)
+{
+    REALITY_ASSERT(options.m_timeout.count() > 0);
+    if (options.m_isCancelled != nullptr && options.m_isCancelled->load())
+    {
+        return {ProcessStatus::Cancelled, -1, {}};
+    }
     const std::vector<char*> argv = PosixChildProcess::MakeArgv(executable, arguments);
     if (argv.empty())
     {
@@ -69,7 +81,7 @@ ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
     posix_spawn_file_actions_destroy(&actions);
     ::close(writeEnd);
 
-    ProcessResult result = error == 0 ? PosixChildProcess::Collect(process, readEnd, timeout)
+    ProcessResult result = error == 0 ? PosixChildProcess::Collect(process, readEnd, options)
                                       : PosixChildProcess::NotStarted("cannot run the file", error);
     ::close(readEnd);
     return result;

@@ -17,6 +17,16 @@ std::optional<std::filesystem::path> PlatformPaths::ExecutablePath()
     return path;
 }
 
+std::optional<std::filesystem::path> PlatformPaths::ResourceDirectory()
+{
+    std::optional<std::filesystem::path> executable = ExecutablePath();
+    if (!executable)
+    {
+        return std::nullopt;
+    }
+    return executable->parent_path();
+}
+
 std::optional<std::filesystem::path> PlatformPaths::UserDataDirectory()
 {
     // XDG Base Directory: a relative XDG_DATA_HOME is invalid and must be ignored.

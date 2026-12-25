@@ -11,10 +11,13 @@ target_compile_features(Player PRIVATE cxx_std_20)
 reality_target_defaults(Player)
 reality_link_layers(Player)
 
-# Next to the executable: the shaders (none of Dear ImGui) and the profiles of the engine.
+# The shaders that Player reads (none of Dear ImGui nor of the tests), next to it and in its package.
+set(player_shaders Core_PBR Core_UI Culling Environment ForwardPlus GBuffer Gizmos HZB Lighting Material Meshlets Outline
+    RayTracing Shadows Startup Tonemap)
+
+# Next to the executable: the shaders and the profiles of the engine.
 set(player_copies "")
-foreach(folder Core_PBR Core_UI Culling Environment ForwardPlus GBuffer Gizmos HZB Lighting Material Meshlets Outline
-        RayTracing Shadows Startup Tonemap)
+foreach(folder IN LISTS player_shaders)
     list(APPEND player_copies COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/${folder}" "$<TARGET_FILE_DIR:Player>/Shaders/${folder}")
 endforeach()
@@ -54,3 +57,20 @@ if(TARGET SandboxCook)
     add_dependencies(PlayerData PlayerAssets)
 endif()
 add_dependencies(Player PlayerData)
+
+# What an export distributes (docs/architecture/export.md). Only from a Shipping build.
+if(REALITY_SHIPPING)
+    if(MSVC)
+        # Without a console window, with the same main().
+        target_link_options(Player PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+    elseif(APPLE)
+        set_target_properties(Player PROPERTIES INSTALL_RPATH "@executable_path/../Frameworks")
+    else()
+        # Only the system libraries of the target machine are needed, besides a glibc that is not older.
+        target_link_options(Player PRIVATE -static-libstdc++ -static-libgcc)
+    endif()
+    reality_add_player_package(${player_shaders})
+endif()
+if(TARGET AssetCookerCli)
+    reality_generate_players_ini(AssetCookerCli)
+endif()

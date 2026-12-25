@@ -1,6 +1,11 @@
 #pragma once
 
 #include <Project/ExportRequest.h>
+#include <Project/ExportResult.h>
+
+#include <functional>
+#include <optional>
+#include <string_view>
 
 namespace reality::cooker
 {
@@ -15,9 +20,7 @@ struct CookSettings;
 // - It copies what is in the manifest, never folders: a source or a .rmeta cannot slip in.
 // - Of ProjectSettings/, only Engine.ini without the CVars sys.Editor.* and sys.Cooker.*, Scalability.ini and Layers.ini.
 // - It fails without a startup scene, or if that scene or something that it needs is not in the manifest.
-// - It writes in a folder next to the output and replaces the previous export at the end: one that fails leaves the previous
-//   one as it was. It only replaces an empty folder or an export of its own.
-// - The output cannot be the project, contain it, or be in its Assets/, ProjectSettings/, Library/ or UserSettings/.
+// - The output is that of ExportOutput: one that fails leaves the previous export as it was.
 //
 // Stateless. Threads: any, but one at a time on a project.
 class ProjectExporter
@@ -25,8 +28,9 @@ class ProjectExporter
 public:
     ProjectExporter() = delete;
 
-    // false, with the reasons in report.
-    static bool Run(const ExportRequest& request, const CookSettings& settings, CookReport& report);
+    // Empty, with the reasons in report. onStage: what starts, for a person.
+    static std::optional<ExportResult> Run(const ExportRequest& request, const CookSettings& settings, CookReport& report,
+                                           const std::function<void(std::string_view)>& onStage);
 };
 
 } // namespace reality::cooker

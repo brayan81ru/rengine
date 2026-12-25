@@ -59,11 +59,13 @@ MiJuego/
 ```
 Editor      --project Projects/Sandbox
 AssetCooker --project Projects/Sandbox --platform linux
-AssetCooker --project Projects/Sandbox --profile "Demo" --export --player <Player de esa plataforma>
+AssetCooker --export --project Projects/Sandbox --profile "Windows"
 Player      --project Projects/Sandbox --profile "Demo"
 ```
 
 ### Juego desplegado
+
+La exportación escribe `Builds/<perfil>/<juego>/` con este contenido (`export.md`).
 
 `Game/` tiene `Project.rproject`, `ProjectSettings/` (sin `Assets.rcook`, tags ni CVars `sys.Editor.*` y `sys.Cooker.*`) y `Cooked/`, que E.28b sustituye por `.pak`. `GameContentLocator` da las mismas rutas para un proyecto y para un juego desplegado, así que Player no los distingue. Un Player de Shipping no acepta `--project`.
 

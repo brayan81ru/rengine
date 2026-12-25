@@ -28,12 +28,12 @@ PlayerPaths::PlayerPaths(std::filesystem::path root)
 
 std::optional<PlayerPaths> PlayerPaths::Find()
 {
-    const std::optional<std::filesystem::path> executable = core::PlatformPaths::ExecutablePath();
-    if (!executable)
+    const std::optional<std::filesystem::path> resources = core::PlatformPaths::ResourceDirectory();
+    if (!resources)
     {
         return std::nullopt;
     }
-    return PlayerPaths(executable->parent_path());
+    return PlayerPaths(*resources);
 }
 
 std::filesystem::path PlayerPaths::GetGameDirectory() const

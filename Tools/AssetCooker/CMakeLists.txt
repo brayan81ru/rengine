@@ -106,7 +106,17 @@ add_library(AssetCooker STATIC
     Private/Output/ManifestWriter.cpp
     Private/Output/PipelineSetWriter.cpp
     Private/Output/StringTable.cpp
+    Private/Project/DeployedConfig.cpp
+    Private/Project/ExportAudit.cpp
+    Private/Project/ExportCommandLine.cpp
+    Private/Project/ExportOutput.cpp
+    Private/Project/ExportRecordFile.cpp
+    Private/Project/GameFolderWriter.cpp
+    Private/Project/PlayerPackageCopier.cpp
+    Private/Project/PlayerPackageFile.cpp
+    Private/Project/PlayerPackageLocator.cpp
     Private/Project/ProjectCookRequest.cpp
+    Private/Project/ProjectExporter.cpp
     Private/Texture/Bc1Encoder.cpp
     Private/Texture/Bc4Encoder.cpp
     Private/Texture/Bc6hEncoder.cpp
@@ -132,6 +142,9 @@ add_library(AssetCooker STATIC
 )
 set_target_properties(AssetCooker PROPERTIES OUTPUT_NAME AssetCookerLib)
 target_include_directories(AssetCooker PRIVATE Private)
+# The export only takes a Player package of this version and knows what permissions this system can write.
+target_compile_definitions(AssetCooker PRIVATE REALITY_ENGINE_VERSION="${PROJECT_VERSION}"
+    REALITY_COOKER_PLATFORM="${REALITY_HOST_PLATFORM}")
 target_compile_features(AssetCooker PUBLIC cxx_std_20)
 reality_target_defaults(AssetCooker)
 reality_cooker_fp_model(AssetCooker)

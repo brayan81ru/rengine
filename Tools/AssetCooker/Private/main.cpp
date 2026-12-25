@@ -4,15 +4,19 @@
 #include <Cook/Cooker.h>
 #include <Cook/MetadataCreator.h>
 #include <Import/ModelAssetImporter.h>
+#include <Project/ExportCommandLine.h>
+#include <Project/ProjectExporter.h>
 
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Config/CVarCommandLine.h>
+#include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Platform/PlatformCommandLine.h>
 #include <RealityCore/Platform/PlatformPaths.h>
 
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -22,6 +26,52 @@ namespace
 constexpr int kExitSuccess = 0;
 constexpr int kExitCookFailed = 1;
 constexpr int kExitBadArguments = 2;
+
+// Each line whole and at once, also through a pipe: the editor follows them.
+void PrintLine(std::FILE* stream, std::string_view prefix, std::string_view text)
+{
+    const std::string line = std::string(prefix) + std::string(text) + "\n";
+    std::fputs(line.c_str(), stream);
+    std::fflush(stream);
+}
+
+int RunExport(const std::vector<std::string>& arguments)
+{
+    using namespace reality;
+    std::string error;
+    auto request = cooker::ExportCommandLine::Parse(arguments, error);
+    if (!request)
+    {
+        std::fprintf(stderr, "error: %s\n%s\n", error.c_str(), cooker::ExportCommandLine::Usage());
+        return kExitBadArguments;
+    }
+    if (!core::CVarCommandLine::Load(arguments, core::CVarRegistry::Get()).empty())
+    {
+        PrintLine(stderr, "error: ", "malformed --cvar option");
+        return kExitBadArguments;
+    }
+    if (const auto executable = core::PlatformPaths::ExecutablePath())
+    {
+        request->m_toolsDirectory = executable->parent_path();
+    }
+    cooker::CookReport report;
+    const auto result = cooker::ProjectExporter::Run(*request, cooker::CookSettingsCVars::Read(), report,
+                                                     [](std::string_view stage) { PrintLine(stdout, "export: ", stage); });
+    for (const std::string& warning : report.GetWarnings())
+    {
+        PrintLine(stderr, "warning: ", warning);
+    }
+    for (const std::string& message : report.GetErrors())
+    {
+        PrintLine(stderr, "error: ", message);
+    }
+    if (!result)
+    {
+        return kExitCookFailed;
+    }
+    PrintLine(stdout, "exported: ", core::Paths::ToUtf8(result->m_executable).value_or("?"));
+    return kExitSuccess;
+}
 
 } // namespace
 
@@ -34,6 +84,10 @@ int main()
     {
         std::fputs("AssetCooker: cannot read the command line\n", stderr);
         return kExitBadArguments;
+    }
+    if (cooker::ExportCommandLine::IsExport(*arguments))
+    {
+        return RunExport(*arguments);
     }
     std::string error;
     auto request = cooker::CookCommandLine::Parse(*arguments, error);

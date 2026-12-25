@@ -1,5 +1,7 @@
 #include "Platform/Posix/PosixChildProcess.h"
 
+#include "Platform/ProcessLineFeed.h"
+
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -81,17 +83,19 @@ bool PosixChildProcess::MoveAboveStandard(int& descriptor) noexcept
     return true;
 }
 
-ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono::milliseconds timeout)
+ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, const ProcessRunOptions& options)
 {
     using Clock = std::chrono::steady_clock;
 
     ProcessResult result;
-    const Clock::time_point deadline = Clock::now() + timeout;
+    const Clock::time_point deadline = Clock::now() + options.m_timeout;
+    ProcessLineFeed lines(options.m_onLine);
     const int flags = ::fcntl(readEnd, F_GETFL);
     ::fcntl(readEnd, F_SETFL, flags | O_NONBLOCK);
 
     bool isClosed = false;
     bool isTimedOut = false;
+    bool isCancelled = false;
     bool isReaped = false;
     int status = 0;
     while (!isReaped)
@@ -106,9 +110,11 @@ ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono
         {
             break; // Somebody else reaped it, such as with SIGCHLD ignored.
         }
-        if (Clock::now() >= deadline)
+        const bool isStopped = options.m_isCancelled != nullptr && options.m_isCancelled->load();
+        if (isStopped || Clock::now() >= deadline)
         {
-            isTimedOut = true;
+            isCancelled = isStopped;
+            isTimedOut = !isStopped;
             ::kill(process, SIGKILL);
             pid_t ended = 0;
             do
@@ -124,6 +130,7 @@ ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono
         if (::poll(&waitedDescriptor, 1, kPollMilliseconds) > 0)
         {
             ReadSome(readEnd, result.output, isClosed);
+            lines.Feed(result.output);
         }
     }
 
@@ -134,7 +141,13 @@ ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono
     {
     }
 
-    if (isTimedOut)
+    lines.Finish(result.output);
+
+    if (isCancelled)
+    {
+        result.status = ProcessStatus::Cancelled;
+    }
+    else if (isTimedOut)
     {
         result.status = ProcessStatus::TimedOut;
     }

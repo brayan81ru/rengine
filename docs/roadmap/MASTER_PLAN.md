@@ -1850,11 +1850,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Aceptación: cambiar los ajustes cambia la pantalla de Player sin tocar código; dos perfiles pueden tener pantallas distintas; el juego exportado incluye esas imágenes aunque ninguna escena las use; sin ajustes se ve la de serie; una imagen que falta no impide arrancar.
 
 ### Ticket E.28a — Exportar el juego
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
 - Depende de: E.27, E.25e, E.26d, E.29e
 - Alcance: `AssetCooker --export --project --profile` (`ProjectExporter`), el mismo comando para el panel Deploy (`GameExport`, con progreso y cancelación) y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma, que prepara el objetivo de CMake `PlayerPackage` con sus shaders, sin los de `Test/`, licencias y bibliotecas, y escribe `Game/` en `Builds/<perfil>/<juego>`, con los assets cocinados sueltos y `Pipelines.rpipelines`. El perfil no gana opciones aquí: las añaden E.28b, E.28c y E.29f. Diseño y cambios en lo que ya existe, en `docs/architecture/export.md`. La lógica de juego en C# entra con los tickets de scripting.
 - Archivos principales: `Tools/AssetCooker/Project`, `RealityEditor/Deploy`, `Apps/Player`, `cmake`
 - Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial, o con un programa de la lista de pipelines sin sus shaders, falla y lo dice; la carpeta no tiene ninguna caché de pipelines ni `Pipelines.txt`; un fallo, o cancelar, deja la exportación anterior como estaba; una carpeta de salida que no es de una exportación, o con un archivo añadido, no se toca.
+- Nota: verificado en Windows (export desde la línea de comandos y desde el panel Deploy, y juego exportado ejecutado desde otra carpeta). Linux queda para la CI; el paquete de macOS está sin probar en un Mac. «En una máquina sin el editor» se ha comprobado con una copia en este equipo, no en otro. Player no lleva los avisos propios del proyecto, como el `NOTICE` de su fuente.
 
 ### Ticket E.28b — Exportar en .pak
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker

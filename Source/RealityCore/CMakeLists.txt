@@ -92,6 +92,7 @@ add_library(RealityCore STATIC
     Private/NodeGraph/NodeType.cpp
     Private/Platform/FileSystem.cpp
     Private/Platform/Paths.cpp
+    Private/Platform/ProcessLineFeed.cpp
     Private/Platform/Utf8.cpp
     Private/Project/GameContentCommandLine.cpp
     Private/Project/GameContentLocator.cpp

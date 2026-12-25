@@ -1,5 +1,7 @@
 #include <RealityCore/Platform/PlatformProcess.h>
 
+#include "Platform/ProcessLineFeed.h"
+
 #include <RealityCore/Assert/Assert.h>
 
 #define WIN32_LEAN_AND_MEAN
@@ -311,7 +313,22 @@ ProcessResult NotStarted(std::string reason)
 ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
                                    std::span<const std::string> arguments, std::chrono::milliseconds timeout)
 {
-    REALITY_ASSERT(timeout.count() > 0);
+    ProcessRunOptions options;
+    options.m_timeout = timeout;
+    return Run(executable, arguments, options);
+}
+
+ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
+                                   std::span<const std::string> arguments, const ProcessRunOptions& options)
+{
+    REALITY_ASSERT(options.m_timeout.count() > 0);
+    const auto isCancelled = [&options] {
+        return options.m_isCancelled != nullptr && options.m_isCancelled->load();
+    };
+    if (isCancelled())
+    {
+        return {ProcessStatus::Cancelled, -1, {}};
+    }
     if (IsBatchFile(executable))
     {
         return NotStarted("batch files need a shell, which would interpret the arguments");
@@ -371,14 +388,18 @@ ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
     input.Reset();
 
     ProcessResult result{ProcessStatus::Exited, -1, {}};
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const auto deadline = std::chrono::steady_clock::now() + options.m_timeout;
     PipeReader reader(read.Get(), event.Get(), result.output);
+    ProcessLineFeed lines(options.m_onLine);
     for (;;)
     {
         reader.Start();
         const std::array<HANDLE, 2> waited{process.Get(), event.Get()};
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+        auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (options.m_isCancelled != nullptr)
+        {
+            left = std::min(left, std::chrono::milliseconds(50)); // Nothing wakes the wait when it is set.
+        }
         const DWORD milliseconds = static_cast<DWORD>(
             std::clamp<std::int64_t>(left.count(), 0, static_cast<std::int64_t>(INFINITE) - 1));
         const DWORD signaled = WaitForMultipleObjects(reader.IsPending() ? 2 : 1, waited.data(), FALSE, milliseconds);
@@ -386,25 +407,28 @@ ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
         {
             break;
         }
-        // A process that writes without pause must not avoid the timeout.
         if (signaled == WAIT_OBJECT_0 + 1)
         {
             reader.Finish();
-            if (std::chrono::steady_clock::now() < deadline)
-            {
-                continue;
-            }
+            lines.Feed(result.output);
+        }
+        // A process that writes without pause must not avoid the timeout nor the cancellation.
+        const bool isExpired = signaled == WAIT_FAILED || std::chrono::steady_clock::now() >= deadline;
+        if (!isExpired && !isCancelled())
+        {
+            continue;
         }
         // It may have ended just now.
         if (WaitForSingleObject(process.Get(), 0) != WAIT_OBJECT_0)
         {
-            result.status = ProcessStatus::TimedOut;
+            result.status = isExpired ? ProcessStatus::TimedOut : ProcessStatus::Cancelled;
             TerminateProcess(process.Get(), 1);
             WaitForSingleObject(process.Get(), INFINITE);
         }
         break;
     }
     reader.Drain(std::chrono::steady_clock::now() + std::chrono::seconds(1));
+    lines.Finish(result.output);
 
     DWORD exitCode = 0;
     if (result.status == ProcessStatus::Exited && GetExitCodeProcess(process.Get(), &exitCode))

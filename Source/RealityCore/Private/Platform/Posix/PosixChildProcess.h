@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Platform/ProcessResult.h>
+#include <RealityCore/Platform/ProcessRunOptions.h>
 
 #include <sys/types.h>
 
@@ -28,9 +29,9 @@ public:
     // of the child would overwrite it. false, with errno set, if it cannot.
     static bool MoveAboveStandard(int& descriptor) noexcept;
 
-    // Reads output until the process ends, and reaps it. Kills it when the timeout expires. readEnd stays
-    // open: the caller closes it.
-    static ProcessResult Collect(pid_t process, int readEnd, std::chrono::milliseconds timeout);
+    // Reads output until the process ends, and reaps it. Kills it when the timeout expires or it is cancelled.
+    // readEnd stays open: the caller closes it.
+    static ProcessResult Collect(pid_t process, int readEnd, const ProcessRunOptions& options);
 
     static ProcessResult NotStarted(const std::string& what, int errorNumber);
 

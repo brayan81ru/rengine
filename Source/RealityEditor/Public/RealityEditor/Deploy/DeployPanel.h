@@ -6,6 +6,7 @@
 #include <RealityEditor/Documents/ISettingsEditor.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -23,8 +24,8 @@ class CookPolicyDocument;
 //   Asset Defaults  The settings by type, with a tab for every target, for each platform and for each profile, as those of
 //                   AssetInspector.
 //
-// The group "Deployment" of the previous editor, with the output directory and "Export Game", comes with Ticket E.28a, whose
-// options are properties of the profile.
+//   Export          Of the selected profile: "Export Game" into Builds/<profile>, "Export To..." another folder, the stage
+//                   while it runs with "Cancel", and then where it is and "Run" (docs/architecture/export.md).
 //
 // Renaming and removing a profile that the file already has first say how many assets have settings for it (ProfileUsageScan):
 // those settings stay in their .rmeta, without effect until there is a profile with that name. If the chosen target is
@@ -38,6 +39,9 @@ public:
     ~DeployPanel() override;
 
     void Draw(); // The content of its window.
+
+    // After a GameExport: what the section "Export" shows. executable: empty if it failed or was cancelled.
+    void SetExported(std::filesystem::path executable, std::string profile);
 
     std::string_view GetSettingsName() const noexcept override { return "deployment profiles"; }
     bool HasUnappliedChanges() const override;
@@ -59,6 +63,7 @@ private:
     void DrawTarget();
     void DrawProfiles();
     void DrawDefaults();
+    void DrawExport();
     void RequestChange(PendingChange change, std::string profile); // Starts the scan.
     void ConfirmPendingChange(); // The dialog, when the scan ends.
 
@@ -70,6 +75,8 @@ private:
     std::string m_message;
     std::string m_selected; // The profile whose options are shown.
     std::string m_search;
+    std::filesystem::path m_exported; // The game of the last export.
+    std::string m_exportedProfile;
 };
 
 } // namespace reality::editor

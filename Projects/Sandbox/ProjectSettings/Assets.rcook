@@ -1,0 +1,8 @@
+{
+    "version": 1,
+    "profiles": [
+        { "name": "Windows", "platform": "windows" },
+        { "name": "Linux", "platform": "linux" },
+        { "name": "macOS", "platform": "macos" }
+    ]
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Platform/ProcessResult.h>
+#include <RealityCore/Platform/ProcessRunOptions.h>
 
 #include <chrono>
 #include <filesystem>
@@ -30,6 +31,10 @@ public:
     [[nodiscard]] static ProcessResult Run(const std::filesystem::path& executable,
                                            std::span<const std::string> arguments,
                                            std::chrono::milliseconds timeout);
+
+    // The same for a long process that a person follows and may stop: see ProcessRunOptions.
+    [[nodiscard]] static ProcessResult Run(const std::filesystem::path& executable,
+                                           std::span<const std::string> arguments, const ProcessRunOptions& options);
 
     // Starts the program and returns at once: it goes on by itself when this process ends. It inherits no handles of this
     // one but the console. Same arguments as Run. Empty, or why it could not be started. Does not log.

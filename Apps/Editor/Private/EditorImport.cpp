@@ -13,6 +13,7 @@
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Deploy/DeployPanel.h>
+#include <RealityEditor/Deploy/GameExport.h>
 #include <RealityEditor/Documents/ISettingsEditor.h>
 #include <RealityEditor/Project/ProjectSettingsPanel.h>
 #include <RealityEditor/Import/CookQueue.h>
@@ -115,7 +116,9 @@ void EditorApplication::UpdateImport()
     RunImportOptions();
     CookUncooked();
     m_cook->SetProfile(m_project->GetUserState().m_cookProfile);
-    std::optional<editor::CookResult> result = m_cook->Update(!m_assetCatalog->IsScanning());
+    // The sources must not change while the game is exported.
+    std::optional<editor::CookResult> result =
+        m_cook->Update(!m_assetCatalog->IsScanning() && !(m_export && m_export->IsBusy()));
     if (!result)
     {
         return;

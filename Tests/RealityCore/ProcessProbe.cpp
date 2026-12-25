@@ -60,6 +60,14 @@ int main()
         std::this_thread::sleep_for(std::chrono::milliseconds(value));
         return 0;
     }
+    if (mode == "lines")
+    {
+        std::fputs("first\n", stdout);
+        std::fflush(stdout);
+        std::this_thread::sleep_for(std::chrono::milliseconds(value));
+        std::fputs("last", stdout);
+        return 0;
+    }
     if (mode == "exit")
     {
         return value;

@@ -11,7 +11,7 @@ namespace reality::player
 class PlayerPaths
 {
 public:
-    // The folder of the executable, with Game/, Config/ and Shaders/ next to it. Empty if the system does not tell it.
+    // core::PlatformPaths::ResourceDirectory, with Game/, Config/ and Shaders/ in it. Empty if the system does not tell it.
     static std::optional<PlayerPaths> Find();
 
     std::filesystem::path GetGameDirectory() const; // core::GameContentLocator::kDeployedFolder.

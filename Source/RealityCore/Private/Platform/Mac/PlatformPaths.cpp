@@ -29,6 +29,22 @@ std::optional<std::filesystem::path> PlatformPaths::ExecutablePath()
     return path;
 }
 
+std::optional<std::filesystem::path> PlatformPaths::ResourceDirectory()
+{
+    const std::optional<std::filesystem::path> executable = ExecutablePath();
+    if (!executable)
+    {
+        return std::nullopt;
+    }
+    const std::filesystem::path folder = executable->parent_path();
+    const std::filesystem::path contents = folder.parent_path();
+    if (folder.filename() == "MacOS" && contents.filename() == "Contents" && contents.parent_path().extension() == ".app")
+    {
+        return contents / "Resources";
+    }
+    return folder;
+}
+
 std::optional<std::filesystem::path> PlatformPaths::UserDataDirectory()
 {
     if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0')
