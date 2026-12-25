@@ -99,7 +99,9 @@ std::string CookWorkspace::Sync(std::span<const fs::path> roots, const fs::path&
         std::error_code missing;
         const auto time = fs::last_write_time(file, error);
         if (fs::file_size(target, missing) == fs::file_size(file, error) && !missing
-            && fs::last_write_time(target, missing) == time && !missing)
+            && fs::last_write_time(target, missing) == time && !missing
+            // A tool or a copy may keep both: only the content tells.
+            && core::FileSystem::ReadBinary(target) == core::FileSystem::ReadBinary(file))
         {
             continue;
         }

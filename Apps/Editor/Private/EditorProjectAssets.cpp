@@ -90,26 +90,24 @@ void EditorApplication::PrepareAssets(const EditorPaths& paths)
     queue.m_timeout = std::chrono::seconds(std::max(CVarCookTimeout.Get(), 1));
     queue.m_maxImportBytes = static_cast<std::uintmax_t>(std::max(CVarImportMaxSize.Get(), 1)) * 1024u * 1024u;
 
-    // What the editor cooked last and what the build or the cooker cooked: the first one that is up to date.
+    // Shown until the cook below ends: what the editor cooked last or what the build or the cooker cooked, the first
+    // one that looks up to date.
     const auto current = editor::CookWorkspace::FindCurrent(queue.m_workDirectory, roots);
     const std::string target = profile.empty() ? core::ProjectLayout::GetPlatformTarget(REALITY_EDITOR_PLATFORM)
                                                : core::ProjectLayout::GetProfileTarget(profile);
     const fs::path built = layout.GetCookedDirectory(target);
     const bool isCurrentUsable = current && current->m_profile == profile;
     const fs::path content = paths.GetRoot() / "Content";
-    bool isUpToDate = false;
     if (isCurrentUsable && !editor::CookWorkspace::IsOutdated(current->m_directory, roots)
         && HasEngineContent(current->m_directory, content))
     {
         m_cookedDirectory = current->m_directory;
         m_cookIndex = current->m_indexFile;
-        isUpToDate = true;
     }
     else if (IsCooked(built) && !editor::CookWorkspace::IsOutdated(built, roots) && HasEngineContent(built, content))
     {
         m_cookedDirectory = built;
         m_cookIndex = layout.GetCookIndexFile(target);
-        isUpToDate = true;
     }
     else if (current)
     {
@@ -128,10 +126,9 @@ void EditorApplication::PrepareAssets(const EditorPaths& paths)
     if (mayCook && fs::is_regular_file(queue.m_cooker, error))
     {
         m_cook = std::make_unique<editor::CookQueue>(std::move(queue), profile);
-        if (!isUpToDate)
-        {
-            m_cook->Cook();
-        }
+        // Always: file times do not tell every change (a copy keeps them, a deletion has none, the cooker or the engine
+        // shaders may be others). Only the cooker knows, and its caches make an unchanged project cheap.
+        m_cook->Cook();
     }
     m_isPreparing = m_cook && m_cookedDirectory.empty();
 }

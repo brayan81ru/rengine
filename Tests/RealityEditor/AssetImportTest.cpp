@@ -2,6 +2,7 @@
 
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityEditor/Import/CookQueue.h>
+#include <RealityEditor/Import/CookWorkspace.h>
 #include <RealityEditor/Import/ImportPlanner.h>
 
 #include <doctest/doctest.h>
@@ -70,4 +71,21 @@ TEST_CASE("An import whose cooker fails leaves the project as it was")
     CHECK_FALSE(result->m_errors.empty());
     CHECK(std::filesystem::is_empty(project));
     CHECK_FALSE(queue.IsBusy());
+}
+
+TEST_CASE("A source changed outside the editor is cooked again even if its size and time are the same")
+{
+    const ScopedTempDirectory temp;
+    const std::filesystem::path source = temp.GetPath() / "project" / "Tiles.rmatgraph";
+    const std::filesystem::path staging = temp.GetPath() / "staging";
+    const std::vector<std::filesystem::path> roots{source.parent_path()};
+    Write(source, "old");
+    const auto time = std::filesystem::last_write_time(source);
+    REQUIRE(editor::CookWorkspace::Sync(roots, staging).empty());
+
+    Write(source, "new");
+    std::filesystem::last_write_time(source, time);
+    REQUIRE(editor::CookWorkspace::Sync(roots, staging).empty());
+
+    CHECK(core::FileSystem::ReadText(staging / "Tiles.rmatgraph") == "new");
 }

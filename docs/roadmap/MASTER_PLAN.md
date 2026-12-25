@@ -2099,6 +2099,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Archivos principales: `RealityAssetMeta`, `Tools/AssetCooker/Project`
 - Aceptación: el juego exportado muestra su icono en el explorador de archivos y en la barra de tareas de cada sistema; sin icono se exporta igual que en E.28a; exportar para Windows desde otro sistema avisa de que no puede ponerlo.
 
+### Ticket E.31 — Recocinar lo cambiado con el editor cerrado
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, Apps/Editor
+- Depende de: E.17
+- Alcance: el editor con escritura cocina en cada arranque (en segundo plano, con las cachés del cooker) en lugar de decidirlo por las fechas de los archivos, y la copia de fuentes de `Library/Editor/Source` compara el contenido.
+- Aceptación: un `.rmatgraph`, `.rmaterial`, textura, modelo, inclusión o shader del motor cambiado fuera del editor se ve al abrirlo, sin borrar `Library/`; un test sin GPU cambia un fuente conservando tamaño y fecha.
+
 Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20a a E.20d.
 
 ## Matriz de trazabilidad
