@@ -1,5 +1,6 @@
 reality_add_test(RealityEditor
     EditorImGuiCustomizationTest.cpp
+    EditorViewportTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
     ../RealityCore/FakeInputSource.cpp
@@ -13,3 +14,9 @@ target_include_directories(RealityEditorTests PRIVATE
 )
 find_package(imgui CONFIG REQUIRED)
 target_link_libraries(RealityEditorTests PRIVATE imgui::imgui)
+
+# The editor itself, with a GPU and a display: opens the sample scene and saves a screenshot. 77: neither of them.
+add_test(NAME Editor.Smoke
+    COMMAND Editor --screenshot "${CMAKE_CURRENT_BINARY_DIR}/Smoke.png" --screenshot-frames 10
+)
+set_tests_properties(Editor.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)

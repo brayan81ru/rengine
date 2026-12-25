@@ -1,0 +1,124 @@
+#include <RealityEditor/Application/EditorCommandLine.h>
+
+#include <RealityCore/Platform/Paths.h>
+#include <RealityEditor/Application/EditorOptions.h>
+
+#include <array>
+#include <charconv>
+#include <cmath>
+#include <string_view>
+
+namespace reality::editor
+{
+namespace
+{
+
+template <typename T>
+bool ParseNumber(std::string_view text, T& value)
+{
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc() && end == text.data() + text.size();
+}
+
+bool ParseCamera(std::string_view text, EditorOptions::CameraPose& pose)
+{
+    std::array<double, 5> values{};
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        const std::size_t comma = text.find(',');
+        const bool isLast = i + 1 == values.size();
+        if (isLast != (comma == std::string_view::npos) || !ParseNumber(text.substr(0, comma), values[i])
+            || !std::isfinite(values[i]))
+        {
+            return false;
+        }
+        text.remove_prefix(isLast ? text.size() : comma + 1);
+    }
+    pose = {{values[0], values[1], values[2]}, values[3], values[4]};
+    return true;
+}
+
+bool ParsePath(std::string_view text, std::filesystem::path& path)
+{
+    const auto parsed = core::Paths::FromUtf8(text);
+    if (!parsed || parsed->empty())
+    {
+        return false;
+    }
+    path = *parsed;
+    return true;
+}
+
+} // namespace
+
+std::string EditorCommandLine::Parse(std::span<const std::string> arguments, EditorOptions& options)
+{
+    EditorOptions result = options;
+    for (std::size_t i = 0; i < arguments.size(); ++i)
+    {
+        const std::string_view name = arguments[i];
+        if (name == "--gallery")
+        {
+            result.isGalleryOpen = true;
+            continue;
+        }
+        if (name == "--default-layout")
+        {
+            result.isDefaultLayout = true;
+            continue;
+        }
+        if (name != "--cvar" && name != "--scene" && name != "--assets" && name != "--screenshot"
+            && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel")
+        {
+            return "Unknown option: " + arguments[i];
+        }
+        if (++i == arguments.size())
+        {
+            return "Missing value of " + std::string(name);
+        }
+        const std::string_view value = arguments[i];
+        bool isValid = true;
+        if (name == "--scene")
+        {
+            isValid = ParsePath(value, result.scene);
+        }
+        else if (name == "--assets")
+        {
+            isValid = ParsePath(value, result.assets);
+        }
+        else if (name == "--screenshot")
+        {
+            isValid = ParsePath(value, result.screenshot);
+            result.isDefaultLayout = result.isDefaultLayout || isValid;
+        }
+        else if (name == "--splash-screenshot")
+        {
+            isValid = ParsePath(value, result.screenshot);
+            result.isDefaultLayout = result.isDefaultLayout || isValid;
+            result.isSplashScreenshot = isValid;
+            result.screenshotFrames = 5;
+        }
+        else if (name == "--screenshot-frames")
+        {
+            isValid = ParseNumber(value, result.screenshotFrames) && result.screenshotFrames > 0;
+        }
+        else if (name == "--camera")
+        {
+            EditorOptions::CameraPose pose;
+            isValid = ParseCamera(value, pose);
+            result.camera = pose;
+        }
+        else if (name == "--panel")
+        {
+            result.panel = value;
+        }
+        if (!isValid)
+        {
+            return "Invalid value of " + std::string(name) + ": " + std::string(value);
+        }
+    }
+    options = std::move(result);
+    return {};
+}
+
+} // namespace reality::editor

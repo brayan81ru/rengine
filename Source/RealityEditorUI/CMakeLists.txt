@@ -1,5 +1,10 @@
 add_library(RealityEditorUI STATIC
     Private/EditorUiLogCategories.cpp
+    Private/Bars/MainMenuBar.cpp
+    Private/Bars/StatusBar.cpp
+    Private/Commands/CommandRegistry.cpp
+    Private/Commands/ShortcutText.cpp
+    Private/Panels/PanelHost.cpp
     Private/Dialogs/DialogManager.cpp
     Private/Gallery/WidgetGallery.cpp
     Private/Icons/IconDrawing.cpp
@@ -63,6 +68,17 @@ target_sources(RealityEditorUI
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityEditorUI/Bars/BarMetrics.h
+        Public/RealityEditorUI/Bars/MainMenuBar.h
+        Public/RealityEditorUI/Bars/StatusBar.h
+        Public/RealityEditorUI/Commands/CommandDesc.h
+        Public/RealityEditorUI/Commands/CommandRegistry.h
+        Public/RealityEditorUI/Commands/ShortcutContext.h
+        Public/RealityEditorUI/Commands/ShortcutText.h
+        Public/RealityEditorUI/Panels/PanelDesc.h
+        Public/RealityEditorUI/Panels/PanelHost.h
+        Public/RealityEditorUI/Panels/PanelHostMetrics.h
+        Public/RealityEditorUI/Panels/PanelRegion.h
         Public/RealityEditorUI/Dialogs/DialogManager.h
         Public/RealityEditorUI/Gallery/WidgetGallery.h
         Public/RealityEditorUI/Icons/Icon.h

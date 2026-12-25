@@ -1,0 +1,154 @@
+#pragma once
+
+#include "EditorExitCode.h"
+#include "EditorProxy.h"
+
+#include <RealityEditor/Application/EditorOptions.h>
+#include <RealityEngine/Stats/FrameStats.h>
+#include <RealityRenderCore/RenderThread/ProxyBuffer.h>
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace reality::core
+{
+class CVarRegistry;
+class InputSystem;
+class ThreadPool;
+}
+
+namespace reality::editor
+{
+class EditorImGuiCustomization;
+class EditorLayoutFile;
+class EditorShell;
+class LogPanel;
+class SceneListPanel;
+class SceneSession;
+class SceneViewport;
+}
+
+namespace reality::editorui
+{
+class EditorTheme;
+}
+
+namespace reality::engine
+{
+class ImGuiSession;
+}
+
+namespace reality::rendercore
+{
+class RenderThread;
+}
+
+namespace reality::rhi
+{
+class PipelineCacheFile;
+struct DeviceMessageCounters;
+}
+
+namespace reality::editorapp
+{
+
+class BrandingAssets;
+class EditorFrameRenderer;
+class EditorGraphics;
+class EditorPaths;
+class EditorRenderer;
+class SplashScreen;
+class WindowScreenshot;
+
+// The start and the frame loop of the editor. The main thread is the Game Thread; a RenderThread draws. It only joins the
+// pieces: what a panel or a command does lives in RealityEditor.
+//
+// The frame, between RenderThread::BeginFrame and EndFrame:
+//   PollEvents, InputSystem::Update, ImGuiSession::BeginFrame, CVarRegistry::DispatchChanges,
+//   EditorShell::BeginFrame, SceneViewport::Draw, EditorShell::EndFrame,
+//   SceneSession::Update and Extract, ImGuiSession::EndFrame.
+//
+// Without cooked assets there is no SceneSession: the editor opens, and the viewport says why it is empty. A --scene that
+// cannot be opened is a dialog, or with --screenshot, a failure.
+//
+// It needs Dear ImGui: with sys.ImGui.Enabled off, Run fails and says so.
+//
+// CVars, besides those of its parts:
+// - sys.Editor.ExitAfterFrames: quits after that many frames, for unattended runs. 0: never.
+// - sys.Editor.StartupScene: .rscene opened without --scene, relative to the folder of the executable. Empty, the
+//   default: DefaultScene.
+// - sys.Editor.ProjectName: shown in the status bar and the splash. Defaults to "Sandbox".
+// - sys.Editor.IdleSleep: milliseconds of pause of a frame that cannot be presented. Defaults to 10.
+//
+// Threads: main thread.
+class EditorApplication
+{
+public:
+    EditorApplication(core::CVarRegistry& registry, rhi::DeviceMessageCounters& counters,
+                      editor::EditorOptions options) noexcept;
+    ~EditorApplication();
+
+    EditorApplication(const EditorApplication&) = delete;
+    EditorApplication& operator=(const EditorApplication&) = delete;
+
+    // Runs until the user quits.
+    EditorExitCode Run(const EditorPaths& paths);
+
+private:
+    using Clock = std::chrono::steady_clock;
+
+    EditorExitCode Initialize(const EditorPaths& paths);
+    bool InitializeInterface(const EditorPaths& paths);
+    void OpenStartScene(const EditorPaths& paths);
+    void AddCommands();
+    void AddPanels();
+    void AddStatusItems();
+    void AddBranding(); // The logo of the menu bar and "About".
+    EditorExitCode RunLoop();
+    // false to stop, with the reason in m_exitCode.
+    bool HandleRenderStatus();
+    void UpdateFrame(EditorProxy& proxy);
+    // Takes the camera of the scene when another one has been opened.
+    void UpdateScene();
+    bool IsScreenshotFrame();
+
+    core::CVarRegistry& m_registry;
+    rhi::DeviceMessageCounters& m_counters;
+    editor::EditorOptions m_options;
+    // Declaration order matters: they are destroyed in reverse order.
+    std::unique_ptr<EditorGraphics> m_graphics;
+    std::unique_ptr<core::ThreadPool> m_workers;
+    std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache; // Null if the user has no data folder.
+    std::unique_ptr<WindowScreenshot> m_screenshot;
+    std::unique_ptr<EditorRenderer> m_renderer;
+    std::unique_ptr<EditorFrameRenderer> m_frameRenderer;
+    std::unique_ptr<editorui::EditorTheme> m_theme;
+    std::unique_ptr<editor::EditorImGuiCustomization> m_customization;
+    std::unique_ptr<engine::ImGuiSession> m_imgui;
+    std::unique_ptr<core::InputSystem> m_input;
+    std::unique_ptr<editor::SceneSession> m_scene; // Null without cooked assets.
+    // Before the shell, which draws them.
+    std::unique_ptr<editor::LogPanel> m_log;
+    std::unique_ptr<editor::SceneListPanel> m_sceneList;
+    std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
+    std::unique_ptr<SplashScreen> m_splash;
+    std::unique_ptr<editor::EditorShell> m_shell;
+    std::unique_ptr<editor::EditorLayoutFile> m_layoutFile;
+    std::unique_ptr<editor::SceneViewport> m_viewport;
+    rendercore::ProxyBuffer<EditorProxy> m_proxies; // Its handles are released before the loader of the scene.
+    EditorExitCode m_exitCode = EditorExitCode::Success;
+    Clock::time_point m_previousFrame;
+    engine::FrameStats m_stats; // The last ones of the Render Thread.
+    float m_frameSeconds = 0.0f; // Smoothed, for the status bar.
+    bool m_isOpenFailureShown = false;
+    bool m_isWindowShown = false;
+    std::string m_project; // sys.Editor.ProjectName.
+    std::uint64_t m_sceneGeneration = 0; // Of the scene whose camera was taken.
+    std::uint32_t m_readyFrames = 0; // For --screenshot-frames.
+    // The last one: it is destroyed first, and its thread uses the members above.
+    std::unique_ptr<rendercore::RenderThread> m_renderThread;
+};
+
+} // namespace reality::editorapp

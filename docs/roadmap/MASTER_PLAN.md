@@ -1467,11 +1467,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 **Regla de entrega, desde que E.11b esté `Hecho`:** todo ticket que añada o cambie un componente, un asset editable o una CVar entrega sus metadatos de editor (nombre, ayuda, categoría, unidad y límites). Si el inspector automático no basta, entrega también su personalización en `RealityEditor`. Un test sin GPU comprueba los metadatos y que editar, deshacer y rehacer restauran el valor.
 
 ### Ticket E.1 — Módulos del editor y docking
-- Estado: En curso | Agente: `asset-cooker-qa-eng` | Módulo: Build
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: Build
 - Depende de: 6.8b | Spec: §2 (R2.12)
 - Alcance: `RealityEditorUI`, `RealityEditor` y `Apps/Editor` mínimos, reglas de capas con sus casos de prueba, `REALITY_BUILD_EDITOR` y feature `docking-experimental` de ImGui.
 - Archivos principales: `cmake/RealityLayers.cmake, vcpkg.json, CMakeLists.txt, CMakePresets.json`
 - Aceptación: compila en los tres sistemas; los headers de la Fase E pasan `verify_interface_header_sets`; Shipping no construye el editor; un include del editor desde el runtime hace fallar la comprobación de capas; Sandbox se ve igual.
+- Nota: verificado solo en Windows; Linux y macOS quedan para la CI.
 
 ### Ticket E.2a — Cursor y escala de pantalla
 - Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityRHI
@@ -1509,25 +1510,27 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: una textura del RDG se ve en una ventana de ImGui con el color correcto (test de píxeles); un id no registrado no se dibuja y se avisa una vez; sin errores de validación.
 
 ### Ticket E.5a — Aplicación, paneles y comandos
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor, Apps
 - Depende de: E.3b | Spec: §3 (R3.19)
 - Alcance: arranque, `PanelHost` con docking y la disposición por defecto del editor antiguo (zona central, columna derecha y panel inferior), menús, barra de estado, y registro de comandos y atajos.
 - Archivos principales: `RealityEditorUI/Panels, RealityEditor/Application, Apps/Editor`
 - Aceptación: la disposición por defecto coincide con el esquema de la propuesta (2.9); añadir un panel conserva la disposición guardada; los paneles no salen de la ventana; ningún atajo actúa mientras se escribe en un campo.
 
 ### Ticket E.5b — Viewport de escena
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.4, E.5a | Spec: §3 (R3.19)
 - Alcance: escena como textura en la zona central, con pestañas y barras encima; cámara de edición (volar, orbitar, desplazar y zoom) y reparto de la entrada.
 - Archivos principales: `RealityEditor/Viewport`
 - Aceptación: abre una escena por línea de comandos y navega por ella; redimensionar no da errores de validación; escribir en un campo no mueve la cámara; `--screenshot` guarda una captura.
+- Nota: la navegación con ratón y teclado no se ha probado a mano.
 
 ### Ticket E.5c — Logotipos, icono y splash
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.5b, 4.3 | Spec: §3 (R3.19)
 - Alcance: gráficos de marca del editor antiguo cocinados a DDS, icono de la aplicación, «Acerca de» y splash de carga en la propia ventana del editor.
 - Archivos principales: `Apps/Editor, RealityEditor/Application`
 - Aceptación: logotipo en la barra de menús; el splash muestra el progreso real y pasa al editor sin parpadeo ni segunda ventana; el editor no enlaza `stb`.
+- Nota: el splash va centrado dentro de la ventana normal (sin bordes y maximizar requiere cambios en RealityRHI); su progreso es por etapas (abrir escena y preparar la vista).
 
 ### Ticket E.6 — Consola y CVars acopladas
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

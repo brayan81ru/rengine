@@ -1,0 +1,39 @@
+#pragma once
+
+#include <RealityCore/Math/Glm.h>
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+
+namespace reality::editor
+{
+
+// What the command line asks for in one run. What the user configures is a CVar, which also has its option: --cvar.
+struct EditorOptions
+{
+    struct CameraPose
+    {
+        glm::dvec3 position{0.0};
+        double yaw = 0.0; // Degrees, see EditorCamera.
+        double pitch = 0.0;
+    };
+
+    std::filesystem::path scene; // --scene <file.rscene>. Empty: DefaultScene.
+    std::filesystem::path assets; // --assets <directory of cooked assets>. Empty: those next to the executable.
+
+    // --screenshot <file.png>: saves the window and quits. The exit code says whether it could.
+    std::filesystem::path screenshot;
+    // --screenshot-frames <n>: drawn since the scene is ready, so that its assets have time to load. At least 1.
+    std::uint32_t screenshotFrames = 60;
+    // --splash-screenshot <file.png>: as --screenshot, of the loading splash, which stays until it is saved.
+    bool isSplashScreenshot = false;
+
+    std::optional<CameraPose> camera; // --camera x,y,z,yaw,pitch
+    std::string panel; // --panel <id>: brings it to the front.
+    bool isGalleryOpen = false; // --gallery
+    bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
+};
+
+} // namespace reality::editor

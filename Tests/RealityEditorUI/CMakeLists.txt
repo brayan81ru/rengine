@@ -1,5 +1,7 @@
 reality_add_test(RealityEditorUI
+    CommandRegistryTest.cpp
     ContainerWidgetTest.cpp
+    PanelHostTest.cpp
     DialogToastGalleryTest.cpp
     EditorThemeTest.cpp
     EditorUiModuleTest.cpp

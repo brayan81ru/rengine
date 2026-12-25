@@ -1,5 +1,23 @@
 add_library(RealityEditor STATIC
     Private/EditorLogCategories.cpp
+    Private/Application/EditorCommandLine.cpp
+    Private/Panels/LogPanel.cpp
+    Private/Panels/SceneListPanel.cpp
+    Private/Panels/PlaceholderPanel.cpp
+    Private/Application/EditorMenus.cpp
+    Private/Application/LevelToolbar.cpp
+    Private/Application/EditorLayoutFile.cpp
+    Private/Application/EditorShell.cpp
+    Private/Scene/DefaultScene.cpp
+    Private/Scene/SceneSession.cpp
+    Private/Screenshot/PngEncoder.cpp
+    Private/Viewport/EditorCamera.cpp
+    Private/Viewport/EditorCameraController.cpp
+    Private/Viewport/SceneViewport.cpp
+    Private/Viewport/ViewportInput.cpp
+    Private/Viewport/ViewportLayout.cpp
+    Private/Viewport/ViewportSize.cpp
+    Private/Viewport/ViewportToolbar.cpp
     Private/UI/EditorImGuiCustomization.cpp
 )
 
@@ -9,6 +27,28 @@ target_sources(RealityEditor
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityEditor/Panels/LogPanel.h
+        Public/RealityEditor/Panels/SceneListPanel.h
+        Public/RealityEditor/Panels/PlaceholderPanel.h
+        Public/RealityEditor/Application/EditorMenus.h
+        Public/RealityEditor/Application/LevelToolbar.h
+        Public/RealityEditor/Application/EditorCommandLine.h
+        Public/RealityEditor/Application/EditorLayoutFile.h
+        Public/RealityEditor/Application/EditorOptions.h
+        Public/RealityEditor/Application/EditorShell.h
+        Public/RealityEditor/Scene/DefaultScene.h
+        Public/RealityEditor/Scene/SceneSession.h
+        Public/RealityEditor/Scene/SceneSessionStatus.h
+        Public/RealityEditor/Screenshot/PngEncoder.h
+        Public/RealityEditor/Viewport/CameraGesture.h
+        Public/RealityEditor/Viewport/CameraInput.h
+        Public/RealityEditor/Viewport/EditorCamera.h
+        Public/RealityEditor/Viewport/EditorCameraController.h
+        Public/RealityEditor/Viewport/SceneViewport.h
+        Public/RealityEditor/Viewport/ViewportInput.h
+        Public/RealityEditor/Viewport/ViewportLayout.h
+        Public/RealityEditor/Viewport/ViewportSize.h
+        Public/RealityEditor/Viewport/ViewportToolbar.h
         Public/RealityEditor/UI/EditorImGuiCustomization.h
 )
 set_target_properties(RealityEditor PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)

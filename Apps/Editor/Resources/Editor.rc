@@ -1,0 +1,2 @@
+// The icon of Editor.exe. GLFW gives the resource with this name to its windows too.
+GLFW_ICON ICON "Icon.ico"

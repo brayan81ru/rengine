@@ -1,0 +1,96 @@
+#pragma once
+
+#include <RealityEditor/Scene/SceneSessionStatus.h>
+#include <RealityEngine/Camera/CameraComponent.h>
+#include <RealityRHI/Platform/Extent2D.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace reality::core
+{
+class ThreadPool;
+}
+
+namespace reality::engine
+{
+class World;
+struct SceneContext;
+}
+
+namespace reality::renderer
+{
+struct SceneProxy;
+}
+
+namespace reality::editor
+{
+
+class EditorCamera;
+
+// The scene that is being edited, with what it takes to open it and to draw it: the World, the ids, the types, the
+// prefabs, the assets and the SceneExtractor.
+//
+// There is no GameLoop: nothing moves by itself while editing. The game gets a World of its own (Ticket E.15).
+//
+// Opening is all or nothing: the new scene is made in a new World, which replaces the previous one only when it is
+// complete. So a World and its entities are only valid until the next Update: keep SceneEntityId, not Entity.
+//
+// Saving is of Ticket E.13, after Ticket E.10: until then, components of unknown types would be lost.
+//
+// Ownership: the application. The ThreadPool must outlive it, and it must outlive the proxies that it fills.
+// Threads: the Game Thread. It waits for the file of the scene, but never for the assets.
+class SceneSession
+{
+public:
+    // With a DefaultScene, Ready. nullptr, with the reason logged, if assetDirectory has no cooked assets.
+    static std::unique_ptr<SceneSession> Create(const std::filesystem::path& assetDirectory, core::ThreadPool& workers);
+    ~SceneSession();
+
+    SceneSession(const SceneSession&) = delete;
+    SceneSession& operator=(const SceneSession&) = delete;
+
+    // Replaces the scene with a DefaultScene, without file.
+    void New();
+
+    // Starts to open a .rscene. A failure is seen here at once, or in a later Update.
+    void Open(const std::filesystem::path& file);
+
+    SceneSessionStatus GetStatus() const noexcept;
+    const std::string& GetError() const noexcept; // For the user. Empty unless Failed.
+
+    // The name of the file without extension, or "Untitled".
+    const std::string& GetName() const noexcept;
+    const std::filesystem::path& GetFile() const noexcept; // Empty if it has none.
+
+    // Changes each time that another World takes the place of the previous one. For whoever keeps something of it.
+    std::uint64_t GetGeneration() const noexcept;
+
+    engine::World& GetWorld() noexcept;
+    const engine::World& GetWorld() const noexcept;
+    engine::SceneContext GetContext() noexcept; // For the tickets that edit. Valid until the next Update.
+    std::size_t GetEntityCount() const;
+
+    // Of the first camera of the scene, for EditorCamera::SetOptics; the default one if there is none.
+    engine::CameraComponent GetViewOptics() const;
+
+    // Puts camera where the first camera of the scene is; only its pose changes. false, and nothing changes, without one.
+    bool GetStartPose(EditorCamera& camera) const;
+
+    // Once per frame, before Extract: the loads, the entities that were destroyed later, and the hierarchy.
+    void Update();
+
+    // Exactly once for each frame of the RenderThread, also if extent is empty. See SceneExtractor::Extract.
+    void Extract(const EditorCamera& camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
+
+private:
+    struct Impl;
+    explicit SceneSession(std::unique_ptr<Impl> impl) noexcept;
+
+    std::unique_ptr<Impl> m_impl;
+};
+
+} // namespace reality::editor
