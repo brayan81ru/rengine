@@ -1,16 +1,11 @@
 #pragma once
 
+#include <RealityEngine/Application/IFrameCapture.h>
 #include <RealityRHI/Resources/TextureReadback.h>
-#include <RealityRenderCore/RDG/RdgTextureId.h>
 
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
-
-namespace reality::rendercore
-{
-class RenderGraph;
-}
 
 namespace reality::rhi
 {
@@ -24,7 +19,7 @@ namespace reality::editorapp
 //
 // Lifetime: the Device must outlive it.
 // Threads: the one that records the frame, except GetStatus, from any.
-class WindowScreenshot
+class WindowScreenshot final : public engine::IFrameCapture
 {
 public:
     enum class Status : std::uint8_t
@@ -38,14 +33,11 @@ public:
     // file: empty to never capture.
     WindowScreenshot(rhi::Device& device, std::filesystem::path file);
 
-    // Declares the copy to the CPU of texture, of 8 bits per channel and four channels (RGBA or BGRA). Once.
-    void AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId texture);
-
-    // After the command list of the graph has been executed.
-    void MarkSubmitted();
-
-    // Once per frame, and with the GPU idle before closing: writes the file when the copy has finished.
-    void Poll();
+    // The frame whose engine::FrameProxy::m_tag is not zero, once.
+    engine::FrameCaptureSource SelectSource(const engine::FrameProxy& proxy) override;
+    void AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId texture) override;
+    void MarkSubmitted() override;
+    void Poll() override; // Writes the file when the copy has finished.
 
     Status GetStatus() const noexcept { return m_status.load(); }
 

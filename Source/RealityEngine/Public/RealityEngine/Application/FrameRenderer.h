@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityRHI/Platform/Extent2D.h>
+#include <RealityEngine/Application/FrameCaptureSource.h>
 #include <RealityRenderCore/RDG/RdgCompiledGraph.h>
 #include <RealityRenderCore/RDG/RdgGroupTiming.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
@@ -113,6 +114,7 @@ private:
 
     rhi::Device& m_device;
     std::vector<IFrameCapture*> m_captures;
+    std::vector<FrameCaptureSource> m_sources; // Of the frame, one for each capture. Kept to reuse its memory.
     // Declaration order matters: they are destroyed in reverse order.
     std::unique_ptr<rhi::SamplerCache> m_samplers;
     std::unique_ptr<rhi::BindlessTables> m_tables;

@@ -37,3 +37,28 @@ add_test(NAME Editor.Smoke
         --library "${PROJECT_BINARY_DIR}/Projects/Sandbox/Library" --screenshot "${CMAKE_CURRENT_BINARY_DIR}/Smoke.png" --screenshot-frames 10
 )
 set_tests_properties(Editor.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+
+# The viewport of the editor and the game draw the same image (WYSIWYG): both scenes through engine::FrameRenderer. Needs a
+# GPU: skipped without one.
+if(TARGET SandboxCook)
+    get_property(sandbox_cooked GLOBAL PROPERTY REALITY_PROJECT_Sandbox_COOKED)
+    add_executable(RealityEditorGpuTests
+        ../RealityRHI/Gpu/GpuTestMain.cpp
+        Gpu/ViewportParityGpuTest.cpp
+        ../RealityCore/FakeInputSource.cpp
+    )
+    target_compile_features(RealityEditorGpuTests PRIVATE cxx_std_20)
+    reality_target_defaults(RealityEditorGpuTests)
+    target_link_libraries(RealityEditorGpuTests PRIVATE RealityEditor doctest::doctest)
+    target_include_directories(RealityEditorGpuTests PRIVATE
+        "${PROJECT_SOURCE_DIR}/Tests/RealityCore" "${PROJECT_SOURCE_DIR}/Tests/RealityRHI/Gpu")
+    target_compile_definitions(RealityEditorGpuTests PRIVATE
+        REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}"
+        REALITY_PROJECT_DIR="${PROJECT_SOURCE_DIR}/Projects/Sandbox"
+        REALITY_COOKED_DIR="${sandbox_cooked}"
+        REALITY_CONFIG_DIR="${PROJECT_SOURCE_DIR}/Config"
+    )
+    add_dependencies(RealityEditorGpuTests RealityShaders SandboxCook)
+    add_test(NAME RealityEditor.Parity COMMAND RealityEditorGpuTests)
+    set_tests_properties(RealityEditor.Parity PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+endif()

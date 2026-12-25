@@ -99,6 +99,15 @@ if(TARGET AssetCookerCli)
     endforeach()
 endif()
 
+# The deployed game for a few frames with synchronization validation, with the sample project in Game/; skipped without a
+# window system or a GPU.
+if(REALITY_BUILD_TESTS AND TARGET SandboxCook)
+    add_test(NAME Player.Smoke
+        COMMAND Player --cvar sys.Player.ExitAfterFrames=120 --cvar r.Device.Validation=2
+            --cvar sys.Player.RequireScene=true)
+    set_tests_properties(Player.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+endif()
+
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     find_package(doctest CONFIG REQUIRED)

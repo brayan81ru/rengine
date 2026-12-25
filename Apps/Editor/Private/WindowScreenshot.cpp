@@ -5,6 +5,7 @@
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityEditor/Screenshot/PngEncoder.h>
+#include <RealityEngine/Application/FrameProxy.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
@@ -22,6 +23,12 @@ WindowScreenshot::WindowScreenshot(rhi::Device& device, std::filesystem::path fi
     : m_readback(device, "Editor screenshot")
     , m_file(std::move(file))
 {
+}
+
+engine::FrameCaptureSource WindowScreenshot::SelectSource(const engine::FrameProxy& proxy)
+{
+    return proxy.m_tag != 0 && !m_file.empty() && m_status.load() == Status::None ? engine::FrameCaptureSource::Window
+                                                                                   : engine::FrameCaptureSource::None;
 }
 
 void WindowScreenshot::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId texture)

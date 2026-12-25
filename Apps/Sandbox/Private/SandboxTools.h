@@ -21,7 +21,6 @@ class IInputSource;
 
 namespace reality::engine
 {
-class FrameStatsExchange;
 class ImGuiSession;
 struct ImGuiFrameDesc;
 } // namespace reality::engine
@@ -65,7 +64,7 @@ public:
     void BeginFrame(const engine::ImGuiFrameDesc& desc);
 
     // Once for each BeginFrame. camera: of the proxy of this frame, or nullptr. seconds: of the frame.
-    void EndFrame(const engine::FrameStatsExchange& exchange, float seconds, const renderer::CameraProxy* camera,
+    void EndFrame(const engine::FrameStats& stats, float seconds, const renderer::CameraProxy* camera,
                   const std::optional<SelectionLabel>& label, renderer::ImGuiProxy& proxy);
 
 private:
@@ -74,7 +73,6 @@ private:
     engine::Console m_console;
     engine::ConsoleView m_consoleView{m_console};
     engine::StatsOverlay m_overlay;
-    engine::FrameStats m_stats; // Kept to reuse its memory.
     std::string m_pending; // What is left of sys.Sandbox.Console.Exec.
     std::uint32_t m_frames = 0; // Until the next one of them.
 };

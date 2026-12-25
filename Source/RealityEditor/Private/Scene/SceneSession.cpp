@@ -6,21 +6,17 @@
 
 #include <RealityCore/Assets/AssetBuffer.h>
 #include <RealityCore/Assets/AssetLoader.h>
-#include <RealityCore/Assets/LooseAssetSource.h>
 #include <RealityCore/Assets/SceneFileView.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
-#include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityEditor/Scene/DefaultScene.h>
 #include <RealityEditor/Viewport/EditorCamera.h>
-#include <RealityEngine/Reflection/EngineTypes.h>
-#include <RealityEngine/RenderBridge/SceneExtractor.h>
+#include <RealityEngine/Camera/SceneCamera.h>
+#include <RealityEngine/Game/SceneAssets.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Transform/WorldTransformComponent.h>
-#include <RealityEngine/Serialization/ComponentRegistry.h>
 #include <RealityEngine/Serialization/PrefabInstanceComponent.h>
-#include <RealityEngine/Serialization/PrefabLibrary.h>
 #include <RealityEngine/Serialization/SceneContext.h>
 #include <RealityEngine/Serialization/SceneData.h>
 #include <RealityEngine/Serialization/SceneEntityIds.h>
@@ -62,12 +58,6 @@ const char* Describe(engine::SceneResult result) noexcept
     return "unknown error";
 }
 
-engine::Entity FindCamera(const engine::World& world)
-{
-    const auto view = world.GetRegistry().view<const engine::CameraComponent>();
-    return view.empty() ? engine::kNullEntity : view.front();
-}
-
 } // namespace
 
 struct SceneSession::Impl
@@ -83,17 +73,10 @@ struct SceneSession::Impl
         engine::SceneEntityIds ids;
     };
 
-    Impl(std::unique_ptr<core::LooseAssetSource> assets, core::ThreadPool& workers)
-        : source(std::move(assets))
-        , threads(workers)
-        , loader(std::make_unique<core::AssetLoader>(*source, workers))
-        , extractor(*loader)
+    explicit Impl(std::unique_ptr<engine::SceneAssets> sceneAssets)
+        : assets(std::move(sceneAssets))
     {
-        prefabs.emplace(*loader, types);
-        pickMeshes.emplace(*loader);
-        engine::EngineTypes::Register(types);
-        engine::EngineTypes::RegisterComponents(components, types);
-        types.Freeze();
+        pickMeshes.emplace(assets->GetLoader());
     }
 
     void Fail(std::string reason, const std::filesystem::path& path)
@@ -116,14 +99,15 @@ struct SceneSession::Impl
     {
         for (const engine::PrefabInstanceData& instance : pending->m_instances)
         {
-            if (prefabs->GetStatus(instance.m_prefab) == core::AssetLoadStatus::Pending)
+            if (assets->GetPrefabs().GetStatus(instance.m_prefab) == core::AssetLoadStatus::Pending)
             {
                 return;
             }
         }
         auto next = std::make_unique<Scene>();
         const engine::SceneError result =
-            engine::SceneLoader({next->world, next->ids, components, types, *prefabs}).Load(*pending);
+            engine::SceneLoader({next->world, next->ids, assets->GetComponents(), assets->GetTypes(), assets->GetPrefabs()})
+                .Load(*pending);
         if (!result.IsSuccess())
         {
             Fail(Describe(result.m_result), pendingFile);
@@ -140,14 +124,8 @@ struct SceneSession::Impl
         REALITY_LOG(LogEditor, Info, "Scene {} opened", name);
     }
 
-    std::unique_ptr<core::LooseAssetSource> source;
-    core::ThreadPool& threads;
-    std::unique_ptr<core::AssetLoader> loader; // Of source.
-    core::TypeRegistry types;
-    engine::ComponentRegistry components;
-    std::optional<engine::PrefabLibrary> prefabs; // Optionals, so that their addresses stay with another loader.
-    engine::SceneExtractor extractor;
-    std::optional<PickMeshes> pickMeshes;
+    std::unique_ptr<engine::SceneAssets> assets;
+    std::optional<PickMeshes> pickMeshes; // Of the loader of assets: after it.
     std::unique_ptr<Scene> scene;
     std::optional<engine::SceneData> pending;
     std::filesystem::path pendingFile;
@@ -170,39 +148,29 @@ SceneSession::~SceneSession() = default;
 std::unique_ptr<SceneSession> SceneSession::Create(const std::filesystem::path& assetDirectory,
                                                    core::ThreadPool& workers)
 {
-    core::AssetLoadError error = core::AssetLoadError::None;
-    auto source = core::LooseAssetSource::Open(assetDirectory, error);
-    if (!source)
+    auto assets = engine::SceneAssets::Create(assetDirectory, workers);
+    if (!assets)
     {
-        REALITY_LOG(LogEditor, Warning, "There are no cooked assets in {}: no scene",
-                    core::Paths::ToUtf8(assetDirectory).value_or("?"));
         return nullptr;
     }
-    std::unique_ptr<SceneSession> session(new SceneSession(std::make_unique<Impl>(std::move(source), workers)));
+    std::unique_ptr<SceneSession> session(new SceneSession(std::make_unique<Impl>(std::move(assets))));
     session->New();
     return session;
 }
 
 bool SceneSession::ReloadAssets(const std::filesystem::path& assetDirectory)
 {
-    core::AssetLoadError error = core::AssetLoadError::None;
-    auto source = core::LooseAssetSource::Open(assetDirectory, error);
-    if (!source)
+    Impl& impl = *m_impl;
+    impl.pickMeshes.reset(); // Before its loader.
+    const bool isReloaded = impl.assets->Reload(assetDirectory);
+    impl.pickMeshes.emplace(impl.assets->GetLoader());
+    if (!isReloaded)
     {
-        REALITY_LOG(LogEditor, Error, "The assets of {} cannot be read",
-                    core::Paths::ToUtf8(assetDirectory).value_or("?"));
         return false;
     }
-    Impl& impl = *m_impl;
-    auto loader = std::make_unique<core::AssetLoader>(*source, impl.threads);
-    impl.pickMeshes.emplace(*loader);
-    impl.prefabs.emplace(*loader, impl.types);
-    impl.extractor.SetLoader(*loader);
-    impl.loader = std::move(loader); // Before its source.
-    impl.source = std::move(source);
     if (impl.pending)
     {
-        impl.prefabs->RequestAll(*impl.pending);
+        impl.assets->GetPrefabs().RequestAll(*impl.pending);
     }
     const auto instances = impl.scene->world.GetRegistry().view<const engine::PrefabInstanceComponent>();
     for (const engine::Entity entity : instances)
@@ -210,7 +178,7 @@ bool SceneSession::ReloadAssets(const std::filesystem::path& assetDirectory)
         const core::AssetId prefab = instances.get<const engine::PrefabInstanceComponent>(entity).m_prefab;
         if (prefab.m_value != 0)
         {
-            impl.prefabs->Request(prefab);
+            impl.assets->GetPrefabs().Request(prefab);
         }
     }
     return true;
@@ -262,13 +230,13 @@ void SceneSession::Open(const std::filesystem::path& file)
     }
     engine::SceneData data;
     const engine::SceneError result =
-        engine::SceneSerializer(impl.types).Read(view.GetArchive(), core::AssetType::Scene, data);
+        engine::SceneSerializer(impl.assets->GetTypes()).Read(view.GetArchive(), core::AssetType::Scene, data);
     if (!result.IsSuccess())
     {
         impl.Fail(Describe(result.m_result), path);
         return;
     }
-    impl.prefabs->RequestAll(data);
+    impl.assets->GetPrefabs().RequestAll(data);
     impl.pending = std::move(data);
     impl.pendingFile = path;
     impl.status = SceneSessionStatus::Opening;
@@ -350,7 +318,8 @@ const engine::World& SceneSession::GetWorld() const noexcept
 
 engine::SceneContext SceneSession::GetContext() noexcept
 {
-    return {m_impl->scene->world, m_impl->scene->ids, m_impl->components, m_impl->types, *m_impl->prefabs};
+    return {m_impl->scene->world, m_impl->scene->ids, m_impl->assets->GetComponents(), m_impl->assets->GetTypes(),
+            m_impl->assets->GetPrefabs()};
 }
 
 std::size_t SceneSession::GetEntityCount() const
@@ -360,7 +329,7 @@ std::size_t SceneSession::GetEntityCount() const
 
 const engine::RenderMeshInfo* SceneSession::FindMesh(core::AssetId mesh) const
 {
-    return m_impl->extractor.FindMesh(mesh);
+    return m_impl->assets->GetExtractor().FindMesh(mesh);
 }
 
 PickMeshes& SceneSession::GetPickMeshes() noexcept
@@ -371,7 +340,7 @@ PickMeshes& SceneSession::GetPickMeshes() noexcept
 engine::CameraComponent SceneSession::GetViewOptics() const
 {
     const engine::World& world = GetWorld();
-    const engine::Entity camera = FindCamera(world);
+    const engine::Entity camera = engine::SceneCamera::Find(world, m_impl->scene->ids);
     return camera == engine::kNullEntity ? engine::CameraComponent{}
                                          : world.GetRegistry().get<engine::CameraComponent>(camera);
 }
@@ -379,8 +348,8 @@ engine::CameraComponent SceneSession::GetViewOptics() const
 bool SceneSession::GetStartPose(EditorCamera& camera) const
 {
     const engine::World& world = GetWorld();
-    const engine::Entity entity = FindCamera(world);
-    if (entity == engine::kNullEntity || !world.GetRegistry().all_of<engine::WorldTransformComponent>(entity))
+    const engine::Entity entity = engine::SceneCamera::Find(world, m_impl->scene->ids);
+    if (entity == engine::kNullEntity)
     {
         return false;
     }
@@ -393,7 +362,7 @@ bool SceneSession::GetStartPose(EditorCamera& camera) const
 
 void SceneSession::Update()
 {
-    m_impl->prefabs->Update();
+    m_impl->assets->Update();
     if (m_impl->pending)
     {
         m_impl->FinishOpen();
@@ -404,7 +373,7 @@ void SceneSession::Update()
 
 void SceneSession::Extract(const EditorCamera& camera, rhi::Extent2D extent, renderer::SceneProxy& proxy)
 {
-    m_impl->extractor.Extract(m_impl->scene->world, engine::kNullEntity, extent, proxy);
+    m_impl->assets->GetExtractor().Extract(m_impl->scene->world, engine::kNullEntity, extent, proxy);
     if (!extent.IsEmpty())
     {
         proxy.camera = camera.MakeProxy(extent);

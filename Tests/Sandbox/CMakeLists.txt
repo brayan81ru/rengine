@@ -6,6 +6,7 @@ add_executable(SandboxTests
     "${sandbox_dir}/Benchmark/BenchmarkReport.cpp"
     "${sandbox_dir}/Benchmark/GpuBlockClassifier.cpp"
     "${sandbox_dir}/Benchmark/SampleStatistics.cpp"
+    "${sandbox_dir}/Reference/VillageCrowd.cpp"
     "${sandbox_dir}/Reference/VillageMotion.cpp"
     "${sandbox_dir}/Reference/VillageRoute.cpp"
     "${sandbox_dir}/SandboxController.cpp"

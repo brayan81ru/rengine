@@ -61,6 +61,7 @@ reality_cook_project(Sandbox "${PROJECT_SOURCE_DIR}/Projects/Sandbox")
 
 # Applications are above every module and no module depends on them.
 add_subdirectory(Apps/Sandbox)
+add_subdirectory(Apps/Player)
 if(REALITY_BUILD_EDITOR)
     add_subdirectory(Apps/Editor)
 endif()

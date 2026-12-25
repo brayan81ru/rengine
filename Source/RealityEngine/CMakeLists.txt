@@ -1,6 +1,13 @@
 add_library(RealityEngine STATIC
+    Private/Application/ApplicationHost.cpp
+    Private/Application/ApplicationShaders.cpp
+    Private/Application/FramePresenter.cpp
+    Private/Application/FrameRenderer.cpp
+    Private/Application/GraphicsHost.cpp
+    Private/Application/ImageCapture.cpp
     Private/Camera/CameraOptics.cpp
     Private/Camera/FreeCameraSystem.cpp
+    Private/Camera/SceneCamera.cpp
     Private/Console/Console.cpp
     Private/Console/ConsoleArguments.cpp
     Private/Console/ConsoleCommands.cpp
@@ -8,6 +15,8 @@ add_library(RealityEngine STATIC
     Private/Console/ConsoleLogSink.cpp
     Private/Console/ConsoleOutput.cpp
     Private/Console/ConsoleView.cpp
+    Private/Game/GameScene.cpp
+    Private/Game/SceneAssets.cpp
     Private/ImGui/DebugText.cpp
     Private/ImGui/ImGuiImages.cpp
     Private/ImGui/ImGuiInputFilter.cpp
@@ -58,6 +67,24 @@ target_sources(RealityEngine
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
+        Public/RealityEngine/Application/ApplicationFrame.h
+        Public/RealityEngine/Application/ApplicationHost.h
+        Public/RealityEngine/Application/ApplicationHostDesc.h
+        Public/RealityEngine/Application/ApplicationShaders.h
+        Public/RealityEngine/Application/ApplicationStatus.h
+        Public/RealityEngine/Application/FrameCaptureSource.h
+        Public/RealityEngine/Application/FrameProxy.h
+        Public/RealityEngine/Application/FrameRenderer.h
+        Public/RealityEngine/Application/FrameReport.h
+        Public/RealityEngine/Application/GraphicsHost.h
+        Public/RealityEngine/Application/IApplicationClient.h
+        Public/RealityEngine/Application/IFrameCapture.h
+        Public/RealityEngine/Application/IFrameObserver.h
+        Public/RealityEngine/Application/ImageCapture.h
+        Public/RealityEngine/Camera/SceneCamera.h
+        Public/RealityEngine/Game/GameScene.h
+        Public/RealityEngine/Game/GameSceneStatus.h
+        Public/RealityEngine/Game/SceneAssets.h
         Public/RealityEngine/Camera/CameraComponent.h
         Public/RealityEngine/Camera/CameraOptics.h
         Public/RealityEngine/Camera/FreeCameraSystem.h

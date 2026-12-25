@@ -6,7 +6,6 @@
 #include <RealityEngine/ImGui/DebugText.h>
 #include <RealityEngine/ImGui/ImGuiFrameDesc.h>
 #include <RealityEngine/ImGui/ImGuiSession.h>
-#include <RealityEngine/Stats/FrameStatsExchange.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <RealityRenderer/Scene/CameraProxy.h>
 
@@ -57,7 +56,7 @@ void SandboxTools::BeginFrame(const engine::ImGuiFrameDesc& desc)
     }
 }
 
-void SandboxTools::EndFrame(const engine::FrameStatsExchange& exchange, float seconds,
+void SandboxTools::EndFrame(const engine::FrameStats& stats, float seconds,
                             const renderer::CameraProxy* camera, const std::optional<SelectionLabel>& label,
                             renderer::ImGuiProxy& proxy)
 {
@@ -70,8 +69,7 @@ void SandboxTools::EndFrame(const engine::FrameStatsExchange& exchange, float se
     {
         engine::DebugText::Draw(*camera, label->position, label->name);
     }
-    exchange.Read(m_stats);
-    m_overlay.Draw(m_stats, seconds);
+    m_overlay.Draw(stats, seconds);
     m_imgui->EndFrame(proxy);
 }
 

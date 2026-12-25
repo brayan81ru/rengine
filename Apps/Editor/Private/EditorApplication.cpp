@@ -1,11 +1,8 @@
 #include "EditorApplication.h"
 
 #include "BrandingAssets.h"
-#include "EditorFrameRenderer.h"
-#include "EditorGraphics.h"
 #include "EditorLog.h"
 #include "EditorPaths.h"
-#include "EditorRenderer.h"
 #include "SplashScreen.h"
 #include "WindowScreenshot.h"
 
@@ -62,15 +59,17 @@
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/FontScope.h>
 #include <RealityEditorUI/Widgets/Button.h>
+#include <RealityEngine/Application/ApplicationFrame.h>
+#include <RealityEngine/Application/ApplicationHost.h>
+#include <RealityEngine/Application/FrameProxy.h>
+#include <RealityEngine/Application/GraphicsHost.h>
+#include <RealityEngine/Application/ImageCapture.h>
 #include <RealityEngine/ImGui/ImGuiFrameDesc.h>
 #include <RealityEngine/ImGui/ImGuiSession.h>
 #include <RealityEngine/ImGui/ImGuiSessionDesc.h>
 #include <RealityRHI/Device/Device.h>
-#include <RealityRHI/Device/PipelineCacheFile.h>
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
-#include <RealityRHI/Swapchain/Swapchain.h>
-#include <RealityRenderCore/RenderThread/RenderThread.h>
 
 #include <imgui.h>
 
@@ -78,7 +77,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
-#include <thread>
+#include <string_view>
 #include <utility>
 
 namespace reality::editorapp
@@ -93,6 +92,14 @@ core::CVar<std::int32_t> CVarIdleSleep("sys.Editor.IdleSleep", 10,
 core::CVar<float> CVarDropDistance("sys.Editor.Assets.DropDistance", 5.0f,
                                    "Meters in front of the camera where an asset is added without ground under it.");
 
+core::CVar<std::int32_t> CVarWidth("sys.Editor.Window.Width", 1920, "Initial width of the window.",
+                                   core::CVarFlags::StartupOnly);
+core::CVar<std::int32_t> CVarHeight("sys.Editor.Window.Height", 1080, "Initial height of the window.",
+                                    core::CVarFlags::StartupOnly);
+
+constexpr std::uint64_t kScreenshotTag = 1; // engine::FrameProxy::m_tag of the frame of --screenshot.
+constexpr std::int32_t kMinSide = 64;
+constexpr std::int32_t kMaxSide = 16384;
 constexpr float kMaxTimeStep = 0.1f; // Seconds: a longer frame does not move the camera further.
 constexpr float kSmoothing = 0.05f; // Weight of each frame in the time that the status bar shows.
 
@@ -119,44 +126,51 @@ EditorExitCode EditorApplication::Run(const EditorPaths& paths)
 
 EditorExitCode EditorApplication::Initialize(const EditorPaths& paths)
 {
-    EditorExitCode failure = EditorExitCode::Failure;
-    m_graphics = EditorGraphics::Create(m_counters, failure);
-    if (!m_graphics)
+    const auto side = [](std::int32_t value) {
+        return static_cast<std::uint32_t>(std::clamp(value, kMinSide, kMaxSide));
+    };
+    engine::ApplicationHostDesc desc;
+    desc.m_window.title = "Reality Studio";
+    desc.m_window.visible = false; // Shown with its first frames.
+    desc.m_window.size = {side(CVarWidth.Get()), side(CVarHeight.Get())};
+    desc.m_shaderDirectory = paths.GetShaderDirectory();
+    desc.m_pipelineCache = EditorPaths::GetPipelineCache();
+    desc.m_idleMilliseconds = static_cast<std::uint32_t>(std::max(CVarIdleSleep.Get(), 0));
+    desc.m_frameLimit = static_cast<std::uint64_t>(std::max(CVarExitAfterFrames.Get(), 0));
+    engine::ApplicationStatus failure = engine::ApplicationStatus::Failure;
+    m_host = engine::ApplicationHost::Create(std::move(desc), m_counters, failure);
+    if (!m_host)
     {
-        return failure;
+        return failure == engine::ApplicationStatus::Unsupported ? EditorExitCode::Unsupported : EditorExitCode::Failure;
     }
-    rhi::Device& device = m_graphics->GetDevice();
-    // Before any pipeline is created.
-    if (const std::filesystem::path file = EditorPaths::GetPipelineCache(); !file.empty())
-    {
-        m_pipelineCache = std::make_unique<rhi::PipelineCacheFile>(device, file);
-        m_pipelineCache->Load();
-    }
-    m_workers = std::make_unique<core::ThreadPool>(core::ThreadPool::GetDefaultWorkerCount());
+    rhi::Device& device = m_host->GetGraphics().GetDevice();
     m_screenshot = std::make_unique<WindowScreenshot>(device, m_options.screenshot);
-    m_renderer = EditorRenderer::Create(device, m_graphics->GetSwapchain().GetFormat(), paths.GetShaderDirectory(),
-                                        *m_workers, *m_screenshot);
-    if (!m_renderer)
+    m_capture = std::make_unique<engine::ImageCapture>(device);
+    m_host->AddCapture(*m_screenshot);
+    m_host->AddCapture(*m_capture);
+    WarnAboutUserSettings();
+    return InitializeInterface(paths) ? EditorExitCode::Success : EditorExitCode::Failure;
+}
+
+void EditorApplication::WarnAboutUserSettings() const
+{
+    // The settings of the project are the same in the viewport and in the game; those of the user of the editor are not.
+    for (const core::ICVar* const cvar : m_registry.GetAll())
     {
-        return EditorExitCode::Failure;
+        const std::string_view name = cvar->GetName();
+        const bool isImage = (name.starts_with("r.") && !name.starts_with("r.Swapchain."))
+            || name == "sys.Scalability.Profile";
+        if (isImage && m_registry.GetActiveLayer(name) == core::CVarLayer::User)
+        {
+            REALITY_LOG(LogEditorApp, Warning,
+                        "{} is set by the user of the editor: the viewport may differ from the game", name);
+        }
     }
-    if (m_pipelineCache)
-    {
-        m_pipelineCache->Save();
-    }
-    if (!InitializeInterface(paths))
-    {
-        return EditorExitCode::Failure;
-    }
-    // Last: from here on, what submits to the device belongs to its thread.
-    m_frameRenderer = std::make_unique<EditorFrameRenderer>(*m_graphics, *m_renderer);
-    m_renderThread = std::make_unique<rendercore::RenderThread>();
-    return EditorExitCode::Success;
 }
 
 bool EditorApplication::InitializeInterface(const EditorPaths& paths)
 {
-    rhi::WindowSystem& windows = m_graphics->GetWindowSystem();
+    rhi::WindowSystem& windows = m_host->GetGraphics().GetWindowSystem();
     m_theme = std::make_unique<editorui::EditorTheme>();
     m_customization = std::make_unique<editor::EditorImGuiCustomization>(*m_theme);
     m_imgui = engine::ImGuiSession::Create(windows.GetInputSource(), windows.GetClipboard(),
@@ -171,7 +185,7 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     m_console = std::make_unique<editor::ConsolePanel>(m_registry);
     m_cvarPanel = std::make_unique<editor::CVarPanel>(m_registry);
     m_shell = std::make_unique<editor::EditorShell>();
-    m_branding = BrandingAssets::Create(paths.GetRoot() / "Branding", *m_workers, m_imgui->GetImages());
+    m_branding = BrandingAssets::Create(paths.GetRoot() / "Branding", m_host->GetWorkers(), m_imgui->GetImages());
     if (m_project == nullptr)
     {
         CreateHub(paths);
@@ -194,7 +208,7 @@ void EditorApplication::CreateEditor()
     m_isEditorPending = false;
     if (!m_cookedDirectory.empty())
     {
-        m_scene = editor::SceneSession::Create(m_cookedDirectory, *m_workers);
+        m_scene = editor::SceneSession::Create(m_cookedDirectory, m_host->GetWorkers());
     }
     // Before the menus, which keep the commands that already exist.
     CreateEditingTools();
@@ -289,7 +303,7 @@ void EditorApplication::CreateDocument()
         recovery.clear();
     }
     m_document = std::make_unique<editor::SceneDocument>(*m_scene, *m_editState);
-    m_recovery = std::make_unique<editor::SceneRecovery>(*m_document, *m_workers, std::move(recovery));
+    m_recovery = std::make_unique<editor::SceneRecovery>(*m_document, m_host->GetWorkers(), std::move(recovery));
     m_documentCommands = std::make_unique<editor::SceneDocumentCommands>(*m_document, *m_recovery,
                                                                          m_shell->GetDialogs(), m_shell->GetToasts());
     m_documentCommands->SetSaveFolder(m_project->GetLayout().GetAssetDirectory() / "Scenes");
@@ -308,7 +322,7 @@ void EditorApplication::CreateAssetTools()
     desc.m_roots.push_back({m_project->GetLayout().GetAssetDirectory(), {}});
     desc.m_policyFile = m_project->GetLayout().GetCookPolicyFile();
     CreateImportTools();
-    m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), *m_workers);
+    m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), m_host->GetWorkers());
     m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
     m_inspector->SetAssetPicker(m_assetPicker.get());
 
@@ -397,7 +411,7 @@ void EditorApplication::CreateSettingsPanels()
     m_deploy = std::make_unique<editor::DeployPanel>(editor::DeployPanelDesc{
         .project = *m_project,
         .registry = *m_inspectors,
-        .workers = *m_workers,
+        .workers = m_host->GetWorkers(),
         .dialogs = m_shell->GetDialogs(),
         .toasts = m_shell->GetToasts(),
         .editorPlatform = REALITY_EDITOR_PLATFORM,
@@ -654,42 +668,11 @@ void EditorApplication::AddBranding()
 
 EditorExitCode EditorApplication::RunLoop()
 {
-    m_previousFrame = Clock::now();
-    std::uint64_t frameCount = 0;
-    bool isRunning = true;
-    while (isRunning && HandleRenderStatus())
-    {
-        // Waits for the Render Thread: the input is read after it, for lower latency.
-        const rendercore::RenderFrame frame = m_renderThread->BeginFrame();
-        UpdateFrame(m_proxies.Write(frame));
-        m_renderThread->EndFrame([this, frame] { m_frameRenderer->Render(m_proxies.Read(frame)); });
-        if (m_layoutFile)
-        {
-            m_layoutFile->Update();
-        }
-        // Once there is something to see in it.
-        if (!m_isWindowShown && m_frameRenderer->GetPresentedFrames() > 1)
-        {
-            m_graphics->GetWindow().Show();
-            m_isWindowShown = true;
-        }
-
-        ++frameCount;
-        const std::int32_t limit = CVarExitAfterFrames.Get();
-        const WindowScreenshot::Status screenshot = m_screenshot->GetStatus();
-        isRunning = !m_shell->IsQuitRequested()
-            && (limit <= 0 || frameCount < static_cast<std::uint64_t>(limit))
-            && screenshot != WindowScreenshot::Status::Written && screenshot != WindowScreenshot::Status::Failed;
-    }
-    m_renderThread->Flush();
-    // The last frames may have failed after the last check.
-    if (m_frameRenderer->GetStatus() == rhi::SwapchainStatus::DeviceLost)
+    const engine::ApplicationStatus status = m_host->Run(*this);
+    if (status != engine::ApplicationStatus::Success)
     {
         m_exitCode = EditorExitCode::Failure;
     }
-    m_graphics->GetDevice().WaitIdle();
-    // The Render Thread is idle and runs nothing else.
-    m_screenshot->Poll();
     if (m_project != nullptr)
     {
         static_cast<void>(m_project->SaveTagsAndLayers());
@@ -700,44 +683,18 @@ EditorExitCode EditorApplication::RunLoop()
         REALITY_LOG(LogEditorApp, Error, "The screenshot was not saved");
         m_exitCode = EditorExitCode::Failure;
     }
-    if (m_pipelineCache)
-    {
-        m_pipelineCache->Save();
-    }
-    REALITY_LOG(LogEditorApp, Info, "Closing after {} frames, {} presented", frameCount,
-                m_frameRenderer->GetPresentedFrames());
     return m_exitCode;
 }
 
-bool EditorApplication::HandleRenderStatus()
+bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::FrameProxy& proxy)
 {
-    switch (m_frameRenderer->GetStatus())
+    const WindowScreenshot::Status screenshot = m_screenshot->GetStatus();
+    if (m_shell->IsQuitRequested() || screenshot == WindowScreenshot::Status::Written
+        || screenshot == WindowScreenshot::Status::Failed)
     {
-    case rhi::SwapchainStatus::Ready:
-        return true;
-    case rhi::SwapchainStatus::Unavailable:
-        std::this_thread::sleep_for(std::chrono::milliseconds(std::max(CVarIdleSleep.Get(), 0)));
-        return true;
-    case rhi::SwapchainStatus::SurfaceLost:
-        // The swapchain is created and destroyed on the main thread, with the Render Thread idle.
-        m_renderThread->Flush();
-        m_renderer->ReleaseSwapchainResources();
-        if (m_graphics->RecreateSwapchain())
-        {
-            m_frameRenderer->ResetStatus();
-            return true;
-        }
-        break;
-    case rhi::SwapchainStatus::DeviceLost:
-        break;
+        return false;
     }
-    m_exitCode = EditorExitCode::Failure;
-    return false;
-}
-
-void EditorApplication::UpdateFrame(EditorProxy& proxy)
-{
-    rhi::Window& window = m_graphics->GetWindow();
+    rhi::Window& window = m_host->GetGraphics().GetWindow();
     // A dialog of the system is modal: opened here, outside of the frame of Dear ImGui.
     if (const auto dialog = std::exchange(m_pendingDialog, nullptr))
     {
@@ -751,7 +708,7 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     {
         CreateEditor();
     }
-    for (const rhi::WindowEvent& event : m_graphics->GetWindowSystem().PollEvents())
+    for (const rhi::WindowEvent& event : frame.m_events)
     {
         if (event.window == window.GetId() && event.type == rhi::WindowEventType::CloseRequested)
         {
@@ -768,12 +725,9 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     }
     m_input->Update();
 
-    const Clock::time_point now = Clock::now();
-    const float elapsed = std::chrono::duration<float>(now - m_previousFrame).count();
+    const float elapsed = frame.m_elapsedSeconds;
     const float seconds = std::min(elapsed, kMaxTimeStep);
-    m_previousFrame = now;
     m_frameSeconds += (elapsed - m_frameSeconds) * (m_frameSeconds == 0.0f ? 1.0f : kSmoothing);
-    m_frameRenderer->GetStats().Read(m_stats);
 
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
@@ -793,17 +747,16 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
                 UpdatePreparing();
             }
         }
-        proxy.framebufferSize = window.GetFramebufferSize();
-        proxy.viewportExtent = {};
-        proxy.viewportImage = renderer::ImGuiTextureId::Invalid;
-        proxy.isCaptured = IsScreenshotFrame();
-        proxy.scene.Clear();
+        proxy.m_sceneExtent = {};
+        proxy.m_sceneImage = renderer::ImGuiTextureId::Invalid;
+        proxy.m_tag = IsScreenshotFrame() ? kScreenshotTag : 0;
+        proxy.m_scene.Clear();
         if (m_branding)
         {
-            m_branding->Update(proxy.scene.assets);
+            m_branding->Update(proxy.m_scene.assets);
         }
-        m_imgui->EndFrame(proxy.imgui);
-        return;
+        m_imgui->EndFrame(proxy.m_imgui);
+        return true;
     }
     if (m_editState)
     {
@@ -837,7 +790,7 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
                       .frameSeconds = m_frameSeconds,
                       .entityCount = m_scene ? m_scene->GetEntityCount() : 0,
                       .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
-                      .stats = &m_stats,
+                      .stats = &frame.m_stats,
                       .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0});
     m_splash->Update(elapsed, !isOpening && m_pendingScene.empty());
     if (m_splash->IsActive())
@@ -870,25 +823,29 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     }
     m_projectName = m_project->GetDescriptor().m_name; // The panel Project may have changed it.
 
-    proxy.framebufferSize = window.GetFramebufferSize();
-    proxy.viewportExtent = m_viewport->GetExtent();
-    proxy.viewportImage = m_viewport->GetImage();
-    proxy.isCaptured = IsScreenshotFrame();
+    proxy.m_sceneExtent = m_viewport->GetExtent();
+    proxy.m_sceneImage = m_viewport->GetImage();
+    proxy.m_tag = IsScreenshotFrame() ? kScreenshotTag : 0;
     if (m_scene)
     {
         m_scene->Update();
         UpdateScene();
-        m_scene->Extract(m_viewport->GetCamera(), proxy.viewportExtent, proxy.scene);
+        m_scene->Extract(m_viewport->GetCamera(), proxy.m_sceneExtent, proxy.m_scene);
     }
     else
     {
-        proxy.scene.Clear();
+        proxy.m_scene.Clear();
     }
     if (m_branding)
     {
-        m_branding->Update(proxy.scene.assets);
+        m_branding->Update(proxy.m_scene.assets);
     }
-    m_imgui->EndFrame(proxy.imgui);
+    m_imgui->EndFrame(proxy.m_imgui);
+    if (m_layoutFile)
+    {
+        m_layoutFile->Update();
+    }
+    return true;
 }
 
 void EditorApplication::UpdateScene()

@@ -1,11 +1,12 @@
-#include "FrameCapture.h"
+#include <RealityEngine/Application/ImageCapture.h>
 
-#include "SandboxLog.h"
+#include "Scene/SceneLog.h"
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
+#include <RealityEngine/Application/FrameProxy.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/RDG/RdgPassContext.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
@@ -14,21 +15,21 @@
 #include <cstddef>
 #include <cstring>
 #include <format>
+#include <string>
 #include <vector>
 
-namespace reality::sandbox
+namespace reality::engine
 {
-
 namespace
 {
 
-core::CVar<std::string> CVarFile("sys.Sandbox.Capture.File", "", "Image (.ppm) to which one frame is saved.");
-core::CVar<std::int32_t> CVarFrame("sys.Sandbox.Capture.Frame", 120, "Drawn frame that is saved.");
+core::CVar<std::string> CVarFile("sys.Capture.File", "", "Image (.ppm) of the scene to which one frame is saved.");
+core::CVar<std::int32_t> CVarFrame("sys.Capture.Frame", 1, "Frame with a scene that is saved, starting at 1.");
 
 } // namespace
 
-FrameCapture::FrameCapture(rhi::Device& device)
-    : m_readback(device, "Sandbox capture")
+ImageCapture::ImageCapture(rhi::Device& device)
+    : m_readback(device, "Image capture")
     , m_captureFrame(static_cast<std::uint64_t>(std::max(CVarFrame.Get(), 1)))
 {
     if (const auto path = core::Paths::FromUtf8(CVarFile.Get()))
@@ -37,12 +38,14 @@ FrameCapture::FrameCapture(rhi::Device& device)
     }
 }
 
-bool FrameCapture::BeginFrame() noexcept
+FrameCaptureSource ImageCapture::SelectSource(const FrameProxy& proxy)
 {
-    return !m_file.empty() && ++m_frame == m_captureFrame;
+    const bool isScene = proxy.m_scene.camera.has_value() && proxy.m_scene.environment.has_value();
+    return !m_file.empty() && isScene && ++m_frame == m_captureFrame ? FrameCaptureSource::Scene
+                                                                     : FrameCaptureSource::None;
 }
 
-void FrameCapture::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId texture)
+void ImageCapture::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextureId texture)
 {
     rendercore::RdgPassBuilder pass = graph.AddPass("Capture", rendercore::RdgPassKind::Copy);
     pass.Flags(rendercore::RdgPassFlags::NeverCull);
@@ -54,7 +57,7 @@ void FrameCapture::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTextur
     });
 }
 
-void FrameCapture::MarkSubmitted()
+void ImageCapture::MarkSubmitted()
 {
     if (m_isRecorded)
     {
@@ -64,7 +67,7 @@ void FrameCapture::MarkSubmitted()
     }
 }
 
-void FrameCapture::Poll()
+void ImageCapture::Poll()
 {
     if (m_isSubmitted && m_readback.IsReady())
     {
@@ -73,7 +76,7 @@ void FrameCapture::Poll()
     }
 }
 
-void FrameCapture::Write()
+void ImageCapture::Write()
 {
     const rhi::TextureSubresourceLayout& layout = m_readback.GetLayout();
     std::vector<std::byte> texels(static_cast<std::size_t>(layout.GetByteSize()));
@@ -96,12 +99,12 @@ void FrameCapture::Write()
     }
     if (core::FileSystem::WriteBinary(m_file, file))
     {
-        REALITY_LOG(LogSandbox, Info, "Frame {} saved to {}", m_captureFrame, CVarFile.Get());
+        REALITY_LOG(LogScene, Info, "Frame {} saved to {}", m_captureFrame, CVarFile.Get());
     }
     else
     {
-        REALITY_LOG(LogSandbox, Error, "Cannot write the capture to {}", CVarFile.Get());
+        REALITY_LOG(LogScene, Error, "Cannot write the capture to {}", CVarFile.Get());
     }
 }
 
-} // namespace reality::sandbox
+} // namespace reality::engine

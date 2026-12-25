@@ -1,21 +1,21 @@
-#include "EditorShaders.h"
+#include <RealityEngine/Application/ApplicationShaders.h>
 
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/Shaders/ShaderDirectory.h>
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
-// The only place of the editor that tells Shipping apart for shaders.
+// The only place of the engine that tells Shipping apart for shaders.
 #if !REALITY_SHIPPING
 
 #include <RealityRenderCore/Development/HlslCompiler.h>
 #include <RealityRenderCore/Development/HlslShaderSource.h>
 #include <RealityRenderCore/Development/ShaderReloader.h>
 
-namespace reality::editorapp
+namespace reality::engine
 {
 
-struct EditorShaders::Impl
+struct ApplicationShaders::Impl
 {
     Impl(rhi::Device& device, const std::filesystem::path& shaderDirectory, core::ThreadPool& workers)
         : compiled(shaderDirectory)
@@ -43,14 +43,14 @@ struct EditorShaders::Impl
     rendercore::ShaderReloader reloader;
 };
 
-} // namespace reality::editorapp
+} // namespace reality::engine
 
 #else
 
-namespace reality::editorapp
+namespace reality::engine
 {
 
-struct EditorShaders::Impl
+struct ApplicationShaders::Impl
 {
     Impl(rhi::Device& device, const std::filesystem::path& shaderDirectory, core::ThreadPool& workers)
         : compiled(shaderDirectory)
@@ -66,29 +66,29 @@ struct EditorShaders::Impl
     rendercore::PipelineLibrary pipelines;
 };
 
-} // namespace reality::editorapp
+} // namespace reality::engine
 
 #endif
 
-namespace reality::editorapp
+namespace reality::engine
 {
 
-EditorShaders::EditorShaders(rhi::Device& device, const std::filesystem::path& shaderDirectory,
-                               core::ThreadPool& workers)
+ApplicationShaders::ApplicationShaders(rhi::Device& device, const std::filesystem::path& shaderDirectory,
+                                       core::ThreadPool& workers)
     : m_impl(std::make_unique<Impl>(device, shaderDirectory, workers))
 {
 }
 
-EditorShaders::~EditorShaders() = default;
+ApplicationShaders::~ApplicationShaders() = default;
 
-rendercore::PipelineLibrary& EditorShaders::GetPipelines() noexcept
+rendercore::PipelineLibrary& ApplicationShaders::GetPipelines() noexcept
 {
     return m_impl->pipelines;
 }
 
-void EditorShaders::Update()
+void ApplicationShaders::Update()
 {
     m_impl->Update();
 }
 
-} // namespace reality::editorapp
+} // namespace reality::engine

@@ -1783,12 +1783,13 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 El Ticket E.26 (identidad permanente) se amplió a los metadatos de assets y se dividió en E.26a a E.26f, que están arriba, entre E.15 y E.18, en su orden de ejecución.
 
 ### Ticket E.27 — Player: el juego desplegado
-- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
+- Estado: Hecho | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
 - Depende de: E.13, E.25a
 - Alcance: `Apps/Player`, el ejecutable del juego, como el Player de Unity: abre la escena inicial (`sys.Project.StartupScene`) del juego que hay en `Game/` o, fuera de Shipping, la de `--project` (`GameContentLocator`), con los assets cocinados, usa la cámara de la escena y se construye en Shipping sin ningún módulo del editor. El bucle de aplicación y render, hoy repetido en Sandbox y Editor, pasa a un anfitrión común que comparten Player y el modo Play (E.15), para que lo que se ve al probar sea lo que se despliega.
 - Archivos principales: `Apps/Player`, `RealityEngine/Application`
 - WYSIWYG (exigencia del autor): el editor muestra el mismo resultado visual que el juego. Editor y Player comparten el camino de render (extracción, `SceneRenderer`, ajustes del proyecto y de la escena, exposición y postproceso); cada uno decide cómo lo gestiona. Lo propio del editor (gizmos, iconos, selección) se dibuja encima y no altera la imagen de la escena.
 - Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, `RealityAssetMeta`, Assimp ni DXC; arranca con solo los assets cocinados, sin perfiles ni metadatos.
+- Nota: verificado en Windows (Debug y Shipping del Player); Linux y macOS quedan para la CI. `RealityEditor.Parity` da imágenes iguales píxel a píxel. La captura de Sandbox pasa a `sys.Capture.File` y `.Frame` (la escena, sin Dear ImGui). Un ajuste `r.*` de la capa del usuario del editor se avisa en el log al arrancar, porque el juego no lo tiene. El editor muestra los assets del perfil que se esté cocinando, así que para comparar con un juego exportado hay que elegir el mismo perfil.
 
 ### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker

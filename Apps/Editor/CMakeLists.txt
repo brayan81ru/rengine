@@ -6,13 +6,9 @@ add_executable(Editor
     Private/SplashScreen.cpp
     Private/EditorApplication.cpp
     Private/EditorImport.cpp
-    Private/EditorFrameRenderer.cpp
     Private/EditorHub.cpp
     Private/EditorProjectAssets.cpp
-    Private/EditorGraphics.cpp
     Private/EditorPaths.cpp
-    Private/EditorRenderer.cpp
-    Private/EditorShaders.cpp
     Private/WindowScreenshot.cpp
 )
 target_include_directories(Editor PRIVATE Private)

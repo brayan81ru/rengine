@@ -10,8 +10,6 @@ add_executable(Sandbox
     Private/Benchmark/SampleStatistics.cpp
     Private/ControlsHelp.cpp
     Private/DebugViewControl.cpp
-    Private/FrameCapture.cpp
-    Private/GraphicsContext.cpp
     Private/Main.cpp
     Private/NightSceneBuilder.cpp
     Private/Reference/VillageBuilder.cpp
@@ -22,7 +20,6 @@ add_executable(Sandbox
     Private/SandboxApplication.cpp
     Private/SandboxController.cpp
     Private/SandboxFlashlight.cpp
-    Private/SandboxFrameRenderer.cpp
     Private/SandboxGizmos.cpp
     Private/SandboxHud.cpp
     Private/SandboxLights.cpp
@@ -30,10 +27,8 @@ add_executable(Sandbox
     Private/SandboxMaterials.cpp
     Private/SandboxMotion.cpp
     Private/SandboxPaths.cpp
-    Private/SandboxRenderer.cpp
     Private/SandboxScene.cpp
     Private/SandboxSceneFile.cpp
-    Private/SandboxShaders.cpp
     Private/SandboxTools.cpp
     Private/SceneBuilder.cpp
     Private/SceneParts.cpp
