@@ -14,10 +14,10 @@ TEST_CASE("ColorTemperature: from the orange of a flame to the blue of the sky")
     CHECK(candle.b < 0.05f);
 
     // Near the white of sRGB, D65, which is a little off the Planckian locus.
-    const glm::vec3 daylight = ColorTemperature::ToLinearSrgb(6500.0f);
-    CHECK(daylight.r == doctest::Approx(1.0f).epsilon(0.08));
-    CHECK(daylight.g == doctest::Approx(1.0f).epsilon(0.08));
-    CHECK(daylight.b == doctest::Approx(1.0f).epsilon(0.08));
+    const glm::vec3 noon = ColorTemperature::ToLinearSrgb(6500.0f);
+    CHECK(noon.r == doctest::Approx(1.0f).epsilon(0.08));
+    CHECK(noon.g == doctest::Approx(1.0f).epsilon(0.08));
+    CHECK(noon.b == doctest::Approx(1.0f).epsilon(0.08));
 
     const glm::vec3 sky = ColorTemperature::ToLinearSrgb(12000.0f);
     CHECK(sky.b == 1.0f);

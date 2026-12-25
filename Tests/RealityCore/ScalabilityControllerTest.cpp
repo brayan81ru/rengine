@@ -201,6 +201,11 @@ TEST_CASE("Scalability: the shipped .ini files are well formed and complete")
     const auto checkNames = [&](const IniDocument& document, std::string_view section) {
         for (const IniDocument::Entry& entry : document.GetEntries(section))
         {
+            // Those of the renderer, the RHI and the editor are of modules that Core does not know.
+            if (entry.first.starts_with("r.") || entry.first.starts_with("sys.Editor."))
+            {
+                continue;
+            }
             CAPTURE(entry.first);
             CHECK(registry.Find(entry.first) != nullptr);
         }
