@@ -24,6 +24,8 @@ enum class SceneResult : std::uint8_t
     InvalidPrefabRoot, // Without a transform.
     UnsupportedPrefabChange, // A PrefabMemberComponent has another parent or another order: PrefabLinks::Unpack.
     InvalidValue, // ArchiveSerializer cannot store a component: a text that is not UTF-8.
+    // Components of a type that is not registered have different schemas, or a registered type has its name.
+    UnknownComponentConflict,
 };
 
 } // namespace reality::engine

@@ -12,6 +12,7 @@
 #include <RealityEngine/Light/PointLightComponent.h>
 #include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Scene/NameComponent.h>
 #include <RealityEngine/Scene/World.h>
 
 #include <imgui.h>
@@ -101,8 +102,19 @@ void SceneListPanel::Draw()
         {
             const engine::Entity entity = entities.data()[i];
             const Kind kind = GetKind(registry, entity);
-            char label[64];
-            std::snprintf(label, sizeof(label), "%s %d", kind.name, ++number);
+            // Those without name are shown by their kind.
+            ++number;
+            char fallback[64];
+            const char* label = fallback;
+            const engine::NameComponent* const name = registry.try_get<engine::NameComponent>(entity);
+            if (name != nullptr && !name->m_name.empty())
+            {
+                label = name->m_name.c_str();
+            }
+            else
+            {
+                std::snprintf(fallback, sizeof(fallback), "%s %d", kind.name, number);
+            }
             if (!editorui::MatchesSearch(label, m_search))
             {
                 continue;

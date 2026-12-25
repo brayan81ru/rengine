@@ -13,6 +13,7 @@
 #include <RealityEngine/Light/PunctualPhotometry.h>
 #include <RealityEngine/Light/SpotLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Scene/NameComponent.h>
 #include <RealityEngine/Serialization/ComponentRegistry.h>
 #include <RealityEngine/Serialization/EntityReference.h>
 #include <RealityEngine/Serialization/SceneEntityId.h>
@@ -47,6 +48,12 @@ void EngineTypes::Register(core::TypeRegistry& registry)
     core::TypeBuilder<SceneEntityId>(registry, "SceneEntityId").Property<&SceneEntityId::m_value>("Value");
     core::TypeBuilder<EntityReference>(registry, "EntityReference").Property<&EntityReference::m_id>("Id");
 
+    core::TypeBuilder<NameComponent>(registry, "NameComponent")
+        .Meta("DisplayName", "Name")
+        .Meta("Tooltip", "What people call the entity.")
+        .Meta("Category", "General")
+        .Property<&NameComponent::m_name>("Name",
+            {{"DisplayName", "Name"}, {"Tooltip", "Neither unique nor an identity."}});
     TagComponent::RegisterType(registry);
     TransformComponent::RegisterType(registry);
 
@@ -160,6 +167,7 @@ void EngineTypes::RegisterComponents(ComponentRegistry& components, core::TypeRe
     components.Register<DirectionalLightComponent>(registry);
     components.Register<EnvironmentComponent>(registry);
     components.Register<MeshComponent>(registry);
+    components.Register<NameComponent>(registry);
     components.Register<PointLightComponent>(registry);
     components.Register<SpotLightComponent>(registry);
     components.Register<TagComponent>(registry);

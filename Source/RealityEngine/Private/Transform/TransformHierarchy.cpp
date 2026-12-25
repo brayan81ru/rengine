@@ -197,6 +197,41 @@ TransformResult TransformHierarchy::SetParent(Entity entity, Entity parent, Repa
     return TransformResult::Success;
 }
 
+void TransformHierarchy::MoveBefore(Entity entity, Entity next)
+{
+    const bool isChild = HasTransform(m_registry, entity)
+        && m_registry.get<HierarchyComponent>(entity).m_parent != kNullEntity;
+    const Entity parent = isChild ? m_registry.get<HierarchyComponent>(entity).m_parent : kNullEntity;
+    const bool isValid = isChild && next != entity
+        && (next == kNullEntity
+            || (HasTransform(m_registry, next) && m_registry.get<HierarchyComponent>(next).m_parent == parent));
+    REALITY_ASSERT(isValid);
+    if (!isValid || m_registry.get<HierarchyComponent>(entity).m_nextSibling == next)
+    {
+        return;
+    }
+    Detach(entity);
+    if (next == kNullEntity)
+    {
+        Attach(entity, parent);
+        return;
+    }
+    HierarchyComponent& links = m_registry.get<HierarchyComponent>(entity);
+    HierarchyComponent& nextLinks = m_registry.get<HierarchyComponent>(next);
+    links.m_parent = parent;
+    links.m_previousSibling = nextLinks.m_previousSibling;
+    links.m_nextSibling = next;
+    if (nextLinks.m_previousSibling != kNullEntity)
+    {
+        m_registry.get<HierarchyComponent>(nextLinks.m_previousSibling).m_nextSibling = entity;
+    }
+    else
+    {
+        m_registry.get<HierarchyComponent>(parent).m_firstChild = entity;
+    }
+    nextLinks.m_previousSibling = entity;
+}
+
 TransformResult TransformHierarchy::SetLocal(Entity entity, const core::WorldTransform& local)
 {
     REALITY_ASSERT(IsValid(local));

@@ -199,7 +199,7 @@ TEST_CASE("Invalid transforms are rejected and the World stays as it was")
     check("Mobility", Mobility::Static); // Less mobile than its parent.
 }
 
-TEST_CASE("Unregistered components are skipped with one warning for each type")
+TEST_CASE("Unregistered components are kept with one warning for each type")
 {
     SerializationTypes types;
     SceneWorld original(types);
@@ -213,6 +213,9 @@ TEST_CASE("Unregistered components are skipped with one warning for each type")
     CHECK(loaded.Load(data) == SceneResult::Success);
     CHECK(loaded.CountEntities() == 3);
     CHECK(types.CountLog("GoneComponent") == 1);
+    // Saved as they were.
+    const SceneData saved = loaded.Save();
+    CHECK(loaded.Write(saved) == loaded.Write(data));
 }
 
 TEST_CASE("Text that is not UTF-8 cannot be saved")

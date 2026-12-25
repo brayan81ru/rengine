@@ -4,6 +4,8 @@
 #include <RealityEngine/Serialization/PrefabInstanceComponent.h>
 #include <RealityEngine/Serialization/PrefabLinks.h>
 #include <RealityEngine/Serialization/PrefabMemberComponent.h>
+#include <RealityEngine/Serialization/SceneFragment.h>
+#include <RealityEngine/Serialization/SceneFragments.h>
 #include <RealityEngine/Transform/HierarchyComponent.h>
 #include <RealityEngine/Transform/TransformComponent.h>
 
@@ -405,4 +407,43 @@ TEST_CASE("A prefab that contains itself fails, and is logged once")
     types.source.Add({"Self.rprefab", core::AssetType::Prefab,
                       scene.Write(contains(core::AssetId::FromPath("Self.rprefab")), core::AssetType::Prefab), 0, {}});
     CHECK(scene.Wait(core::AssetId::FromPath("Self.rprefab")) == core::AssetLoadStatus::Failed);
+}
+
+TEST_CASE("Fragment: an instance is restored as it was and duplicated as another instance")
+{
+    SerializationTypes types;
+    SceneWorld scene(types);
+    scene.prefabs.Set(kBox, MakeBox(types));
+    const Entity root = scene.Instantiate(kBox);
+    scene.Get<MarkComponent>(Box(scene, root).handle).m_number = 2;
+    // The override of a component that is no longer registered, after those of the prefab.
+    SceneData data = scene.Save();
+    PrefabOverrideData gone = data.m_instances.front().m_overrides.front();
+    gone.m_component = "GoneComponent";
+    data.m_instances.front().m_overrides = {gone};
+
+    SceneWorld loaded(types);
+    loaded.prefabs.Set(kBox, MakeBox(types));
+    REQUIRE(loaded.Load(data) == SceneResult::Success);
+    const std::vector<std::byte> before = loaded.Write(loaded.Save());
+    CHECK(before == loaded.Write(data));
+
+    const Entity instance = loaded.ids.Find(scene.ids.Get(root));
+    SceneFragments fragments(loaded.Context());
+    SceneFragment fragment;
+    REQUIRE(fragments.Capture({&instance, 1}, fragment).IsSuccess());
+    loaded.world.Destroy(instance);
+    std::vector<Entity> roots;
+    REQUIRE(fragments.Restore(fragment, &roots).IsSuccess());
+    CHECK(loaded.Write(loaded.Save()) == before);
+
+    std::vector<Entity> copies;
+    REQUIRE(fragments.Duplicate(fragment, copies).IsSuccess());
+    const Box copy(loaded, copies.front());
+    CHECK(loaded.ids.Get(copy.lid)
+          == SceneEntityId::Derive(loaded.ids.Get(copy.root), loaded.Get<PrefabMemberComponent>(copy.lid).m_local));
+    CHECK(loaded.ids.Find(loaded.Get<LinkComponent>(copy.root).m_target.m_id) == copy.lid);
+    const SceneData saved = loaded.Save();
+    REQUIRE(saved.m_instances.size() == 2);
+    CHECK(saved.m_instances.back().m_overrides.size() == 1);
 }

@@ -54,6 +54,7 @@ const char* Describe(engine::SceneResult result) noexcept
     case engine::SceneResult::InvalidPrefabRoot: return "a prefab has no transform in its root";
     case engine::SceneResult::UnsupportedPrefabChange: return "a change of a prefab is not supported";
     case engine::SceneResult::InvalidValue: return "a value is not valid";
+    case engine::SceneResult::UnknownComponentConflict: return "two versions of an unknown component are mixed";
     }
     return "unknown error";
 }

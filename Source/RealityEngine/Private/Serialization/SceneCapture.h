@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -30,6 +31,10 @@ public:
     // root: the entity to save as a prefab, or kNullEntity for every entity as a scene. data: empty.
     SceneError Run(Entity root, SceneData& data);
 
+    // For a SceneFragment: the instances are written as ordinary entities. entities: all of them, with their ids.
+    // roots: those of them that the hierarchy is written from, in order. data: empty.
+    SceneError RunFragment(std::vector<Entity> entities, std::span<const Entity> roots, SceneData& data);
+
 private:
     struct Instance
     {
@@ -48,11 +53,14 @@ private:
     SceneError FindInstances();
     SceneError CheckStructure(const Instance& instance, Entity root) const;
     SceneError CopyComponents(bool isPrefab);
+    SceneError Write(std::span<const Entity> roots, SceneData& data);
+    SceneError WriteUnknown(SceneData& data);
     SceneError Emit(Entity entity, SceneData& data);
     bool IsMember(Entity entity) const; // Of an instance, other than its root.
     Entity GetParent(Entity entity) const;
 
     SceneContext m_context;
+    bool m_isPrefab = false;
     std::vector<Entity> m_entities; // Those that are saved.
     std::unordered_set<Entity> m_saved;
     std::unordered_map<Entity, Instance> m_instances; // By their root.

@@ -52,6 +52,11 @@ public:
     // already has changes nothing, not even its order.
     TransformResult SetParent(Entity entity, Entity parent, ReparentMode mode = ReparentMode::KeepWorld);
 
+    // Puts entity just before next among the children of its parent (kNullEntity: the last one). Neither the local nor
+    // the world transform changes, so it is allowed for any mobility. entity: with a parent; next: another child of it,
+    // or kNullEntity (asserted). See SiblingOrder.
+    void MoveBefore(Entity entity, Entity next);
+
     TransformResult SetLocal(Entity entity, const core::WorldTransform& local);
 
     // Computes the local transform that places it there. Later, it follows its parent as always.

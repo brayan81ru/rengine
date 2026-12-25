@@ -7,6 +7,7 @@
 #include <RealityEngine/Environment/EnvironmentComponent.h>
 #include <RealityEngine/Light/DirectionalLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/Scene/NameComponent.h>
 #include <RealityEngine/Scene/World.h>
 
 #include <glm/gtc/quaternion.hpp>
@@ -40,19 +41,26 @@ glm::dquat Rotation(double yaw, double pitch)
         * glm::angleAxis(glm::radians(pitch), glm::dvec3(1.0, 0.0, 0.0));
 }
 
-engine::Entity Add(engine::World& world, const core::WorldTransform& local)
+engine::Entity Create(engine::World& world, const char* name)
 {
     const engine::Entity entity = world.Create();
+    world.GetRegistry().emplace<engine::NameComponent>(entity, name);
+    return entity;
+}
+
+engine::Entity Add(engine::World& world, const char* name, const core::WorldTransform& local)
+{
+    const engine::Entity entity = Create(world, name);
     // Cannot fail: a new entity without parent.
     static_cast<void>(world.GetTransforms().Add(entity, {.m_local = local}));
     return entity;
 }
 
-void AddMesh(engine::World& world, const std::string& mesh, const core::WorldTransform& local)
+void AddMesh(engine::World& world, const char* name, const std::string& mesh, const core::WorldTransform& local)
 {
     if (!mesh.empty())
     {
-        world.GetRegistry().emplace<engine::MeshComponent>(Add(world, local)).m_mesh = core::AssetId::FromPath(mesh);
+        world.GetRegistry().emplace<engine::MeshComponent>(Add(world, name, local)).m_mesh = core::AssetId::FromPath(mesh);
     }
 }
 
@@ -63,15 +71,15 @@ void DefaultScene::Populate(engine::World& world)
     core::WorldTransform camera;
     camera.m_position = kCameraPosition;
     camera.m_rotation = Rotation(0.0, kCameraPitch);
-    world.GetRegistry().emplace<engine::CameraComponent>(Add(world, camera));
+    world.GetRegistry().emplace<engine::CameraComponent>(Add(world, "Camera", camera));
 
     // The light travels along the -Z of its entity.
     core::WorldTransform sun;
     sun.m_position = {0.0, 4.0, 0.0};
     sun.m_rotation = Rotation(kSunAzimuth, -kSunElevation);
-    world.GetRegistry().emplace<engine::DirectionalLightComponent>(Add(world, sun));
+    world.GetRegistry().emplace<engine::DirectionalLightComponent>(Add(world, "Sun", sun));
 
-    auto& sky = world.GetRegistry().emplace<engine::EnvironmentComponent>(world.Create());
+    auto& sky = world.GetRegistry().emplace<engine::EnvironmentComponent>(Create(world, "Sky"));
     if (const std::string texture = CVarSky.Get(); !texture.empty())
     {
         sky.m_skyTexture = core::AssetId::FromPath(texture);
@@ -80,10 +88,10 @@ void DefaultScene::Populate(engine::World& world)
 
     core::WorldTransform floor;
     floor.m_scale = {kFloorScale, 1.0, kFloorScale};
-    AddMesh(world, CVarFloor.Get(), floor);
+    AddMesh(world, "Floor", CVarFloor.Get(), floor);
     core::WorldTransform object;
     object.m_position = {0.0, 0.5, 0.0};
-    AddMesh(world, CVarObject.Get(), object);
+    AddMesh(world, "Object", CVarObject.Get(), object);
     world.GetTransforms().Update();
 }
 

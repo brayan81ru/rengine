@@ -1,7 +1,9 @@
 #pragma once
 
 #include <RealityCore/Formats/AssetId.h>
+#include <RealityEngine/Serialization/PrefabOverrideData.h>
 #include <RealityEngine/Serialization/SceneEntityId.h>
+#include <RealityEngine/Serialization/UnknownComponentData.h>
 #include <RealityEngine/Transform/TransformComponent.h>
 
 #include "Serialization/ExpandedComponent.h"
@@ -27,6 +29,10 @@ struct ExpandedEntity
     std::size_t m_instance = kNoInstance;
     SceneEntityId m_local;
     core::AssetId m_prefab; // Not zero only in the root of an instance.
+
+    // As in UnknownDataComponent.
+    std::vector<UnknownComponentData> m_unknown;
+    std::vector<PrefabOverrideData> m_unknownOverrides;
 };
 
 } // namespace reality::engine

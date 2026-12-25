@@ -15,6 +15,7 @@ reality_add_test(RealityEngine
     RenderAssetsTest.cpp
     SceneFileTest.cpp
     SceneExtractorTest.cpp
+    SceneFragmentTest.cpp
     SceneStressTest.cpp
     SerializationTest.cpp
     SystemScheduleTest.cpp

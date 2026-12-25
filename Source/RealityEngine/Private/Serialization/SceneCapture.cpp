@@ -1,6 +1,7 @@
 #include "Serialization/SceneCapture.h"
 
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Serialization/ArchiveElements.h>
 #include <RealityCore/Serialization/ArchiveSerializer.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Serialization/ComponentRegistry.h>
@@ -8,16 +9,20 @@
 #include <RealityEngine/Serialization/PrefabInstanceComponent.h>
 #include <RealityEngine/Serialization/PrefabMemberComponent.h>
 #include <RealityEngine/Serialization/SceneEntityIds.h>
+#include <RealityEngine/Serialization/UnknownDataComponent.h>
 #include <RealityEngine/Transform/HierarchyComponent.h>
+#include <RealityEngine/Transform/SiblingOrder.h>
 
 #include "Scene/SceneLog.h"
 #include "Serialization/OverrideBuilder.h"
 #include "Serialization/ReflectedValues.h"
 #include "Serialization/SceneExpander.h"
+#include "Serialization/UnknownValues.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <ranges>
 
 namespace reality::engine
@@ -25,7 +30,7 @@ namespace reality::engine
 
 SceneError SceneCapture::Run(Entity root, SceneData& data)
 {
-    const bool isPrefab = root != kNullEntity;
+    m_isPrefab = root != kNullEntity;
     Gather(root);
     for (const Entity entity : m_entities)
     {
@@ -35,28 +40,38 @@ SceneError SceneCapture::Run(Entity root, SceneData& data)
     {
         return error;
     }
-    if (SceneError error = CopyComponents(isPrefab); !error.IsSuccess())
+    if (SceneError error = CopyComponents(m_isPrefab); !error.IsSuccess())
     {
         return error;
     }
 
-    // Parents before children and siblings in their order, from the roots sorted by id.
     std::vector<Entity> roots;
-    if (isPrefab)
+    if (m_isPrefab)
     {
         roots.push_back(root);
     }
     else
     {
-        for (const Entity entity : m_entities)
-        {
-            if (GetParent(entity) == kNullEntity && !IsMember(entity))
-            {
-                roots.push_back(entity);
-            }
-        }
-        std::ranges::sort(roots, {}, [this](Entity entity) { return m_context.ids.Get(entity); });
+        roots = SiblingOrder::GetRoots(m_context.world, m_context.ids);
+        std::erase_if(roots, [this](Entity entity) { return IsMember(entity); });
     }
+    return Write(roots, data);
+}
+
+SceneError SceneCapture::RunFragment(std::vector<Entity> entities, std::span<const Entity> roots, SceneData& data)
+{
+    m_entities = std::move(entities);
+    m_saved.insert(m_entities.begin(), m_entities.end());
+    if (SceneError error = CopyComponents(false); !error.IsSuccess())
+    {
+        return error;
+    }
+    return Write(roots, data);
+}
+
+// Parents before children and siblings in their order.
+SceneError SceneCapture::Write(std::span<const Entity> roots, SceneData& data)
+{
     const Registry& registry = m_context.world.GetRegistry();
     std::vector<Entity> stack(roots.rbegin(), roots.rend());
     std::vector<Entity> children;
@@ -135,11 +150,78 @@ SceneError SceneCapture::Run(Entity root, SceneData& data)
         std::memcpy(table.m_components.data(), archive.data(), archive.size());
         data.m_components.push_back(std::move(table));
     }
+    if (SceneError error = WriteUnknown(data); !error.IsSuccess())
+    {
+        return error;
+    }
 
     std::ranges::sort(data.m_dependencies);
     data.m_dependencies.erase(std::unique(data.m_dependencies.begin(), data.m_dependencies.end()),
                               data.m_dependencies.end());
     std::erase(data.m_dependencies, core::AssetId{});
+    return {};
+}
+
+SceneError SceneCapture::WriteUnknown(SceneData& data)
+{
+    struct Table
+    {
+        std::vector<std::uint32_t> entities;
+        std::vector<core::ArchiveElementRef> elements;
+    };
+
+    const Registry& registry = m_context.world.GetRegistry();
+    std::map<std::string_view, Table> tables;
+    for (std::size_t index = 0; index < m_emitted.size(); ++index)
+    {
+        const UnknownDataComponent* const unknown = registry.try_get<UnknownDataComponent>(m_emitted[index]);
+        if (unknown == nullptr || m_instances.contains(m_emitted[index]))
+        {
+            continue;
+        }
+        for (const UnknownComponentData& component : unknown->m_components)
+        {
+            Table& table = tables[component.m_type];
+            table.entities.push_back(static_cast<std::uint32_t>(index));
+            table.elements.push_back({std::as_bytes(std::span(component.m_component)), 0});
+        }
+    }
+
+    std::unordered_set<std::uint64_t> ids; // Those of a prefab: nothing else can be referred to.
+    if (m_isPrefab)
+    {
+        for (const Entity entity : m_entities)
+        {
+            ids.insert(m_context.ids.Get(entity).m_value);
+        }
+    }
+    for (auto& [name, table] : tables)
+    {
+        const auto position = std::ranges::lower_bound(data.m_components, name, {},
+                                                       [](const ComponentTableData& other)
+                                                       { return std::string_view(other.m_type); });
+        const std::vector<std::byte> archive = core::ArchiveElements::Gather(table.elements);
+        if (archive.empty() || (position != data.m_components.end() && position->m_type == name))
+        {
+            return {SceneResult::UnknownComponentConflict, {}, {}, std::string(name)};
+        }
+        ComponentTableData written{std::string(name), std::move(table.entities), {}};
+        written.m_components.resize(archive.size());
+        std::memcpy(written.m_components.data(), archive.data(), archive.size());
+        if (m_isPrefab)
+        {
+            UnknownValues::ForEachId(m_context.types, written.m_components,
+                                     [&ids](SceneEntityId& id)
+                                     {
+                                         if (!ids.contains(id.m_value))
+                                         {
+                                             id = {};
+                                         }
+                                     });
+        }
+        UnknownValues::CollectAssets(m_context.types, written.m_components, data.m_dependencies);
+        data.m_components.insert(position, std::move(written));
+    }
     return {};
 }
 
@@ -368,6 +450,11 @@ SceneError SceneCapture::Emit(Entity entity, SceneData& data)
         saved.m_instance = static_cast<std::uint32_t>(data.m_instances.size());
         PrefabInstanceData record{prefab, {}};
         OverrideBuilder builder(m_context.types, record.m_overrides, data.m_dependencies);
+        std::span<const PrefabOverrideData> unknown;
+        if (const UnknownDataComponent* const kept = registry.try_get<UnknownDataComponent>(entity))
+        {
+            unknown = kept->m_overrides;
+        }
         std::unordered_set<std::uint64_t> gone; // Ids, to leave out the descendants of what was removed.
         for (std::size_t index = 0; index < instance.expected.size(); ++index)
         {
@@ -377,7 +464,7 @@ SceneError SceneCapture::Emit(Entity entity, SceneData& data)
             {
                 if (!gone.contains(expected.m_parent.m_value))
                 {
-                    builder.AddRemovedEntity(expected.m_local);
+                    builder.AddRemovedEntity(expected.m_local, unknown);
                 }
                 gone.insert(expected.m_id.m_value);
                 continue;
@@ -389,7 +476,7 @@ SceneError SceneCapture::Emit(Entity entity, SceneData& data)
                 transform = registry.get<TransformComponent>(actual);
             }
             if (SceneError error = builder.AddEntity(expected, compareTransform ? &transform : nullptr,
-                                                     m_components.at(actual));
+                                                     m_components.at(actual), unknown);
                 !error.IsSuccess())
             {
                 error.m_prefab = prefab;

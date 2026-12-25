@@ -39,7 +39,7 @@ class EditorCamera;
 // Opening is all or nothing: the new scene is made in a new World, which replaces the previous one only when it is
 // complete. So a World and its entities are only valid until the next Update: keep SceneEntityId, not Entity.
 //
-// Saving is of Ticket E.13, after Ticket E.10: until then, components of unknown types would be lost.
+// Saving is of Ticket E.13.
 //
 // Ownership: the application. The ThreadPool must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread. It waits for the file of the scene, but never for the assets.

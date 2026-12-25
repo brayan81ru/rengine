@@ -99,6 +99,8 @@ add_library(RealityCore STATIC
     Private/Reflection/ValueComparer.cpp
     Private/Serialization/ArchiveDataReader.cpp
     Private/Serialization/ArchiveDataWriter.cpp
+    Private/Serialization/ArchiveDocument.cpp
+    Private/Serialization/ArchiveElements.cpp
     Private/Serialization/ArchiveSchema.cpp
     Private/Serialization/ArchiveSchemaWriter.cpp
     Private/Serialization/ArchiveSerializer.cpp

@@ -33,6 +33,12 @@ public:
     // and not the entity (asserted).
     static TransformResult Move(World& world, const SceneEntityIds& ids, Entity entity, Entity parent, Entity next,
                                 ReparentMode mode = ReparentMode::KeepWorld);
+
+private:
+    friend class SceneFragments; // It places many roots at once.
+
+    // roots: all of them, in their new order.
+    static void SetRootOrder(World& world, const std::vector<Entity>& roots);
 };
 
 } // namespace reality::engine

@@ -12,8 +12,9 @@ namespace reality::engine
 
 // A difference between an instance and its prefab. See PrefabInstanceData.
 //
-// Everything that is not here follows the prefab when it changes. If what it names is no longer in the prefab or in
-// the program, it is skipped with a warning, and lost the next time that the scene is saved.
+// Everything that is not here follows the prefab when it changes. If what it names is no longer in the prefab, or is a
+// property that a component no longer has, it is skipped with a warning, and lost the next time that the scene is saved.
+// The overrides of a component that is not registered are not applied, but kept: see UnknownDataComponent.
 struct PrefabOverrideData
 {
     PrefabOverrideKind m_kind = PrefabOverrideKind::SetProperty;

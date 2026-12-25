@@ -6,6 +6,7 @@
 #include <RealityEngine/Serialization/ComponentType.h>
 
 #include "Serialization/ReflectedValues.h"
+#include "Serialization/UnknownValues.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -34,16 +35,20 @@ std::vector<std::uint8_t> ToBytes(const std::vector<std::byte>& archive)
 
 } // namespace
 
-void OverrideBuilder::AddRemovedEntity(SceneEntityId local)
+void OverrideBuilder::AddRemovedEntity(SceneEntityId local, std::span<const PrefabOverrideData> unknown)
 {
+    std::vector<PrefabOverrideData> changes;
+    AddUnknown(local, unknown, changes);
     PrefabOverrideData change;
     change.m_kind = PrefabOverrideKind::RemoveEntity;
     change.m_entity = local;
-    m_overrides.push_back(std::move(change));
+    changes.push_back(std::move(change));
+    Append(changes);
 }
 
 SceneError OverrideBuilder::AddEntity(ExpandedEntity& expected, TransformComponent* transform,
-                                      std::vector<ExpandedComponent>& components)
+                                      std::vector<ExpandedComponent>& components,
+                                      std::span<const PrefabOverrideData> unknown)
 {
     std::vector<PrefabOverrideData> changes;
     const SceneEntityId local = expected.m_local;
@@ -92,11 +97,30 @@ SceneError OverrideBuilder::AddEntity(ExpandedEntity& expected, TransformCompone
         }
     }
 
+    AddUnknown(local, unknown, changes);
+    Append(changes);
+    return {};
+}
+
+void OverrideBuilder::AddUnknown(SceneEntityId local, std::span<const PrefabOverrideData> unknown,
+                                 std::vector<PrefabOverrideData>& changes)
+{
+    for (const PrefabOverrideData& change : unknown)
+    {
+        if (change.m_entity == local)
+        {
+            changes.push_back(change);
+            UnknownValues::CollectAssets(m_types, change.m_value, m_dependencies);
+        }
+    }
+}
+
+void OverrideBuilder::Append(std::vector<PrefabOverrideData>& changes)
+{
     std::ranges::sort(changes, [](const PrefabOverrideData& a, const PrefabOverrideData& b)
                       { return std::tie(a.m_kind, a.m_component, a.m_property)
                             < std::tie(b.m_kind, b.m_component, b.m_property); });
     std::ranges::move(changes, std::back_inserter(m_overrides));
-    return {};
 }
 
 bool OverrideBuilder::DiffStruct(const core::TypeInfo& type, void* expected, void* actual,

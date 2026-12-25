@@ -1549,11 +1549,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: comprobado solo en Windows (MSVC); Linux y macOS pendientes del CI. Los metadatos no se serializan (tests de escena y prefab en verde). Ninguna CVar existente declara rango todavía.
 
 ### Ticket E.8 — Nombres de entidades y tags
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 6.10 | Spec: §3 (R3.8, R3.11)
 - Alcance: `NameComponent` serializable y tabla de nombres de tags para herramientas.
 - Archivos principales: `RealityEngine/Scene, RealityEngine/Transform`
 - Aceptación: round trip de nombres en escena y prefab; las escenas anteriores cargan; un tag sin nombre conocido muestra su hash.
+- Nota: `TagNames` solo está en memoria (`Read`/`Write` de texto); ninguna herramienta lo carga ni lo muestra todavía.
 
 ### Ticket E.9 — Modelo de propiedades
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
@@ -1563,11 +1564,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: tests sin GPU de lectura y escritura sobre varias entidades; ningún handle guarda punteros entre frames (test que recoloca el componente); el transform solo se escribe con `TransformHierarchy`.
 
 ### Ticket E.10 — Fragmentos de escena sin pérdida
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
 - Depende de: 6.10 | Spec: §3 (R3.7, R3.8)
 - Alcance: capturar y restaurar un subárbol con los mismos ids o con ids nuevos, conservar los componentes no registrados y ordenar hermanos.
 - Archivos principales: `RealityEngine/Serialization, RealityEngine/Transform`
 - Aceptación: borrar y restaurar un subárbol deja la escena guardada idéntica; una escena con un componente desconocido se abre y guarda sin perderlo; duplicar corrige las referencias internas.
+- Nota: verificado solo en Windows. Las órdenes `AddComponent` y `SetProperty` de componentes desconocidos se conservan en la raíz de la instancia sin aplicarse; `PrefabLinks::Unpack` las pierde. Una copia suelta de un miembro de prefab se coloca después de los miembros, no justo detrás del original.
 
 ### Ticket E.11a — Selección y undo
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
@@ -1687,6 +1689,21 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Alcance: id permanente en un archivo junto al fuente, en lugar del hash de la ruta; conversión de los assets existentes; mover y renombrar desde el navegador. Conviene hacerlo nada más cerrar E.16, antes de tener mucho contenido.
 - Archivos principales: `RealityCore/Assets, Tools/AssetCooker, RealityEditor/Assets`
 - Aceptación: mover y renombrar un asset conserva todas sus referencias; un fuente copiado con su id se detecta y se avisa; las escenas anteriores cargan.
+
+### Ticket E.27 — Player: el juego desplegado
+- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
+- Depende de: E.13
+- Alcance: `Apps/Player`, el ejecutable del juego, como el Player de Unity: abre la escena inicial del proyecto con los assets cocinados, usa la cámara de la escena y se construye en Shipping sin ningún módulo del editor. El bucle de aplicación y render, hoy repetido en Sandbox y Editor, pasa a un anfitrión común que comparten Player y el modo Play (E.15), para que lo que se ve al probar sea lo que se despliega.
+- Archivos principales: `Apps/Player`, `RealityEngine/Application`
+- WYSIWYG (exigencia del autor): el editor muestra el mismo resultado visual que el juego. Editor y Player comparten el camino de render (extracción, `SceneRenderer`, ajustes del proyecto y de la escena, exposición y postproceso); cada uno decide cómo lo gestiona. Lo propio del editor (gizmos, iconos, selección) se dibuja encima y no altera la imagen de la escena.
+- Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, Assimp ni DXC.
+
+### Ticket E.28 — Exportar el juego
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
+- Depende de: E.27, E.25, 20.3
+- Alcance: desde el panel Deploy, cocinar, empaquetar en `.pak` y copiar Player a una carpeta de salida. La lógica de juego en C# entra con los tickets de scripting.
+- Archivos principales: `RealityEditor/Project`, `Tools/AssetCooker/Pak`
+- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets.
 
 Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20.
 

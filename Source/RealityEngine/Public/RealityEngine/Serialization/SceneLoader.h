@@ -17,8 +17,8 @@ struct SceneData;
 // previous one first.
 //
 // All or nothing: if something fails, what it had created is destroyed and the World is as before. A component of a type
-// that is not registered is skipped, with one warning for each type, so that a scene can be opened without a plugin of
-// the game; saving it afterwards loses them.
+// that is not registered is kept in UnknownDataComponent, with one warning for each type, so that a scene can be opened
+// without a plugin of the game and saved without losing anything. The roots of a scene get a RootOrderComponent.
 //
 // Mobility is not a problem while it is locked: each entity gets its transform and its parent when it is created. The
 // world transforms are up to date after the next TransformHierarchy::Update.

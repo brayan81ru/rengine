@@ -5,6 +5,7 @@
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Reflection/PropertyPath.h>
 #include <RealityCore/Reflection/TypeRegistry.h>
+#include <RealityCore/Serialization/ArchiveElements.h>
 #include <RealityCore/Serialization/ArchiveSerializer.h>
 #include <RealityEngine/Serialization/ComponentRegistry.h>
 #include <RealityEngine/Serialization/EntityReference.h>
@@ -13,6 +14,7 @@
 
 #include "Scene/SceneLog.h"
 #include "Serialization/ReflectedValues.h"
+#include "Serialization/UnknownValues.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -60,7 +62,8 @@ SceneError SceneExpander::Expand(const SceneData& data, bool isPrefab, std::vect
 {
     entities.clear();
     std::vector<std::vector<ExpandedComponent>> components(data.m_entities.size());
-    if (SceneError error = ReadComponents(data, components); !error.IsSuccess())
+    std::vector<std::vector<UnknownComponentData>> unknown(data.m_entities.size());
+    if (SceneError error = ReadComponents(data, components, unknown); !error.IsSuccess())
     {
         return error;
     }
@@ -82,6 +85,7 @@ SceneError SceneExpander::Expand(const SceneData& data, bool isPrefab, std::vect
             entity.m_hasTransform = source.m_hasTransform;
             entity.m_transform = source.m_transform;
             entity.m_components = std::move(components[index]);
+            entity.m_unknown = std::move(unknown[index]);
             entities.push_back(std::move(entity));
         }
         else
@@ -171,10 +175,29 @@ SceneError SceneExpander::ExpandInstance(core::AssetId prefab, SceneEntityId ins
         entity.m_prefab = none;
         remap(entity.m_id);
         remap(entity.m_parent);
+        entity.m_unknownOverrides.clear(); // Those of the prefab stay in it.
+        for (UnknownComponentData& component : entity.m_unknown)
+        {
+            UnknownValues::ForEachId(m_types, component.m_component, remap);
+        }
         for (const ExpandedComponent& component : entity.m_components)
         {
             ReflectedValues::ForEach<EntityReference>(*component.m_type->m_type, component.m_value,
                                                       [&remap](EntityReference& reference) { remap(reference.m_id); });
+        }
+    }
+    // Those that the scene has to write again, before an entity is removed.
+    std::unordered_set<std::uint64_t> locals;
+    for (const ExpandedEntity& entity : inner)
+    {
+        locals.insert(entity.m_local.m_value);
+    }
+    for (const PrefabOverrideData& change : overrides)
+    {
+        if (change.m_kind != PrefabOverrideKind::RemoveEntity && change.m_component != "TransformComponent"
+            && m_components.Find(change.m_component) == nullptr && locals.contains(change.m_entity.m_value))
+        {
+            inner.front().m_unknownOverrides.push_back(change);
         }
     }
     if (SceneError applied = ApplyOverrides(overrides, inner); !applied.IsSuccess())
@@ -194,7 +217,8 @@ SceneError SceneExpander::ExpandInstance(core::AssetId prefab, SceneEntityId ins
 }
 
 SceneError SceneExpander::ReadComponents(const SceneData& data,
-                                         std::vector<std::vector<ExpandedComponent>>& components)
+                                         std::vector<std::vector<ExpandedComponent>>& components,
+                                         std::vector<std::vector<UnknownComponentData>>& unknown)
 {
     const core::ArchiveSerializer serializer(m_types);
     for (const ComponentTableData& table : data.m_components)
@@ -202,7 +226,18 @@ SceneError SceneExpander::ReadComponents(const SceneData& data,
         const ComponentType* const type = m_components.Find(table.m_type);
         if (type == nullptr)
         {
-            Warn("Components of the type " + table.m_type + ", which is not registered, are skipped");
+            Warn("Components of the type " + table.m_type + ", which is not registered, are kept as they are");
+            const auto archives = core::ArchiveElements::Split(AsBytes(table.m_components));
+            if (!archives || archives->size() != table.m_entities.size())
+            {
+                return {SceneResult::InvalidFile, {}, {}, table.m_type};
+            }
+            for (std::size_t index = 0; index < table.m_entities.size(); ++index)
+            {
+                const std::vector<std::byte>& archive = (*archives)[index];
+                const auto* const bytes = reinterpret_cast<const std::uint8_t*>(archive.data());
+                unknown[table.m_entities[index]].push_back({table.m_type, {bytes, bytes + archive.size()}});
+            }
             continue;
         }
         const std::shared_ptr<void> array = type->m_makeArray();
@@ -302,7 +337,12 @@ SceneError SceneExpander::ApplyOverride(const PrefabOverrideData& change, Expand
         component = m_components.Find(change.m_component);
         if (component == nullptr)
         {
-            Warn("Overrides of the component " + change.m_component + ", which is not registered, are skipped");
+            Warn("Overrides of the component " + change.m_component + ", which is not registered, are not applied");
+            if (change.m_kind == PrefabOverrideKind::RemoveComponent)
+            {
+                std::erase_if(entity.m_unknown, [&change](const UnknownComponentData& data)
+                              { return data.m_type == change.m_component; });
+            }
             return {};
         }
         type = component->m_type;

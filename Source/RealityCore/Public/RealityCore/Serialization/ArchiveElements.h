@@ -27,6 +27,10 @@ public:
     // Elements of an archive whose root is an array. Empty result if it is not one, or is corrupt.
     static std::optional<std::uint64_t> GetCount(std::span<const std::byte> archive);
 
+    // One archive of one element for each element, as Gather would give it, checking archive only once. Empty result as
+    // GetCount.
+    static std::optional<std::vector<std::vector<std::byte>>> Split(std::span<const std::byte> archive);
+
     // An archive of an array with those elements, in that order; they may repeat. The bytes of each one are copied as they
     // are, so gathering all the elements of one archive in their order gives the same archive.
     // Empty if elements is, if an index is out of range or if the archives do not have exactly the same schema.
