@@ -36,6 +36,10 @@ add_library(RealityEditor STATIC
     Private/Deploy/DeployPanel.cpp
     Private/Deploy/GameExport.cpp
     Private/Deploy/ProfileUsageScan.cpp
+    Private/Material/MaterialDocument.cpp
+    Private/Material/MaterialEditor.cpp
+    Private/Material/MaterialLivePreview.cpp
+    Private/Material/MaterialPropertySource.cpp
     Private/Documents/SettingsActionBar.cpp
     Private/Documents/AssetDocumentHost.cpp
     Private/Documents/AssetPreviewDocument.cpp
@@ -197,6 +201,10 @@ target_sources(RealityEditor
         Public/RealityEditor/Documents/AssetDocumentHost.h
         Public/RealityEditor/Documents/AssetPreviewDocument.h
         Public/RealityEditor/Documents/IAssetDocument.h
+        Public/RealityEditor/Material/MaterialDocument.h
+        Public/RealityEditor/Material/MaterialEditor.h
+        Public/RealityEditor/Material/MaterialLivePreview.h
+        Public/RealityEditor/Material/MaterialPropertySource.h
         Public/RealityEditor/Preview/PreviewFrame.h
         Public/RealityEditor/Preview/PreviewSettings.h
         Public/RealityEditor/Preview/PreviewShape.h

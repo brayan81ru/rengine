@@ -1,10 +1,14 @@
 #pragma once
 
 #include <RealityAssetMeta/Material/MaterialDescription.h>
+#include <RealityAssetMeta/Material/MaterialSourceTexture.h>
+#include <RealityCore/Reflection/Metadata.h>
 #include <RealityEditor/Properties/IPropertyOverrides.h>
 #include <RealityEditor/Properties/IPropertySource.h>
 
+#include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -81,6 +85,12 @@ private:
     assetmeta::MaterialSource& m_source;
     const Inheritance& m_inheritance;
     FindPath m_findPath;
+    // Of the textures that have been read, so that undo can write them back also if the catalog does not have them.
+    mutable std::map<std::uint64_t, std::string> m_paths;
+    // Those whose override was removed: undoing it gets their sampling back.
+    std::map<std::string, assetmeta::MaterialSourceTexture> m_removed;
+    // Of the textures: that of the shader plus PropertyMetadata::kAssetType.
+    mutable std::map<const void*, core::Metadata> m_textureMetadata;
 };
 
 } // namespace reality::editor

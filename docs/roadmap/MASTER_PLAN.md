@@ -1811,11 +1811,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Hecho: verificado en Windows con capturas del editor (`--open-asset`), `AssetDocumentTest`, `RealityEditor.Unit`, `Editor.Smoke` y `RealityEditor.Parity`. Mientras `MaterialEditor` (E.19e) y `MeshEditor` (E.19f) no se registren, `AssetPreviewDocument` abre materiales y mallas: vista previa y ajustes del `.rmeta`; las texturas se abren con E.19g. La pregunta al cerrar el editor o el proyecto reutiliza `ConfirmSettings` y no se ha probado a mano, como tampoco el ratón en la vista previa. Linux y macOS pendientes de CI.
 
 ### Ticket E.19e — Editor de materiales
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.19d | Spec: §3, §6 (R3.21, R6.1, R6.2)
 - Alcance: edición de `.rmaterial` (shader, modo, caras, corte, parámetros, texturas con su muestreo y opciones) y `.rmatinst` (padre y valores sustituidos) con el inspector común, vista previa en esfera, cubo, plano o cápsula y resultado inmediato también en la escena.
 - Archivos principales: `RealityEditor/Material`
 - Aceptación: metálico y rugosidad se editan de forma continua entre 0 y 1; se ve sin recompilar shaders; guardar y cocinar da la misma imagen, sin parpadeo; todo tiene undo; un material no válido no se guarda y dice por qué; el código no nombra ningún shader.
+- Hecho: verificado en Windows: `MaterialEditorTest` (metadatos, editar/deshacer/rehacer de master e instancia, guardar y cocinar con el mismo `.rmat` byte a byte, material no válido, parámetros frente a borrador), `MaterialDraftGpuTest` (con validación de sincronización y sin errores: borrador, guardado y cocinado dan la misma imagen, 0 píxeles distintos; cubre el cambio en GPU de E.19b) y capturas del editor. Los materiales de dentro de un modelo se rechazan con la indicación de importarlos. Cerrar la pestaña justo tras guardar, antes de que llegue el cocinado, enseña en la escena el anterior hasta entonces. La escena en vivo y el ratón no se han probado a mano. Linux y macOS pendientes de CI.
 
 ### Ticket E.19f — Editor de mallas
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

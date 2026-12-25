@@ -50,6 +50,9 @@ private:
     MaterialEditor(AssetDocumentContext& context, const AssetCatalogEntry& entry,
                    std::unique_ptr<MaterialDocument> document);
 
+    void Sync(); // Gives the preview what has to be drawn.
+    bool IsCooked(); // The cooked file is as the material.
+
     AssetDocumentContext& m_context;
     core::AssetId m_asset;
     std::string m_name;

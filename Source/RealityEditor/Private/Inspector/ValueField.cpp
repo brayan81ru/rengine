@@ -291,6 +291,8 @@ EditResult ValueField::Draw(const InspectorContext& context, const core::TypeInf
 {
     const bool isMixed = mixedComponents != 0;
     const bool isColor = MetadataReader::GetFlag(metadata, PropertyMetadata::kColor);
+    // Such as an emissive color: its limit says that it goes beyond 1.
+    const bool isHdr = MetadataReader::GetNumber(metadata, PropertyMetadata::kMax, 1.0) > 1.0;
     switch (type.m_kind)
     {
     case core::TypeKind::Bool: return editorui::CheckboxField("##Value", *static_cast<bool*>(value), isMixed);
@@ -319,11 +321,11 @@ EditResult ValueField::Draw(const InspectorContext& context, const core::TypeInf
     {
         if (type.m_name == "Vec3" && isColor)
         {
-            return editorui::ColorField("##Value", *static_cast<glm::vec3*>(value), false, isMixed);
+            return editorui::ColorField("##Value", *static_cast<glm::vec3*>(value), isHdr, isMixed);
         }
         if (type.m_name == "Vec4" && isColor)
         {
-            return editorui::ColorField("##Value", *static_cast<glm::vec4*>(value), false, isMixed);
+            return editorui::ColorField("##Value", *static_cast<glm::vec4*>(value), isHdr, isMixed);
         }
         if (type.m_name == "Vec2")
         {

@@ -10,6 +10,7 @@
 #include <RealityEditor/Project/SettingsTextFile.h>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -69,6 +70,7 @@ public:
     bool Reload(std::string& error);
 
     // Reads the parents again: they, or the cooked textures, may have changed.
+    // Keeps the values, and the undo.
     void RefreshInheritance();
 
 private:
@@ -89,6 +91,12 @@ private:
     UndoHistory m_history; // Its commands use m_source and m_properties.
     PropertyEditSession m_session{m_history};
     MaterialPropertySource m_properties;
+    // Of an instance: its parent as MaterialResolver takes it, without what is below it, which m_inheritance adds.
+    std::optional<assetmeta::MaterialDescription> m_parentDescription;
+    core::AssetId m_parentId{};
+    std::string m_parentError;
+    std::map<std::uint64_t, std::string> m_texturePaths; // The source path of each texture id that was resolved.
+    std::map<std::string, bool> m_isSrgb; // Of the cooked textures that were looked at.
 };
 
 } // namespace reality::editor

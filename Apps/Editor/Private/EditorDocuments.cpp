@@ -15,6 +15,7 @@
 #include <RealityEditor/Documents/AssetPreviewDocument.h>
 #include <RealityEditor/Documents/SceneDocument.h>
 #include <RealityEditor/Import/CookQueue.h>
+#include <RealityEditor/Material/MaterialEditor.h>
 #include <RealityEditor/Preview/PreviewFrame.h>
 #include <RealityEditor/Scene/SceneSession.h>
 #include <RealityEditor/Viewport/SceneViewport.h>
@@ -67,13 +68,15 @@ void EditorApplication::CreateDocuments()
                 }
             }});
     m_documents = std::make_unique<editor::AssetDocumentHost>(*m_documentContext);
-    // The editors of materials, meshes and textures register here (Tickets E.19e to E.19g).
-    for (const core::AssetType type : {core::AssetType::Material, core::AssetType::Mesh})
-    {
-        m_documents->Register(type, [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
-            return editor::AssetPreviewDocument::Open(*m_documentContext, entry, errors);
-        });
-    }
+    // The editors of meshes and textures register here (Tickets E.19f and E.19g).
+    m_documents->Register(core::AssetType::Material,
+                          [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
+                              return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
+                          });
+    m_documents->Register(core::AssetType::Mesh,
+                          [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
+                              return editor::AssetPreviewDocument::Open(*m_documentContext, entry, errors);
+                          });
     AddDocumentCommands();
 }
 

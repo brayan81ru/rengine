@@ -37,6 +37,10 @@ public:
     // The same again costs nothing.
     void Show(const assetmeta::MaterialDescription& material);
 
+    // Puts into a draft what was only given as values of parameters. Before the files of the material change, so that
+    // Stop goes from what is shown to the cooked file without showing older values in between.
+    void Commit();
+
     // Back to the cooked file: the material was discarded, or it has been cooked with what was shown.
     void Stop();
 
