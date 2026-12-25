@@ -54,6 +54,9 @@ public:
     // nullptr while it cannot be drawn: loading, or failed. Valid until the next Update. mesh: not zero (asserted).
     const RenderMeshInfo* UseMesh(core::AssetId mesh);
 
+    // What UseMesh would give, without using it: nothing is loaded nor kept for this. For tools.
+    const RenderMeshInfo* FindMesh(core::AssetId mesh) const;
+
     // The same id if it can be used, or zero, which is the default material, while it loads, if it failed or if it
     // is zero.
     core::AssetId UseMaterial(core::AssetId material);

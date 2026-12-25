@@ -2,8 +2,12 @@ reality_add_test(RealityEditor
     ConsolePanelTest.cpp
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
+    PropertyModelTest.cpp
+    UndoTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp
+    ../RealityCore/AssetImage.cpp
+    ../RealityCore/FakeAssetSource.cpp
     ../RealityCore/FakeInputSource.cpp
     ../RealityCore/MemoryLogSink.cpp
     ../RealityCore/ScopedLogSink.cpp

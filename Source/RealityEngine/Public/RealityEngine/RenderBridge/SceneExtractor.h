@@ -56,6 +56,9 @@ public:
     // are left out until then. After Extract in the same frame; it may be called several times.
     void ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy);
 
+    // Bounds and slots of a mesh that is being drawn, see RenderAssets::FindMesh.
+    const RenderMeshInfo* FindMesh(core::AssetId mesh) const { return m_assets.FindMesh(mesh); }
+
     // To change the materials while the game runs. The next Extract sends the changes. A system that needs it receives it
     // when it is created. Lives as long as this object.
     MaterialParameters& GetMaterialParameters() noexcept { return m_assets.GetMaterialParameters(); }

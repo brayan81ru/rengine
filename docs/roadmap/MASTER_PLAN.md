@@ -1557,11 +1557,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: `TagNames` solo está en memoria (`Read`/`Write` de texto); ninguna herramienta lo carga ni lo muestra todavía.
 
 ### Ticket E.9 — Modelo de propiedades
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.1, E.7 | Spec: §3 (R3.20)
 - Alcance: `PropertyHandle`, orígenes de reflexión, transform y CVars, valores distintos y valor por defecto. Si E.6 ya está hecho, su panel de CVars pasa a este modelo.
 - Archivos principales: `RealityEditor/Properties`
 - Aceptación: tests sin GPU de lectura y escritura sobre varias entidades; ningún handle guarda punteros entre frames (test que recoloca el componente); el transform solo se escribe con `TransformHierarchy`.
+- Nota: verificado solo en Windows. El panel de CVars lee y escribe con `CVarPropertySource`; capas y restablecer siguen en `CVarRegistry`. Ratón y teclado sin probar a mano.
 
 ### Ticket E.10 — Fragmentos de escena sin pérdida
 - Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine
@@ -1572,11 +1573,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: verificado solo en Windows. Las órdenes `AddComponent` y `SetProperty` de componentes desconocidos se conservan en la raíz de la instancia sin aplicarse; `PrefabLinks::Unpack` las pierde. Una copia suelta de un miembro de prefab se coloca después de los miembros, no justo detrás del original.
 
 ### Ticket E.11a — Selección y undo
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.9, E.10 | Spec: §3 (R3.20)
 - Alcance: selección con entidad activa, transacciones e historial por documento con límite de memoria por CVar.
 - Archivos principales: `RealityEditor/Commands, RealityEditor/Selection`
 - Aceptación: editar diez entidades se deshace de una vez; una edición cuyo campo deja de dibujarse se cierra sola; 1 000 operaciones aleatorias deshechas dejan la escena inicial (test).
+- Nota: verificado solo en Windows. La aplicación aún no crea `SceneEditState` ni hay órdenes de menú para deshacer (`SceneEditCommands`, con la jerarquía y los inspectores). El historial guarda la selección que hay al cerrar la edición.
 
 ### Ticket E.11b — Inspectores
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

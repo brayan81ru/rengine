@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityEditor/Scene/IEditedScene.h>
 #include <RealityEditor/Scene/SceneSessionStatus.h>
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityRHI/Platform/Extent2D.h>
@@ -18,6 +19,7 @@ class ThreadPool;
 namespace reality::engine
 {
 class World;
+struct RenderMeshInfo;
 struct SceneContext;
 }
 
@@ -43,12 +45,12 @@ class EditorCamera;
 //
 // Ownership: the application. The ThreadPool must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread. It waits for the file of the scene, but never for the assets.
-class SceneSession
+class SceneSession final : public IEditedScene
 {
 public:
     // With a DefaultScene, Ready. nullptr, with the reason logged, if assetDirectory has no cooked assets.
     static std::unique_ptr<SceneSession> Create(const std::filesystem::path& assetDirectory, core::ThreadPool& workers);
-    ~SceneSession();
+    ~SceneSession() override;
 
     SceneSession(const SceneSession&) = delete;
     SceneSession& operator=(const SceneSession&) = delete;
@@ -56,7 +58,7 @@ public:
     // Replaces the scene with a DefaultScene, without file.
     void New();
 
-    // Starts to open a .rscene. A failure is seen here at once, or in a later Update.
+    // Starts to open a .rscene; a relative path is of the current directory. A failure is seen here at once, or in a later Update.
     void Open(const std::filesystem::path& file);
 
     SceneSessionStatus GetStatus() const noexcept;
@@ -67,11 +69,12 @@ public:
     const std::filesystem::path& GetFile() const noexcept; // Empty if it has none.
 
     // Changes each time that another World takes the place of the previous one. For whoever keeps something of it.
-    std::uint64_t GetGeneration() const noexcept;
+    std::uint64_t GetGeneration() const noexcept override;
 
     engine::World& GetWorld() noexcept;
     const engine::World& GetWorld() const noexcept;
-    engine::SceneContext GetContext() noexcept; // For the tickets that edit. Valid until the next Update.
+    engine::SceneContext GetContext() noexcept override; // For editing. Valid until the next Update.
+    const engine::RenderMeshInfo* FindMesh(core::AssetId mesh) const override;
     std::size_t GetEntityCount() const;
 
     // Of the first camera of the scene, for EditorCamera::SetOptics; the default one if there is none.

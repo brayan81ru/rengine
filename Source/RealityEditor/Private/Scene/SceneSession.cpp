@@ -185,20 +185,27 @@ void SceneSession::Open(const std::filesystem::path& file)
     Impl& impl = *m_impl;
     impl.error.clear();
     impl.pending.reset();
+    // Absolute, so that it can be opened again whatever the current directory is then.
+    std::error_code pathError;
+    std::filesystem::path path = std::filesystem::absolute(file, pathError);
+    if (pathError)
+    {
+        path = file;
+    }
     std::error_code sizeError;
-    const std::uintmax_t size = std::filesystem::file_size(file, sizeError);
+    const std::uintmax_t size = std::filesystem::file_size(path, sizeError);
     core::AssetBuffer buffer = sizeError || size > kMaxFileSize
         ? core::AssetBuffer()
         : core::AssetBuffer::Allocate(static_cast<std::size_t>(size));
-    if (buffer.IsEmpty() || !core::FileSystem::ReadExact(file, buffer.GetBytes()))
+    if (buffer.IsEmpty() || !core::FileSystem::ReadExact(path, buffer.GetBytes()))
     {
-        impl.Fail("the file cannot be read", file);
+        impl.Fail("the file cannot be read", path);
         return;
     }
     core::SceneView view;
     if (core::SceneView::Open(buffer.GetBytes(), view) != core::AssetReadResult::Success)
     {
-        impl.Fail(Describe(engine::SceneResult::InvalidFile), file);
+        impl.Fail(Describe(engine::SceneResult::InvalidFile), path);
         return;
     }
     engine::SceneData data;
@@ -206,12 +213,12 @@ void SceneSession::Open(const std::filesystem::path& file)
         engine::SceneSerializer(impl.types).Read(view.GetArchive(), core::AssetType::Scene, data);
     if (!result.IsSuccess())
     {
-        impl.Fail(Describe(result.m_result), file);
+        impl.Fail(Describe(result.m_result), path);
         return;
     }
     impl.prefabs.RequestAll(data);
     impl.pending = std::move(data);
-    impl.pendingFile = file;
+    impl.pendingFile = path;
     impl.status = SceneSessionStatus::Opening;
     impl.FinishOpen();
 }
@@ -259,6 +266,11 @@ engine::SceneContext SceneSession::GetContext() noexcept
 std::size_t SceneSession::GetEntityCount() const
 {
     return m_impl->scene->world.GetRegistry().view<engine::Entity>().size();
+}
+
+const engine::RenderMeshInfo* SceneSession::FindMesh(core::AssetId mesh) const
+{
+    return m_impl->extractor.FindMesh(mesh);
 }
 
 engine::CameraComponent SceneSession::GetViewOptics() const

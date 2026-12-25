@@ -248,6 +248,12 @@ const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
     return entry.isAnnounced ? &entry.data : nullptr;
 }
 
+const RenderMeshInfo* RenderAssets::FindMesh(core::AssetId mesh) const
+{
+    const auto* const entry = m_impl->meshes.Find(mesh);
+    return entry != nullptr && entry->isAnnounced ? &entry->data : nullptr;
+}
+
 core::AssetId RenderAssets::UseMaterial(core::AssetId material)
 {
     if (material.m_value == 0)

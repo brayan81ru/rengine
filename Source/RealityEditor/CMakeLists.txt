@@ -13,6 +13,21 @@ add_library(RealityEditor STATIC
     Private/Application/EditorShell.cpp
     Private/Scene/DefaultScene.cpp
     Private/Scene/SceneSession.cpp
+    Private/Commands/ComponentCommand.cpp
+    Private/Commands/EntitiesCommand.cpp
+    Private/Commands/MoveEntitiesCommand.cpp
+    Private/Commands/PropertyCommand.cpp
+    Private/Commands/PropertyEditSession.cpp
+    Private/Commands/SceneEditState.cpp
+    Private/Commands/UndoHistory.cpp
+    Private/Properties/ComponentPropertySource.cpp
+    Private/Properties/CVarPropertySource.cpp
+    Private/Properties/EulerAngles.cpp
+    Private/Properties/PropertyHandle.cpp
+    Private/Properties/PropertyValues.cpp
+    Private/Properties/TransformPropertySource.cpp
+    Private/Selection/Selection.cpp
+    Private/Selection/SelectionMarks.cpp
     Private/Screenshot/PngEncoder.cpp
     Private/Viewport/EditorCamera.cpp
     Private/Viewport/EditorCameraController.cpp

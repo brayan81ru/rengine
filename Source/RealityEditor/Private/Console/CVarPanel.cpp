@@ -3,6 +3,7 @@
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/CVar/CVarText.h>
 #include <RealityCore/CVar/ICVar.h>
+#include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
 #include <RealityEditorUI/Widgets/CheckboxField.h>
 #include <RealityEditorUI/Widgets/ContextMenu.h>
@@ -16,6 +17,9 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <limits>
+#include <type_traits>
+#include <variant>
 
 namespace reality::editor
 {
@@ -53,6 +57,35 @@ editorui::Icon CategoryIcon(std::string_view category) noexcept
     return editorui::Icon::Settings;
 }
 
+// The range and the unit of the metadata of the property. The unit lives as long as the source.
+template <class T>
+editorui::NumericFieldDesc<T> MakeFieldDesc(const PropertyDescription& description)
+{
+    editorui::NumericFieldDesc<T> desc;
+    const auto number = [&description](std::string_view key, double missing) {
+        const auto found = description.m_metadata->find(key);
+        const double* const value = found != description.m_metadata->end() ? std::get_if<double>(&found->second)
+                                                                           : nullptr;
+        return value != nullptr ? *value : missing;
+    };
+    const auto limit = [](double value) {
+        return static_cast<T>(std::clamp(value, static_cast<double>(std::numeric_limits<T>::lowest()),
+                                         static_cast<double>(std::numeric_limits<T>::max())));
+    };
+    desc.minimum = limit(number(core::PropertyMetadata::kMin, static_cast<double>(desc.minimum)));
+    desc.maximum = limit(number(core::PropertyMetadata::kMax, static_cast<double>(desc.maximum)));
+    desc.step = static_cast<float>(number(core::PropertyMetadata::kStep, 0.0));
+    if (const auto found = description.m_metadata->find(core::PropertyMetadata::kUnit);
+        found != description.m_metadata->end())
+    {
+        if (const std::string* const unit = std::get_if<std::string>(&found->second))
+        {
+            desc.unit = unit->c_str();
+        }
+    }
+    return desc;
+}
+
 } // namespace
 
 void CVarPanel::Draw()
@@ -62,6 +95,11 @@ void CVarPanel::Draw()
     if (isSearchChanged || m_isStale || ImGui::IsWindowAppearing())
     {
         m_list.Refresh(m_cvars, m_query);
+        m_fields.clear();
+        for (const CVarRow& row : m_list.GetRows())
+        {
+            m_fields.push_back({.address = {.m_component = row.name}});
+        }
         m_isStale = false;
     }
     if (m_list.GetRows().empty())
@@ -106,7 +144,7 @@ void CVarPanel::Draw()
                 ImGui::TableSetupColumn("Layer", ImGuiTableColumnFlags_None, 0.20f);
                 for (std::size_t i = first; i < end; ++i)
                 {
-                    DrawRow(rows[i]);
+                    DrawRow(rows[i], m_fields[i]);
                 }
                 ImGui::EndTable();
             }
@@ -116,11 +154,10 @@ void CVarPanel::Draw()
     ImGui::EndChild();
 }
 
-void CVarPanel::DrawRow(const CVarRow& row)
+void CVarPanel::DrawRow(const CVarRow& row, Field& field)
 {
     const editorui::EditorPalette& palette = editorui::EditorTheme::Get().GetPalette();
-    const core::CVarFlags flags = row.cvar->GetFlags();
-    const bool isLocked = core::HasFlag(flags, core::CVarFlags::StartupOnly);
+    const bool isLocked = m_source.IsReadOnly(PropertyObject{}, field.address);
     const core::CVarLayer layer = m_cvars.GetActiveLayer(row.name).value_or(core::CVarLayer::Default);
 
     ImGui::PushID(row.name.c_str());
@@ -148,7 +185,7 @@ void CVarPanel::DrawRow(const CVarRow& row)
     ImGui::TableNextColumn();
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::BeginDisabled(isLocked);
-    DrawValue(row);
+    DrawValue(row, field);
     ImGui::EndDisabled();
 
     ImGui::TableNextColumn();
@@ -167,30 +204,48 @@ void CVarPanel::DrawRow(const CVarRow& row)
     ImGui::PopID();
 }
 
-void CVarPanel::DrawValue(const CVarRow& row)
+void CVarPanel::DrawValue(const CVarRow& row, Field& field)
 {
-    core::CVarValue value = row.cvar->GetValue();
-    if (bool* flag = std::get_if<bool>(&value))
+    // Up to date with the CVar, in place: it may be changed by the console or by reset.
+    const core::CVarValue current = row.cvar->GetValue();
+    if (!field.value)
+    {
+        field.value = m_source.Read(PropertyObject{}, field.address);
+    }
+    std::visit(
+        [&field](const auto& alternative) {
+            using T = std::remove_cvref_t<decltype(alternative)>;
+            if (T* const cached = field.value.Get<T>(); cached != nullptr && *cached != alternative)
+            {
+                *cached = alternative;
+            }
+        },
+        current);
+
+    if (bool* const flag = field.value.Get<bool>())
     {
         const editorui::EditResult result = editorui::CheckboxField("##Value", *flag);
-        Apply(row, result, value);
+        Apply(row, field, result);
     }
-    else if (std::int32_t* number = std::get_if<std::int32_t>(&value))
+    else if (std::int32_t* const number = field.value.Get<std::int32_t>())
     {
-        const editorui::EditResult result = editorui::NumericField("##Value", *number);
-        Apply(row, result, value);
+        const editorui::EditResult result = editorui::NumericField(
+            "##Value", *number, MakeFieldDesc<std::int32_t>(m_source.Describe(field.address)));
+        Apply(row, field, result);
     }
-    else if (float* real = std::get_if<float>(&value))
+    else if (float* const real = field.value.Get<float>())
     {
+        editorui::NumericFieldDesc<float> desc = MakeFieldDesc<float>(m_source.Describe(field.address));
         // "%g": small values, such as biases, are not shown as zero.
-        const editorui::EditResult result = editorui::NumericField<float>("##Value", *real, {.format = "%g"});
-        Apply(row, result, value);
+        desc.format = "%g";
+        const editorui::EditResult result = editorui::NumericField("##Value", *real, desc);
+        Apply(row, field, result);
     }
-    else
+    else if (std::string* const stored = field.value.Get<std::string>())
     {
         // Applied when the field is left: half a path means nothing.
         const bool isEdited = m_edited == row.cvar;
-        std::string text = isEdited ? m_text : std::get<std::string>(value);
+        std::string text = isEdited ? m_text : *stored;
         const editorui::EditResult result = editorui::TextField("##Value", text);
         if (result.started)
         {
@@ -200,9 +255,10 @@ void CVarPanel::DrawValue(const CVarRow& row)
         {
             m_text = text;
         }
-        if (result.finished && m_text != std::get<std::string>(value))
+        if (result.finished && m_text != *stored)
         {
-            m_cvars.Set(row.name, m_text, core::CVarLayer::Runtime);
+            *stored = m_text;
+            m_source.Write(PropertyObject{}, field.address, field.value);
         }
         if (result.finished || result.cancelled)
         {
@@ -211,7 +267,7 @@ void CVarPanel::DrawValue(const CVarRow& row)
     }
 }
 
-void CVarPanel::Apply(const CVarRow& row, const editorui::EditResult& result, const core::CVarValue& value)
+void CVarPanel::Apply(const CVarRow& row, const Field& field, const editorui::EditResult& result)
 {
     if (result.started)
     {
@@ -224,7 +280,7 @@ void CVarPanel::Apply(const CVarRow& row, const editorui::EditResult& result, co
     }
     if (result.changed)
     {
-        m_cvars.Set(row.name, value, core::CVarLayer::Runtime);
+        m_source.Write(PropertyObject{}, field.address, field.value);
     }
     if (result.cancelled && m_edited == row.cvar)
     {
