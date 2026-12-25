@@ -2,9 +2,11 @@
 
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityEngine/Stats/FrameStatsExchange.h>
+#include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRHI/Swapchain/SwapchainStatus.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 
 namespace reality::engine
@@ -30,12 +32,20 @@ public:
 
     void Render(const FrameProxy& proxy) noexcept; // After DeviceLost it does nothing.
 
+    // A frame of the startup screen, on the thread that submits: the main one, while there is no Render Thread. It does not
+    // count as a presented frame.
+    rhi::SwapchainStatus RenderStartup(rhi::Extent2D framebufferSize, float fraction);
+
     // Of the last frame. DeviceLost also stands for any other failure that does not let it go on, with the reason logged.
     rhi::SwapchainStatus GetStatus() const noexcept { return m_status.load(); }
     void ResetStatus() noexcept { m_status.store(rhi::SwapchainStatus::Ready); } // With a new swapchain.
 
     std::uint64_t GetPresentedFrames() const noexcept { return m_presentedFrames.load(); }
     std::uint64_t GetSceneFrames() const noexcept { return m_sceneFrames.load(); }
+
+    // The time between presented frames while pipelines were being compiled and after that, to say what compiling costs.
+    // After a RenderThread::Flush.
+    void LogFrameTimes() const;
     const FrameStatsExchange& GetStats() const noexcept { return m_exchange; }
 
 private:
@@ -49,6 +59,16 @@ private:
     std::atomic<std::uint64_t> m_sceneFrames{0};
     FrameStatsExchange m_exchange;
     FrameStats m_frameStats; // Of the Render Thread, kept to reuse its memory.
+
+    struct Times
+    {
+        std::uint64_t count = 0;
+        double total = 0.0; // Milliseconds.
+        double worst = 0.0;
+    };
+    Times m_compiling{}; // Of the Render Thread, as the two below.
+    Times m_idle{};
+    std::chrono::steady_clock::time_point m_lastPresent{}; // Zero before the first one.
 };
 
 } // namespace reality::engine

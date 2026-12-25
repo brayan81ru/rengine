@@ -14,6 +14,7 @@
 #include "ShadowFilterControl.h"
 #include "StatusReport.h"
 
+#include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
@@ -106,6 +107,7 @@ SandboxExitCode SandboxApplication::Initialize(const SandboxPaths& paths)
     desc.m_window.mode = CVarFullscreen.Get() ? rhi::WindowMode::Fullscreen : rhi::WindowMode::Windowed;
     desc.m_shaderDirectory = paths.GetShaderDirectory();
     desc.m_pipelineCacheDirectory = SandboxPaths::GetPipelineCacheDirectory();
+    desc.m_pipelineListFile = paths.GetAssetDirectory() / core::PipelineSetFormat::kFileName;
     desc.m_idleMilliseconds = static_cast<std::uint32_t>(std::max(CVarIdleSleep.Get(), 0));
     desc.m_frameLimit = static_cast<std::uint64_t>(std::max(CVarExitAfterFrames.Get(), 0));
     engine::ApplicationStatus failure = engine::ApplicationStatus::Failure;

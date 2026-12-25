@@ -512,6 +512,11 @@ void SceneRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs)
     m_impl->programs->Prewarm(programs);
 }
 
+std::span<const core::MaterialProgramRef> SceneRenderer::GetUnforeseenPrograms() const noexcept
+{
+    return m_impl->programs->GetUnforeseen();
+}
+
 bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
 {
     Impl& impl = *m_impl;

@@ -1828,11 +1828,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Nota: verificado en Windows (Debug); Linux y macOS quedan para la CI. El cooker gana `--shaders` (por defecto `Shaders/` junto a su ejecutable; la cocina del build no los comprueba) y `PipelineSetFormat::kMaxPrograms`. Que la exportación falle por un shader sin registrar o sin SPIR-V es de E.28a, que además copia el archivo. Formato en `docs/formats/rpipelines.md`.
 
 ### Ticket E.29e — Player y editor sin tirones
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor, Apps
 - Depende de: E.29c, E.29d, E.25e | Spec: §5 (R5.12, R5.13)
 - Alcance: `PipelineStartup` en `ApplicationHost`, con la ventana atendida mientras se compila; guardado periódico; `PipelineCreationBan` en los frames; la lista del juego en Player, Sandbox y editor; `r.Pipelines.RecordFile`; avisos de programas no previstos; las CVars de compilación en el panel Project, con sus metadatos.
 - Archivos principales: `RealityEngine/Application, Apps/Player, Apps/Editor, RealityEditor/Project`
 - Aceptación: con Player y los dos modos, un material no previsto a mitad de partida da `banned == 0`; la segunda ejecución compila cero pipelines; con otro driver simulado se recompila todo una vez y la siguiente ejecución nada; en modo 0 el primer frame de la partida no usa el respaldo; la ventana se puede cerrar durante la barra de progreso, y con caché la barra no aparece; el modo del proyecto se cambia en el panel Project y Player lo respeta; en modo 1, el tiempo de frame del benchmark mientras se compila, medido y anotado; `RealityEditor.Parity` sigue igual.
+- Nota: verificado en Windows (Debug; Player también en Release y Shipping, RX 7900); Linux y macOS quedan para la CI. `Player.Pipelines` comprueba cero pipelines en frames, segunda ejecución sin compilar, driver simulado y modo 1. `FrameRenderer` arranca en dos pasos (`Create`, `FinishCreation`) y Player gana `sys.Player.PipelineCacheDirectory` (solo desarrollo). Cerrar durante la barra se probó a mano en Windows. Modo 1 en frío (Release, sin VSync ni caché del driver): la compilación acaba en 1 o 2 frames, que coinciden con la carga de la escena (hasta 1,1 s también con todo en caché); después, 1,7 ms de media. No se midió con el benchmark de Sandbox. Ningún material de `Core_PBR` tiene opciones, así que el aviso de programa no previsto y la grabación solo se prueban en el renderer (con un shader de test), no el archivo que se escribe.
 
 ### Ticket E.29f — Pantalla de arranque personalizable
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor

@@ -7,7 +7,9 @@
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Config/ConfigSession.h>
 #include <RealityCore/Config/ConfigSessionDesc.h>
+#include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Platform/PlatformCommandLine.h>
 #include <RealityCore/Project/GameContentCommandLine.h>
 #include <RealityCore/Project/GameContentLocator.h>
@@ -38,6 +40,10 @@ reality::core::CVar<std::int32_t> CVarExitAfterFrames("sys.Player.ExitAfterFrame
                                                       "Quits after this many frames. 0: never.");
 reality::core::CVar<bool> CVarRequireScene("sys.Player.RequireScene", false,
                                            "Fails if no frame showed the 3D scene, for unattended runs.");
+reality::core::CVar<std::string> CVarCacheDirectory(
+    "sys.Player.PipelineCacheDirectory", "",
+    "Where the pipeline cache is kept, instead of the data folder of the user: for tests.",
+    reality::core::CVarFlags::DevelopmentOnly);
 
 reality::engine::ApplicationStatus RunPlayer()
 {
@@ -94,6 +100,11 @@ reality::engine::ApplicationStatus RunPlayer()
         desc.m_window.visible = false; // Shown with its first frames.
         desc.m_shaderDirectory = paths->GetShaderDirectory();
         desc.m_pipelineCacheDirectory = player::PlayerPaths::GetPipelineCacheDirectory(name);
+        if (const auto directory = core::Paths::FromUtf8(CVarCacheDirectory.Get()); directory && !directory->empty())
+        {
+            desc.m_pipelineCacheDirectory = *directory;
+        }
+        desc.m_pipelineListFile = content->m_cookedDirectory / core::PipelineSetFormat::kFileName;
         desc.m_hasImGui = false;
         desc.m_frameLimit = static_cast<std::uint64_t>(std::max(CVarExitAfterFrames.Get(), 0));
         const auto host = engine::ApplicationHost::Create(std::move(desc), counters, result);

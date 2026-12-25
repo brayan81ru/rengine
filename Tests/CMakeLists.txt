@@ -106,6 +106,15 @@ if(REALITY_BUILD_TESTS AND TARGET SandboxCook)
         COMMAND Player --cvar sys.Player.ExitAfterFrames=120 --cvar r.Device.Validation=2
             --cvar sys.Player.RequireScene=true)
     set_tests_properties(Player.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+    # Shipping rejects the CVars that this one needs.
+    if(NOT REALITY_SHIPPING)
+        add_test(NAME Player.Pipelines
+            COMMAND "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:Player>"
+                "-DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/PlayerPipelines"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/Player/CheckPipelines.cmake")
+        set_tests_properties(Player.Pipelines PROPERTIES RUN_SERIAL TRUE TIMEOUT 600
+            SKIP_REGULAR_EXPRESSION "No window system or GPU: skipped")
+    endif()
 endif()
 
 # Unit tests (doctest) are development only.

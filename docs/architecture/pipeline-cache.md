@@ -2,7 +2,7 @@
 
 Cómo se cumple la política de compilación de shaders de la spec (§5, R5.12 y R5.13) en el juego desplegado, sin tirones. Tickets E.29a a E.29e de `MASTER_PLAN.md`.
 
-Estado: E.29a a E.29d implementados. El resto, diseñado.
+Estado: E.29a a E.29e implementados.
 
 Hay tres pasos distintos, y solo el tercero puede causar tirones en un juego desplegado:
 

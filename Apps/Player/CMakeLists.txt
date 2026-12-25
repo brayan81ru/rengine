@@ -14,7 +14,7 @@ reality_link_layers(Player)
 # Next to the executable: the shaders (none of Dear ImGui) and the profiles of the engine.
 set(player_copies "")
 foreach(folder Core_PBR Core_UI Culling Environment ForwardPlus GBuffer Gizmos HZB Lighting Material Meshlets Outline
-        RayTracing Shadows Tonemap)
+        RayTracing Shadows Startup Tonemap)
     list(APPEND player_copies COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/${folder}" "$<TARGET_FILE_DIR:Player>/Shaders/${folder}")
 endforeach()

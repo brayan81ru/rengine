@@ -87,6 +87,25 @@ struct MaterialPrograms::Impl
         return id;
     }
 
+    // program: of the registry, as MaterialProgramRef names it.
+    core::MaterialProgramRef Describe(const MaterialProgram& program) const
+    {
+        core::MaterialProgramRef ref;
+        for (const core::MaterialShaderDesc* const shader : registry.GetShaders())
+        {
+            if (shader->m_shader == program.shader && registry.FindShaderBase(shader->m_shaderBase) == program.shaderBase)
+            {
+                ref.m_shader = shader->m_name;
+                break;
+            }
+        }
+        for (const rendercore::ShaderDefine& define : program.options.GetDefines())
+        {
+            ref.m_options.emplace(define.name, define.value);
+        }
+        return ref;
+    }
+
     void UpdateMeshlets()
     {
         areMeshletsReady = true;
@@ -135,6 +154,8 @@ struct MaterialPrograms::Impl
     const core::MaterialShaderRegistry& registry;
     std::vector<IMaterialPass*> passes;
     std::deque<Entry> entries; // By id. They never move.
+    std::vector<core::MaterialProgramRef> unforeseen;
+    bool isExpecting = false; // Prewarm has said what the game is going to use.
     std::size_t readyCount = 0;
     std::uint32_t version = 0;
     bool isHiding = false; // r.Pipelines.HideUnready, in the last Update.
@@ -213,11 +234,26 @@ MaterialProgram MaterialPrograms::MakeDefaultProgram(const core::MaterialShaderR
 MaterialProgramId MaterialPrograms::Request(const MaterialProgram& program)
 {
     REALITY_ASSERT(program.shaderBase != nullptr);
-    return m_impl->Require(program, PipelineUrgency::InUse);
+    const std::size_t count = m_impl->entries.size();
+    const MaterialProgramId id = m_impl->Require(program, PipelineUrgency::InUse);
+    if (m_impl->isExpecting && m_impl->entries.size() != count)
+    {
+        REALITY_LOG(LogRenderer, Warning,
+                    "The material shader {} [{}] is not in the pipeline list of the game: it is compiled now",
+                    program.shader, program.options.ToString());
+        m_impl->unforeseen.push_back(m_impl->Describe(program));
+    }
+    return id;
+}
+
+std::span<const core::MaterialProgramRef> MaterialPrograms::GetUnforeseen() const noexcept
+{
+    return m_impl->unforeseen;
 }
 
 void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> programs)
 {
+    m_impl->isExpecting = true;
     for (const core::MaterialProgramRef& ref : programs)
     {
         const core::MaterialShaderDesc* const shader = m_impl->registry.FindShader(ref.m_shader);

@@ -67,6 +67,10 @@ public:
     // later. Those that the registry does not have, or with an option that it does not know, are logged and skipped.
     void Prewarm(std::span<const core::MaterialProgramRef> programs);
 
+    // Those that Request added after the first Prewarm: the list of the game did not foresee them. Each one once, logged
+    // when it arrives. Empty before a Prewarm.
+    std::span<const core::MaterialProgramRef> GetUnforeseen() const noexcept;
+
     // Once per frame, after PipelineLibrary::Update and before drawing.
     void Update();
 

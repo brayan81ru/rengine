@@ -62,6 +62,24 @@ std::optional<std::size_t> FindLayer(std::string_view component) noexcept
                                                                                             : std::nullopt;
 }
 
+// What a CVar does not say about its numbers. Those of the compilation of shaders, which have their own group.
+struct NumberRange
+{
+    std::string_view name{};
+    double min = 0.0;
+    std::optional<double> max{};
+    std::string_view unit{};
+};
+
+constexpr NumberRange kRanges[] = {
+    {"r.Pipelines.CreationMode", 0.0, 1.0},
+    {"r.Pipelines.ScreenDelay", 0.0, {}, "s"},
+    {"r.Pipelines.LoadingWorkers", 0.0},
+    {"r.Pipelines.PlayingWorkers", 0.0},
+    {"r.PipelineCache.SaveInterval", 0.0, {}, "s"},
+    {"r.PipelineCache.MaxMegabytes", 0.0, {}, "MB"},
+};
+
 // Empty: not the address of a CVar.
 std::string_view CVarName(std::string_view component) noexcept
 {
@@ -129,6 +147,22 @@ PropertyDescription ProjectPropertySource::Describe(const PropertyAddress& addre
                 help += "\nNeeds a restart of the editor.";
             }
             set(PropertyMetadata::kTooltip, std::move(help));
+            for (const NumberRange& range : kRanges)
+            {
+                if (range.name != cvarName)
+                {
+                    continue;
+                }
+                set(PropertyMetadata::kMin, range.min);
+                if (range.max)
+                {
+                    set(PropertyMetadata::kMax, *range.max);
+                }
+                if (!range.unit.empty())
+                {
+                    set(PropertyMetadata::kUnit, std::string(range.unit));
+                }
+            }
         }
         else if (layer)
         {

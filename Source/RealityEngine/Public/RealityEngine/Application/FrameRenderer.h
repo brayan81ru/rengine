@@ -19,6 +19,7 @@ namespace reality::core
 {
 class MaterialShaderRegistry;
 class ThreadPool;
+struct MaterialProgramRef;
 }
 
 namespace reality::rendercore
@@ -35,7 +36,9 @@ namespace reality::renderer
 {
 class ImGuiRenderer;
 class SceneRenderer;
+class StartupScreen;
 struct SceneRendererStats;
+struct StartupScreenStyle;
 }
 
 namespace reality::rhi
@@ -66,13 +69,20 @@ struct FrameProxy;
 // What only the editor shows (gizmos, icons, statistics) is in FrameProxy::m_imgui, so it is never in the image of the scene.
 // The outline of the selection is the exception: SceneRenderer draws it, for MeshProxy::isSelected.
 //
+// It starts in two steps, so that the window can show the progress and go on answering while workers compile:
+//
+//   auto renderer = FrameRenderer::Create(...);                  // It only asks for the pipelines.
+//   renderer->Prewarm(programsOfTheGame);
+//   while (...) { renderer->GetPipelines().Update(); renderer->DrawStartup(target, generation, fraction); }
+//   if (!renderer->FinishCreation()) { ... }                     // Then BeginFrame, ApplyResources and Draw.
+//
 // Lifetime: the Device and the ThreadPool must outlive it.
 // Threads: the thread that submits to the Device, which is the Render Thread while there is one. AddCapture before that.
 class FrameRenderer
 {
 public:
-    // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines that
-    // the first frame needs are ready and, with rendercore::PipelineCreationMode::Precompile, all those requested.
+    // nullptr, with the reason logged, if something could not be created. It does not wait for the pipelines, except the
+    // one of the startup screen.
     // colorFormat: of the targets of Draw. hasImGui: false in a program without Dear ImGui, which then needs none of its
     // shaders; FrameProxy::m_imgui must stay empty and m_sceneImage, Invalid. knownPipelines: the keys of the pipeline
     // cache, see rendercore::PipelineLibrary::SetKnownKeys.
@@ -84,6 +94,17 @@ public:
 
     FrameRenderer(const FrameRenderer&) = delete;
     FrameRenderer& operator=(const FrameRenderer&) = delete;
+
+    // See renderer::SceneRenderer::Prewarm and GetUnforeseenPrograms. From the thread of the frames.
+    void Prewarm(std::span<const core::MaterialProgramRef> programs);
+    std::span<const core::MaterialProgramRef> GetUnforeseenPrograms() const noexcept;
+
+    // Records and executes a frame of the startup screen into target, as Draw. Before FinishCreation.
+    void DrawStartup(nvrhi::ITexture& target, std::uint64_t generation, float fraction);
+
+    // Waits for what PipelineStartup waits for, if the caller has not, and checks the passes. Once, before the first Draw.
+    // false, with the reason logged: the renderer cannot draw.
+    bool FinishCreation();
 
     void AddCapture(IFrameCapture& capture) { m_captures.push_back(&capture); }
 
@@ -115,6 +136,7 @@ public:
 private:
     explicit FrameRenderer(rhi::Device& device) noexcept;
 
+    bool Execute(nvrhi::ITexture& target); // m_graph.
     void DeclarePasses(nvrhi::ITexture& target, const FrameProxy& proxy);
     void DeclareScene(rendercore::RdgTextureId output, const FrameProxy& proxy);
 
@@ -129,6 +151,8 @@ private:
     std::unique_ptr<renderer::SceneRenderer> m_scene;
     std::unique_ptr<renderer::ImGuiRenderer> m_imgui; // Null without Dear ImGui.
     std::unique_ptr<rendercore::TransientResourcePool> m_transients;
+    std::unique_ptr<renderer::StartupScreen> m_startup; // Null once started, or without its shader.
+    std::unique_ptr<renderer::StartupScreenStyle> m_startupStyle;
     std::unique_ptr<rendercore::RenderGraph> m_graph;
     std::unique_ptr<rendercore::RdgCompiler> m_compiler;
     std::unique_ptr<rendercore::RdgGpuTimer> m_timer; // The executor uses it.

@@ -10,8 +10,10 @@
 #include <RealityEngine/Application/IFrameObserver.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderer/Renderer/SceneRendererStats.h>
 
+#include <algorithm>
 #include <chrono>
 #include <exception>
 
@@ -41,6 +43,37 @@ void FramePresenter::Render(const FrameProxy& proxy) noexcept
         REALITY_LOG(LogScene, Error, "Rendering failed: {}", error.what());
         m_status.store(rhi::SwapchainStatus::DeviceLost);
     }
+}
+
+void FramePresenter::LogFrameTimes() const
+{
+    const auto mean = [](const Times& times) {
+        return times.count != 0 ? times.total / static_cast<double>(times.count) : 0.0;
+    };
+    REALITY_LOG(LogScene, Info,
+                "Frame times: {} while compiling, mean {:.2f} ms and worst {:.2f} ms; {} after, mean {:.2f} ms and worst "
+                "{:.2f} ms",
+                m_compiling.count, mean(m_compiling), m_compiling.worst, m_idle.count, mean(m_idle), m_idle.worst);
+}
+
+rhi::SwapchainStatus FramePresenter::RenderStartup(rhi::Extent2D framebufferSize, float fraction)
+{
+    rhi::FramesInFlight& frames = m_graphics.GetFrames();
+    if (!frames.Begin())
+    {
+        m_status.store(rhi::SwapchainStatus::DeviceLost);
+        return rhi::SwapchainStatus::DeviceLost;
+    }
+    rhi::Swapchain& swapchain = m_graphics.GetSwapchain();
+    rhi::SwapchainStatus status = swapchain.BeginFrame(framebufferSize);
+    if (status == rhi::SwapchainStatus::Ready)
+    {
+        m_renderer.DrawStartup(*swapchain.GetBackBuffer(), swapchain.GetGeneration(), fraction);
+        status = swapchain.Present();
+    }
+    frames.End();
+    m_status.store(status);
+    return status;
 }
 
 rhi::SwapchainStatus FramePresenter::DrawAndPresent(const FrameProxy& proxy)
@@ -83,6 +116,16 @@ rhi::SwapchainStatus FramePresenter::DrawAndPresent(const FrameProxy& proxy)
         if (isPresented)
         {
             ++m_presentedFrames;
+            const auto now = std::chrono::steady_clock::now();
+            if (m_lastPresent != std::chrono::steady_clock::time_point{})
+            {
+                Times& times = m_renderer.GetPipelines().GetStats().pendingCount != 0 ? m_compiling : m_idle;
+                const double milliseconds = std::chrono::duration<double, std::milli>(now - m_lastPresent).count();
+                ++times.count;
+                times.total += milliseconds;
+                times.worst = std::max(times.worst, milliseconds);
+            }
+            m_lastPresent = now;
         }
         if (m_observer != nullptr)
         {

@@ -18,6 +18,7 @@ class ProjectSettingsDocument;
 //
 //   Project         File and Assets, only to read, and Name.
 //   Application     The window of the game: engine::GameWindowSettings and r.Swapchain.VSync. "Used by the game when it starts".
+//   Shader Compilation  When the pipelines of the game are compiled, and its cache: r.Pipelines.* and r.PipelineCache.*.
 //   Startup         The startup scene, chosen with AssetPicker, and "Set as Start Scene" for the one that is open.
 //   Tags & Layers   The list of tags with add and remove, and the 32 layers.
 //   Engine Settings The CVars. Without a search, those of the Project layer; with one, all that match, to override them.
@@ -49,6 +50,7 @@ private:
     void DrawProject();
     void DrawApplication();
     void DrawStartup();
+    void DrawShaderCompilation();
     void DrawTagsAndLayers();
     void DrawCVars();
 

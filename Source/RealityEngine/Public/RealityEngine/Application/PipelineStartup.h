@@ -26,7 +26,10 @@ namespace reality::engine
 class PipelineStartup
 {
 public:
-    // isPrecompiling: also waits for the predicted ones. All of them must be requested before the first Update.
+    // r.Pipelines.CreationMode is PipelineCreationMode::Precompile.
+    static bool IsPrecompileMode();
+
+    // isPrecompiling: also waits for those in use and the predicted ones. All of them must be requested before the first Update.
     explicit PipelineStartup(bool isPrecompiling);
 
     // seconds: since the start. A pipeline that failed has finished: what to do without it is for the renderer.

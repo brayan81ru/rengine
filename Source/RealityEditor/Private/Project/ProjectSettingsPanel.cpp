@@ -34,6 +34,11 @@ namespace
 
 constexpr std::string_view kStartupScene = "sys.Project.StartupScene";
 constexpr std::string_view kVSync = "r.Swapchain.VSync";
+constexpr std::string_view kShaderCompilation[] = {
+    "r.Pipelines.CreationMode",    "r.Pipelines.HideUnready",     "r.Pipelines.ScreenDelay",
+    "r.Pipelines.LoadingWorkers",  "r.Pipelines.PlayingWorkers",  "r.PipelineCache.Enabled",
+    "r.PipelineCache.SaveInterval", "r.PipelineCache.MaxMegabytes",
+};
 
 std::string Join(const std::vector<std::string>& lines)
 {
@@ -113,6 +118,7 @@ void ProjectSettingsPanel::Draw()
         DrawProject();
         DrawApplication();
         DrawStartup();
+        DrawShaderCompilation();
         DrawTagsAndLayers();
         DrawCVars();
         ImGui::EndDisabled();
@@ -210,6 +216,24 @@ void ProjectSettingsPanel::DrawStartup()
         static_cast<void>(m_document->SetCVar(
             kStartupScene, chosen->empty() ? std::nullopt : std::optional<core::CVarValue>(*chosen)));
     }
+}
+
+void ProjectSettingsPanel::DrawShaderCompilation()
+{
+    if (!editorui::SectionHeader("Shader Compilation", editorui::Icon::Settings))
+    {
+        return;
+    }
+    ProjectPropertySource& source = m_document->GetSource();
+    const InspectorContext context{
+        .registry = m_desc.registry, .session = m_document->GetSession(), .overrides = &source};
+    ImGui::PushID("ShaderCompilation");
+    for (const std::string_view name : kShaderCompilation)
+    {
+        PropertyTree::DrawProperty(context, MakeHandle(*m_document, ProjectPropertySource::kCVarPrefix, name));
+    }
+    editorui::MutedText("Used by the game when it starts.");
+    ImGui::PopID();
 }
 
 void ProjectSettingsPanel::DrawTagsAndLayers()

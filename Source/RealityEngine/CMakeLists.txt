@@ -5,6 +5,8 @@ add_library(RealityEngine STATIC
     Private/Application/FrameRenderer.cpp
     Private/Application/GraphicsHost.cpp
     Private/Application/ImageCapture.cpp
+    Private/Application/PipelineProgramFiles.cpp
+    Private/Application/PipelineStartup.cpp
     Private/Camera/CameraOptics.cpp
     Private/Camera/FreeCameraSystem.cpp
     Private/Camera/SceneCamera.cpp
@@ -81,6 +83,8 @@ target_sources(RealityEngine
         Public/RealityEngine/Application/IFrameCapture.h
         Public/RealityEngine/Application/IFrameObserver.h
         Public/RealityEngine/Application/ImageCapture.h
+        Public/RealityEngine/Application/PipelineStartup.h
+        Public/RealityEngine/Application/StartupPhase.h
         Public/RealityEngine/Camera/SceneCamera.h
         Public/RealityEngine/Game/GameScene.h
         Public/RealityEngine/Game/GameSceneStatus.h

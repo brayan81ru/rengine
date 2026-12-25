@@ -7,11 +7,15 @@
 #include <RealityRenderCore/RenderThread/ProxyBuffer.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace reality::core
 {
 class ThreadPool;
+struct MaterialProgramRef;
 }
 
 namespace reality::rendercore
@@ -45,9 +49,16 @@ class IFrameObserver;
 //   PlayerApplication client(*host, content);      // It uses GetGraphics and GetWorkers for what it needs.
 //   return host->Run(client);
 //
+// Run starts by waiting for the pipelines, see PipelineStartup, while the window answers and, if it takes long, shows the
+// startup screen. Closing the window then ends the program with Success, before the client is updated at all.
+//
 // Each frame of Run: RenderThread::BeginFrame, WindowSystem::PollEvents, IApplicationClient::Update and
 // RenderThread::EndFrame with FrameRenderer. It also handles a lost surface, the pause while nothing can be presented, the
-// limit of frames, when the window is shown and the file of the pipeline cache.
+// limit of frames, when the window is shown and the file of the pipeline cache, which it also saves while running. Once
+// started, the Game Thread updates and the Render Thread draws under a rhi::PipelineCreationBan.
+//
+// CVar r.Pipelines.RecordFile, DevelopmentOnly and without effect in Shipping: a text file, core::MaterialProgramList, to
+// which closing adds the programs that the pipeline set did not have. Empty by default.
 //
 // Ownership: the main function, which destroys the client first. The counters must outlive it.
 // Threads: the main thread, which is the Game Thread.
@@ -69,6 +80,11 @@ public:
     void AddCapture(IFrameCapture& capture);
     void SetObserver(IFrameObserver* observer) noexcept { m_observer = observer; }
 
+    // Requests the programs of a pipeline set before materials need them. Before Run it is part of what the start waits
+    // for; during Run, such as from IApplicationClient::Update, they are compiled in the background. A missing or damaged
+    // file is logged and the game goes on: its programs are found out as materials load.
+    void PrewarmPipelines(const std::filesystem::path& listFile);
+
     // Until the client or the limit of frames ends it. Once. When it returns, the Render Thread and the GPU are idle, the
     // captures have finished and no proxy has assets, so the client may be destroyed. Success, or Failure if the device was
     // lost or a frame could not be drawn.
@@ -81,6 +97,10 @@ private:
     explicit ApplicationHost(ApplicationHostDesc desc) noexcept;
 
     bool HandleRenderStatus(); // false to stop.
+    void ApplyPendingPrograms(); // With the Render Thread idle, or without it.
+    // Draws the startup screen until the game may start. Nothing to go on, otherwise how Run ends.
+    std::optional<ApplicationStatus> RunStartup();
+    void Close(); // Saves the cache and the recording.
 
     ApplicationHostDesc m_desc;
     IFrameObserver* m_observer = nullptr;
@@ -93,6 +113,9 @@ private:
     std::unique_ptr<FramePresenter> m_presenter; // By Run, with the observer.
     rendercore::ProxyBuffer<FrameProxy> m_proxies;
     FrameStats m_stats; // The last ones, for ApplicationFrame.
+    std::vector<core::MaterialProgramRef> m_pendingPrograms; // Of PrewarmPipelines, still to be requested.
+    bool m_hasPendingPrograms = false; // Also an empty set counts: from then on a program can be unforeseen.
+    bool m_isLoadConfirmed = false;
     bool m_isWindowShown = false;
     std::unique_ptr<rendercore::RenderThread> m_renderThread; // By Run. The last one: its thread uses the members above.
 };

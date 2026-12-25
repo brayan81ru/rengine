@@ -7,6 +7,7 @@
 #include "WindowScreenshot.h"
 
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
@@ -208,6 +209,7 @@ void EditorApplication::CreateEditor()
     m_isEditorPending = false;
     if (!m_cookedDirectory.empty())
     {
+        m_host->PrewarmPipelines(m_cookedDirectory / core::PipelineSetFormat::kFileName);
         m_scene = editor::SceneSession::Create(m_cookedDirectory, m_host->GetWorkers());
     }
     // Before the menus, which keep the commands that already exist.

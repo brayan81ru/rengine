@@ -94,6 +94,7 @@ std::vector<std::byte> Draw(rhi::Device& device, core::ThreadPool& workers, rhi:
     const bool isEditor = image != renderer::ImGuiTextureId::Invalid;
     auto renderer = engine::FrameRenderer::Create(device, kFormat, REALITY_SHADER_OUTPUT_DIR, workers, isEditor);
     REQUIRE(renderer);
+    REQUIRE(renderer->FinishCreation());
     SceneReadback readback(device);
     renderer->AddCapture(readback);
     const nvrhi::TextureHandle target = device.GetNvrhi().createTexture(

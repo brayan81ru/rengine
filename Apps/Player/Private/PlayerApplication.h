@@ -30,6 +30,7 @@ namespace reality::player
 // CVars of the main function, for unattended runs, besides those of engine::ImageCapture:
 // - sys.Player.ExitAfterFrames: quits after that many frames. 0: never.
 // - sys.Player.RequireScene: fails if no frame showed the scene.
+// - sys.Player.PipelineCacheDirectory: instead of the data folder of the user. DevelopmentOnly.
 //
 // Ownership: the main function, between the ApplicationHost, which must outlive it, and its Run. Threads: the Game Thread.
 class PlayerApplication final : public engine::IApplicationClient

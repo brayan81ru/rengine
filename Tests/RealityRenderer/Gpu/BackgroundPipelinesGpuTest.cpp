@@ -119,6 +119,25 @@ TEST_CASE("Background pipelines: a prepared program needs no more pipelines when
     });
 }
 
+TEST_CASE("Background pipelines: a program that the list did not have is told apart, to record it")
+{
+    RunValidated([](rhi::Device& device) {
+        RendererFixture f(device, nvrhi::Format::RGBA8_UNORM, 64, 64, &RegisterStripes);
+        f.sceneRenderer->Prewarm({});
+        const core::AssetId quad = f.AddMesh("Quad", MeshSource::Quad());
+        f.AddInstance(quad, core::AssetId{}, {0.0, 0.0, -1.5});
+        f.Render(SceneDebugView::None);
+        CHECK(f.sceneRenderer->GetUnforeseenPrograms().empty());
+        f.AddInstance(quad,
+                      f.AddMaterial("Plain", MaterialBuilder(TestMaterialShaders::kStripes).Option("MATERIAL_STRIPES", 0)),
+                      {0.0, 0.0, -1.5});
+        f.Render(SceneDebugView::None);
+        REQUIRE(f.sceneRenderer->GetUnforeseenPrograms().size() == 1);
+        CHECK(f.sceneRenderer->GetUnforeseenPrograms()[0]
+              == core::MaterialProgramRef{TestMaterialShaders::kStripes, {{"MATERIAL_STRIPES", 0}}});
+    });
+}
+
 TEST_CASE("Background pipelines: nothing of rays nor of mesh shaders is asked for on a device without them")
 {
     const ScopedCVar rays("r.RayTracing.Enabled", true);

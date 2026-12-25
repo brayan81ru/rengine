@@ -11,6 +11,7 @@ reality_add_test(RealityEngine
     LayerTagTest.cpp
     LightPhotometryTest.cpp
     MobilityTest.cpp
+    PipelineStartupTest.cpp
     PrefabTest.cpp
     RecordingSystem.cpp
     RenderAssetsTest.cpp

@@ -130,6 +130,9 @@ public:
     // exist are logged and skipped.
     void Prewarm(std::span<const core::MaterialProgramRef> programs);
 
+    // The programs that materials asked for and Prewarm had not named, to record them. Valid until the next ApplyAssets.
+    std::span<const core::MaterialProgramRef> GetUnforeseenPrograms() const noexcept;
+
     // Creates and releases the GPU resources of the assets, with the rules of SceneAssetUpdates, and submits the
     // copies. Exactly once for each frame of the RenderThread, before recording anything that draws them. It keeps no
     // handle: the files may leave the memory as soon as the proxy is cleared.

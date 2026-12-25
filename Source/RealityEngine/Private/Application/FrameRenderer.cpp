@@ -2,19 +2,18 @@
 
 #include "Scene/SceneLog.h"
 
-#include <RealityCore/CVar/CVarRegistry.h>
-#include <RealityCore/CVar/ICVar.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityEngine/Application/ApplicationShaders.h>
 #include <RealityEngine/Application/FrameProxy.h>
 #include <RealityEngine/Application/IFrameCapture.h>
+#include <RealityEngine/Application/PipelineStartup.h>
+#include <RealityEngine/Application/StartupPhase.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
-#include <RealityRenderCore/Shaders/PipelineCreationMode.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
 #include <RealityRenderCore/RDG/RdgCompiler.h>
@@ -25,6 +24,8 @@
 #include <RealityRenderCore/Transient/TransientResourcePool.h>
 #include <RealityRenderer/ImGui/ImGuiRenderer.h>
 #include <RealityRenderer/Renderer/SceneRenderer.h>
+#include <RealityRenderer/Startup/StartupScreen.h>
+#include <RealityRenderer/Startup/StartupScreenProxy.h>
 
 #include <algorithm>
 #include <chrono>
@@ -64,31 +65,6 @@ void AddCopy(rendercore::RenderGraph& graph, rendercore::RdgTextureId source, re
         });
 }
 
-bool IsPrecompiling()
-{
-    const core::ICVar* const variable = core::CVarRegistry::Get().Find("r.Pipelines.CreationMode");
-    return variable == nullptr
-        || variable->GetValue() == core::CVarValue(static_cast<std::int32_t>(rendercore::PipelineCreationMode::Precompile));
-}
-
-// Until those that the first frame needs have finished and, with PipelineCreationMode::Precompile, all of them.
-void WaitForPipelines(rendercore::PipelineLibrary& pipelines)
-{
-    const bool isPrecompiling = IsPrecompiling();
-    const auto start = std::chrono::steady_clock::now();
-    pipelines.Update();
-    while (!pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).IsFinished()
-           || (isPrecompiling && pipelines.GetStats().pendingCount != 0))
-    {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        pipelines.Update();
-    }
-    const rendercore::PipelineProgress progress = pipelines.GetProgress();
-    REALITY_LOG(LogScene, Info, "Waited {} ms for the pipelines: {} compiled and {} from the cache, {} still pending",
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count(),
-                progress.compiled, progress.known, pipelines.GetStats().pendingCount);
-}
-
 } // namespace
 
 FrameRenderer::FrameRenderer(rhi::Device& device) noexcept
@@ -113,6 +89,11 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     renderer->m_shaders = std::make_unique<ApplicationShaders>(device, shaderDirectory, workers);
     // Before anything asks for a pipeline.
     renderer->m_shaders->GetPipelines().SetKnownKeys(knownPipelines);
+    // First, so that it is the first pipeline that exists. Without it the start goes on with an empty window.
+    renderer->m_startup =
+        renderer::StartupScreen::Create(device, renderer->m_shaders->GetPipelines(), colorFormat);
+    renderer->m_startupStyle =
+        std::make_unique<renderer::StartupScreenStyle>(renderer::StartupScreenStyle::FromCVars());
     renderer->m_materialShaders = std::make_unique<core::MaterialShaderRegistry>();
     core::CoreMaterialShaders::Register(*renderer->m_materialShaders);
     renderer->m_materialShaders->Freeze();
@@ -139,8 +120,51 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     {
         return nullptr;
     }
-    WaitForPipelines(renderer->m_shaders->GetPipelines());
-    return renderer->m_scene->FinishCreation() ? std::move(renderer) : nullptr;
+    return renderer;
+}
+
+void FrameRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs)
+{
+    m_scene->Prewarm(programs);
+}
+
+std::span<const core::MaterialProgramRef> FrameRenderer::GetUnforeseenPrograms() const noexcept
+{
+    return m_scene->GetUnforeseenPrograms();
+}
+
+void FrameRenderer::DrawStartup(nvrhi::ITexture& target, std::uint64_t generation, float fraction)
+{
+    if (m_generation != generation)
+    {
+        m_executor->ReleaseFramebuffers();
+        m_generation = generation;
+    }
+    m_graph->Reset();
+    const rendercore::RdgTextureId output = m_graph->ImportTexture("Target", target);
+    if (m_startup)
+    {
+        m_startup->AddPass(*m_graph, {.progress = fraction, .style = *m_startupStyle}, output);
+    }
+    else
+    {
+        AddClear(*m_graph, "Startup", output);
+    }
+    static_cast<void>(Execute(target));
+}
+
+bool FrameRenderer::FinishCreation()
+{
+    rendercore::PipelineLibrary& pipelines = m_shaders->GetPipelines();
+    PipelineStartup startup(PipelineStartup::IsPrecompileMode());
+    pipelines.Update();
+    while (startup.Update(pipelines.GetProgress(), 0.0) != StartupPhase::Done)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        pipelines.Update();
+    }
+    m_startup.reset();
+    return m_scene->FinishCreation();
 }
 
 rendercore::PipelineLibrary& FrameRenderer::GetPipelines() noexcept
@@ -292,6 +316,16 @@ bool FrameRenderer::Draw(nvrhi::ITexture& target, std::uint64_t generation, cons
         m_generation = generation;
     }
     DeclarePasses(target, proxy);
+    const bool isDrawn = Execute(target);
+    for (IFrameCapture* const capture : m_captures)
+    {
+        capture->MarkSubmitted();
+    }
+    return isDrawn;
+}
+
+bool FrameRenderer::Execute(nvrhi::ITexture& target)
+{
     m_compiler->Compile(*m_graph, rendercore::RdgCompileOptions::FromCVars(), m_compiled);
 
     m_commands->open();
@@ -303,10 +337,6 @@ bool FrameRenderer::Draw(nvrhi::ITexture& target, std::uint64_t generation, cons
     }
     m_commands->close();
     m_device.GetNvrhi().executeCommandList(m_commands);
-    for (IFrameCapture* const capture : m_captures)
-    {
-        capture->MarkSubmitted();
-    }
     return isDrawn;
 }
 
