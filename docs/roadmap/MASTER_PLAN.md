@@ -1461,9 +1461,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se reproduce y la lista de recursos están en `docs/roadmap/EDITOR_PROPOSAL.md`. El editor antiguo (`C:\dev\ReallityEngineC++`, del autor) se porta por piezas.
 
-**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.29a a E.29e, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
 
-**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
+**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
 
@@ -1791,12 +1791,49 @@ El Ticket E.26 (identidad permanente) se amplió a los metadatos de assets y se 
 - Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, `RealityAssetMeta`, Assimp ni DXC; arranca con solo los assets cocinados, sin perfiles ni metadatos.
 - Nota: verificado en Windows (Debug y Shipping del Player); Linux y macOS quedan para la CI. `RealityEditor.Parity` da imágenes iguales píxel a píxel. La captura de Sandbox pasa a `sys.Capture.File` y `.Frame` (la escena, sin Dear ImGui). Un ajuste `r.*` de la capa del usuario del editor se avisa en el log al arrancar, porque el juego no lo tiene. El editor muestra los assets del perfil que se esté cocinando, así que para comparar con un juego exportado hay que elegir el mismo perfil.
 
+Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player respeta la política de compilación de shaders del proyecto y no tiene tirones. Van antes de exportar. Diseño, modos, invalidación y tests en `docs/architecture/pipeline-cache.md`.
+
+### Ticket E.29a — Caché de pipelines: claves, guardado y medida
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `rhi-render-core-eng` | Módulo: RealityRHI, RealityRenderCore
+- Depende de: E.27, 3.5 | Spec: §5 (R5.12)
+- Alcance: `PipelineCreationMonitor` y `PipelineCreationBan` sobre la tabla de Vulkan-Hpp; `Shader::contentHash`, `PipelineKey` y `PipelineKeyBuilder`; `PipelineCacheFile` versión 2 con un archivo por GPU, las claves, la marca `.loading` y el tamaño máximo; `PipelineCacheSaver`; `r.PipelineCache.SimulatedDriverVersion`, solo en desarrollo.
+- Archivos principales: `RealityRHI/Device, RealityRenderCore/Shaders`
+- Aceptación: sin GPU: la clave no depende de direcciones, cambia con cada campo que cambia el pipeline y es igual en otra ejecución; un archivo cortado, de la versión 1, con otro driver o con un `m_keyCount` falso se rechaza. Con GPU: el monitor cuenta un pipeline creado directamente con NVRHI; una segunda ejecución solo da claves conocidas; con otro driver simulado, ninguna; terminar el proceso tras un guardado conserva el archivo; dos arranques sin primer frame descartan la caché. Cero errores de validación.
+
+### Ticket E.29b — Cola de compilación con urgencias
+- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Depende de: E.29a, 3.6 | Spec: §5 (R5.12, R5.13)
+- Alcance: `PipelineCompileQueue`, `PipelineUrgency` y `PipelineProgress` en `PipelineLibrary`; `Immediate` pasa a `Precompile` y con workers ningún `Request` crea en el hilo que llama; límites `r.Pipelines.LoadingWorkers` y `r.Pipelines.PlayingWorkers`; búsqueda por hash y `Update` solo sobre lo terminado.
+- Archivos principales: `RealityRenderCore/Shaders`
+- Aceptación: sin GPU: el orden por urgencia, `Raise`, el límite de workers, `Wait` de un trabajo sin empezar y la destrucción con trabajo pendiente; una tarea ajena del pool avanza con la cola llena. Con GPU: en los dos modos, `Request` bajo un `PipelineCreationBan` da `banned == 0`; `Recreate` conserva su comportamiento.
+
+### Ticket E.29c — Renderer: pedir sin bloquear y pantalla de arranque
+- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Depende de: E.29b, 8.2b | Spec: §5 (R5.11, R5.12, R5.13)
+- Alcance: los pases piden sus pipelines sin `RequestNow` y `SceneRenderer::FinishCreation` comprueba el resultado; `MaterialPrograms::Prewarm` y urgencia al usarse; vistas de depuración bajo demanda; alternativas mientras falta un pipeline (cascadas por sombras RT, clusters indexados por meshlets); `StartupScreen` y su shader. No cambia la imagen final.
+- Archivos principales: `RealityRenderer/Renderer, RealityRenderer/Material, RealityRenderer/Startup, Shaders/Startup`
+- Aceptación: la misma imagen que antes con todo listo; el arranque sin caché usa varios workers y su tiempo, medido, baja respecto al actual; con el pipeline de las sombras RT retenido se ven las cascadas, y al llegar entra RT sin parpadeo; sin RT ni mesh shaders (`r.Device.DisabledFeatures`) no se pide ninguno de los suyos; un pase imprescindible que falla detiene el arranque con su motivo.
+
+### Ticket E.29d — Lista de pipelines del proyecto
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker
+- Depende de: E.25a, E.26d, 8.2b | Spec: §5, §10 (R5.12, R10.22)
+- Alcance: `Pipelines.rpipelines` (`PipelineSetFormat`, `PipelineSetView` y su escritor en el cooker), `MaterialProgramList` y `ProjectSettings/Pipelines.txt` en `ProjectLayout`. Puede hacerse en paralelo a E.29a a E.29c. Documenta el formato en `docs/formats`.
+- Archivos principales: `RealityCore/Formats, RealityCore/Assets, RealityCore/Material, Tools/AssetCooker/Output`
+- Aceptación: tests sin GPU: dos cocinados dan los mismos bytes; mil materiales con las mismas opciones dan un programa; un `.rmat` nuevo con otra opción lo añade también cuando el resto viene de la caché; un programa de `Pipelines.txt` aparece una vez; un shader sin registrar o sin su SPIR-V avisa con su nombre; un archivo dañado se rechaza; round trip del texto con un error que dice su línea.
+
+### Ticket E.29e — Player y editor sin tirones
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor, Apps
+- Depende de: E.29c, E.29d, E.25e | Spec: §5 (R5.12, R5.13)
+- Alcance: `PipelineStartup` en `ApplicationHost`, con la ventana atendida mientras se compila; guardado periódico; `PipelineCreationBan` en los frames; la lista del juego en Player, Sandbox y editor; `r.Pipelines.RecordFile`; avisos de programas no previstos; las CVars de compilación en el panel Project, con sus metadatos.
+- Archivos principales: `RealityEngine/Application, Apps/Player, Apps/Editor, RealityEditor/Project`
+- Aceptación: con Player y los dos modos, un material no previsto a mitad de partida da `banned == 0`; la segunda ejecución compila cero pipelines; con otro driver simulado se recompila todo una vez y la siguiente ejecución nada; en modo 0 el primer frame de la partida no usa el respaldo; la ventana se puede cerrar durante la barra de progreso, y con caché la barra no aparece; el modo del proyecto se cambia en el panel Project y Player lo respeta; en modo 1, el tiempo de frame del benchmark mientras se compila, medido y anotado; `RealityEditor.Parity` sigue igual.
+
 ### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
-- Depende de: E.27, E.25e, E.26d
-- Alcance: `AssetCooker --project --profile --export` (`ProjectExporter`), el mismo comando para el panel Deploy y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma y escribe `Game/` en `Builds/<perfil>`, con los assets cocinados sueltos. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
+- Depende de: E.27, E.25e, E.26d, E.29e
+- Alcance: `AssetCooker --project --profile --export` (`ProjectExporter`), el mismo comando para el panel Deploy y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma con los shaders compilados, sin los de `Test/`, y escribe `Game/` en `Builds/<perfil>`, con los assets cocinados sueltos y `Pipelines.rpipelines`. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
 - Archivos principales: `Tools/AssetCooker/Project`, `RealityEditor/Project`
-- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial falla y lo dice; un fallo deja la exportación anterior como estaba.
+- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial, o con un programa de la lista de pipelines sin sus shaders, falla y lo dice; la carpeta no tiene ninguna caché de pipelines ni `Pipelines.txt`; un fallo deja la exportación anterior como estaba.
 
 ### Ticket E.28b — Exportar en .pak
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
@@ -1888,9 +1925,9 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R5.8 | HZB y oclusión en dos pasadas | 7.3 |
 | R5.9 | Meshlets jerárquicos con LOD continuo por error en pantalla | 7.4, 7.5 |
 | R5.10 | BLAS/TLAS y buffers de geometría para RT | 10.1, 10.2 |
-| R5.11 | Fallback limpio sin Ray Tracing | 10.1, 10.2, 21.3 |
-| R5.12 | Shaders: precompilación / caché SPIR-V al inicio | 0.5, 3.5, 4.4 |
-| R5.13 | Shaders: compilación en background con fallback | 3.6 |
+| R5.11 | Fallback limpio sin Ray Tracing | 10.1, 10.2, 21.3, E.29c |
+| R5.12 | Shaders: precompilación / caché SPIR-V al inicio | 0.5, 3.5, 4.4, E.29a, E.29b, E.29c, E.29d, E.29e |
+| R5.13 | Shaders: compilación en background con fallback | 3.6, E.29b, E.29c, E.29e |
 | R5.14 | FXAA | 12.2 |
 | R5.15 | SMAA | 12.2 |
 | R5.16 | TAA con variance clipping | 12.1, 12.3 |
