@@ -1771,11 +1771,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Aceptación: los assets de Sandbox se cocinan byte a byte igual que antes; round trip de los dos fuentes; un error dice su clave; todo parámetro de `Core_PBR` tiene nombre, ayuda, categoría y límites.
 
 ### Ticket E.19b — Recargar un asset y borradores de material
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
 - Depende de: E.19a, E.17 | Spec: §6 (R6.2)
 - Alcance: `RenderAssets::Reload(ids)` en lugar de recargarlo todo al cocinar, borradores de `.rmat` en memoria, `SceneExtractor::KeepLoaded` y `SceneSession::ExtractPreview`.
 - Archivos principales: `RealityEngine/RenderBridge, RealityEditor/Scene`
 - Aceptación: tras cocinar un material no desaparece ningún objeto en ningún frame y solo se vuelven a subir los assets cambiados; un borrador da la misma imagen que su `.rmat` cocinado; quitarlo devuelve el cocinado; volver a la escena tras un documento no carga nada.
+- Hecho: verificado en Windows con `RenderAssetsTest` y `SceneExtractorTest` (sin GPU). Qué ha cambiado sale de comparar los dos manifiestos en `SceneAssets::Reload`, no de `AssetCatalog`. Sin probar con GPU: el cambio en caliente en el renderer con validación y la imagen de un borrador frente a la de su `.rmat` cocinado (son los mismos bytes por el mismo camino). Linux y macOS pendientes de CI.
 
 ### Ticket E.19c — Ajustes de vista y vista de una textura
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine

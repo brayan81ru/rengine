@@ -4,7 +4,9 @@
 #include <RealityEngine/Application/LoadProgress.h>
 #include <RealityEngine/RenderBridge/RenderMeshInfo.h>
 
+#include <cstddef>
 #include <memory>
+#include <span>
 
 namespace reality::core
 {
@@ -29,6 +31,12 @@ class MaterialParameters;
 //
 // A load that fails is not tried again while the asset is in use. AssetLoader has logged it. An instance of a material
 // also fails, logged as an error, if its master fails or is not a master: another instance, or itself.
+//
+// Another file takes the place of an announced one (Reload, or a draft of a material) without a frame without it: the
+// current one is kept until the new one and what it needs are ready. Then all the replacements are swapped in one
+// Update, whatever the budget: released and loaded in the same SceneAssetUpdates, a master before its instances.
+// The materials that use a replaced texture or master are announced again. A new file that cannot be loaded changes
+// nothing.
 //
 // A master is announced before its instances and released after them, and stays loaded while one of them is in use.
 //
@@ -58,10 +66,15 @@ public:
     // The assets in use, and those of them that are not announced nor failed yet.
     LoadProgress GetProgress() const noexcept;
 
-    // Loads from another source from now on, such as when the assets have been cooked again: forgets everything, which
-    // the next Update releases, and the next uses load it again. loader must outlive this object; the previous one may
-    // be destroyed afterwards. The values of the materials are kept.
-    void Reset(core::AssetLoader& loader);
+    // Loads from loader from now on, such as when the assets have been cooked again, and reads again only those in
+    // use that are in changed. Those still loading or failed are tried again. loader must outlive this object; the
+    // previous one may be destroyed afterwards. The values of the materials and the drafts are kept.
+    void Reload(core::AssetLoader& loader, std::span<const core::AssetId> changed);
+
+    // The .rmat in memory takes the place of the one of the loader, until ClearMaterialDraft: also for the uses to
+    // come. false, with the reason logged, and nothing changes, if the bytes are not a .rmat. material: not zero.
+    bool SetMaterialDraft(core::AssetId material, std::span<const std::byte> bytes);
+    void ClearMaterialDraft(core::AssetId material);
 
     // nullptr while it cannot be drawn: loading, or failed. Valid until the next Update. mesh: not zero (asserted).
     const RenderMeshInfo* UseMesh(core::AssetId mesh);

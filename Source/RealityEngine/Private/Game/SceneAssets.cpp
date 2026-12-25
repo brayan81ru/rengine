@@ -10,6 +10,7 @@
 #include <RealityEngine/Reflection/EngineTypes.h>
 
 #include <utility>
+#include <vector>
 
 namespace reality::engine
 {
@@ -62,9 +63,19 @@ bool SceneAssets::Reload(const std::filesystem::path& cookedDirectory)
     {
         return false;
     }
+    // Only what the cooker has written differently is read again.
+    std::vector<core::AssetId> changed;
+    for (const core::ManifestEntry& entry : source->GetManifest().GetEntries())
+    {
+        const core::ManifestEntry* const previous = m_source->GetManifest().Find(entry.m_id);
+        if (previous == nullptr || previous->m_contentHash != entry.m_contentHash)
+        {
+            changed.push_back(entry.m_id);
+        }
+    }
     auto loader = std::make_unique<core::AssetLoader>(*source, m_workers);
     m_prefabs.emplace(*loader, m_types);
-    m_extractor.SetLoader(*loader);
+    m_extractor.Reload(*loader, changed);
     m_loader = std::move(loader); // Before its source.
     m_source = std::move(source);
     return true;

@@ -55,6 +55,7 @@ public:
     void Reset(core::AssetId material); // All of them.
 
 private:
+    friend class AssetReplacement;
     friend class RenderAssets;
 
     enum class State : std::uint8_t

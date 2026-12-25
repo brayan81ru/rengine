@@ -385,4 +385,22 @@ void SceneSession::Extract(const EditorCamera& camera, rhi::Extent2D extent, ren
     }
 }
 
+void SceneSession::ExtractPreview(const engine::World& world, const EditorCamera& camera, rhi::Extent2D extent,
+                                  renderer::SceneProxy& proxy)
+{
+    engine::SceneExtractor& extractor = m_impl->assets->GetExtractor();
+    extractor.KeepLoaded(&m_impl->scene->world);
+    extractor.Extract(world, engine::kNullEntity, extent, proxy);
+    extractor.KeepLoaded(nullptr); // The scene may be another one in the next frame.
+    if (!extent.IsEmpty())
+    {
+        proxy.camera = camera.MakeProxy(extent);
+    }
+}
+
+engine::SceneExtractor& SceneSession::GetExtractor() noexcept
+{
+    return m_impl->assets->GetExtractor();
+}
+
 } // namespace reality::editor

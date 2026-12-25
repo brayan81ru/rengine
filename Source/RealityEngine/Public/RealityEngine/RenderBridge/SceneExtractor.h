@@ -4,6 +4,9 @@
 #include <RealityEngine/Scene/Entity.h>
 #include <RealityRHI/Platform/Extent2D.h>
 
+#include <cstddef>
+#include <span>
+
 namespace reality::core
 {
 class AssetLoader;
@@ -37,8 +40,19 @@ public:
     SceneExtractor(const SceneExtractor&) = delete;
     SceneExtractor& operator=(const SceneExtractor&) = delete;
 
-    // Another source of assets, see RenderAssets::Reset.
-    void SetLoader(core::AssetLoader& loader) { m_assets.Reset(loader); }
+    // Another source of assets, see RenderAssets::Reload.
+    void Reload(core::AssetLoader& loader, std::span<const core::AssetId> changed) { m_assets.Reload(loader, changed); }
+
+    // See RenderAssets::SetMaterialDraft.
+    bool SetMaterialDraft(core::AssetId material, std::span<const std::byte> bytes)
+    {
+        return m_assets.SetMaterialDraft(material, bytes);
+    }
+    void ClearMaterialDraft(core::AssetId material) { m_assets.ClearMaterialDraft(material); }
+
+    // The assets of this world do not expire while the following Extract draw another one, such as a preview.
+    // nullptr: none. The world must outlive those calls.
+    void KeepLoaded(const World* world) noexcept { m_keptWorld = world; }
 
     // Replaces all of proxy. Exactly once for each frame of the RenderThread, also if nothing will be drawn, because
     // the changes of the assets are given only once. After GameLoop::Tick: the world transforms must be up to date
@@ -71,6 +85,7 @@ public:
 
 private:
     RenderAssets m_assets;
+    const World* m_keptWorld = nullptr;
 };
 
 } // namespace reality::engine

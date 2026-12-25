@@ -24,15 +24,16 @@ class TrackedAssets
 public:
     using Entry = TrackedAsset<T, Data>;
 
-    // The first use starts the load. id: not zero.
-    Entry& Use(core::AssetLoader& loader, core::AssetId id, std::uint64_t frame)
+    // The first use starts the load, with the handle that load gives. id: not zero.
+    template <class Load>
+    Entry& Use(core::AssetId id, std::uint64_t frame, const Load& load)
     {
         const auto [found, isNew] = m_entries.try_emplace(id.m_value);
         Entry& entry = found->second;
         if (isNew)
         {
             entry.id = id;
-            entry.handle = loader.Load<T>(id);
+            entry.handle = load();
             m_order.push_back(&entry);
         }
         entry.lastUsedFrame = std::max(entry.lastUsedFrame, frame);
@@ -58,14 +59,7 @@ public:
         ReleaseIf(frame, retainedFrames, released, [](const Entry&) { return true; });
     }
 
-    // Forgets all, or those that filter accepts.
-    template <class Filter>
-    void ReleaseAll(std::vector<core::AssetId>& released, const Filter& filter)
-    {
-        ReleaseIf(1, 0, released, filter);
-    }
-
-    // The same, only among those that filter accepts.
+    // As Release, only among those that filter accepts.
     template <class Filter>
     void ReleaseIf(std::uint64_t frame, std::uint64_t retainedFrames, std::vector<core::AssetId>& released,
                    const Filter& filter)

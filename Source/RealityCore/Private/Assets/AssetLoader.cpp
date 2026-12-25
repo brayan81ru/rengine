@@ -230,6 +230,25 @@ std::shared_ptr<AssetLoadState> AssetLoader::LoadState(AssetId id, AssetType typ
     return state;
 }
 
+void AssetLoader::OpenState(AssetLoadState& state, std::span<const std::byte> file)
+{
+    REALITY_ASSERT(state.GetId().m_value != 0);
+    AssetBuffer buffer = AssetBuffer::Allocate(file.size());
+    if (buffer.IsEmpty())
+    {
+        state.Fail(file.empty() ? AssetLoadError::WrongFormat : AssetLoadError::OutOfMemory);
+    }
+    else
+    {
+        std::ranges::copy(file, buffer.GetBytes().begin());
+        state.Open(std::move(buffer));
+    }
+    if (state.GetStatus() == AssetLoadStatus::Failed)
+    {
+        LogFailure(m_impl->m_source, state);
+    }
+}
+
 void AssetLoader::WaitForTask(TaskHandle task)
 {
     if (!task.IsNull())

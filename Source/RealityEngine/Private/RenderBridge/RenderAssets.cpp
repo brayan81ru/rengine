@@ -1,8 +1,7 @@
 #include <RealityEngine/RenderBridge/RenderAssets.h>
 
-#include "Scene/SceneLog.h"
-#include "TrackedAssets.h"
-#include "TrackedMaterial.h"
+#include "AssetReplacement.h"
+#include "RenderAssetsState.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Assets/AssetLoader.h>
@@ -10,7 +9,6 @@
 #include <RealityCore/Assets/MeshView.h>
 #include <RealityCore/Assets/TextureView.h>
 #include <RealityCore/CVar/CVar.h>
-#include <RealityCore/Log/Log.h>
 #include <RealityEngine/RenderBridge/MaterialParameters.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
 
@@ -18,7 +16,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <string_view>
 #include <variant>
 
 namespace reality::engine
@@ -76,38 +73,15 @@ void Announce(Entry& entry, std::vector<Handle>& loaded)
     entry.handle = {};
 }
 
-void CopyInfo(const core::MeshView& view, RenderMeshInfo& info)
-{
-    const core::MeshInfo& mesh = view.GetInfo();
-    info.bounds = core::Aabb(glm::vec3(mesh.m_boundsMin[0], mesh.m_boundsMin[1], mesh.m_boundsMin[2]),
-                             glm::vec3(mesh.m_boundsMax[0], mesh.m_boundsMax[1], mesh.m_boundsMax[2]));
-    for (const core::MeshMaterialSlot& slot : view.GetMaterialSlots())
-    {
-        info.materials.push_back(slot.m_material);
-    }
-}
-
 } // namespace
 
-struct RenderAssets::Impl
+struct RenderAssets::Impl : RenderAssetsState
 {
     explicit Impl(core::AssetLoader& assetLoader) noexcept
-        : loader(&assetLoader)
+        : RenderAssetsState(assetLoader)
     {
     }
 
-    using Material = TrackedAsset<core::MaterialView, TrackedMaterial>;
-
-    core::AssetLoader* loader;
-    // Of a Reset, for the next Update.
-    std::vector<core::AssetId> releasedMeshes{};
-    std::vector<core::AssetId> releasedMaterials{};
-    std::vector<core::AssetId> releasedTextures{};
-    MaterialParameters parameters;
-    TrackedAssets<core::MeshView, RenderMeshInfo> meshes;
-    TrackedAssets<core::MaterialView, TrackedMaterial> materials;
-    TrackedAssets<core::TextureView, std::monostate> textures;
-    std::uint64_t frame = 0;
     std::uint64_t budget = 0; // Bytes that this Update may still announce.
     bool hasAnnouncedBytes = false;
 
@@ -146,23 +120,14 @@ struct RenderAssets::Impl
             for (const core::MaterialTexture& texture : view->GetTextures())
             {
                 material.data.textures.push_back(texture.m_texture);
-                textures.Use(*loader, texture.m_texture, material.lastUsedFrame);
+                UseTextureEntry(texture.m_texture, material.lastUsedFrame);
             }
             if (view->IsInstance())
             {
                 material.data.master = view->GetParent();
-                materials.Use(*loader, material.data.master, material.lastUsedFrame);
+                UseMaterialEntry(material.data.master, material.lastUsedFrame);
             }
         }
-    }
-
-    // It stays as failed while it is in use, and needs nothing.
-    static void Fail(Material& material, std::string_view reason)
-    {
-        REALITY_LOG(LogScene, Error, "Material {:016x} cannot be used: {}", material.id.m_value, reason);
-        material.handle = {};
-        material.data.textures.clear();
-        material.data.master = {};
     }
 
     void AnnounceMaterial(Material& material, renderer::SceneAssetUpdates& updates)
@@ -191,6 +156,10 @@ struct RenderAssets::Impl
         });
         if (!isLoading)
         {
+            if (material.handle.GetStatus() == core::AssetLoadStatus::Ready)
+            {
+                material.data.file = material.handle;
+            }
             Announce(material, updates.loadedMaterials);
             parameters.Resend(material.id);
         }
@@ -235,7 +204,7 @@ struct RenderAssets::Impl
                 {
                     continue;
                 }
-                CopyInfo(*mesh->handle.Get(), mesh->data);
+                CopyMeshInfo(*mesh->handle.Get(), mesh->data);
                 updates.loadedMeshes.push_back(mesh->handle);
                 mesh->isAnnounced = true;
             }
@@ -259,13 +228,6 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
     Impl& impl = *m_impl;
     ++impl.frame;
     const auto retained = static_cast<std::uint64_t>(std::max(CVarRetainedFrames.Get(), 1));
-    const auto take = [](std::vector<core::AssetId>& from, std::vector<core::AssetId>& to) {
-        to.insert(to.end(), from.begin(), from.end());
-        from.clear();
-    };
-    take(impl.releasedMeshes, updates.releasedMeshes);
-    take(impl.releasedMaterials, updates.releasedMaterials);
-    take(impl.releasedTextures, updates.releasedTextures);
     impl.meshes.Release(impl.frame, retained, updates.releasedMeshes);
     // A master is used as much as its instances, so it is never released without them, and goes after them.
     impl.materials.ReleaseIf(impl.frame, retained, updates.releasedMaterials,
@@ -286,6 +248,8 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
         }
         Announce(*texture, updates.loadedTextures);
     }
+    // Before the materials: what they announce now already finds the new ones.
+    AssetReplacement::Apply(impl, updates);
     for (Impl::Material* const material : impl.materials.GetAll())
     {
         impl.AnnounceMaterial(*material, updates);
@@ -306,7 +270,7 @@ LoadProgress RenderAssets::GetProgress() const noexcept
         for (const auto* const entry : entries.GetAll())
         {
             ++progress.m_total;
-            progress.m_pending += entry->handle.IsNull() ? 0u : 1u;
+            progress.m_pending += entry->handle.IsNull() && entry->next.IsNull() ? 0u : 1u;
         }
     };
     count(m_impl->meshes);
@@ -315,16 +279,34 @@ LoadProgress RenderAssets::GetProgress() const noexcept
     return progress;
 }
 
-void RenderAssets::Reset(core::AssetLoader& loader)
+void RenderAssets::Reload(core::AssetLoader& loader, std::span<const core::AssetId> changed)
 {
-    Impl& impl = *m_impl;
-    const auto all = [](const auto&) { return true; };
-    impl.meshes.ReleaseAll(impl.releasedMeshes, all);
-    impl.materials.ReleaseAll(impl.releasedMaterials,
-                              [](const Impl::Material& material) { return material.data.isInstance; });
-    impl.materials.ReleaseAll(impl.releasedMaterials, all);
-    impl.textures.ReleaseAll(impl.releasedTextures, all);
-    impl.loader = &loader;
+    AssetReplacement::Reload(*m_impl, loader, changed);
+}
+
+bool RenderAssets::SetMaterialDraft(core::AssetId material, std::span<const std::byte> bytes)
+{
+    REALITY_ASSERT(material.m_value != 0);
+    if (material.m_value == 0)
+    {
+        return false;
+    }
+    core::AssetHandle<core::MaterialView> draft = m_impl->loader->Open<core::MaterialView>(material, bytes);
+    if (draft.GetStatus() != core::AssetLoadStatus::Ready)
+    {
+        return false;
+    }
+    m_impl->drafts.insert_or_assign(material.m_value, draft);
+    AssetReplacement::Replace(*m_impl, material, std::move(draft));
+    return true;
+}
+
+void RenderAssets::ClearMaterialDraft(core::AssetId material)
+{
+    if (m_impl->drafts.erase(material.m_value) != 0 && m_impl->materials.Find(material) != nullptr)
+    {
+        AssetReplacement::Replace(*m_impl, material, m_impl->loader->Load<core::MaterialView>(material));
+    }
 }
 
 const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
@@ -334,7 +316,7 @@ const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
     {
         return nullptr;
     }
-    const auto& entry = m_impl->meshes.Use(*m_impl->loader, mesh, m_impl->frame);
+    const auto& entry = m_impl->UseMeshEntry(mesh, m_impl->frame);
     return entry.isAnnounced ? &entry.data : nullptr;
 }
 
@@ -352,10 +334,10 @@ core::AssetId RenderAssets::UseMaterial(core::AssetId material)
     }
     Impl& impl = *m_impl;
     const auto use = [&impl](core::AssetId id) -> const Impl::Material& {
-        const Impl::Material& used = impl.materials.Use(*impl.loader, id, impl.frame);
+        const Impl::Material& used = impl.UseMaterialEntry(id, impl.frame);
         for (const core::AssetId texture : used.data.textures)
         {
-            impl.textures.Use(*impl.loader, texture, impl.frame);
+            impl.UseTextureEntry(texture, impl.frame);
         }
         return used;
     };
@@ -379,7 +361,7 @@ core::AssetId RenderAssets::UseTexture(core::AssetId texture)
         return {};
     }
     Impl& impl = *m_impl;
-    return impl.textures.Use(*impl.loader, texture, impl.frame).isAnnounced ? texture : core::AssetId{};
+    return impl.UseTextureEntry(texture, impl.frame).isAnnounced ? texture : core::AssetId{};
 }
 
 } // namespace reality::engine

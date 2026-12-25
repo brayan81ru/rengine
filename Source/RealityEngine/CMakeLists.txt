@@ -29,7 +29,8 @@ add_library(RealityEngine STATIC
     Private/Project/ProjectSettings.cpp
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/MaterialParameters.cpp
-    Private/RenderBridge/RenderAssets.cpp
+    Private/RenderBridge/AssetReplacement.cpp
+        Private/RenderBridge/RenderAssets.cpp
     Private/RenderBridge/SceneExtractor.cpp
     Private/Scene/FrameClock.cpp
     Private/Scene/GameLoop.cpp

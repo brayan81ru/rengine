@@ -192,6 +192,33 @@ void ExtractEnvironment(const World& world, RenderAssets& assets, renderer::Scen
     result.rotation = std::isfinite(environment.m_skyRotation) ? glm::radians(environment.m_skyRotation) : 0.0f;
 }
 
+// Uses what ExtractMeshes and ExtractEnvironment would, without drawing it.
+void UseAssets(const World& world, RenderAssets& assets)
+{
+    for (const auto [entity, mesh] : world.GetRegistry().view<const MeshComponent>().each())
+    {
+        if (mesh.m_mesh.m_value == 0)
+        {
+            continue;
+        }
+        const RenderMeshInfo* const info = assets.UseMesh(mesh.m_mesh);
+        if (info == nullptr)
+        {
+            continue;
+        }
+        for (std::size_t slot = 0; slot < info->materials.size(); ++slot)
+        {
+            const bool isReplaced = slot < mesh.m_materials.size() && mesh.m_materials[slot].m_value != 0;
+            assets.UseMaterial(isReplaced ? mesh.m_materials[slot] : info->materials[slot]);
+        }
+    }
+    const auto environments = world.GetRegistry().view<const EnvironmentComponent>();
+    if (environments.begin() != environments.end())
+    {
+        assets.UseTexture(environments.get<const EnvironmentComponent>(*environments.begin()).m_skyTexture);
+    }
+}
+
 } // namespace
 
 void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy)
@@ -205,6 +232,10 @@ void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D ex
     ExtractDirectionalLights(world, proxy);
     ExtractPunctualLights(world, proxy);
     ExtractEnvironment(world, m_assets, proxy);
+    if (m_keptWorld != nullptr && m_keptWorld != &world)
+    {
+        UseAssets(*m_keptWorld, m_assets);
+    }
 }
 
 void SceneExtractor::ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy)

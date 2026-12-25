@@ -18,6 +18,7 @@ class ThreadPool;
 
 namespace reality::engine
 {
+class SceneExtractor;
 class World;
 struct RenderMeshInfo;
 struct SceneContext;
@@ -110,6 +111,14 @@ public:
 
     // Exactly once for each frame of the RenderThread, also if extent is empty. See SceneExtractor::Extract.
     void Extract(const EditorCamera& camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
+
+    // In place of Extract in a frame that shows another world, such as the preview of an asset, seen by camera. The
+    // assets of the scene stay loaded. world: with its transforms up to date.
+    void ExtractPreview(const engine::World& world, const EditorCamera& camera, rhi::Extent2D extent,
+                        renderer::SceneProxy& proxy);
+
+    // To give it drafts of materials.
+    engine::SceneExtractor& GetExtractor() noexcept;
 
 private:
     struct Impl;

@@ -11,11 +11,13 @@ namespace reality::engine
 // An asset that the scene is using. Data: what is kept of it besides.
 //
 // Its states: loading (handle not null), announced to the renderer, or failed (neither). See TrackedAssets.
+// Besides, next is not null while another file is to take its place, see AssetReplacement.
 template <core::AssetView T, class Data>
 struct TrackedAsset
 {
-    core::AssetId id;
-    core::AssetHandle<T> handle;
+    core::AssetId id{};
+    core::AssetHandle<T> handle{};
+    core::AssetHandle<T> next{};
     std::uint64_t lastUsedFrame = 0;
     bool isAnnounced = false;
     Data data{};

@@ -553,3 +553,28 @@ TEST_CASE("SceneExtractor: the selection marks its mesh, not those of its childr
     f.Extract();
     CHECK_FALSE(isSelected(parent));
 }
+
+TEST_CASE("SceneExtractor: the assets of the kept world do not expire while another one is drawn")
+{
+    ScopedRetainedFrames retained(2);
+    ExtractorFixture f;
+    f.AddMesh(f.mesh);
+    f.Load();
+    const std::size_t reads = f.source.GetReadCount();
+
+    const World preview;
+    f.extractor.KeepLoaded(&f.world);
+    for (int frame = 0; frame < 8; ++frame)
+    {
+        f.extractor.Extract(preview, kNullEntity, {1600, 900}, f.proxy);
+        CHECK(f.proxy.meshes.empty());
+        CHECK(f.proxy.assets.releasedMeshes.empty());
+        CHECK(f.proxy.assets.releasedMaterials.empty());
+        CHECK(f.proxy.assets.releasedTextures.empty());
+    }
+    f.extractor.KeepLoaded(nullptr);
+    f.Extract();
+    CHECK(f.proxy.meshes.size() == 1);
+    CHECK(f.proxy.assets.loadedMeshes.empty());
+    CHECK(f.source.GetReadCount() == reads);
+}

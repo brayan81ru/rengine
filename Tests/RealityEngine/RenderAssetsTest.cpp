@@ -466,3 +466,139 @@ TEST_CASE("RenderAssets: a frame announces no more than its upload budget, and s
     CHECK(f.assets.GetProgress().m_pending == 0);
     CVarRegistry::Get().Clear("r.Loading.UploadBudgetMB", CVarLayer::Runtime);
 }
+
+namespace
+{
+
+// The assets of AssetsFixture, cooked again: the same paths, in another source with its loader.
+struct Recooked
+{
+    FakeAssetSource source;
+    std::shared_ptr<ThreadPool> workers = std::make_shared<ThreadPool>(1);
+    AssetLoader loader{source, *workers};
+
+    void Add(const char* path, AssetType type, std::vector<std::byte> bytes)
+    {
+        source.Add({path, type, std::move(bytes), 0, {}});
+    }
+};
+
+std::vector<std::byte> MaterialBytes(AssetId parent, AssetId usedTexture)
+{
+    TestMaterial description;
+    description.parent = parent;
+    description.textures.resize(usedTexture.m_value != 0 ? 1 : 0);
+    for (MaterialTexture& reference : description.textures)
+    {
+        reference.m_texture = usedTexture;
+    }
+    return description.Build();
+}
+
+// Frames that use what is given until something is released. Until then, everything keeps being usable.
+template <class Use>
+void FramesUntilSwap(AssetsFixture& f, const Use& use)
+{
+    for (int frame = 0; frame < 10000; ++frame)
+    {
+        use();
+        f.Frame();
+        if (!f.IsEmpty())
+        {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    FAIL("nothing was swapped");
+}
+
+} // namespace
+
+TEST_CASE("RenderAssets: a reload reads and swaps only what changed, in one frame and without a frame without it")
+{
+    Recooked cooked; // Outlives the assets that load from it.
+    AssetsFixture f;
+    const AssetId master = f.AddMaterial("Master.rmat", {}, f.texture);
+    const AssetId instance = f.AddMaterial("Instance.rmat", master);
+    f.Load(instance);
+    f.assets.UseMesh(f.mesh);
+    f.Wait<MeshView>(f.mesh);
+    f.Frame();
+    REQUIRE(f.assets.UseMesh(f.mesh) != nullptr);
+    f.updates.Clear();
+
+    cooked.Add("Box.rmesh", AssetType::Mesh, TestMesh().Build());
+    cooked.Add("Master.rmat", AssetType::Material, MaterialBytes({}, f.texture));
+    cooked.Add("Instance.rmat", AssetType::Material, MaterialBytes(master, {}));
+    cooked.Add("Props/Box/Wood.dds", AssetType::Texture, TestTexture::Sample());
+    std::vector<AssetId> changed;
+    const auto use = [&] {
+        CHECK(f.assets.UseMesh(f.mesh) != nullptr);
+        CHECK(f.assets.UseMaterial(instance) == instance);
+    };
+
+    SUBCASE("a texture: its materials are announced again, the master first")
+    {
+        changed = {f.texture};
+        cooked.source.CloseGate();
+        f.assets.Reload(cooked.loader, changed);
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            use();
+            f.Frame();
+            CHECK(f.IsEmpty());
+        }
+        CHECK(f.assets.GetProgress().m_pending == 1);
+        cooked.source.OpenGate();
+        FramesUntilSwap(f, use);
+        REQUIRE(f.updates.releasedTextures.size() == 1);
+        REQUIRE(f.updates.loadedTextures.size() == 1);
+        CHECK(f.updates.releasedTextures[0] == f.texture);
+        CHECK(f.updates.loadedTextures[0].GetId() == f.texture);
+    }
+    SUBCASE("a master")
+    {
+        changed = {master};
+        f.assets.Reload(cooked.loader, changed);
+        FramesUntilSwap(f, use);
+        CHECK(f.updates.loadedTextures.empty());
+    }
+    REQUIRE(f.updates.releasedMaterials.size() == 2);
+    CHECK(f.updates.releasedMaterials[0] == instance);
+    CHECK(f.updates.releasedMaterials[1] == master);
+    REQUIRE(f.updates.loadedMaterials.size() == 2);
+    CHECK(f.updates.loadedMaterials[0].GetId() == master);
+    CHECK(f.updates.loadedMaterials[1].GetId() == instance);
+    CHECK(f.updates.releasedMeshes.empty());
+    CHECK(f.updates.loadedMeshes.empty());
+    CHECK(cooked.source.GetReadCount() == 1);
+    use();
+    f.Frame();
+    CHECK(f.IsEmpty());
+}
+
+TEST_CASE("RenderAssets: a draft takes the place of a material until it is cleared")
+{
+    AssetsFixture f;
+    const AssetId material = f.AddMaterial("Draft.rmat");
+    const std::vector<std::byte> draft = MaterialBytes({}, f.texture);
+
+    CHECK_FALSE(f.assets.SetMaterialDraft(material, std::span(draft).first(8)));
+    f.Load(material);
+    f.updates.Clear();
+    REQUIRE(f.assets.SetMaterialDraft(material, draft));
+    const auto use = [&] { CHECK(f.assets.UseMaterial(material) == material); };
+    FramesUntilSwap(f, use);
+    while (f.updates.releasedMaterials.empty()) // The texture of the draft comes first.
+    {
+        FramesUntilSwap(f, use);
+    }
+    REQUIRE(f.updates.loadedMaterials.size() == 1);
+    REQUIRE(f.updates.loadedMaterials[0].Get()->GetTextures().size() == 1);
+    CHECK(f.updates.releasedMaterials[0] == material);
+
+    f.assets.ClearMaterialDraft(material);
+    FramesUntilSwap(f, use);
+    REQUIRE(f.updates.loadedMaterials.size() == 1);
+    CHECK(f.updates.loadedMaterials[0].Get()->GetTextures().empty());
+}

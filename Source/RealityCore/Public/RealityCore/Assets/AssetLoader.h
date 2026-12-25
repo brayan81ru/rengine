@@ -8,7 +8,9 @@
 #include <RealityCore/Formats/AssetType.h>
 #include <RealityCore/Threading/TaskHandle.h>
 
+#include <cstddef>
 #include <memory>
+#include <span>
 
 namespace reality::core
 {
@@ -61,6 +63,18 @@ public:
             LoadState(id, T::kAssetType, &CreateState<T>)));
     }
 
+    // A file that is in memory, such as a material that has not been saved, checked at once on the calling thread as
+    // a load would. file is copied. It is not shared: Load does not give it. The source only names it in the log.
+    //
+    // id: not zero (asserted).
+    template <AssetView T>
+    [[nodiscard]] AssetHandle<T> Open(AssetId id, std::span<const std::byte> file)
+    {
+        std::shared_ptr<AssetLoadState> state = CreateState<T>(id);
+        OpenState(*state, file);
+        return AssetHandle<T>(std::static_pointer_cast<const TypedAssetLoadState<T>>(std::move(state)));
+    }
+
     // Returns once the handle is not Pending. For loading screens and tests, not for every frame: the calling
     // thread helps, by running tasks of the pool, see ThreadPool::Wait. Not from a task of the pool, because
     // the load may be of another task, which would deadlock: use AssetHandle::GetTask as a dependency.
@@ -83,6 +97,7 @@ private:
 
     std::shared_ptr<AssetLoadState> LoadState(AssetId id, AssetType type, StateFactory createState);
     void WaitForTask(TaskHandle task);
+    void OpenState(AssetLoadState& state, std::span<const std::byte> file);
 
     struct Impl;
     std::shared_ptr<Impl> m_impl; // Shared with the queued tasks, which may start after the loader is destroyed.

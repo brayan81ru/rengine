@@ -62,8 +62,8 @@ No están hechos: los hace el ticket indicado.
 - El lector, el escritor, la validación y la resolución de cadenas salen del cooker hacia `RealityAssetMeta/Material`. `SourceMaterial` y compañía desaparecen.
 
 **E.19b, `RealityEngine`**
-- `RenderAssets::Reload(ids)`: vuelve a leer solo esos assets, conserva el actual hasta tener el nuevo y los cambia en el mismo frame, con el master antes que sus instancias. `AssetCatalog` da los que cambiaron comparando los hashes de contenido del manifiesto.
-- `SceneExtractor::SetMaterialDraft(id, bytes)` y `ClearMaterialDraft(id)`, sobre `AssetLoader::Open`.
+- `RenderAssets::Reload(loader, ids)`: lee del nuevo cocinado, vuelve a leer solo esos assets, conserva el actual hasta tener el nuevo y los cambia en el mismo frame, con el master antes que sus instancias. `SceneAssets::Reload` da los que cambiaron comparando los hashes de contenido de los dos manifiestos.
+- `SceneExtractor::SetMaterialDraft(id, bytes)` y `ClearMaterialDraft(id)`, sobre `AssetLoader::Open` (nuevo, en `RealityCore`).
 - `SceneExtractor::KeepLoaded(const World*)`: sus assets no caducan mientras se dibuja otro mundo.
 - `SceneSession::ExtractPreview(world, camera, extent, proxy)`: en lugar de `Extract` en ese frame.
 
