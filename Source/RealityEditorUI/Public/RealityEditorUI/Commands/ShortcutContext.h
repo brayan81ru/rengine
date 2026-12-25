@@ -8,7 +8,7 @@ namespace reality::editorui
 // What decides whether a shortcut acts, besides the keys. See CommandRegistry::ProcessShortcuts.
 struct ShortcutContext
 {
-    std::string_view focusedPanel; // CommandDesc::panel is compared with it.
+    std::string_view focusedPanel{}; // CommandDesc::panel is compared with it.
 
     // With any of them, no shortcut acts.
     bool isTyping = false; // ImGuiIO::WantTextInput.

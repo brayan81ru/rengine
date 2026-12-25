@@ -17,7 +17,7 @@ struct PropertyDescription
 {
     const core::TypeInfo* m_type = nullptr; // Null: there is no such property, and the rest is empty.
     const core::Metadata* m_metadata = nullptr; // With the keys of core::PropertyMetadata. Not null if m_type is not.
-    std::string_view m_name; // The last part of the path, or the component.
+    std::string_view m_name{}; // The last part of the path, or the component.
 
     explicit operator bool() const noexcept { return m_type != nullptr; }
 };

@@ -23,7 +23,7 @@ struct InspectorContext
     IEditedScene* scene = nullptr; // Null in an inspector that is not of a scene.
     const engine::LayerRegistry* layers = nullptr; // May be null: then, the numbers.
     engine::TagNames* tags = nullptr; // May be null: then, the hashes.
-    std::string_view filter; // What the user searches. Empty: everything.
+    std::string_view filter{}; // What the user searches. Empty: everything.
 };
 
 } // namespace reality::editor

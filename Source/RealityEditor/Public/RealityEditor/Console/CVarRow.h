@@ -14,9 +14,9 @@ namespace reality::editor
 struct CVarRow
 {
     const core::ICVar* cvar = nullptr; // Never null in a row of CVarList.
-    std::string name; // "r.Shadows.CSM.Resolution".
-    std::string category; // "Rendering / Shadows".
-    std::string label; // "CSM Resolution".
+    std::string name{}; // "r.Shadows.CSM.Resolution".
+    std::string category{}; // "Rendering / Shadows".
+    std::string label{}; // "CSM Resolution".
 };
 
 } // namespace reality::editor
