@@ -1,5 +1,6 @@
 reality_add_test(RealityEditor
     AssetCatalogTest.cpp
+    AssetDocumentTest.cpp
     AssetImportTest.cpp
     AssetSettingsTest.cpp
     ConsolePanelTest.cpp

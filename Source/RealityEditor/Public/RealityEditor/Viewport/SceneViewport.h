@@ -68,6 +68,9 @@ public:
         std::size_t selectionCount = 0;
         const engine::FrameStats* stats = nullptr; // May be null.
         bool isInputBlocked = false; // A dialog is open.
+        // Height of the tabs that another draws over the central area, such as AssetDocumentHost: then title and isModified
+        // are not used. 0: it draws the tab of the scene itself.
+        float topInset = 0.0f;
     };
 
     SceneViewport(engine::ImGuiImages& images, core::InputSystem& input, core::CVarRegistry& cvars);
@@ -76,6 +79,10 @@ public:
     SceneViewport& operator=(const SceneViewport&) = delete;
 
     void Draw(const editorui::PanelHost& panels, const Frame& frame);
+
+    // In a frame in which it is not drawn, such as with the document of an asset in its place: nothing of it keeps the
+    // mouse nor the keyboard.
+    void Suspend();
 
     // In order of right to the mouse, see IViewportTool. tool: must outlive this object.
     void AddTool(IViewportTool& tool) { m_tools.push_back(&tool); }

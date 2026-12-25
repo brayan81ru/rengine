@@ -23,12 +23,16 @@ namespace reality::core
 {
 class CVarRegistry;
 class InputSystem;
+class MaterialShaderRegistry;
 }
 
 namespace reality::editor
 {
 class AssetBrowserPanel;
 class AssetCatalog;
+class AssetDocumentHost;
+class IAssetDocument;
+struct AssetDocumentContext;
 class AssetInspector;
 class AssetPicker;
 class SceneOpenDialog;
@@ -68,6 +72,7 @@ namespace reality::engine
 class ApplicationHost;
 class ImageCapture;
 class ImGuiSession;
+class World;
 }
 
 namespace reality::rhi
@@ -89,6 +94,8 @@ class WindowScreenshot;
 // The frame, in Update:
 //   InputSystem::Update, ImGuiSession::BeginFrame, CVarRegistry::DispatchChanges,
 //   EditorShell::BeginFrame, SceneViewport::Draw, EditorShell::EndFrame,
+// With the document of an asset active, AssetDocumentHost takes the place of the viewport, before EditorShell::BeginFrame,
+// so that the inspector has its details, and the extraction is that of its preview.
 //   SceneSession::Update and Extract, ImGuiSession::EndFrame.
 //
 // Without a project it is the Project Hub, which ends with what GetLaunch says. With one, its assets are cooked first if
@@ -141,6 +148,13 @@ private:
     void CreateDocument(); // With a scene: the file commands and the recovery copy.
     void CreateAssetTools(); // With a scene: catalog, browser, fields and drops.
     void CreateSettingsPanels(); // Project and Deploy.
+    // EditorDocuments.cpp
+    void CreateDocuments(); // With the asset tools.
+    void AddDocumentCommands();
+    void UpdateDocuments(); // --open-asset, and what was cooked again.
+    void DrawDocumentTabs();
+    void DrawDocument(float seconds); // The active one, if any, which is then m_drawnDocument.
+    void ExtractDocument(engine::FrameProxy& proxy); // Of m_drawnDocument.
     // The editors of settings that there are.
     std::vector<editor::ISettingsEditor*> GetSettingsEditors() const;
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
@@ -216,6 +230,14 @@ private:
     std::unique_ptr<editor::AssetPicker> m_assetPicker;
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
+    // With m_assetBrowser. In this order: the documents use the context, and it the registry.
+    std::unique_ptr<core::MaterialShaderRegistry> m_materialShaders;
+    std::unique_ptr<editor::AssetDocumentContext> m_documentContext;
+    std::unique_ptr<editor::AssetDocumentHost> m_documents;
+    std::unique_ptr<engine::World> m_emptyWorld; // For a preview without one.
+    editor::IAssetDocument* m_drawnDocument = nullptr; // In this frame. Alive until AssetDocumentHost::EndFrame.
+    std::uint64_t m_documentGeneration = 0; // Of the catalog.
+    bool m_hasOpenedAssets = false; // Of --open-asset.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
     std::unique_ptr<editor::ProjectSettingsPanel> m_projectSettings;
     std::unique_ptr<editor::GameExport> m_export; // Before the panel, which shows it.

@@ -2,14 +2,11 @@
 
 #include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityAssetMeta/AssetMetaTypes.h>
-#include <RealityAssetMeta/CookPlatforms.h>
-#include <RealityCore/Platform/Paths.h>
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
+#include <RealityEditor/Assets/AssetSourceFinder.h>
 #include <RealityEditor/Assets/CookPolicyReader.h>
-#include <RealityEditor/Inspector/InspectorContext.h>
-#include <RealityEditor/Inspector/PropertyTree.h>
 #include <RealityEditor/Selection/Selection.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
@@ -17,16 +14,12 @@
 #include <RealityEditorUI/Toasts/ToastManager.h>
 #include <RealityEditorUI/Widgets/Badge.h>
 #include <RealityEditorUI/Widgets/Button.h>
-#include <RealityEditorUI/Widgets/SearchField.h>
 
 #include <imgui.h>
 
 #include <algorithm>
-#include <array>
-#include <cstdio>
 #include <filesystem>
 #include <optional>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -34,26 +27,6 @@ namespace reality::editor
 {
 namespace
 {
-
-// The root that has the file, and its path relative to it.
-std::optional<std::pair<std::filesystem::path, std::string>> FindSource(const AssetCatalogDesc& desc,
-                                                                        const std::filesystem::path& file)
-{
-    for (const AssetSourceRoot& root : desc.m_roots)
-    {
-        const std::filesystem::path relative = file.lexically_relative(root.m_directory);
-        if (relative.empty() || *relative.begin() == "..")
-        {
-            continue;
-        }
-        if (auto path = core::Paths::ToUtf8(relative))
-        {
-            std::ranges::replace(*path, '\\', '/');
-            return std::pair(root.m_directory, std::move(*path));
-        }
-    }
-    return std::nullopt;
-}
 
 std::string Join(const std::vector<std::string>& lines)
 {
@@ -71,7 +44,7 @@ AssetInspector::AssetInspector(const AssetCatalog& catalog, const AssetBrowserPa
                                const InspectorRegistry& registry, editorui::ToastManager& toasts)
     : m_catalog(catalog)
     , m_browser(browser)
-    , m_registry(registry)
+    , m_view(registry, nullptr)
     , m_toasts(toasts)
 {
     assetmeta::AssetMetaTypes::Register(m_types);
@@ -144,7 +117,7 @@ void AssetInspector::Load()
         {
             continue;
         }
-        const auto source = entry.m_file.empty() ? std::nullopt : FindSource(m_catalog.GetDesc(), entry.m_file);
+        const auto source = entry.m_file.empty() ? std::nullopt : AssetSourceFinder::Find(m_catalog.GetDesc(), entry.m_file);
         if (!source)
         {
             m_message = entry.m_path + " has no source file of its own: select the file that gives it.";
@@ -224,14 +197,9 @@ void AssetInspector::Draw()
         ImGui::PopStyleColor();
     }
     DrawActions();
-    ImGui::Separator();
-    if (m_document && ImGui::BeginChild("##AssetSettings"))
-    {
-        DrawSettings();
-    }
     if (m_document)
     {
-        ImGui::EndChild();
+        m_view.Draw(*m_document);
     }
 }
 
@@ -258,8 +226,6 @@ void AssetInspector::DrawActions()
         Redo();
     }
     ImGui::EndDisabled();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    editorui::SearchField("##AssetSettingSearch", m_search, "Search settings...");
 
     if (isApplied)
     {
@@ -306,75 +272,6 @@ void AssetInspector::DiscardChanges()
         m_document->Revert();
         m_isStale = true; // Read again, so that a change in the disk is seen.
     }
-}
-
-void AssetInspector::DrawSettings()
-{
-    AssetMetaPropertySource& source = m_document->GetSource();
-    std::vector<PropertyObject> objects;
-    for (const EditedAssetMeta& asset : m_document->GetAssets())
-    {
-        objects.push_back(asset.m_object);
-    }
-    const bool hasImport = static_cast<bool>(source.Describe({"Import", {}}));
-    const bool hasCook = static_cast<bool>(source.Describe({"Cook", {}}));
-    if (!hasImport && !hasCook)
-    {
-        ImGui::TextWrapped("This asset has no import or cooking settings: its file is its settings.");
-        return;
-    }
-    InspectorContext context{.registry = m_registry, .session = m_document->GetSession(), .filter = m_search};
-    if (hasImport && ImGui::CollapsingHeader("Import", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::PushID("Import");
-        PropertyTree::Draw(context, PropertyHandle(source, objects, {"Import", {}}));
-        ImGui::PopID();
-    }
-    if (!hasCook || !ImGui::CollapsingHeader("Cooking", ImGuiTreeNodeFlags_DefaultOpen)
-        || !ImGui::BeginTabBar("##CookLayers", ImGuiTabBarFlags_FittingPolicyScroll
-                                                  | ImGuiTabBarFlags_DrawSelectedOverline))
-    {
-        return;
-    }
-    context.overrides = &source;
-    const auto tab = [&](const std::string& component, const std::string& label, bool isOverriding) {
-        // The id does not change with the mark.
-        const std::string title = label + (isOverriding ? " *" : "") + "###" + component;
-        const bool isWanted = component == m_wantedLayer;
-        if (!ImGui::BeginTabItem(title.c_str(), nullptr, isWanted ? ImGuiTabItemFlags_SetSelected : 0))
-        {
-            return;
-        }
-        ImGui::PushID(component.c_str());
-        PropertyTree::Draw(context, PropertyHandle(source, objects, {component, {}}));
-        ImGui::PopID();
-        ImGui::EndTabItem();
-    };
-    const std::span<const EditedAssetMeta> assets = m_document->GetAssets();
-    const auto any = [&assets](const auto& says) {
-        return std::ranges::any_of(assets, [&says](const EditedAssetMeta& asset) { return says(asset.m_meta.m_cook); });
-    };
-    tab("Cook", "All targets", any([](const assetmeta::CookLayers& cook) { return !cook.m_base.IsEmpty(); }));
-    constexpr std::array kPlatforms{std::pair(assetmeta::CookPlatform::Windows, "Windows"),
-                                    std::pair(assetmeta::CookPlatform::Linux, "Linux"),
-                                    std::pair(assetmeta::CookPlatform::MacOs, "macOS")};
-    for (const auto& [platform, label] : kPlatforms)
-    {
-        tab("Platform/" + std::string(assetmeta::CookPlatforms::GetName(platform)), label,
-            any([platform](const assetmeta::CookLayers& cook) { return cook.m_platforms.contains(platform); }));
-    }
-    for (const assetmeta::CookProfile& profile : m_document->GetPolicy().m_profiles)
-    {
-        tab("Profile/" + profile.m_name, profile.m_name, any([&profile](const assetmeta::CookLayers& cook) {
-                return cook.m_profiles.contains(profile.m_name);
-            }));
-    }
-    // Selected by the next frame.
-    if (!ImGui::IsWindowAppearing())
-    {
-        m_wantedLayer.clear();
-    }
-    ImGui::EndTabBar();
 }
 
 } // namespace reality::editor

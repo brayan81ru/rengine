@@ -5,6 +5,7 @@ add_executable(Editor
     Private/BrandingAssets.cpp
     Private/SplashScreen.cpp
     Private/EditorApplication.cpp
+    Private/EditorDocuments.cpp
     Private/EditorImport.cpp
     Private/EditorExport.cpp
     Private/EditorHub.cpp

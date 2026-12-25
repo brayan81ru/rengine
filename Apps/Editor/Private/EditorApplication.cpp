@@ -9,6 +9,7 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/Input/InputSystem.h>
+#include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Threading/ThreadPool.h>
@@ -19,6 +20,9 @@
 #include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Assets/AssetPicker.h>
 #include <RealityEditor/Assets/SceneOpenDialog.h>
+#include <RealityEditor/Documents/AssetDocumentContext.h>
+#include <RealityEditor/Documents/AssetDocumentHost.h>
+#include <RealityEditor/Documents/IAssetDocument.h>
 #include <RealityEditor/Import/CookProgressOverlay.h>
 #include <RealityEditor/Import/CookQueue.h>
 #include <RealityEditor/Import/CookWorkspace.h>
@@ -350,6 +354,10 @@ void EditorApplication::CreateAssetTools()
                 [this, open](const editor::AssetCatalogEntry& entry) {
                     m_documentCommands->ConfirmChanges([open, file = entry.m_file] { open(file); });
                 },
+            .m_openAsset = [this](const editor::AssetCatalogEntry& entry) {
+                static_cast<void>(m_documents->Open(entry));
+            },
+            .m_canOpenAsset = [this](core::AssetType type) { return m_documents && m_documents->CanOpen(type); },
             .m_import = m_cook ? std::function<void()>([this] {
                 m_pendingDialog = [this] { ImportWithDialog(false); };
             })
@@ -364,6 +372,8 @@ void EditorApplication::CreateAssetTools()
     {
         m_assetInspector->SetOnApplied([this] { m_cook->Cook(); });
     }
+    m_emptyWorld = std::make_unique<engine::World>();
+    CreateDocuments();
     // While the inspector shows assets, undo in it and in the browser is theirs, not the one of the scene.
     for (const char* const panel : {"inspector", "assets"})
     {
@@ -595,6 +605,15 @@ void EditorApplication::AddPanels()
         m_hierarchy->Draw(m_scene->GetName() + (m_scene->GetFile().empty() ? "" : ".rscene"));
     });
     add("inspector", "Inspector", Icon::Inspector, PanelRegion::RightBottom, 0, [this] {
+        if (editor::IAssetDocument* const active = m_documents ? m_documents->GetActive() : nullptr)
+        {
+            // The frame in which it is opened it has not been drawn yet.
+            if (active == m_drawnDocument)
+            {
+                active->DrawDetails();
+            }
+            return;
+        }
         m_inspector ? m_inspector->Draw() : editor::PlaceholderPanel::Draw("No scene");
     });
     add("environment", "Environment", Icon::Environment, PanelRegion::RightBottom, 10,
@@ -780,6 +799,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         proxy.m_sceneImage = renderer::ImGuiTextureId::Invalid;
         proxy.m_tag = IsScreenshotFrame() ? kScreenshotTag : 0;
         proxy.m_scene.Clear();
+        proxy.m_texturePreview.reset();
         if (m_branding)
         {
             m_branding->Update(proxy.m_scene.assets);
@@ -791,6 +811,14 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     {
         m_editState->BeginFrame();
     }
+    // The document of an asset goes before the shell, whose inspector shows its details. In the central area of the last frame.
+    m_drawnDocument = nullptr;
+    const bool areTabsDrawn = m_documents && m_documents->GetActive() != nullptr;
+    if (areTabsDrawn)
+    {
+        DrawDocumentTabs();
+        DrawDocument(seconds);
+    }
     m_shell->BeginFrame();
 
     if (m_assetCatalog)
@@ -801,6 +829,10 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         UpdateProjectScene();
         SaveSceneFromOptions();
     }
+    if (m_documents)
+    {
+        UpdateDocuments();
+    }
     if (m_assetInspector)
     {
         SelectAssetsFromOptions();
@@ -808,20 +840,42 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     }
     UpdateScene();
     const bool isOpening = m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening;
-    char title[128];
-    std::snprintf(title, sizeof(title), "Scene - %s", m_scene ? m_scene->GetName().c_str() : "No Scene");
-    m_viewport->Draw(m_shell->GetPanels(),
-                     {.title = title,
-                      .isModified = m_document && m_document->IsModified(),
-                      .message = !m_scene ? std::string_view("No cooked assets: there is no scene to show")
-                          : isOpening     ? std::string_view("Loading...")
-                                          : std::string_view(),
-                      .seconds = seconds,
-                      .frameSeconds = m_frameSeconds,
-                      .entityCount = m_scene ? m_scene->GetEntityCount() : 0,
-                      .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
-                      .stats = &frame.m_stats,
-                      .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0});
+    const bool isDocumentShown = m_documents && m_documents->GetActive() != nullptr;
+    if (isDocumentShown)
+    {
+        m_viewport->Suspend();
+        if (!areTabsDrawn)
+        {
+            DrawDocumentTabs();
+        }
+        if (m_drawnDocument == nullptr)
+        {
+            DrawDocument(seconds);
+        }
+    }
+    else
+    {
+        char title[128];
+        std::snprintf(title, sizeof(title), "Scene - %s", m_scene ? m_scene->GetName().c_str() : "No Scene");
+        m_viewport->Draw(m_shell->GetPanels(),
+                         {.title = title,
+                          .isModified = m_document && m_document->IsModified(),
+                          .message = !m_scene ? std::string_view("No cooked assets: there is no scene to show")
+                              : isOpening     ? std::string_view("Loading...")
+                                              : std::string_view(),
+                          .seconds = seconds,
+                          .frameSeconds = m_frameSeconds,
+                          .entityCount = m_scene ? m_scene->GetEntityCount() : 0,
+                          .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
+                          .stats = &frame.m_stats,
+                          .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0,
+                              .topInset = m_documents ? editor::AssetDocumentHost::kTabHeight * m_theme->GetScale()
+                                                      : 0.0f});
+        if (m_documents && !areTabsDrawn)
+        {
+            DrawDocumentTabs();
+        }
+    }
     // The splash also covers the loading of what the scene draws, so that it is not shown half empty.
     m_splash->Update(elapsed,
                      !isOpening && m_pendingScene.empty() && (!m_scene || m_scene->GetPendingAssets() == 0));
@@ -832,18 +886,21 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     // While the splash covers the editor, no shortcut acts.
     // A tool that is in use has the keys, such as Escape; merely hovering an icon does not.
     const bool isToolDragging = m_viewport->IsToolUsingMouse() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
-    m_shell->EndFrame({.toastOrigin = m_viewport->GetContentPosition(),
+    // Where the toasts and the progress are: over the scene, or over the central area.
+    const editorui::PanelHost& panels = m_shell->GetPanels();
+    const ImVec2 origin = isDocumentShown ? panels.GetCentralPosition() : m_viewport->GetContentPosition();
+    const ImVec2 size = isDocumentShown ? panels.GetCentralSize() : m_viewport->GetContentSize();
+    m_shell->EndFrame({.toastOrigin = origin,
                        .isNavigating = m_splash->IsActive() || m_viewport->IsNavigating() || isToolDragging,
-                       .isViewportFocused = m_viewport->IsFocused()});
+                       .isViewportFocused = m_viewport->IsFocused(),
+                       .isDocumentActive = m_documents && m_documents->GetActive() != nullptr});
     if (m_cook)
     {
-        editor::CookProgressOverlay::Draw(m_cook->GetProgress(), m_viewport->GetContentPosition(),
-                                          m_viewport->GetContentSize());
+        editor::CookProgressOverlay::Draw(m_cook->GetProgress(), origin, size);
     }
     if (m_export)
     {
-        editor::CookProgressOverlay::Draw(m_export->GetProgress(), m_viewport->GetContentPosition(),
-                                          m_viewport->GetContentSize());
+        editor::CookProgressOverlay::Draw(m_export->GetProgress(), origin, size);
     }
     if (m_recovery)
     {
@@ -854,24 +911,46 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         // What the shell changed, such as with a dialog or a shortcut, is in this frame.
         m_editState->EndFrame();
     }
-    for (editor::ISettingsEditor* const settings : GetSettingsEditors())
+    for (editor::ISettingsEditor* const settings : {static_cast<editor::ISettingsEditor*>(m_projectSettings.get()),
+                                                    static_cast<editor::ISettingsEditor*>(m_deploy.get()),
+                                                    static_cast<editor::ISettingsEditor*>(m_assetInspector.get())})
     {
-        settings->EndFrame();
+        if (settings != nullptr)
+        {
+            settings->EndFrame();
+        }
     }
     m_projectName = m_project->GetDescriptor().m_name; // The panel Project may have changed it.
 
-    proxy.m_sceneExtent = m_viewport->GetExtent();
-    proxy.m_sceneImage = m_viewport->GetImage();
     proxy.m_tag = IsScreenshotFrame() ? kScreenshotTag : 0;
+    proxy.m_texturePreview.reset();
     if (m_scene)
     {
         m_scene->Update();
         UpdateScene();
-        m_scene->Extract(m_viewport->GetCamera(), proxy.m_sceneExtent, proxy.m_scene);
+    }
+    if (m_drawnDocument != nullptr)
+    {
+        ExtractDocument(proxy);
     }
     else
     {
-        proxy.m_scene.Clear();
+        proxy.m_sceneExtent = m_viewport->GetExtent();
+        proxy.m_sceneImage = m_viewport->GetImage();
+        if (m_scene)
+        {
+            m_scene->Extract(m_viewport->GetCamera(), proxy.m_sceneExtent, proxy.m_scene);
+        }
+        else
+        {
+            proxy.m_scene.Clear();
+        }
+    }
+    // Last: the preview that was extracted is of them.
+    if (m_documents)
+    {
+        m_documents->EndFrame();
+        m_drawnDocument = nullptr;
     }
     if (m_branding)
     {
@@ -909,6 +988,10 @@ void EditorApplication::UpdateScene()
     if (m_scene->GetGeneration() != m_sceneGeneration)
     {
         m_sceneGeneration = m_scene->GetGeneration();
+        if (m_documents)
+        {
+            m_documents->ShowScene(); // Another scene: it is what the user asked for.
+        }
         static_cast<void>(m_scene->GetStartPose(camera));
         if (m_options.camera)
         {
@@ -929,7 +1012,8 @@ bool EditorApplication::IsScreenshotFrame()
 {
     if (m_options.screenshot.empty() || m_screenshot->GetStatus() != WindowScreenshot::Status::None
         || m_isPreparing || m_isEditorPending || !m_pendingScene.empty() || (m_assetCatalog && m_assetCatalog->IsScanning()) || IsImporting()
-        || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening))
+        || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening)
+        || (m_documents && !m_options.openAsset.empty() && !m_hasOpenedAssets))
     {
         return false;
     }

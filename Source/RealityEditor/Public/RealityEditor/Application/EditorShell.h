@@ -43,10 +43,14 @@ public:
         ImVec2 toastOrigin{}; // Top left corner of the scene.
         bool isNavigating = false; // See ShortcutContext.
         bool isViewportFocused = false; // Then the focused panel is kViewportPanel.
+        // An asset is in the central area: without a focused panel, or in the inspector, it is kDocumentPanel.
+        bool isDocumentActive = false;
     };
 
     // CommandDesc::panel for the commands of the scene, which is not a panel of PanelHost.
     static constexpr const char* kViewportPanel = "viewport";
+    // CommandDesc::panel for the commands of the document of an asset.
+    static constexpr const char* kDocumentPanel = "document";
 
     EditorShell();
     ~EditorShell();

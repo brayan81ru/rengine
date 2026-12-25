@@ -83,7 +83,7 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             && name != "--save-scene"
             && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel"
             && name != "--select" && name != "--gizmo" && name != "--gizmo-space"
-            && name != "--select-asset" && name != "--asset-layer"
+            && name != "--select-asset" && name != "--asset-layer" && name != "--open-asset"
             && name != "--import" && name != "--add")
         {
             return "Unknown option: " + arguments[i];
@@ -159,6 +159,10 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         else if (name == "--select-asset")
         {
             result.selectAsset = value;
+        }
+        else if (name == "--open-asset")
+        {
+            result.openAsset = value;
         }
         else if (name == "--import")
         {

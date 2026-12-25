@@ -51,6 +51,8 @@ public:
         bool isModified = false;
     };
 
+    static constexpr float kTabHeight = 28.0f; // Of the row of tabs, before the scale of the theme.
+
     explicit AssetDocumentHost(AssetDocumentContext& context);
     ~AssetDocumentHost();
 
@@ -91,6 +93,7 @@ private:
     std::vector<std::unique_ptr<IAssetDocument>> m_documents;
     std::vector<std::unique_ptr<IAssetDocument>> m_closed; // Until EndFrame.
     core::AssetId m_active{}; // Zero: the scene.
+    bool m_isFocusWanted = false; // The window of another document takes the keyboard.
 };
 
 } // namespace reality::editor

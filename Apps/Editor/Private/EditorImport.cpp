@@ -14,6 +14,8 @@
 #include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Deploy/DeployPanel.h>
 #include <RealityEditor/Deploy/GameExport.h>
+#include <RealityEditor/Documents/AssetDocumentHost.h>
+#include <RealityEditor/Documents/IAssetDocument.h>
 #include <RealityEditor/Documents/ISettingsEditor.h>
 #include <RealityEditor/Project/ProjectSettingsPanel.h>
 #include <RealityEditor/Import/CookQueue.h>
@@ -234,6 +236,13 @@ std::vector<editor::ISettingsEditor*> EditorApplication::GetSettingsEditors() co
         if (settings != nullptr)
         {
             editors.push_back(settings);
+        }
+    }
+    if (m_documents)
+    {
+        for (const auto& document : m_documents->GetDocuments())
+        {
+            editors.push_back(document.get());
         }
     }
     return editors;

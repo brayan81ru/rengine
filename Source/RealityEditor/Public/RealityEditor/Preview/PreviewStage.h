@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityCore/CVar/CVarSubscription.h>
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityCore/Math/Aabb.h>
 #include <RealityEditor/Preview/PreviewSettings.h>
@@ -35,6 +36,7 @@ public:
 
     void ShowMaterial(core::AssetId material); // On PreviewSettings::m_shape.
     void ShowMesh(core::AssetId mesh, const core::Aabb& bounds); // bounds: RenderMeshInfo::bounds, not empty.
+    bool IsMaterial() const noexcept { return m_material.m_value != 0; } // Shows ShowMaterial, not ShowMesh.
 
     // Replaces the material of a slot of the mesh, such as while another one is being chosen. Zero: the one of the mesh.
     void SetMeshMaterial(std::size_t slot, core::AssetId material);
@@ -52,6 +54,8 @@ public:
     engine::CameraComponent GetOptics() const; // With the exposure of the settings.
 
 private:
+    void Place(const core::Aabb& bounds); // The subject, standing on the ground, and the ground.
+
     std::unique_ptr<engine::World> m_world;
     engine::Entity m_subject;
     engine::Entity m_ground;
@@ -59,6 +63,9 @@ private:
     engine::Entity m_sky;
     PreviewSettings m_settings;
     core::Aabb m_bounds;
+    core::AssetId m_material{};
+    bool m_isSkyStale = true; // A string CVar is not read in every frame.
+    core::CVarSubscription m_skySubscription; // Last: its callback writes m_isSkyStale.
 };
 
 } // namespace reality::editor

@@ -2,6 +2,7 @@
 
 #include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityEditor/Assets/AssetMetaDocument.h>
+#include <RealityEditor/Assets/AssetSettingsView.h>
 #include <RealityEditor/Documents/ISettingsEditor.h>
 
 #include <cstdint>
@@ -59,23 +60,20 @@ public:
     void Redo() override;
 
     // The tab to show next, as a PropertyAddress::m_component: "Platform/macos". Empty: the one that there is.
-    void SetLayer(std::string layer) { m_wantedLayer = std::move(layer); }
+    void SetLayer(std::string layer) { m_view.SetLayer(std::move(layer)); }
 
 private:
     void Load(); // The document of the selection of the browser, or why there is none.
     void DrawActions();
-    void DrawSettings();
 
     const AssetCatalog& m_catalog;
     const AssetBrowserPanel& m_browser;
-    const InspectorRegistry& m_registry;
+    AssetSettingsView m_view;
     editorui::ToastManager& m_toasts;
     core::TypeRegistry m_types; // Before the document, which uses it.
     std::unique_ptr<AssetMetaDocument> m_document;
     std::function<void()> m_onApplied{};
     std::string m_message; // Why there is no document.
-    std::string m_search;
-    std::string m_wantedLayer;
     std::uint64_t m_browserRevision = 0;
     std::uint64_t m_sceneRevision = 0;
     std::uint64_t m_generation = 0; // Of the catalog.

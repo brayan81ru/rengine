@@ -173,8 +173,13 @@ void EditorShell::EndFrame(const FrameEnd& frame)
     m_gallery.Draw(m_dialogs, m_toasts);
     m_toasts.Draw(frame.toastOrigin);
     m_dialogs.Draw();
+    std::string_view focused = frame.isViewportFocused ? kViewportPanel : m_panels.GetFocusedPanel();
+    if (frame.isDocumentActive && (focused.empty() || focused == "inspector"))
+    {
+        focused = kDocumentPanel;
+    }
     m_commands.ProcessShortcuts(
-        {.focusedPanel = frame.isViewportFocused ? kViewportPanel : m_panels.GetFocusedPanel(),
+        {.focusedPanel = focused,
          .isTyping = ImGui::GetIO().WantTextInput,
          .isDialogOpen = m_dialogs.GetPendingCount() > 0
              || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel),

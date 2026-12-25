@@ -46,6 +46,8 @@ struct EditorOptions
     std::string gizmoSpace{};
     // --select-asset <path,path>: selects them in the content browser, so that the inspector shows their settings.
     std::string selectAsset{};
+    // --open-asset <path,path>: opens their documents, the last one active.
+    std::string openAsset{};
     // --asset-layer <Cook|Platform/macos|Profile/Demo>: the tab of the cooking settings. Empty: the first one.
     std::string assetLayer{};
     // --import <file,file>: imports them into the root of the project once the sources have been read.

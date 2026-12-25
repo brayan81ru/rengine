@@ -634,6 +634,10 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
         }
         else
         {
+            if (CanOpenAsset(*entry) && editorui::MenuItem("Open", Icon::Folder))
+            {
+                m_actions.m_openAsset(*entry);
+            }
             if (entry->m_type == core::AssetType::Mesh && m_actions.m_addToScene
                 && editorui::MenuItem("Add to Scene", Icon::Plus, nullptr, entry->m_isCooked))
             {
@@ -669,15 +673,20 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
     }
 }
 
+bool AssetBrowserPanel::CanOpenAsset(const AssetCatalogEntry& entry) const
+{
+    return m_actions.m_openAsset && m_actions.m_canOpenAsset && m_actions.m_canOpenAsset(entry.m_type);
+}
+
 void AssetBrowserPanel::Activate(const AssetCatalogEntry& entry)
 {
     if (entry.m_type == core::AssetType::Scene && !entry.m_file.empty() && m_actions.m_openScene)
     {
         m_actions.m_openScene(entry);
     }
-    else if (entry.m_type == core::AssetType::Mesh && entry.m_isCooked && m_actions.m_addToScene)
+    else if (CanOpenAsset(entry))
     {
-        m_actions.m_addToScene(entry);
+        m_actions.m_openAsset(entry);
     }
 }
 

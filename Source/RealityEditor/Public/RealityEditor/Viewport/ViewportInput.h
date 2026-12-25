@@ -2,6 +2,7 @@
 
 #include <RealityEditor/Viewport/CameraGesture.h>
 #include <RealityEditor/Viewport/CameraInput.h>
+#include <RealityEditor/Viewport/ViewportControls.h>
 
 namespace reality::core
 {
@@ -35,7 +36,7 @@ namespace reality::editor
 class ViewportInput
 {
 public:
-    explicit ViewportInput(core::InputSystem& input) noexcept;
+    explicit ViewportInput(core::InputSystem& input, ViewportControls controls = ViewportControls::Scene) noexcept;
     ~ViewportInput();
 
     ViewportInput(const ViewportInput&) = delete;
@@ -55,6 +56,7 @@ private:
 
     core::InputSystem& m_input;
     CameraGesture m_gesture = CameraGesture::None;
+    ViewportControls m_controls = ViewportControls::Scene;
 };
 
 } // namespace reality::editor

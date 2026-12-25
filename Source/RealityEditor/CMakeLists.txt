@@ -11,6 +11,8 @@ add_library(RealityEditor STATIC
     Private/Assets/AssetListing.cpp
     Private/Assets/AssetPicker.cpp
     Private/Assets/AssetPresentation.cpp
+    Private/Assets/AssetSettingsView.cpp
+    Private/Assets/AssetSourceFinder.cpp
     Private/Assets/CookPolicyReader.cpp
     Private/Import/CookProgressOverlay.cpp
     Private/Import/CookQueue.cpp
@@ -35,6 +37,10 @@ add_library(RealityEditor STATIC
     Private/Deploy/GameExport.cpp
     Private/Deploy/ProfileUsageScan.cpp
     Private/Documents/SettingsActionBar.cpp
+    Private/Documents/AssetDocumentHost.cpp
+    Private/Documents/AssetPreviewDocument.cpp
+    Private/Preview/PreviewStage.cpp
+    Private/Preview/PreviewViewport.cpp
     Private/Project/ProjectPropertySource.cpp
     Private/Project/ProjectSettingsDocument.cpp
     Private/Project/ProjectSettingsPanel.cpp
@@ -130,6 +136,8 @@ target_sources(RealityEditor
         Public/RealityEditor/Assets/AssetListing.h
         Public/RealityEditor/Assets/AssetPicker.h
         Public/RealityEditor/Assets/AssetPresentation.h
+        Public/RealityEditor/Assets/AssetSettingsView.h
+        Public/RealityEditor/Assets/AssetSourceFinder.h
         Public/RealityEditor/Assets/CookPolicyReader.h
         Public/RealityEditor/Import/CookProgress.h
         Public/RealityEditor/Import/CookProgressOverlay.h
@@ -184,6 +192,16 @@ target_sources(RealityEditor
         Public/RealityEditor/Deploy/ProfileUsageScan.h
         Public/RealityEditor/Documents/ISettingsEditor.h
         Public/RealityEditor/Documents/SettingsActionBar.h
+        Public/RealityEditor/Documents/AssetDocumentArea.h
+        Public/RealityEditor/Documents/AssetDocumentContext.h
+        Public/RealityEditor/Documents/AssetDocumentHost.h
+        Public/RealityEditor/Documents/AssetPreviewDocument.h
+        Public/RealityEditor/Documents/IAssetDocument.h
+        Public/RealityEditor/Preview/PreviewFrame.h
+        Public/RealityEditor/Preview/PreviewSettings.h
+        Public/RealityEditor/Preview/PreviewShape.h
+        Public/RealityEditor/Preview/PreviewStage.h
+        Public/RealityEditor/Preview/PreviewViewport.h
         Public/RealityEditor/Project/ProjectPropertySource.h
         Public/RealityEditor/Project/ProjectSettingsData.h
         Public/RealityEditor/Project/ProjectSettingsDocument.h
@@ -268,6 +286,7 @@ target_sources(RealityEditor
         Public/RealityEditor/Viewport/IViewportTool.h
         Public/RealityEditor/Viewport/SceneIconTool.h
         Public/RealityEditor/Viewport/SelectionTool.h
+        Public/RealityEditor/Viewport/ViewportControls.h
         Public/RealityEditor/Viewport/ViewportProjection.h
         Public/RealityEditor/Viewport/ViewportRay.h
         Public/RealityEditor/Viewport/ViewportToolFrame.h

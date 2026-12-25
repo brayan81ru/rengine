@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a, E.19b, E.19c y E.19h implementados. Los headers de E.19d a E.19g y E.26f están escritos pero sin compilar y sin añadir a CMake.
+Estado: E.19a a E.19d y E.19h implementados. Los headers de E.19e a E.19g y E.26f están escritos pero sin compilar y sin añadir a CMake. `AssetPreviewDocument` abre materiales y mallas hasta que E.19e y E.19f registran los suyos.
 
 ## Principios
 

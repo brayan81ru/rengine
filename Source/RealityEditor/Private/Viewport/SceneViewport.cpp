@@ -176,11 +176,14 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
     const editorui::EditorTheme& theme = editorui::EditorTheme::Get();
     const float scale = theme.GetScale();
     const float rowHeight = theme.GetMetrics().toolbarHeight + 4.0f * scale;
-    const ViewportLayout layout = ViewportLayout::Compute(panels.GetCentralPosition(), panels.GetCentralSize(),
-                                                          kTabHeight * scale, 0.0f, rowHeight);
+    const float inset = frame.topInset;
+    const ImVec2 areaPosition(panels.GetCentralPosition().x, panels.GetCentralPosition().y + inset);
+    const ImVec2 areaSize(panels.GetCentralSize().x, std::max(panels.GetCentralSize().y - inset, 1.0f));
+    const ViewportLayout layout =
+        ViewportLayout::Compute(areaPosition, areaSize, inset > 0.0f ? 0.0f : kTabHeight * scale, 0.0f, rowHeight);
 
-    ImGui::SetNextWindowPos(panels.GetCentralPosition());
-    ImGui::SetNextWindowSize(panels.GetCentralSize());
+    ImGui::SetNextWindowPos(areaPosition);
+    ImGui::SetNextWindowSize(areaSize);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f));
@@ -191,7 +194,10 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
     ImGui::PopStyleVar(3);
     m_isFocused = ImGui::IsWindowFocused();
 
-    DrawTab(layout.tabs, frame.title, frame.isModified);
+    if (inset <= 0.0f)
+    {
+        DrawTab(layout.tabs, frame.title, frame.isModified);
+    }
     DrawRow("##Toolbar", layout.toolbar, [this] { m_toolbar.Draw(); });
 
     m_contentPosition = layout.content.position;
@@ -276,6 +282,13 @@ void SceneViewport::Draw(const editorui::PanelHost& panels, const Frame& frame)
     }
     ImGui::End();
     m_isToolUsingMouse = isToolUsingMouse;
+}
+
+void SceneViewport::Suspend()
+{
+    m_input.Cancel();
+    m_isToolUsingMouse = false;
+    m_isFocused = false;
 }
 
 } // namespace reality::editor

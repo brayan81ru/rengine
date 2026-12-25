@@ -66,6 +66,7 @@ private:
     void Click(const std::vector<AssetListItem>& items, std::size_t index);
     bool IsSelected(const std::string& path) const;
     void Enter(std::string_view folder);
+    bool CanOpenAsset(const AssetCatalogEntry& entry) const;
     void Activate(const AssetCatalogEntry& entry);
     void Ask(const char* title, const char* initial, std::string parent);
     void Sync(); // The tree and the breadcrumbs, after a new scan or another folder.

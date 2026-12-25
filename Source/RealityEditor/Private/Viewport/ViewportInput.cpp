@@ -22,8 +22,20 @@ ImGuiMouseButton GetButton(CameraGesture gesture) noexcept
     return ImGuiMouseButton_Right;
 }
 
-CameraGesture GetPressedGesture()
+CameraGesture GetPressedGesture(ViewportControls controls)
 {
+    if (controls == ViewportControls::Asset)
+    {
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        {
+            return CameraGesture::Orbit;
+        }
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+        {
+            return CameraGesture::Dolly;
+        }
+        return ImGui::IsMouseClicked(ImGuiMouseButton_Middle) ? CameraGesture::Pan : CameraGesture::None;
+    }
     const bool isAlt = ImGui::GetIO().KeyAlt;
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
     {
@@ -38,8 +50,9 @@ CameraGesture GetPressedGesture()
 
 } // namespace
 
-ViewportInput::ViewportInput(core::InputSystem& input) noexcept
+ViewportInput::ViewportInput(core::InputSystem& input, ViewportControls controls) noexcept
     : m_input(input)
+    , m_controls(controls)
 {
 }
 
@@ -80,7 +93,7 @@ CameraInput ViewportInput::Update(bool isHovered, bool isMouseTaken)
     bool hasStarted = false;
     if (m_gesture == CameraGesture::None && isHovered && !isMouseTaken)
     {
-        SetGesture(GetPressedGesture());
+        SetGesture(GetPressedGesture(m_controls));
         hasStarted = m_gesture != CameraGesture::None;
     }
 

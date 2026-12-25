@@ -1803,11 +1803,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Hecho: verificado en Windows con capturas del editor y `Tests/AssetCooker/EngineContentTest.cpp`; una exportación Shipping completa no se ha probado. Los materiales aún no pueden nombrar texturas del motor. Linux y macOS pendientes de CI.
 
 ### Ticket E.19d — Documentos de asset y escenario de previsualización
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.16, E.19b, E.19c | Spec: §3 (R3.19)
 - Alcance: `AssetDocumentHost`, `IAssetDocument`, `PreviewStage`, `PreviewViewport` y `AssetSettingsView`; abrir con doble clic; pregunta al cerrar con cambios.
 - Archivos principales: `RealityEditor/Documents, RealityEditor/Preview, Apps/Editor`
 - Aceptación: la escena conserva cámara, selección y undo al volver; cerrar una pestaña, el editor o el proyecto con cambios pregunta; con un documento activo la escena no se dibuja; `RealityEditor.Parity` sigue igual.
+- Hecho: verificado en Windows con capturas del editor (`--open-asset`), `AssetDocumentTest`, `RealityEditor.Unit`, `Editor.Smoke` y `RealityEditor.Parity`. Mientras `MaterialEditor` (E.19e) y `MeshEditor` (E.19f) no se registren, `AssetPreviewDocument` abre materiales y mallas: vista previa y ajustes del `.rmeta`; las texturas se abren con E.19g. La pregunta al cerrar el editor o el proyecto reutiliza `ConfirmSettings` y no se ha probado a mano, como tampoco el ratón en la vista previa. Linux y macOS pendientes de CI.
 
 ### Ticket E.19e — Editor de materiales
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
