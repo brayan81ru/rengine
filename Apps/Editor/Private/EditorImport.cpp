@@ -250,7 +250,12 @@ std::vector<editor::ISettingsEditor*> EditorApplication::GetSettingsEditors() co
 
 void EditorApplication::ConfirmSettings(std::function<void()> proceed, std::size_t first)
 {
-    const std::vector<editor::ISettingsEditor*> editors = GetSettingsEditors();
+    ConfirmEditors(GetSettingsEditors(), std::move(proceed), first);
+}
+
+void EditorApplication::ConfirmEditors(std::vector<editor::ISettingsEditor*> editors, std::function<void()> proceed,
+                                       std::size_t first)
+{
     while (first < editors.size() && !editors[first]->HasUnappliedChanges())
     {
         ++first;
@@ -267,16 +272,16 @@ void EditorApplication::ConfirmSettings(std::function<void()> proceed, std::size
          .message = "The " + name + " have changes that were not applied.",
          .confirmLabel = "Apply",
          .alternativeLabel = "Discard"},
-        [this, proceed, settings, first] {
+        [this, editors, proceed, settings, first] {
             if (settings->ApplyChanges())
             {
-                ConfirmSettings(proceed, first + 1);
+                ConfirmEditors(editors, proceed, first + 1);
             }
         },
         {},
-        [this, proceed, settings, first] {
+        [this, editors, proceed, settings, first] {
             settings->DiscardChanges();
-            ConfirmSettings(proceed, first + 1);
+            ConfirmEditors(editors, proceed, first + 1);
         });
 }
 

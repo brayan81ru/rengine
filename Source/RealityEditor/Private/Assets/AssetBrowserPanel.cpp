@@ -38,6 +38,7 @@ core::CVar<bool> CVarSortByType("sys.Editor.Assets.SortByType", false, "Sorted b
 core::CVar<bool> CVarSortDescending("sys.Editor.Assets.SortDescending", false, "Reverse order.");
 
 constexpr float kInset = 8.0f;
+constexpr const char* kFolderPayload = "RE_ASSET_FOLDER";
 constexpr float kMinTile = 64.0f;
 constexpr float kMaxTile = 160.0f;
 
@@ -94,7 +95,115 @@ AssetBrowserPanel::AssetBrowserPanel(AssetCatalog& catalog, editorui::DialogMana
     , m_dialogs(dialogs)
     , m_toasts(toasts)
     , m_actions(std::move(actions))
+    , m_files(catalog, dialogs, toasts, m_actions, [this](std::span<const AssetPathChange> changes) { Follow(changes); })
 {
+}
+
+void AssetBrowserPanel::Follow(std::span<const AssetPathChange> changes)
+{
+    std::string folder = CVarFolder.Get();
+    std::vector<std::string> selected;
+    for (const AssetPathChange& change : changes)
+    {
+        const std::string& from = change.m_from;
+        if (!from.empty() && (folder == from || folder.starts_with(from + "/")))
+        {
+            folder = change.m_to.empty() ? std::string(ParentOf(from)) : change.m_to + folder.substr(from.size());
+        }
+        if (!change.m_to.empty())
+        {
+            selected.push_back(change.m_to);
+        }
+    }
+    CVarFolder.Set(folder);
+    m_query.m_folder = folder;
+    m_history.assign(1, folder);
+    m_historyIndex = 0;
+    m_selected = selected.empty() ? std::string() : selected.front();
+    // A folder that was moved elsewhere is not in the list shown: its selection stays for when it is.
+    m_selection = std::move(selected);
+    std::ranges::sort(m_selection);
+    ++m_selectionRevision;
+}
+
+void AssetBrowserPanel::RequestRename()
+{
+    if (!m_selected.empty() && IsSelected(m_selected))
+    {
+        m_files.AskRename(m_selected);
+    }
+}
+
+void AssetBrowserPanel::RequestDuplicate()
+{
+    m_files.Duplicate(std::vector<std::string>(m_selection));
+}
+
+void AssetBrowserPanel::RequestDelete()
+{
+    m_files.AskDelete(std::vector<std::string>(m_selection));
+}
+
+void AssetBrowserPanel::RequestUsers()
+{
+    if (!m_selected.empty() && IsSelected(m_selected))
+    {
+        m_files.ShowUsers(m_selected);
+    }
+}
+
+void AssetBrowserPanel::ShowMenu()
+{
+    m_isMenuWanted = true;
+}
+
+void AssetBrowserPanel::DragFolder(const std::string& path)
+{
+    if (ImGui::BeginDragDropSource())
+    {
+        m_dragged = IsSelected(path) ? m_selection : std::vector<std::string>{path};
+        ImGui::SetDragDropPayload(kFolderPayload, nullptr, 0);
+        ImGui::TextUnformatted(path.c_str());
+        ImGui::EndDragDropSource();
+    }
+}
+
+void AssetBrowserPanel::DropOnFolder(const std::string& folder)
+{
+    if (!ImGui::BeginDragDropTarget())
+    {
+        return;
+    }
+    if (ImGui::AcceptDragDropPayload(AssetDragPayload::kName) != nullptr
+        || ImGui::AcceptDragDropPayload(kFolderPayload) != nullptr)
+    {
+        m_pending = [this, paths = m_dragged, folder] { m_files.Move(paths, folder); };
+    }
+    ImGui::EndDragDropTarget();
+}
+
+void AssetBrowserPanel::DrawFileMenu(const std::string& path)
+{
+    using editorui::Icon;
+    const bool canChange = m_files.CanChange(path);
+    ImGui::Separator();
+    if (editorui::MenuItem("Rename...", Icon::None, "F2", canChange))
+    {
+        m_pending = [this, path] { m_files.AskRename(path); };
+    }
+    if (editorui::MenuItem("Duplicate", Icon::Duplicate, "Ctrl+D", canChange))
+    {
+        m_pending = [this] { RequestDuplicate(); };
+    }
+    if (editorui::MenuItem("Delete...", Icon::Trash, "Del", canChange))
+    {
+        m_pending = [this] { RequestDelete(); };
+    }
+    if (editorui::MenuItem("Show Users", Icon::Focus))
+    {
+        m_pending = [this, path] { m_files.ShowUsers(path); };
+    }
+    ImGui::Separator();
 }
 
 void AssetBrowserPanel::Enter(std::string_view folder)
@@ -274,6 +383,11 @@ void AssetBrowserPanel::Draw()
         ImGui::Unindent(kInset * scale);
     }
     ImGui::EndChild();
+    m_isMenuWanted = false;
+    if (const auto pending = std::exchange(m_pending, nullptr))
+    {
+        pending();
+    }
 }
 
 void AssetBrowserPanel::DrawToolbar()
@@ -336,6 +450,7 @@ void AssetBrowserPanel::DrawToolbar()
     {
         Enter("");
     }
+    DropOnFolder({});
     for (const auto& [label, folder] : m_crumbs)
     {
         ImGui::SameLine(0.0f, 2.0f);
@@ -345,6 +460,7 @@ void AssetBrowserPanel::DrawToolbar()
         {
             Enter(folder);
         }
+        DropOnFolder(folder);
     }
 }
 
@@ -408,6 +524,7 @@ void AssetBrowserPanel::DrawFolders()
     {
         Enter("");
     }
+    DropOnFolder({});
     if (isOpen)
     {
         if (!m_children.empty())
@@ -445,6 +562,22 @@ void AssetBrowserPanel::DrawFolderNode(std::size_t folder)
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
     {
         Enter(path);
+    }
+    DragFolder(path);
+    DropOnFolder(path);
+    if (const editorui::ContextMenu menu("##FolderContext"); menu.IsOpen())
+    {
+        if (ImGui::IsWindowAppearing())
+        {
+            m_selected = path;
+            m_selection.assign(1, path);
+            ++m_selectionRevision;
+        }
+        DrawFileMenu(path);
+        if (editorui::MenuItem("Copy Path", editorui::Icon::Duplicate))
+        {
+            ImGui::SetClipboardText(path.c_str());
+        }
     }
     if (isOpen)
     {
@@ -609,6 +742,7 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
     const bool isDoubleClicked = isHovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
     if (entry != nullptr && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip))
     {
+        m_dragged = IsSelected(path) ? m_selection : std::vector<std::string>{path};
         const AssetDragPayload payload{entry->m_id, entry->m_type};
         ImGui::SetDragDropPayload(AssetDragPayload::kName, &payload, sizeof(payload));
         ImGui::EndDragDropSource();
@@ -616,6 +750,18 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
     else if (isHovered)
     {
         ImGui::SetTooltip(entry != nullptr && !entry->m_isCooked ? "%s\nNot cooked yet" : "%s", path.c_str());
+    }
+    if (entry == nullptr)
+    {
+        DragFolder(path);
+        DropOnFolder(path);
+    }
+    if (m_isMenuWanted && path == m_selected)
+    {
+        m_isMenuWanted = false;
+        ImGui::SetNextWindowPos(ImVec2(ImGui::GetItemRectMax().x, ImGui::GetItemRectMin().y), ImGuiCond_Appearing,
+                                ImVec2(0.0f, 1.0f));
+        ImGui::OpenPopup("##AssetContext");
     }
     if (const editorui::ContextMenu menu("##AssetContext"); menu.IsOpen())
     {
@@ -654,6 +800,7 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
                 Ask("Create Material Instance", (entry->m_name + "Instance").c_str(), entry->m_cookedPath);
             }
         }
+        DrawFileMenu(path);
         if (editorui::MenuItem("Copy Path", Icon::Duplicate))
         {
             ImGui::SetClipboardText(path.c_str());

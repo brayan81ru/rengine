@@ -1755,11 +1755,12 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 - Nota: verificado solo en Windows (Shipping y Release): 744 KB, en Git; se regenera con `Sandbox --export-village Projects/Sandbox/Assets/Scenes/Village.rscene`. Dos generaciones dan los mismos bytes; tres fotogramas del benchmark son iguales salvo píxeles sueltos y los tiempos (600 frames por pasada) no cambian fuera del ruido; abre en el editor (5904 entidades, unos 67 fps). El movimiento está en `VillageCrowd` y encuentra sus entidades por tag (`ProjectSettings/Tags.txt`). El Hub muestra el logo horizontal y el fondo del editor anterior (`ProjectHubDesc::m_logo` y `m_logoAspect`). Sin compilar con GCC ni Apple Clang.
 
 ### Ticket E.26f — Mover y renombrar assets
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.17 | Spec: §10 (R10.18, R10.22)
 - Alcance: mover, renombrar, duplicar y borrar desde el navegador, archivos y carpetas, siempre con su `.rmeta` y con el `.mtl` de un OBJ. Duplicar da una identidad nueva. Borrar avisa de quién lo usa y lleva los archivos a `Library/Editor/Trash`. Incluye «Mostrar usos». Headers: `AssetFileOperations`, `AssetUsers`.
 - Archivos principales: `RealityEditor/Assets`
 - Aceptación: mover y renombrar conserva todas las referencias de escenas, prefabs, materiales y modelos; si falla a medias, el fuente y su `.rmeta` siguen juntos; un movimiento hecho fuera del editor con el `.rmeta` también se reconoce.
+- Nota: verificado solo en Windows (debug): tests sin GPU y capturas del menú y los diálogos (`--asset-action`); arrastrar y soltar y los atajos, sin probar a mano. Borrar mueve a `Library/Editor/Trash` (no usa la papelera del sistema) y no tiene deshacer. Los documentos afectados se cierran y se reabren. Sin compilar con GCC ni Apple Clang.
 
 ### Ticket E.18 — Prefabs en el editor
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor

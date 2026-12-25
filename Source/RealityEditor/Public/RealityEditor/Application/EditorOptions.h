@@ -48,6 +48,8 @@ struct EditorOptions
     std::string selectAsset{};
     // --open-asset <path,path>: opens their documents, the last one active.
     std::string openAsset{};
+    // --asset-action <menu|rename|delete|users>: what the content browser does with the selection of --select-asset.
+    std::string assetAction{};
     // --asset-layer <Cook|Platform/macos|Profile/Demo>: the tab of the cooking settings. Empty: the first one.
     std::string assetLayer{};
     // --import <file,file>: imports them into the root of the project once the sources have been read.

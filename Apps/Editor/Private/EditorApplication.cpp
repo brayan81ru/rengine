@@ -361,7 +361,13 @@ void EditorApplication::CreateAssetTools()
             .m_import = m_cook ? std::function<void()>([this] {
                 m_pendingDialog = [this] { ImportWithDialog(false); };
             })
-                               : std::function<void()>()});
+                               : std::function<void()>(),
+            .m_changeFiles =
+                [this](std::vector<editor::AssetPathChange> changes, std::function<bool()> apply) {
+                    ChangeFiles(std::move(changes), std::move(apply));
+                },
+            .m_otherUsers = [this](std::span<const core::AssetId> assets) { return FindOpenUsers(assets); },
+            .m_trashDirectory = m_project->GetLayout().GetEditorCookDirectory() / "Trash"});
     m_viewport->SetDropHandler([this] { DropOnViewport(); });
 
     m_assetInspector = std::make_unique<editor::AssetInspector>(*m_assetCatalog, *m_assetBrowser, *m_inspectors,
@@ -374,6 +380,7 @@ void EditorApplication::CreateAssetTools()
     }
     m_emptyWorld = std::make_unique<engine::World>();
     CreateDocuments();
+    AddAssetCommands();
     // While the inspector shows assets, undo in it and in the browser is theirs, not the one of the scene.
     for (const char* const panel : {"inspector", "assets"})
     {
@@ -824,6 +831,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     if (m_assetCatalog)
     {
         m_assetCatalog->Update();
+        UpdateFileChange();
         UpdateImport();
         UpdateExport();
         UpdateProjectScene();
@@ -836,6 +844,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     if (m_assetInspector)
     {
         SelectAssetsFromOptions();
+        RunAssetAction();
         m_assetInspector->Update(m_editState->GetSelection());
     }
     UpdateScene();

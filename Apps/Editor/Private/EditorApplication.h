@@ -2,6 +2,7 @@
 
 #include "EditorExitCode.h"
 
+#include <RealityEditor/Assets/AssetPathChange.h>
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityCore/Math/Glm.h>
 #include <RealityEditor/Application/EditorOptions.h>
@@ -174,6 +175,15 @@ private:
     void UpdateExport();
     // Asks about the settings that were not applied, one editor after another from first.
     void ConfirmSettings(std::function<void()> proceed, std::size_t first = 0);
+    void ConfirmEditors(std::vector<editor::ISettingsEditor*> editors, std::function<void()> proceed,
+                        std::size_t first);
+    // EditorFileChanges.cpp: what moving, renaming and deleting sources means for what is open.
+    void AddAssetCommands(); // F2, Ctrl+D and Del in the content browser.
+    void ChangeFiles(std::vector<editor::AssetPathChange> changes, std::function<bool()> apply);
+    void UpdateFileChange(); // Does the one that waits, once nothing reads the sources.
+    void ApplyFileChange();
+    std::vector<std::string> FindOpenUsers(std::span<const core::AssetId> assets);
+    void RunAssetAction(); // --asset-action
     void SelectFromOptions(); // --select
     void SelectAssetsFromOptions(); // --select-asset, once the catalog has them.
     void AddCommands();
@@ -246,6 +256,9 @@ private:
     std::unique_ptr<editor::ProjectHub> m_hub; // Only without a project.
     std::unordered_set<std::uint64_t> m_requestedCooks; // Ids that CookUncooked has asked for.
     std::function<void()> m_pendingDialog{}; // Of the system, opened between two frames.
+    std::vector<editor::AssetPathChange> m_fileChanges{};
+    std::function<bool()> m_applyFileChange{}; // Of m_fileChanges; waits for the cook and the export.
+    bool m_hasRunAssetAction = false; // Of --asset-action.
     std::optional<std::pair<std::string, std::filesystem::path>> m_pendingExport; // Profile and output; waits for the cook.
     std::uint64_t m_checkedGeneration = 0; // Of the catalog, for CookUncooked.
     bool m_hasImportedFromOptions = false;

@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19h implementados. Los headers de E.26f están escritos pero sin compilar y sin añadir a CMake.
+Estado: E.19a a E.19h y E.26f implementados.
 
 ## Principios
 
@@ -98,7 +98,6 @@ Nodos de la primera versión: los que se calculan con lo que el shader base da a
 | Presets de luces y temperatura de color | Solo en Sandbox | E.30b |
 | Nombres de los huecos en `MeshComponent`; soltar un material sobre un objeto | No | E.30b |
 | Tiempos de GPU por pase | Existen en el renderer, sin panel | E.30c |
-| Mover, renombrar, duplicar, borrar assets | No | E.26f |
 | Prefabs, modo Play | No | E.18, E.15 |
 | Fuentes: ver sus glifos | Solo ajustes | E.23 |
 

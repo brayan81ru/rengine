@@ -6,6 +6,7 @@ add_executable(Editor
     Private/SplashScreen.cpp
     Private/EditorApplication.cpp
     Private/EditorDocuments.cpp
+    Private/EditorFileChanges.cpp
     Private/EditorImport.cpp
     Private/EditorExport.cpp
     Private/EditorHub.cpp

@@ -1,6 +1,11 @@
 add_library(RealityEditor STATIC
     Private/EditorLogCategories.cpp
     Private/Assets/AssetAuthoring.cpp
+    Private/Assets/AssetBrowserFileActions.cpp
+    Private/Assets/AssetContents.cpp
+    Private/Assets/AssetFileOperations.cpp
+    Private/Assets/AssetFileTransaction.cpp
+    Private/Assets/AssetUsers.cpp
     Private/Assets/AssetBrowserPanel.cpp
     Private/Assets/AssetCardDrawing.cpp
     Private/Assets/AssetCatalog.cpp
@@ -127,6 +132,12 @@ target_sources(RealityEditor
     BASE_DIRS Public
     FILES
         Public/RealityEditor/Assets/AssetAuthoring.h
+        Public/RealityEditor/Assets/AssetBrowserFileActions.h
+        Public/RealityEditor/Assets/AssetContents.h
+        Public/RealityEditor/Assets/AssetFileOperations.h
+        Public/RealityEditor/Assets/AssetFileTransaction.h
+        Public/RealityEditor/Assets/AssetPathChange.h
+        Public/RealityEditor/Assets/AssetUsers.h
         Public/RealityEditor/Assets/AssetBrowserActions.h
         Public/RealityEditor/Assets/AssetBrowserPanel.h
         Public/RealityEditor/Assets/AssetCardDrawing.h
