@@ -180,10 +180,13 @@ public:
     bool AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, rendercore::RdgTextureId output);
 
     // Declares the pass that shows a texture of ApplyAssets in the whole of output, instead of the scene: not in the same
-    // graph as AddPasses. output: as there. Only with the background while its pipeline is not ready, which is requested
+    // graph as AddPasses of this same view. output: as there. Only with the background while its pipeline is not ready, which is requested
     // the first time. The next AddPasses uses nothing of the scenes that were drawn before, and GetStats does not change.
     void AddTexturePreviewPass(rendercore::RenderGraph& graph, const TexturePreviewProxy& preview,
                                rendercore::RdgTextureId output);
+
+    // The next AddPasses uses nothing of the previous ones, as with another SceneViewSettings::key: it draws another scene.
+    void DropHistory() noexcept;
 
     // Declares the pass that draws in 2D over output, whose contents are kept: something must have written it before.
     // After AddPasses, whatever it returned, or without it, because this needs no camera. At most once for each graph.

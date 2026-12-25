@@ -10,6 +10,7 @@
 #include <Cook/SourceScanner.h>
 #include <Cook/StandaloneMaterialCooker.h>
 #include <Import/ImportFile.h>
+#include <Material/MaterialAssetBuilder.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
 #include <Output/PipelineSetWriter.h>
@@ -18,8 +19,6 @@
 
 #include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityAssetMeta/AssetIndexFile.h>
-
-#include <RealityAssetMeta/Material/MaterialWriter.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
 #include <RealityCore/Formats/PipelineSetFormat.h>
@@ -116,32 +115,6 @@ bool WriteIndex(const std::filesystem::path& path, const SourceCatalog& catalog,
     }
     return (path.parent_path().empty() || core::FileSystem::CreateDirectories(path.parent_path())) &&
            core::FileSystem::WriteText(path, assetmeta::AssetIndexFile::Write(list));
-}
-
-// The .rmat of a material, now that its textures have their paths.
-CookedAsset WriteMaterial(const PendingMaterial& pending, const TextureLibrary& textures)
-{
-    CookedAsset asset;
-    asset.path = pending.path;
-    asset.type = core::AssetType::Material;
-    assetmeta::MaterialDescription material = pending.material;
-    material.m_textures.clear();
-    for (const BoundTexture& bound : pending.textures)
-    {
-        const core::AssetId texture = core::AssetId::FromPath(textures.GetPath(bound.source, bound.variant));
-        material.m_textures.push_back(
-            {bound.name, texture, bound.addressU, bound.addressV, bound.filter, bound.texCoordSet});
-        asset.dependencies.push_back(texture);
-    }
-    if (material.m_parent != core::AssetId{})
-    {
-        asset.dependencies.push_back(material.m_parent);
-    }
-    std::sort(asset.dependencies.begin(), asset.dependencies.end());
-    asset.dependencies.erase(std::unique(asset.dependencies.begin(), asset.dependencies.end()),
-                             asset.dependencies.end());
-    asset.bytes = assetmeta::MaterialWriter::Write(material);
-    return asset;
 }
 
 } // namespace
@@ -307,7 +280,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     report.SetContext({});
     for (const PendingMaterial& material : materials)
     {
-        assets.push_back(WriteMaterial(material, textures));
+        assets.push_back(MaterialAssetBuilder::Build(material, textures));
         assets.back().source = material.source;
     }
     std::vector<std::size_t> scenes; // Positions in assets.
@@ -324,7 +297,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
-    EngineContentCooker::Cook(request, settings, cache, pool, assets, report);
+    EngineContentCooker::Cook(request, settings, *shaders, cache, pool, assets, report);
     AssetPathRegistry paths;
     for (const CookedAsset& asset : assets)
     {

@@ -56,6 +56,7 @@ if(TARGET SandboxCook)
     add_executable(RealityEditorGpuTests
         ../RealityRHI/Gpu/GpuTestMain.cpp
         Gpu/MaterialDraftGpuTest.cpp
+        Gpu/OffscreenViewGpuTest.cpp
         Gpu/ViewportParityGpuTest.cpp
         ../RealityCore/ScopedTempDirectory.cpp
         ../RealityCore/FakeInputSource.cpp

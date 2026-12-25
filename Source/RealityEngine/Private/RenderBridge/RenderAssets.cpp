@@ -82,6 +82,30 @@ struct RenderAssets::Impl : RenderAssetsState
     {
     }
 
+    // Of the entries that filter accepts.
+    template <class Filter>
+    LoadProgress CountProgress(const Filter& filter) const
+    {
+        LoadProgress progress;
+        const auto count = [&](const auto& entries) {
+            for (const auto* const entry : entries.GetAll())
+            {
+                if (!filter(*entry))
+                {
+                    continue;
+                }
+                const bool isPending = !entry->handle.IsNull() || !entry->next.IsNull();
+                ++progress.m_total;
+                progress.m_pending += isPending ? 1u : 0u;
+                progress.m_failed += !isPending && !entry->isAnnounced ? 1u : 0u;
+            }
+        };
+        count(meshes);
+        count(materials);
+        count(textures);
+        return progress;
+    }
+
     std::uint64_t budget = 0; // Bytes that this Update may still announce.
     bool hasAnnouncedBytes = false;
 
@@ -120,12 +144,12 @@ struct RenderAssets::Impl : RenderAssetsState
             for (const core::MaterialTexture& texture : view->GetTextures())
             {
                 material.data.textures.push_back(texture.m_texture);
-                UseTextureEntry(texture.m_texture, material.lastUsedFrame);
+                UseTextureEntry(texture.m_texture, material.lastUsedFrame, material.isOnlyOfViews);
             }
             if (view->IsInstance())
             {
                 material.data.master = view->GetParent();
-                UseMaterialEntry(material.data.master, material.lastUsedFrame);
+                UseMaterialEntry(material.data.master, material.lastUsedFrame, material.isOnlyOfViews);
             }
         }
     }
@@ -265,18 +289,21 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
 
 LoadProgress RenderAssets::GetProgress() const noexcept
 {
-    LoadProgress progress;
-    const auto count = [&progress](const auto& entries) {
-        for (const auto* const entry : entries.GetAll())
-        {
-            ++progress.m_total;
-            progress.m_pending += entry->handle.IsNull() && entry->next.IsNull() ? 0u : 1u;
-        }
-    };
-    count(m_impl->meshes);
-    count(m_impl->materials);
-    count(m_impl->textures);
-    return progress;
+    return m_impl->CountProgress([](const auto& entry) { return !entry.isOnlyOfViews; });
+}
+
+void RenderAssets::BeginView() noexcept
+{
+    REALITY_ASSERT(!m_impl->isInView);
+    m_impl->isInView = true;
+    ++m_impl->viewNumber;
+}
+
+LoadProgress RenderAssets::EndView() noexcept
+{
+    REALITY_ASSERT(m_impl->isInView);
+    m_impl->isInView = false;
+    return m_impl->CountProgress([number = m_impl->viewNumber](const auto& entry) { return entry.lastView == number; });
 }
 
 void RenderAssets::Reload(core::AssetLoader& loader, std::span<const core::AssetId> changed)
@@ -316,7 +343,7 @@ const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
     {
         return nullptr;
     }
-    const auto& entry = m_impl->UseMeshEntry(mesh, m_impl->frame);
+    const auto& entry = m_impl->UseMeshEntry(mesh, m_impl->frame, m_impl->isInView);
     return entry.isAnnounced ? &entry.data : nullptr;
 }
 
@@ -334,10 +361,10 @@ core::AssetId RenderAssets::UseMaterial(core::AssetId material)
     }
     Impl& impl = *m_impl;
     const auto use = [&impl](core::AssetId id) -> const Impl::Material& {
-        const Impl::Material& used = impl.UseMaterialEntry(id, impl.frame);
+        const Impl::Material& used = impl.UseMaterialEntry(id, impl.frame, impl.isInView);
         for (const core::AssetId texture : used.data.textures)
         {
-            impl.UseTextureEntry(texture, impl.frame);
+            impl.UseTextureEntry(texture, impl.frame, impl.isInView);
         }
         return used;
     };
@@ -361,7 +388,7 @@ core::AssetId RenderAssets::UseTexture(core::AssetId texture)
         return {};
     }
     Impl& impl = *m_impl;
-    return impl.UseTextureEntry(texture, impl.frame).isAnnounced ? texture : core::AssetId{};
+    return impl.UseTextureEntry(texture, impl.frame, impl.isInView).isAnnounced ? texture : core::AssetId{};
 }
 
 } // namespace reality::engine

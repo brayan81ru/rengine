@@ -4,6 +4,8 @@
 #include "EditorLog.h"
 #include "EditorPaths.h"
 
+#include <RealityAssetMeta/AssetImporterKind.h>
+#include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Formats/ManifestFormat.h>
 #include <RealityCore/Log/Log.h>
@@ -17,6 +19,7 @@
 
 #include <algorithm>
 #include <span>
+#include <string>
 #include <system_error>
 
 namespace reality::editorapp
@@ -37,6 +40,15 @@ bool IsCooked(const fs::path& directory)
     return fs::exists(directory / std::string(core::ManifestFormat::kFileName), error);
 }
 
+// Of the main asset of a source of the engine content.
+const char* GetCookedExtension(const fs::path& source)
+{
+    const auto kind = assetmeta::AssetImporterKinds::FromSourcePath(core::Paths::ToUtf8(source).value_or(std::string()));
+    return kind == assetmeta::AssetImporterKind::Model ? ".rmesh"
+        : kind == assetmeta::AssetImporterKind::Material ? ".rmat"
+                                                         : ".dds";
+}
+
 // Whether what was cooked has the content of the engine that is next to the cooker: one cooked before that content
 // existed looks up to date, but lacks the default sky.
 bool HasEngineContent(const fs::path& cooked, const fs::path& content)
@@ -48,7 +60,7 @@ bool HasEngineContent(const fs::path& cooked, const fs::path& content)
         {
             const fs::path source = it->path().lexically_relative(content).replace_extension(); // Without ".rmeta".
             std::error_code missing;
-            if (!fs::exists(cooked / fs::path(source).replace_extension(".dds"), missing))
+            if (!fs::exists(cooked / fs::path(source).replace_extension(GetCookedExtension(source)), missing))
             {
                 return false;
             }

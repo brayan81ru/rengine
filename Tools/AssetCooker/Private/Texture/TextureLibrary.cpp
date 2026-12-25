@@ -284,14 +284,15 @@ void TextureLibrary::CookSource(std::size_t index, core::ThreadPool& pool, const
     }
 }
 
-std::vector<CookedAsset> TextureLibrary::Cook(core::ThreadPool& pool, const CookCache& cache, CookReport& report) const
+std::vector<CookedAsset> TextureLibrary::Cook(core::ThreadPool& pool, const CookCache& cache, CookReport& report,
+                                              const std::function<bool(const std::string&)>& isWanted) const
 {
     std::vector<CookedAsset> assets;
     for (std::size_t index = 0; index < m_sources.size(); ++index)
     {
         const Source& source = m_sources[index];
-        // An embedded image that no material ended up using.
-        if (source.variants.empty() && source.file.empty())
+        // An embedded image that no material ended up using, or a file that nobody wants.
+        if (source.variants.empty() && (source.file.empty() || (isWanted && !isWanted(source.stem + ".dds"))))
         {
             continue;
         }

@@ -87,11 +87,13 @@ bool IsMaterialReady(RenderAssetsState& state, Material& material)
     bool isReady = true;
     for (const core::MaterialTexture& texture : view.GetTextures())
     {
-        isReady = state.UseTextureEntry(texture.m_texture, material.lastUsedFrame).handle.IsNull() && isReady;
+        isReady = state.UseTextureEntry(texture.m_texture, material.lastUsedFrame, material.isOnlyOfViews).handle.IsNull()
+            && isReady;
     }
     if (view.IsInstance())
     {
-        const Material& parent = state.UseMaterialEntry(view.GetParent(), material.lastUsedFrame);
+        const Material& parent =
+            state.UseMaterialEntry(view.GetParent(), material.lastUsedFrame, material.isOnlyOfViews);
         if (!parent.isAnnounced)
         {
             return parent.handle.IsNull() ? drop("its parent could not be loaded") : false;

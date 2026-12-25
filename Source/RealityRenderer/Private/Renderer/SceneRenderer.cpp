@@ -783,8 +783,13 @@ void SceneRenderer::AddTexturePreviewPass(rendercore::RenderGraph& graph, const 
                                           rendercore::RdgTextureId output)
 {
     Impl& impl = *m_impl;
-    impl.viewKey.reset(); // The scene may have changed a lot when it is drawn again.
+    DropHistory(); // The scene may have changed a lot when it is drawn again.
     impl.texturePreview->AddPass(graph, impl.resources->GetTextures(), preview, output);
+}
+
+void SceneRenderer::DropHistory() noexcept
+{
+    m_impl->viewKey.reset();
 }
 
 void SceneRenderer::AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui, rendercore::RdgTextureId output)

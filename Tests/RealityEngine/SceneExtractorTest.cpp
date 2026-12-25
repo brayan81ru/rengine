@@ -18,8 +18,10 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <limits>
+#include <thread>
 #include <vector>
 
 using namespace reality::core;
@@ -69,6 +71,7 @@ struct ExtractorFixture : SceneFixture
         Extract();
         const auto keptMaterial = Wait<MaterialView>(material);
         const auto keptOther = Wait<MaterialView>(other);
+        const auto keptGrid = Wait<MaterialView>(grid);
         const auto keptTexture = Wait<TextureView>(texture);
         Extract();
         Extract();
@@ -108,6 +111,53 @@ TEST_CASE("SceneExtractor: the camera")
     CHECK_FALSE(f.proxy.camera.has_value());
 }
 
+TEST_CASE("SceneExtractor: another view has its own progress, and nobody else waits for it")
+{
+    ExtractorFixture f;
+    World other;
+    const Entity entity = other.Create();
+    REQUIRE(other.GetTransforms().Add(entity, TransformDesc{}) == TransformResult::Success);
+    other.GetRegistry().emplace<MeshComponent>(entity).m_mesh = f.mesh;
+    other.GetTransforms().Update();
+    SceneProxy view;
+
+    f.Extract();
+    LoadProgress progress = f.extractor.ExtractView(other, view);
+    CHECK(progress.m_total == 1); // Its materials are not known yet.
+    CHECK(progress.m_pending == 1);
+    CHECK(f.extractor.GetLoadProgress().m_total == 0);
+    for (int i = 0; i < 5000 && progress.m_pending != 0; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        f.Extract();
+        progress = f.extractor.ExtractView(other, view);
+        CHECK(view.assets.loadedMeshes.empty());
+        CHECK(f.extractor.GetLoadProgress().m_total == 0); // Nor what its materials need.
+    }
+    CHECK(progress.m_pending == 0);
+    CHECK(progress.m_failed == 0);
+    CHECK(progress.m_total > 1);
+    CHECK(view.meshes.size() == 1);
+    CHECK_FALSE(view.camera.has_value());
+    CHECK(f.proxy.meshes.empty());
+
+    // The scene uses the same: from then on it is of both.
+    f.AddMesh(f.mesh);
+    f.Extract();
+    CHECK(f.extractor.GetLoadProgress().m_total == progress.m_total);
+    CHECK(f.extractor.ExtractView(World(), view).m_total == 0);
+
+    other.GetRegistry().get<MeshComponent>(entity).m_mesh = AssetId::FromPath("Missing.rmesh");
+    for (int i = 0; i < 5000 && progress.m_failed == 0; ++i)
+    {
+        f.Extract();
+        progress = f.extractor.ExtractView(other, view);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(progress.m_failed == 1);
+    CHECK(progress.m_pending == 0);
+}
+
 TEST_CASE("SceneExtractor: meshes, their materials by slot and the scale that mirrors")
 {
     ExtractorFixture f;
@@ -137,7 +187,7 @@ TEST_CASE("SceneExtractor: meshes, their materials by slot and the scale that mi
         CHECK((isReplaced || mesh.objectId == static_cast<std::uint64_t>(plain)));
         // Zero keeps the one of the mesh, and what is beyond its slots is ignored.
         CHECK(f.proxy.materials[mesh.firstMaterial] == f.material);
-        CHECK(f.proxy.materials[mesh.firstMaterial + 1] == (isReplaced ? f.other : AssetId{}));
+        CHECK(f.proxy.materials[mesh.firstMaterial + 1] == (isReplaced ? f.other : f.grid));
         CHECK(mesh.world.m_scale == (isReplaced ? mirrored.m_scale : glm::dvec3(1.0)));
         CHECK(mesh.world.m_position == (isReplaced ? mirrored.m_position : glm::dvec3(0.0)));
     }
@@ -208,7 +258,7 @@ TEST_CASE("SceneExtractor: a hidden mesh, and no camera, keep the assets loaded"
     f.Extract();
     f.Extract();
     CHECK(f.proxy.assets.releasedMeshes.size() == 1);
-    CHECK(f.proxy.assets.releasedMaterials.size() == 1);
+    CHECK(f.proxy.assets.releasedMaterials.size() == 2); // With the grid of its other slot.
     CHECK(f.proxy.assets.releasedTextures.size() == 1);
 }
 

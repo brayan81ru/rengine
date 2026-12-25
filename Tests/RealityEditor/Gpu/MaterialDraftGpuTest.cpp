@@ -15,6 +15,7 @@
 #include <RealityEditor/Scene/SceneSession.h>
 #include <RealityEditor/Viewport/EditorCamera.h>
 #include <RealityEngine/Application/FrameRenderer.h>
+#include <RealityEngine/Application/OffscreenImageExchange.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
 
 #include <algorithm>
@@ -92,7 +93,9 @@ TEST_CASE("The draft of a material is the image of the saved and cooked one")
         camera.Focus(glm::dvec3(stage.GetBounds().GetCenter()), 3.0);
         camera.SetOptics(stage.GetOptics());
 
-        auto renderer = engine::FrameRenderer::Create(device, kFormat, REALITY_SHADER_OUTPUT_DIR, workers, false);
+        engine::OffscreenImageExchange images;
+        auto renderer =
+            engine::FrameRenderer::Create(device, kFormat, REALITY_SHADER_OUTPUT_DIR, workers, false, images);
         REQUIRE(renderer);
         REQUIRE(renderer->FinishCreation());
         editortests::SceneReadback readback(device);

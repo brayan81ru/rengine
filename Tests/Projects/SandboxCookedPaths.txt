@@ -1,11 +1,7 @@
 Editor/Primitives/Capsule.rmesh
-Editor/Primitives/Capsule/Builtin.rmat
 Editor/Primitives/Cube.rmesh
-Editor/Primitives/Cube/Builtin.rmat
 Editor/Primitives/Plane.rmesh
-Editor/Primitives/Plane/Builtin.rmat
 Editor/Primitives/Sphere.rmesh
-Editor/Primitives/Sphere/Builtin.rmat
 Environment/Sky.dds
 Fonts/DroidSansMono.rfont
 Fonts/DroidSansMono/Atlas.dds

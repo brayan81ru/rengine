@@ -3,6 +3,7 @@
 #include <RealityEngine/Application/ApplicationHostDesc.h>
 #include <RealityEngine/Application/ApplicationStatus.h>
 #include <RealityEngine/Application/FrameProxy.h>
+#include <RealityEngine/Application/OffscreenImageExchange.h>
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityRenderCore/RenderThread/ProxyBuffer.h>
 
@@ -85,6 +86,7 @@ public:
 
     GraphicsHost& GetGraphics() noexcept { return *m_graphics; }
     core::ThreadPool& GetWorkers() noexcept { return *m_workers; }
+    OffscreenImageExchange& GetOffscreenImages() noexcept { return m_offscreenImages; } // Of FrameProxy::m_offscreen.
 
     // Before Run, which they must outlive.
     void AddCapture(IFrameCapture& capture);
@@ -119,6 +121,7 @@ private:
     std::unique_ptr<GraphicsHost> m_graphics;
     std::unique_ptr<core::ThreadPool> m_workers; // It runs tasks of the renderer.
     std::unique_ptr<rhi::PipelineCacheFile> m_pipelineCache; // Null without a folder.
+    OffscreenImageExchange m_offscreenImages;
     std::unique_ptr<FrameRenderer> m_renderer;
     std::unique_ptr<rendercore::PipelineCacheSaver> m_pipelineSaver; // Null without a cache.
     std::unique_ptr<FramePresenter> m_presenter; // By Run, with the observer.

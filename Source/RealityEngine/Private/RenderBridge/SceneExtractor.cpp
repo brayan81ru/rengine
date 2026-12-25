@@ -1,6 +1,7 @@
 #include <RealityEngine/RenderBridge/SceneExtractor.h>
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/Formats/EngineContent.h>
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityEngine/Camera/CameraOptics.h>
 #include <RealityEngine/Environment/EnvironmentComponent.h>
@@ -59,6 +60,16 @@ void ExtractCamera(const World& world, Entity entity, rhi::Extent2D extent, rend
     result.extent = extent;
 }
 
+// What a slot shows: its material in the component, the one of the mesh or, without any, the grid of the engine.
+core::AssetId GetMaterial(const MeshComponent& mesh, const RenderMeshInfo& info, std::size_t slot) noexcept
+{
+    if (slot < mesh.m_materials.size() && mesh.m_materials[slot].m_value != 0)
+    {
+        return mesh.m_materials[slot];
+    }
+    return info.materials[slot].m_value != 0 ? info.materials[slot] : core::EngineContent::kDefaultMaterial;
+}
+
 void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
 {
     for (const auto [entity, mesh, transform, local] :
@@ -80,9 +91,7 @@ void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProx
         const std::size_t firstMaterial = proxy.materials.size();
         for (std::size_t slot = 0; slot < info->materials.size(); ++slot)
         {
-            const bool isReplaced = slot < mesh.m_materials.size() && mesh.m_materials[slot].m_value != 0;
-            proxy.materials.push_back(
-                assets.UseMaterial(isReplaced ? mesh.m_materials[slot] : info->materials[slot]));
+            proxy.materials.push_back(assets.UseMaterial(GetMaterial(mesh, *info, slot)));
         }
         if (!mesh.m_isVisible)
         {
@@ -192,6 +201,15 @@ void ExtractEnvironment(const World& world, RenderAssets& assets, renderer::Scen
     result.rotation = std::isfinite(environment.m_skyRotation) ? glm::radians(environment.m_skyRotation) : 0.0f;
 }
 
+// Everything but the camera and the assets.
+void ExtractContents(const World& world, RenderAssets& assets, renderer::SceneProxy& proxy)
+{
+    ExtractMeshes(world, assets, proxy);
+    ExtractDirectionalLights(world, proxy);
+    ExtractPunctualLights(world, proxy);
+    ExtractEnvironment(world, assets, proxy);
+}
+
 // Uses what ExtractMeshes and ExtractEnvironment would, without drawing it.
 void UseAssets(const World& world, RenderAssets& assets)
 {
@@ -208,8 +226,7 @@ void UseAssets(const World& world, RenderAssets& assets)
         }
         for (std::size_t slot = 0; slot < info->materials.size(); ++slot)
         {
-            const bool isReplaced = slot < mesh.m_materials.size() && mesh.m_materials[slot].m_value != 0;
-            assets.UseMaterial(isReplaced ? mesh.m_materials[slot] : info->materials[slot]);
+            assets.UseMaterial(GetMaterial(mesh, *info, slot));
         }
     }
     const auto environments = world.GetRegistry().view<const EnvironmentComponent>();
@@ -228,14 +245,20 @@ void SceneExtractor::Extract(const World& world, Entity camera, rhi::Extent2D ex
     m_assets.Update(proxy.assets);
     ExtractCamera(world, camera, extent, proxy);
     // Also without a camera: what is in the scene stays loaded while the window is minimized.
-    ExtractMeshes(world, m_assets, proxy);
-    ExtractDirectionalLights(world, proxy);
-    ExtractPunctualLights(world, proxy);
-    ExtractEnvironment(world, m_assets, proxy);
+    ExtractContents(world, m_assets, proxy);
     if (m_keptWorld != nullptr && m_keptWorld != &world)
     {
         UseAssets(*m_keptWorld, m_assets);
     }
+}
+
+LoadProgress SceneExtractor::ExtractView(const World& world, renderer::SceneProxy& proxy)
+{
+    REALITY_ASSERT(!world.GetTransforms().HasPendingChanges());
+    proxy.Clear();
+    m_assets.BeginView();
+    ExtractContents(world, m_assets, proxy);
+    return m_assets.EndView();
 }
 
 void SceneExtractor::ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy)

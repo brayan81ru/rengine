@@ -35,7 +35,8 @@ struct OffscreenViewProxy;
 // finished, without waiting for it. Until the client changes the request, nothing else is drawn for it.
 //
 // A view has shadow maps of its own, of full size. So it is created with the first request, which a game never makes, and
-// released after r.OffscreenView.RetainedFrames frames without any. Creating it again compiles nothing.
+// released after r.OffscreenView.RetainedFrames frames without any. Creating it again compiles nothing, and takes a frame of
+// its own, before the first one that draws.
 //
 // CVars:
 // - r.OffscreenView.SettleFrames: frames that a complete scene is drawn before the copy, for the shadows, the filtered sky

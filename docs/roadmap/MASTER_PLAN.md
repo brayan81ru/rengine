@@ -1803,6 +1803,14 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23b y de E.30a a
 - Aceptación: una escena nueva de cualquier plantilla se ve con el cielo; el juego exportado lo lleva solo si lo usa; las escenas que eligen su cielo no cambian.
 - Hecho: verificado en Windows con capturas del editor y `Tests/AssetCooker/EngineContentTest.cpp`; una exportación Shipping completa no se ha probado. Los materiales aún no pueden nombrar texturas del motor. Linux y macOS pendientes de CI.
 
+### Ticket E.19i — Cuadrícula de 1 m como material por defecto
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: AssetCooker, RealityEngine, RealityEditor
+- Depende de: E.19d, E.19h | Spec: §3, §10 (R3.19, R6.1)
+- Alcance: la cuadrícula del editor de referencia como textura y material del motor (`Engine/Materials/DefaultGrid.rmat`); es lo que muestra un objeto sin material y el suelo de las previsualizaciones, con una repetición por metro sea cual sea su tamaño. El contenido del motor admite materiales y modelos. Las primitivas del menú "Create" dejan de tener material propio.
+- Archivos principales: `Content/`, `RealityCore/Formats/EngineContent.h`, `Tools/AssetCooker/Cook/EngineContentCooker`, `SceneExtractor`, `PreviewStage`
+- Aceptación: un objeto sin material se ve igual en el editor, en Player y en el juego exportado, que solo lleva la cuadrícula si alguna malla la necesita; un material sin mapa de color no cambia; el suelo no estira la textura.
+- Hecho: verificado en Windows con capturas del editor (material, malla junto a una referencia de 1 m y cubo sin material), los tests de `AssetCooker`, `SceneExtractor`, `PreviewStage` y `Projects.*`, y `Player` con un proyecto (sin errores de validación, sin comparar su imagen). Una exportación completa no se ha probado: sí la selección de assets. `Engine/Materials/DefaultGrid.rmat` no se puede abrir en el editor de materiales, que necesita la fuente, como los materiales de un modelo. Las primitivas creadas en proyectos anteriores conservan su material gris. Linux y macOS pendientes de CI.
+
 ### Ticket E.19d — Documentos de asset y escenario de previsualización
 - Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.16, E.19b, E.19c | Spec: §3 (R3.19)
@@ -1892,11 +1900,12 @@ El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en headers que ya existen están en `docs/architecture/asset-editors.md`.
 
 ### Ticket E.23a — Vista fuera de pantalla con lectura
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityEngine
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityEngine
 - Depende de: E.22a | Spec: §3, §7 (R3.19, R7.14)
 - Alcance: `OffscreenViewProxy` en `FrameProxy`, `OffscreenView` en `FrameRenderer`, `OffscreenImageExchange`; `SceneExtractor::ExtractView`; `ImGuiImages::Create` y `Release`.
 - Archivos principales: `RealityEngine/Application, RealityEngine/RenderBridge, RealityEngine/ImGui`
 - Aceptación: la imagen es la de una vista normal del mismo mundo; la escena no cambia en ningún píxel ni en sus tiempos de GPU mientras hay una petición; sin peticiones no existe la segunda vista ni se compila nada; cero errores de validación.
+- Hecho: verificado en Windows con `OffscreenViewGpuTest` (0 píxeles de diferencia con una vista normal y en la escena, con cascadas y con sombras RT; sin pipelines nuevos ni errores de validación), `ViewportParityGpuTest` y los casos sin GPU de `ImGuiImages` y `SceneExtractor`. Crear la vista costaba 18-23 ms de CPU en un frame (Release): ahora se reparte en dos, de 15 ms y de 9-13 ms. Sigue siendo un tirón al pedir la primera imagen tras estar inactiva. Los tiempos de GPU de la escena no se han medido: la vista usa otro grafo y otro executor. Con sombras RT, 4 frames de asentamiento dejan hasta 60 de 16384 píxeles a más de 4 niveles de la imagen de 200 frames (`r.OffscreenView.SettleFrames`). Pendiente, anterior a este ticket: `AddCopy` de `FrameRenderer` da un error de sincronización (WRITE_AFTER_WRITE) si la escena es menor que la ventana. Linux y macOS pendientes de CI.
 
 ### Ticket E.23b — Miniaturas en el navegador y en los campos de asset
 - Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps

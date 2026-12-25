@@ -13,6 +13,7 @@
 #include <RealityEngine/Application/FrameProxy.h>
 #include <RealityEngine/Application/FrameRenderer.h>
 #include <RealityEngine/Application/IFrameCapture.h>
+#include <RealityEngine/Application/OffscreenImageExchange.h>
 #include <RealityEngine/Game/GameScene.h>
 #include <RealityEngine/Game/SceneAssets.h>
 #include <RealityRHI/Resources/TextureReadback.h>
@@ -47,7 +48,9 @@ std::vector<std::byte> Draw(rhi::Device& device, core::ThreadPool& workers, rhi:
                             const std::function<void(renderer::SceneProxy&)>& extract)
 {
     const bool isEditor = image != renderer::ImGuiTextureId::Invalid;
-    auto renderer = engine::FrameRenderer::Create(device, kFormat, REALITY_SHADER_OUTPUT_DIR, workers, isEditor);
+    engine::OffscreenImageExchange images;
+    auto renderer =
+        engine::FrameRenderer::Create(device, kFormat, REALITY_SHADER_OUTPUT_DIR, workers, isEditor, images);
     REQUIRE(renderer);
     REQUIRE(renderer->FinishCreation());
     SceneReadback readback(device);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityEngine/Application/OffscreenViewProxy.h>
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <RealityRenderer/ImGui/ImGuiTextureId.h>
@@ -34,6 +35,8 @@ struct FrameProxy
     // of m_scene.assets, which are applied as always. Empty in a game.
     std::optional<renderer::TexturePreviewProxy> m_texturePreview{};
 
+    OffscreenViewProxy m_offscreen{}; // Another image, which is not shown: see OffscreenView. Empty in a game.
+
     renderer::ImGuiProxy m_imgui{}; // By an ImGuiSession in every frame, or empty.
 
     void Clear() noexcept // Releases the assets and keeps the memory of the vectors.
@@ -44,6 +47,7 @@ struct FrameProxy
         m_tag = 0;
         m_scene.Clear();
         m_texturePreview.reset();
+        m_offscreen.Clear();
         m_imgui.Clear();
     }
 };

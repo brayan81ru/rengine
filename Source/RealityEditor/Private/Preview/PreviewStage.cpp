@@ -12,6 +12,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <variant>
@@ -29,7 +30,11 @@ core::CVar<float> CVarSunIlluminance("sys.Editor.Preview.SunIlluminance", 60000.
                                      "Illuminance of the Sun of the previews, lux.");
 core::CVar<float> CVarEv100("sys.Editor.Preview.Ev100", 15.0f, "Exposure of the previews, EV100.");
 core::CVar<float> CVarGround("sys.Editor.Preview.GroundSize", 12.0f,
-                             "Side of the ground of the previews, meters. It grows with large assets.");
+                             "Side of the ground of the previews, meters: at least this, of 12, 48, 192 or 768. It grows with large "
+                             "assets.");
+
+// Content/Generators/generate_preview_ground.py. Each one has a repeat of the texture per meter, which a scale would stretch.
+constexpr std::array<int, 4> kGroundSizes{12, 48, 192, 768};
 
 constexpr float kLift = 0.001f; // Meters over the ground, so that a flat asset does not fight with it.
 
@@ -42,6 +47,14 @@ core::AssetId Primitive(const char* name)
         folder = std::get<std::string>(cvar->GetValue());
     }
     return core::AssetId::FromPath(folder + "/" + name + ".rmesh");
+}
+
+// The smallest one that is large enough, or the largest one.
+core::AssetId GetGround(float size)
+{
+    const auto found = std::ranges::find_if(kGroundSizes, [size](int side) { return static_cast<float>(side) >= size; });
+    const int side = found != kGroundSizes.end() ? *found : kGroundSizes.back();
+    return core::AssetId::FromPath("Engine/Preview/Ground" + std::to_string(side) + ".rmesh");
 }
 
 glm::dquat Rotation(double yaw, double pitch)
@@ -70,7 +83,7 @@ PreviewStage::PreviewStage()
 {
     engine::Registry& registry = m_world->GetRegistry();
     registry.emplace<engine::MeshComponent>(m_subject);
-    registry.emplace<engine::MeshComponent>(m_ground).m_mesh = Primitive("Plane");
+    registry.emplace<engine::MeshComponent>(m_ground); // Without material: the grid of the engine.
     registry.emplace<engine::DirectionalLightComponent>(m_sun);
     registry.emplace<engine::EnvironmentComponent>(m_sky);
     m_skySubscription =
@@ -148,7 +161,7 @@ void PreviewStage::Place(const core::Aabb& bounds)
 
     const glm::vec3 extents = bounds.GetExtents();
     const float size = std::max(CVarGround.Get(), 8.0f * std::max(extents.x, extents.z));
-    static_cast<void>(transforms.SetLocal(m_ground, {.m_scale = {size, 1.0, size}}));
+    m_world->GetRegistry().get<engine::MeshComponent>(m_ground).m_mesh = GetGround(size);
 }
 
 void PreviewStage::SetSettings(const PreviewSettings& settings)

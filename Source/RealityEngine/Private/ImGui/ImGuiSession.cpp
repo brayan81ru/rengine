@@ -113,7 +113,6 @@ struct ImGuiSession::Impl
     std::string clipboardText;
     std::string clipboardInput; // With the terminator that the interface does not ask for.
     float scale = 1.0f;
-    std::uint32_t nextTexture = 1;
     bool isCallbackLogged = false;
     bool isForeignTextureLogged = false;
     bool wantsKeyboard = false;
@@ -166,8 +165,7 @@ void ImGuiSession::Impl::UpdateTexture(ImTextureData& texture, renderer::ImGuiPr
         REALITY_ASSERT(texture.Format == ImTextureFormat_RGBA32);
         if (isCreate)
         {
-            REALITY_ASSERT(nextTexture < renderer::kFirstExternalImGuiTexture);
-            texture.SetTexID(static_cast<ImTextureID>(nextTexture++));
+            texture.SetTexID(static_cast<ImTextureID>(images.ReserveTexture()));
         }
         renderer::ImGuiTextureUpdate& update = proxy.textures.emplace_back();
         update.id = static_cast<renderer::ImGuiTextureId>(texture.GetTexID());
@@ -217,7 +215,8 @@ void ImGuiSession::Impl::CopyDrawData(const ImDrawData& data, renderer::ImGuiPro
                 continue;
             }
             // Only the textures of Dear ImGui have data: the rest are values of whoever called Image.
-            if (command.TexRef._TexData == nullptr && !IsImage(command.GetTexID()))
+            if (command.TexRef._TexData == nullptr && !IsImage(command.GetTexID())
+                && !images.IsTexture(command.GetTexID()))
             {
                 if (!isForeignTextureLogged)
                 {
@@ -399,6 +398,7 @@ void ImGuiSession::EndFrame(renderer::ImGuiProxy& proxy)
             m_impl->UpdateTexture(*texture, proxy);
         }
     }
+    m_impl->images.CollectTextures(proxy); // Also without a window: they are given only once.
     if (data.DisplaySize.x <= 0.0f || data.DisplaySize.y <= 0.0f)
     {
         return;

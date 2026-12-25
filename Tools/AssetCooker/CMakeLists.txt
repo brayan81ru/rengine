@@ -63,6 +63,7 @@ add_library(AssetCooker STATIC
     Private/Cook/CookSettingsCVars.cpp
     Private/Cook/Cooker.cpp
     Private/Cook/EngineContentCooker.cpp
+    Private/Material/MaterialAssetBuilder.cpp
     Private/Cook/FontCooker.cpp
     Private/Font/AtlasPacker.cpp
     Private/Font/FontCharset.cpp

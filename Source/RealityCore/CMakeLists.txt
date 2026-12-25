@@ -190,6 +190,7 @@ target_sources(RealityCore
         Public/RealityCore/DebugDraw/IDebugDraw.h
         Public/RealityCore/Formats/AssetFileHeader.h
         Public/RealityCore/Formats/AssetId.h
+        Public/RealityCore/Formats/EngineContent.h
         Public/RealityCore/Formats/AssetReadResult.h
         Public/RealityCore/Formats/AssetSectionRecord.h
         Public/RealityCore/Formats/AssetType.h

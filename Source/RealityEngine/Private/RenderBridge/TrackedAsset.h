@@ -19,6 +19,8 @@ struct TrackedAsset
     core::AssetHandle<T> handle{};
     core::AssetHandle<T> next{};
     std::uint64_t lastUsedFrame = 0;
+    std::uint64_t lastView = 0; // The last RenderAssets::BeginView that used it. 0: none.
+    bool isOnlyOfViews = true; // Until something else uses it.
     bool isAnnounced = false;
     Data data{};
 };

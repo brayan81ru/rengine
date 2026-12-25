@@ -65,9 +65,17 @@ public:
     // proxy has no environment: a sky of a single color would be a flash of light.
     //
     // Positions stay in double: renderer::RelativeScene makes them relative to the camera, on the Render Thread.
+    // A slot without material, neither in the component nor in the mesh, has core::EngineContent::kDefaultMaterial.
     // Meshes with a SelectedComponent are marked as selected. The debug draw and the UI are left empty: they are added
     // after this call, with core::DebugDrawQueue::CopyTo and ExtractUi.
     void Extract(const World& world, Entity camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
+
+    // Another view in the same frame, of another world: as Extract, without a camera, which the caller adds. After Extract,
+    // any number of times. proxy.assets is left empty: the assets of all the worlds are in the proxy of Extract.
+    //
+    // The progress is of what this world uses, and not of what those in its UI do. GetLoadProgress does not count what only
+    // these views use, so that nobody waits for it.
+    LoadProgress ExtractView(const World& world, renderer::SceneProxy& proxy);
 
     // Adds to the proxy the quads whose texture can be used, in their order, and starts the load of the others, which
     // are left out until then. After Extract in the same frame; it may be called several times.

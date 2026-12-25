@@ -170,6 +170,9 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
         report.AddWarning(warning);
     }
     mesh->source = source.relativePath;
+    mesh->needsDefaultMaterial = std::any_of(slots.begin(), slots.end(), [](const MeshSlot& slot) {
+        return slot.material == core::AssetId{};
+    });
     cooked.mesh = std::move(*mesh);
     return cooked;
 }

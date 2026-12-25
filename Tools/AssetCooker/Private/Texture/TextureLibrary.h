@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -63,7 +64,9 @@ public:
 
     // Cooks what was required, and every image file that nothing requires: a gray one as linear data,
     // the others as color. Those that the cache has are not decoded nor compressed.
-    std::vector<CookedAsset> Cook(core::ThreadPool& pool, const CookCache& cache, CookReport& report) const;
+    // isWanted: if given, asked with the path of each image that nothing requires, which is left out if it says no.
+    std::vector<CookedAsset> Cook(core::ThreadPool& pool, const CookCache& cache, CookReport& report,
+                                  const std::function<bool(const std::string&)>& isWanted = {}) const;
 
 private:
     struct Source

@@ -77,7 +77,7 @@ std::unique_ptr<ApplicationHost> ApplicationHost::Create(ApplicationHostDesc des
     host->m_workers = std::make_unique<core::ThreadPool>(core::ThreadPool::GetDefaultWorkerCount());
     host->m_renderer =
         FrameRenderer::Create(device, host->m_graphics->GetSwapchain().GetFormat(), host->m_desc.m_shaderDirectory,
-                              *host->m_workers, host->m_desc.m_hasImGui,
+                              *host->m_workers, host->m_desc.m_hasImGui, host->m_offscreenImages,
                               host->m_pipelineCache ? host->m_pipelineCache->GetKeys(rendercore::PipelineKey::kVersion)
                                                     : std::span<const std::uint64_t>());
     if (!host->m_renderer)

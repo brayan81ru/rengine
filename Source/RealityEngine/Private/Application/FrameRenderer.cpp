@@ -8,6 +8,7 @@
 #include <RealityEngine/Application/ApplicationShaders.h>
 #include <RealityEngine/Application/FrameProxy.h>
 #include <RealityEngine/Application/IFrameCapture.h>
+#include <RealityEngine/Application/OffscreenView.h>
 #include <RealityEngine/Application/PipelineStartup.h>
 #include <RealityEngine/Application/StartupPhase.h>
 #include <RealityRHI/Bindless/BindlessTables.h>
@@ -77,6 +78,7 @@ FrameRenderer::~FrameRenderer() = default;
 std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi::Format colorFormat,
                                                      const std::filesystem::path& shaderDirectory,
                                                      core::ThreadPool& workers, bool hasImGui,
+                                                     OffscreenImageExchange& offscreenImages,
                                                      std::span<const std::uint64_t> knownPipelines)
 {
     std::unique_ptr<FrameRenderer> renderer(new FrameRenderer(device));
@@ -120,6 +122,8 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     {
         return nullptr;
     }
+    renderer->m_offscreen = std::make_unique<OffscreenView>(device, renderer->m_shaders->GetPipelines(),
+                                                            *renderer->m_scene, colorFormat, offscreenImages);
     return renderer;
 }
 
@@ -214,6 +218,7 @@ void FrameRenderer::BeginFrame(const rhi::FramesInFlight& frames)
 {
     m_tables->BeginFrame(frames);
     m_shaders->Update();
+    m_offscreen->BeginFrame(frames);
     for (IFrameCapture* const capture : m_captures)
     {
         capture->Poll();
@@ -358,6 +363,7 @@ bool FrameRenderer::Draw(nvrhi::ITexture& target, std::uint64_t generation, cons
         m_executor->ReleaseFramebuffers();
         m_generation = generation;
     }
+    m_offscreen->Draw(proxy.m_offscreen);
     DeclarePasses(target, proxy);
     const bool isDrawn = Execute(target);
     for (IFrameCapture* const capture : m_captures)

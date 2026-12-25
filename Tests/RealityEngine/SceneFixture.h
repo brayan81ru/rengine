@@ -10,10 +10,12 @@
 #include <RealityCore/Assets/MeshView.h>
 #include <RealityCore/Assets/TextureView.h>
 #include <RealityCore/CVar/CVarRegistry.h>
+#include <RealityCore/Formats/EngineContent.h>
 #include <RealityCore/Threading/ThreadPool.h>
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 // Sets r.RenderAssets.RetainedFrames while alive.
 class ScopedRetainedFrames
@@ -46,6 +48,9 @@ struct SceneFixture
         source.Add({"Other.rmat", reality::core::AssetType::Material, TestMaterial().Build(), 0, {}});
     reality::core::AssetId texture = source.Add(
         {"Props/Box/Wood.dds", reality::core::AssetType::Texture, TestTexture::Sample(), 0, {}});
+    // What a slot without material shows, without a texture.
+    reality::core::AssetId grid = source.Add({std::string(reality::core::EngineContent::kDefaultMaterialPath),
+                                              reality::core::AssetType::Material, TestMaterial().Build(), 0, {}});
     std::shared_ptr<MemoryLogSink> log = std::make_shared<MemoryLogSink>();
     ScopedLogSink scopedLog{log};
     reality::core::ThreadPool workers{1};

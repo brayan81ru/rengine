@@ -42,24 +42,39 @@ struct RenderAssetsState
     std::unordered_map<std::uint64_t, core::AssetHandle<core::MaterialView>> drafts{}; // By id.
     std::uint64_t frame = 0;
     bool hasReplacements = false; // Some entry may have a next.
+    std::uint64_t viewNumber = 0; // Of the last BeginView.
+    bool isInView = false; // Between BeginView and EndView.
 
-    Mesh& UseMeshEntry(core::AssetId id, std::uint64_t usedFrame)
+    // isOfView: a use of a view, or of something that only views use.
+    template <class Entry>
+    Entry& Mark(Entry& entry, bool isOfView) const noexcept
     {
-        return meshes.Use(id, usedFrame, [this, id] { return loader->Load<core::MeshView>(id); });
+        entry.isOnlyOfViews = entry.isOnlyOfViews && isOfView;
+        if (isInView)
+        {
+            entry.lastView = viewNumber;
+        }
+        return entry;
     }
 
-    Texture& UseTextureEntry(core::AssetId id, std::uint64_t usedFrame)
+    Mesh& UseMeshEntry(core::AssetId id, std::uint64_t usedFrame, bool isOfView)
     {
-        return textures.Use(id, usedFrame, [this, id] { return loader->Load<core::TextureView>(id); });
+        return Mark(meshes.Use(id, usedFrame, [this, id] { return loader->Load<core::MeshView>(id); }), isOfView);
+    }
+
+    Texture& UseTextureEntry(core::AssetId id, std::uint64_t usedFrame, bool isOfView)
+    {
+        return Mark(textures.Use(id, usedFrame, [this, id] { return loader->Load<core::TextureView>(id); }), isOfView);
     }
 
     // Of its draft, if it has one.
-    Material& UseMaterialEntry(core::AssetId id, std::uint64_t usedFrame)
+    Material& UseMaterialEntry(core::AssetId id, std::uint64_t usedFrame, bool isOfView)
     {
-        return materials.Use(id, usedFrame, [this, id] {
+        const auto load = [this, id] {
             const auto draft = drafts.find(id.m_value);
             return draft != drafts.end() ? draft->second : loader->Load<core::MaterialView>(id);
-        });
+        };
+        return Mark(materials.Use(id, usedFrame, load), isOfView);
     }
 
     // It stays as failed while it is in use, and needs nothing.

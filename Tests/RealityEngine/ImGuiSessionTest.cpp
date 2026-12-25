@@ -12,7 +12,9 @@
 
 #include <imgui.h>
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 using namespace reality::core;
 using namespace reality::engine;
@@ -162,6 +164,44 @@ TEST_CASE("ImGui: the images of the engine are drawn, and their assets listed on
     }
     f.Frame();
     CHECK(f.proxy.assets.empty());
+}
+
+TEST_CASE("ImGui: an image with pixels is given once, drawn, and released once")
+{
+    using reality::renderer::ImGuiTextureId;
+    ImGuiFixture f;
+    f.Frame(DrawWindow); // The atlas.
+    ImGuiImages& images = f.session->GetImages();
+    ImGuiTextureId id = ImGuiTextureId::Invalid;
+    const auto draw = [&] {
+        ImGui::GetBackgroundDrawList()->AddImage(ImTextureRef(static_cast<ImTextureID>(id)), ImVec2(0, 0), ImVec2(9, 9));
+    };
+    f.Frame([&] {
+        id = images.Create(2, 1, std::vector<std::byte>(8, std::byte{7}));
+        images.Release(images.Create(1, 1, std::vector<std::byte>(4))); // Never given.
+        draw();
+    });
+    CHECK_FALSE(reality::renderer::IsExternal(id));
+    REQUIRE(f.proxy.textures.size() == 1);
+    CHECK(f.proxy.textures[0].id == id);
+    CHECK(f.proxy.textures[0].width == 2);
+    CHECK(f.proxy.textures[0].height == 1);
+    CHECK(f.proxy.textures[0].pixels == std::vector<std::byte>(8, std::byte{7}));
+    REQUIRE(f.proxy.draws.size() == 1);
+    CHECK(f.proxy.draws[0].texture == id);
+
+    f.Frame(draw);
+    CHECK(f.proxy.textures.empty());
+    CHECK(f.proxy.draws.size() == 1);
+
+    images.Release(id);
+    images.Release(ImGuiTextureId::Invalid);
+    f.desc.windowSize = {}; // Also while minimized.
+    f.desc.framebufferSize = {};
+    f.Frame();
+    REQUIRE(f.proxy.textures.size() == 1);
+    CHECK(f.proxy.textures[0].id == id);
+    CHECK(f.proxy.textures[0].pixels.empty());
 }
 
 TEST_CASE("ImGui: sys.ImGui.Enabled false gives no session")

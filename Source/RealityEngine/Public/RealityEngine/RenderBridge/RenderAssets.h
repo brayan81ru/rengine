@@ -63,8 +63,13 @@ public:
     // SceneAssetUpdates. The order within each list is the one of the first uses, not the one of the loads.
     void Update(renderer::SceneAssetUpdates& updates);
 
-    // The assets in use, and those of them that are not announced nor failed yet.
+    // The assets in use, and those of them that are not announced nor failed yet. Without those that only views have used.
     LoadProgress GetProgress() const noexcept;
+
+    // The Use* in between are of another view of the frame, such as a thumbnail, for which nobody waits: EndView gives
+    // the progress of only what they used, with what that needs. After Update; not nested.
+    void BeginView() noexcept;
+    LoadProgress EndView() noexcept;
 
     // Loads from loader from now on, such as when the assets have been cooked again, and reads again only those in
     // use that are in changed. Those still loading or failed are tried again. loader must outlive this object; the

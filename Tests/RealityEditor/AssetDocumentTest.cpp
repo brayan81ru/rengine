@@ -19,6 +19,7 @@
 #include <RealityEditorUI/Dialogs/DialogManager.h>
 #include <RealityEditorUI/Toasts/ToastManager.h>
 #include <RealityEngine/ImGui/ImGuiImages.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/World.h>
 
 #include "FakeInputSource.h"
@@ -153,4 +154,23 @@ TEST_CASE("PreviewStage: the asset stands on the ground, and the shape of a mate
     CHECK(stage.GetBounds().GetCenter().x == doctest::Approx(0.0f));
     CHECK(stage.GetBounds().GetMin().y == doctest::Approx(0.0f).epsilon(0.01));
     CHECK(stage.GetWorld().GetRegistry().view<engine::Entity>().size() == 4);
+
+    // A larger asset has a larger ground, which is never scaled: its grid is of 1 m.
+    const auto findGround = [&stage](const char* path) {
+        const engine::Registry& registry = stage.GetWorld().GetRegistry();
+        for (const auto [entity, mesh] : registry.view<const engine::MeshComponent>().each())
+        {
+            if (mesh.m_mesh == core::AssetId::FromPath(path))
+            {
+                CHECK(mesh.m_materials.empty());
+                return stage.GetWorld().GetTransforms().GetWorld(entity).m_scale == glm::dvec3(1.0);
+            }
+        }
+        return false;
+    };
+    CHECK(findGround("Engine/Preview/Ground12.rmesh"));
+    stage.ShowMesh(core::AssetId::FromPath("M.rmesh"), core::Aabb(glm::vec3(-10.0f), glm::vec3(10.0f)));
+    CHECK(findGround("Engine/Preview/Ground192.rmesh"));
+    stage.ShowMesh(core::AssetId::FromPath("M.rmesh"), core::Aabb(glm::vec3(-1000.0f), glm::vec3(1000.0f)));
+    CHECK(findGround("Engine/Preview/Ground768.rmesh"));
 }

@@ -1,0 +1,11 @@
+{
+    "shader": "Core_PBR",
+    "parameters": {
+        "BaseColorFactor": [1.0, 1.0, 1.0, 1.0],
+        "MetallicFactor": 0.0,
+        "RoughnessFactor": 0.9
+    },
+    "textures": {
+        "BaseColorTexture": "Engine/Textures/DefaultGrid.dds"
+    }
+}

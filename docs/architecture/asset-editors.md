@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19h, E.22a y E.26f implementados. E.23a, E.23b, E.30a, E.30b y E.30c tienen sus headers nuevos escritos, sin implementar.
+Estado: E.19a a E.19i, E.22a, E.23a y E.26f implementados. E.23b, E.30a, E.30b y E.30c tienen sus headers nuevos escritos, sin implementar.
 
 ## Principios
 
@@ -76,6 +76,7 @@ Los hace el ticket indicado.
 **E.19d, `RealityEditor` y `Apps/Editor`**
 - `AssetBrowserActions::m_openAsset`. `AssetInspector` pasa a usar `AssetSettingsView`. `EditorApplication` incluye los documentos en `ConfirmSettings`.
 - `sys.Editor.Preview.Sky` es por defecto `Engine/Sky/DefaultSky.dds`, el cielo del motor (E.19h, `Content/README.md`), que tiene todo proyecto.
+- El suelo es `Engine/Preview/Ground*.rmesh` (E.19i), sin material y sin escala: muestra la cuadrícula de 1 m del motor. Se elige el menor lado (12, 48, 192 o 768 m) que baste.
 
 ## Miniaturas (E.22a, E.23a y E.23b)
 
@@ -109,9 +110,11 @@ AssetThumbnails::Get (tarjetas visibles) -> memoria | disco | cola
 - `FrameProxy::m_offscreen` (`OffscreenViewProxy`), también en `Clear`.
 - `FrameRenderer`: es dueño de `OffscreenView`; `Create` recibe el `OffscreenImageExchange`; llama a su `BeginFrame` y, en `Draw`, a su `Draw` antes de construir el grafo del frame. No en `DrawWarmup`.
 - `ApplicationHost::GetOffscreenImages()`.
-- `SceneExtractor::ExtractView(world, extent, proxy) -> LoadProgress`: después de `Extract` en el mismo frame. No llama a `RenderAssets::Update` (es una vez por frame) y deja `proxy.assets` vacío. El progreso es solo el de ese mundo y no entra en `GetLoadProgress`, para que ni la pantalla de carga ni `--screenshot` lo esperen.
+- `SceneExtractor::ExtractView(world, proxy) -> LoadProgress` (la cámara la añade quien llama): después de `Extract` en el mismo frame. No llama a `RenderAssets::Update` (es una vez por frame) y deja `proxy.assets` vacío. El progreso es solo el de ese mundo y no entra en `GetLoadProgress`, para que ni la pantalla de carga ni `--screenshot` lo esperen.
 - `LoadProgress::m_failed`.
 - `ImGuiImages::Create(ancho, alto, píxeles)` y `Release(id)`. Los ids son del rango bajo, los de `ImGuiTextureUpdate`, así que `ImGuiRenderer` no cambia: el contador pasa de `ImGuiSession` a `ImGuiImages` y `EndFrame` añade sus altas y bajas a `ImGuiProxy::textures`.
+- `SceneRenderer::DropHistory()`: la siguiente petición empieza como en un arranque limpio.
+- Crear la vista ocupa un frame propio, antes del primero que dibuja.
 - `SceneRenderer::AddTexturePreviewPass`: aclarar que «no en el mismo grafo que AddPasses» es de una misma vista.
 
 **E.23b, `RealityEditor` y `Apps/Editor`**

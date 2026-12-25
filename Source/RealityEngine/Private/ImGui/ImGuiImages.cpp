@@ -3,7 +3,10 @@
 #include <RealityCore/Assert/Assert.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
+#include <utility>
 
 namespace reality::engine
 {
@@ -45,6 +48,45 @@ renderer::ImGuiTextureId ImGuiImages::GetAsset(core::AssetId asset)
     const renderer::ImGuiTextureId id = Add(asset);
     m_assetIds.emplace(asset.m_value, id);
     return id;
+}
+
+renderer::ImGuiTextureId ImGuiImages::Create(std::uint32_t width, std::uint32_t height, std::vector<std::byte> pixels)
+{
+    const bool isValid = width != 0 && height != 0 && pixels.size() == std::size_t{width} * height * 4;
+    REALITY_ASSERT(isValid);
+    if (!isValid)
+    {
+        return renderer::ImGuiTextureId::Invalid;
+    }
+    const renderer::ImGuiTextureId id = ReserveTexture();
+    m_updates.push_back({.id = id, .width = width, .height = height, .pixels = std::move(pixels)});
+    return id;
+}
+
+void ImGuiImages::Release(renderer::ImGuiTextureId id)
+{
+    if (id == renderer::ImGuiTextureId::Invalid)
+    {
+        return;
+    }
+    REALITY_ASSERT(IsTexture(static_cast<std::uint32_t>(id)));
+    // One that has not been given yet never will be.
+    if (std::erase_if(m_updates, [id](const renderer::ImGuiTextureUpdate& update) { return update.id == id; }) == 0)
+    {
+        m_updates.emplace_back().id = id;
+    }
+}
+
+renderer::ImGuiTextureId ImGuiImages::ReserveTexture()
+{
+    REALITY_ASSERT(m_nextTexture < renderer::kFirstExternalImGuiTexture);
+    return static_cast<renderer::ImGuiTextureId>(m_nextTexture++);
+}
+
+void ImGuiImages::CollectTextures(renderer::ImGuiProxy& proxy)
+{
+    std::ranges::move(m_updates, std::back_inserter(proxy.textures));
+    m_updates.clear();
 }
 
 void ImGuiImages::CollectAssets(renderer::ImGuiProxy& proxy)
