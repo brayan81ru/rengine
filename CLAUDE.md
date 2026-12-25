@@ -53,7 +53,7 @@ El editor (`RealityEditorUI`, `RealityEditor`, `Apps/Editor`) no se construye en
 
 ## Convenciones
 
-- `Source/<Módulo>/Public/<Módulo>/` y `Source/<Módulo>/Private/`; tests en `Tests/<Módulo>/`; shaders en `Shaders/`; C# en `Managed/`; cooker en `Tools/AssetCooker/`; aplicaciones en `Apps/`.
+- `Source/<Módulo>/Public/<Módulo>/` y `Source/<Módulo>/Private/`; tests en `Tests/<Módulo>/`; shaders en `Shaders/`; C# en `Managed/`; cooker en `Tools/AssetCooker/`; aplicaciones en `Apps/`; proyectos de ejemplo en `Projects/` y plantillas de proyecto en `Templates/` (`docs/architecture/projects.md`).
 - Espacio de mundo (igual que glTF): mano derecha, +Y arriba, cámara mirando hacia -Z, unidades en metros.
 - Namespace `reality::<modulo>`. Tipos y funciones `PascalCase`, miembros `m_camelCase`, interfaces con prefijo `I`.
 - CVars: `r.Shadows.CSM.Resolution` (prefijos `r.`, `p.`, `a.`, `ai.`, `s.`, `sys.`).
