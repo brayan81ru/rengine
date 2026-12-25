@@ -7,8 +7,9 @@
 #include <Cook/SourceFile.h>
 #include <Import/ImportedModel.h>
 #include <Import/TextureExtractor.h>
-#include <Material/SourceTexture.h>
 #include <Texture/TextureLibrary.h>
+
+#include <RealityAssetMeta/Material/MaterialSourceTexture.h>
 
 #include <cstddef>
 #include <filesystem>
@@ -32,7 +33,7 @@ public:
                           CookReport& report);
 
     // Those that the cooker would leave out are left out, with the same warnings.
-    std::vector<SourceTexture> Bind(const ImportedMaterial& material);
+    std::vector<assetmeta::MaterialSourceTexture> Bind(const ImportedMaterial& material);
 
     // The image files that do not exist yet.
     std::vector<PendingFile>& GetFiles() noexcept { return m_extractor.GetFiles(); }

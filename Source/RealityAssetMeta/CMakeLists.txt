@@ -15,9 +15,13 @@ add_library(RealityAssetMeta STATIC
     Private/CookSettingsPatch.cpp
     Private/CookSettingsResolver.cpp
     Private/JsonText.cpp
+    Private/Material/MaterialResolver.cpp
+    Private/Material/MaterialSourceFile.cpp
+    Private/Material/MaterialWriter.cpp
     Private/ReflectedValue.cpp
     Private/SettingsJson.cpp
     Private/SettingsValidator.cpp
+    Private/StringTable.cpp
 )
 target_include_directories(RealityAssetMeta PUBLIC Public PRIVATE Private)
 target_compile_features(RealityAssetMeta PUBLIC cxx_std_20)

@@ -11,7 +11,8 @@ namespace reality::editor
 // What the user changes of a preview. Of each document, and not saved with the asset.
 //
 // The light, the sky and the exposure with which it starts are CVars, so that a project may have its own stage:
-// sys.Editor.Preview.Sky (asset path; "Environment/Sky.dds", and without it a sky of a single color), .SkyIntensity,
+// sys.Editor.Preview.Sky (asset path; "Engine/Sky/DefaultSky.dds", that of the engine; without it, a sky of a single
+// color), .SkyIntensity,
 // .SunIlluminance and .Ev100.
 struct PreviewSettings
 {

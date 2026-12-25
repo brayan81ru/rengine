@@ -59,6 +59,7 @@ std::string ProjectCookRequest::Apply(const core::ProjectLayout& project, CookRe
     {
         return reason;
     }
+    request.isProject = true;
     if (!request.imports.empty() || request.createMetadata)
     {
         request.sourceDirectory = project.GetAssetDirectory();

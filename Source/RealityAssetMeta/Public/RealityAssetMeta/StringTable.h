@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace reality::cooker
+namespace reality::assetmeta
 {
 
 // Contents of a Strings section: each distinct text once, in byte order and without gaps. See
@@ -29,4 +29,4 @@ private:
     std::map<std::string, core::FileString, std::less<>> m_locations;
 };
 
-} // namespace reality::cooker
+} // namespace reality::assetmeta

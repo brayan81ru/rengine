@@ -1,6 +1,7 @@
 #include <Output/PipelineSetWriter.h>
 
-#include <Output/StringTable.h>
+
+#include <RealityAssetMeta/StringTable.h>
 
 #include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
@@ -16,7 +17,7 @@ namespace reality::cooker
 
 std::vector<std::byte> PipelineSetWriter::Write(std::span<const core::MaterialProgramRef> programs)
 {
-    StringTable strings;
+    assetmeta::StringTable strings;
     for (const core::MaterialProgramRef& program : programs)
     {
         strings.Add(program.m_shader);

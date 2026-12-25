@@ -2,6 +2,7 @@
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialLayout.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityCore/Reflection/PropertyMetadata.h>
 
 #include "ScopedAssertRecorder.h"
 
@@ -192,4 +193,29 @@ TEST_CASE("CoreMaterialShaders: Core_PBR has the values of glTF and the reflecta
     CHECK(MaterialLayout(*shader).GetSize() == 96);
     CHECK((shader->m_rayColorFactor == CorePbrMaterial::kBaseColorFactor));
     CHECK((shader->m_rayColorTexture == CorePbrMaterial::kBaseColorTexture));
+}
+
+TEST_CASE("Every parameter and texture of Core_PBR has what a tool shows")
+{
+    MaterialShaderRegistry registry;
+    CoreMaterialShaders::Register(registry);
+    const MaterialShaderDesc* const shader = registry.FindShader(CorePbrMaterial::kShader);
+    REQUIRE(shader != nullptr);
+    const auto checkNames = [](const Metadata& metadata) {
+        CHECK(metadata.contains(PropertyMetadata::kDisplayName));
+        CHECK(metadata.contains(PropertyMetadata::kTooltip));
+        CHECK(metadata.contains(PropertyMetadata::kCategory));
+    };
+    for (const MaterialParameterDesc& parameter : shader->m_parameters)
+    {
+        CAPTURE(parameter.m_name);
+        checkNames(parameter.m_metadata);
+        CHECK(parameter.m_metadata.contains(PropertyMetadata::kMin));
+        CHECK(parameter.m_metadata.contains(PropertyMetadata::kMax));
+    }
+    for (const MaterialTextureDesc& texture : shader->m_textures)
+    {
+        CAPTURE(texture.m_name);
+        checkNames(texture.m_metadata);
+    }
 }

@@ -116,6 +116,16 @@ int main()
             request->shaderDirectory = executable->parent_path() / "Shaders";
         }
     }
+    // A project gets the content of the engine that is next to the cooker.
+    if (const auto executable = core::PlatformPaths::ExecutablePath();
+        executable && request->isProject && request->engineContentDirectory.empty())
+    {
+        std::error_code status;
+        if (std::filesystem::is_directory(executable->parent_path() / "Content", status))
+        {
+            request->engineContentDirectory = executable->parent_path() / "Content";
+        }
+    }
 
     cooker::CookReport report;
     const cooker::CookSettings settings = cooker::CookSettingsCVars::Read();

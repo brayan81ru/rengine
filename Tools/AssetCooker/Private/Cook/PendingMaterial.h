@@ -1,7 +1,8 @@
 #pragma once
 
 #include <Material/BoundTexture.h>
-#include <Material/MaterialDescription.h>
+
+#include <RealityAssetMeta/Material/MaterialDescription.h>
 
 #include <string>
 #include <vector>
@@ -13,7 +14,7 @@ namespace reality::cooker
 struct PendingMaterial
 {
     std::string path{}; // Logical path of its .rmat.
-    MaterialDescription material{};
+    assetmeta::MaterialDescription material{}; // Without textures: those are below.
     std::vector<BoundTexture> textures{};
     std::string source{}; // The source file that gives it.
 };

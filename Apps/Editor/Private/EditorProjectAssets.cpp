@@ -37,6 +37,26 @@ bool IsCooked(const fs::path& directory)
     return fs::exists(directory / std::string(core::ManifestFormat::kFileName), error);
 }
 
+// Whether what was cooked has the content of the engine that is next to the cooker: one cooked before that content
+// existed looks up to date, but lacks the default sky.
+bool HasEngineContent(const fs::path& cooked, const fs::path& content)
+{
+    std::error_code error;
+    for (fs::recursive_directory_iterator it(content, error), end; !error && it != end; it.increment(error))
+    {
+        if (it->path().extension() == ".rmeta")
+        {
+            const fs::path source = it->path().lexically_relative(content).replace_extension(); // Without ".rmeta".
+            std::error_code missing;
+            if (!fs::exists(cooked / fs::path(source).replace_extension(".dds"), missing))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 void EditorApplication::PrepareAssets(const EditorPaths& paths)
@@ -60,14 +80,16 @@ void EditorApplication::PrepareAssets(const EditorPaths& paths)
                                                : core::ProjectLayout::GetProfileTarget(profile);
     const fs::path built = layout.GetCookedDirectory(target);
     const bool isCurrentUsable = current && current->m_profile == profile;
+    const fs::path content = paths.GetRoot() / "Content";
     bool isUpToDate = false;
-    if (isCurrentUsable && !editor::CookWorkspace::IsOutdated(current->m_directory, roots))
+    if (isCurrentUsable && !editor::CookWorkspace::IsOutdated(current->m_directory, roots)
+        && HasEngineContent(current->m_directory, content))
     {
         m_cookedDirectory = current->m_directory;
         m_cookIndex = current->m_indexFile;
         isUpToDate = true;
     }
-    else if (IsCooked(built) && !editor::CookWorkspace::IsOutdated(built, roots))
+    else if (IsCooked(built) && !editor::CookWorkspace::IsOutdated(built, roots) && HasEngineContent(built, content))
     {
         m_cookedDirectory = built;
         m_cookIndex = layout.GetCookIndexFile(target);

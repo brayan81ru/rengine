@@ -75,6 +75,8 @@ add_dependencies(EditorData RealityShaders)
 if(TARGET AssetCookerCli)
     add_custom_target(EditorCooker
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:AssetCookerCli>" "$<TARGET_FILE_DIR:Editor>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+            "${PROJECT_SOURCE_DIR}/Content" "$<TARGET_FILE_DIR:Editor>/Content"
         VERBATIM
     )
     add_dependencies(EditorCooker AssetCookerCli)

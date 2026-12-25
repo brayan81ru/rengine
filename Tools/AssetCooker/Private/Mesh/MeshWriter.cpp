@@ -1,6 +1,7 @@
 #include <Mesh/MeshWriter.h>
 
-#include <Output/StringTable.h>
+
+#include <RealityAssetMeta/StringTable.h>
 
 #include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
@@ -61,7 +62,7 @@ std::vector<std::byte> MeshWriter::Write(const MeshData& mesh, const std::vector
     constexpr std::uint32_t kRequired = core::AssetSectionRecord::kFlagRequired;
     constexpr float kLargest = std::numeric_limits<float>::max();
 
-    StringTable strings;
+    assetmeta::StringTable strings;
     for (const MeshSlot& slot : slots)
     {
         strings.Add(slot.name);

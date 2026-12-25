@@ -74,7 +74,7 @@ No están hechos: los hace el ticket indicado.
 
 **E.19d, `RealityEditor` y `Apps/Editor`**
 - `AssetBrowserActions::m_openAsset`. `AssetInspector` pasa a usar `AssetSettingsView`. `EditorApplication` incluye los documentos en `ConfirmSettings`.
-- La plantilla `Empty` no tiene cielo: sin `sys.Editor.Preview.Sky` se usa un cielo de un solo color, con el que los metales se ven planos.
+- `sys.Editor.Preview.Sky` es por defecto `Engine/Sky/DefaultSky.dds`, el cielo del motor (E.19h, `Content/README.md`), que tiene todo proyecto.
 
 ## Miniaturas (E.22a y E.23)
 

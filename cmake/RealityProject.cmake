@@ -25,7 +25,8 @@ function(reality_cook_project name folder)
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${folder}/Assets/*")
     file(GLOB policy CONFIGURE_DEPENDS "${folder}/ProjectSettings/Assets.rcook"
         "${folder}/ProjectSettings/Pipelines.txt")
-    list(APPEND sources "${folder}/Project.rproject" ${policy})
+    file(GLOB_RECURSE content CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/Content/*")
+    list(APPEND sources "${folder}/Project.rproject" ${policy} ${content})
     # Only rewritten when the list changes, so that removing a source cooks again too.
     set(source_list "${PROJECT_BINARY_DIR}/Projects/${name}/Sources.txt")
     file(CONFIGURE OUTPUT "${source_list}" CONTENT "${sources}\n")
@@ -34,7 +35,7 @@ function(reality_cook_project name folder)
         # The cooker leaves the files of previous runs.
         COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked}"
         COMMAND AssetCookerCli --project "${folder}" --library "${library}" --platform ${REALITY_HOST_PLATFORM}
-        DEPENDS ${sources} "${source_list}" AssetCookerCli
+        DEPENDS ${sources} "${source_list}" AssetCookerCli EngineContent
         COMMENT "Cooking the project ${name}"
         VERBATIM
     )

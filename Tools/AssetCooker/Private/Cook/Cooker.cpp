@@ -1,3 +1,4 @@
+#include <Cook/EngineContentCooker.h>
 #include <Cook/Cooker.h>
 
 #include <Cache/CookCache.h>
@@ -9,7 +10,6 @@
 #include <Cook/SourceScanner.h>
 #include <Cook/StandaloneMaterialCooker.h>
 #include <Import/ImportFile.h>
-#include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
 #include <Output/PipelineSetWriter.h>
@@ -18,6 +18,8 @@
 
 #include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityAssetMeta/AssetIndexFile.h>
+
+#include <RealityAssetMeta/Material/MaterialWriter.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
 #include <RealityCore/Formats/PipelineSetFormat.h>
@@ -122,26 +124,23 @@ CookedAsset WriteMaterial(const PendingMaterial& pending, const TextureLibrary& 
     CookedAsset asset;
     asset.path = pending.path;
     asset.type = core::AssetType::Material;
-    std::vector<MaterialWriter::Texture> records;
+    assetmeta::MaterialDescription material = pending.material;
+    material.m_textures.clear();
     for (const BoundTexture& bound : pending.textures)
     {
-        core::MaterialTexture record;
-        record.m_texture = core::AssetId::FromPath(textures.GetPath(bound.source, bound.variant));
-        record.m_addressU = bound.addressU;
-        record.m_addressV = bound.addressV;
-        record.m_filter = bound.filter;
-        record.m_texCoordSet = bound.texCoordSet;
-        records.emplace_back(bound.name, record);
-        asset.dependencies.push_back(record.m_texture);
+        const core::AssetId texture = core::AssetId::FromPath(textures.GetPath(bound.source, bound.variant));
+        material.m_textures.push_back(
+            {bound.name, texture, bound.addressU, bound.addressV, bound.filter, bound.texCoordSet});
+        asset.dependencies.push_back(texture);
     }
-    if (pending.material.parent != core::AssetId{})
+    if (material.m_parent != core::AssetId{})
     {
-        asset.dependencies.push_back(pending.material.parent);
+        asset.dependencies.push_back(material.m_parent);
     }
     std::sort(asset.dependencies.begin(), asset.dependencies.end());
     asset.dependencies.erase(std::unique(asset.dependencies.begin(), asset.dependencies.end()),
                              asset.dependencies.end());
-    asset.bytes = MaterialWriter::Write(pending.material, std::move(records));
+    asset.bytes = assetmeta::MaterialWriter::Write(material);
     return asset;
 }
 
@@ -325,6 +324,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
+    EngineContentCooker::Cook(request, settings, cache, pool, assets, report);
     AssetPathRegistry paths;
     for (const CookedAsset& asset : assets)
     {

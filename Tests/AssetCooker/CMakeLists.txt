@@ -10,6 +10,7 @@ reality_add_test(AssetCooker
     CorruptInputTest.cpp
     DdsFile.cpp
     DeterminismTest.cpp
+    EngineContentTest.cpp
     FontBuilder.cpp
     FontTest.cpp
     GlbBuilder.cpp
@@ -42,6 +43,7 @@ target_compile_definitions(AssetCookerTests PRIVATE
     REALITY_COOKER_EXECUTABLE="$<TARGET_FILE:AssetCookerCli>"
     REALITY_ENGINE_VERSION="${PROJECT_VERSION}"
     REALITY_COOKER_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/Data"
+    REALITY_EMPTY_SCENE="${PROJECT_SOURCE_DIR}/Templates/Empty/Assets/Scenes/Main.rscene"
     REALITY_SANDBOX_FONTS="${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets/Fonts"
 )
 add_dependencies(AssetCookerTests AssetCookerCli)

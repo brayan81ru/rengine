@@ -30,6 +30,11 @@ struct CookRequest
     bool requirePrograms = false;
     bool createMetadata = false; // Nothing is cooked and there is no output.
     bool showHelp = false;
+    bool isProject = false; // --project was given.
+    // --engine-content: Content/ of the engine, cooked next to the sources. Empty: none.
+    std::filesystem::path engineContentDirectory{};
+    // For an export: only the content of the engine that something cooked depends on.
+    bool engineContentOnDemand = false;
 };
 
 } // namespace reality::cooker

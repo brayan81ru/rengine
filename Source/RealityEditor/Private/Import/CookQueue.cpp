@@ -184,11 +184,17 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
         return fail("Cannot copy Assets.rcook: " + missing.message());
     }
     const CookedState next = CookWorkspace::Next(desc.m_workDirectory, profile);
-    if (!RunCooker(desc,
-                   {"--source", Utf8(staging), "--output", Utf8(next.m_directory), "--cache",
-                    Utf8(desc.m_workDirectory / "Cache"), "--index", Utf8(next.m_indexFile),
-                    profile.empty() ? "--platform" : "--profile", profile.empty() ? desc.m_platform : profile},
-                   result))
+    std::vector<std::string> arguments{"--source", Utf8(staging), "--output", Utf8(next.m_directory), "--cache",
+                                       Utf8(desc.m_workDirectory / "Cache"), "--index", Utf8(next.m_indexFile),
+                                       profile.empty() ? "--platform" : "--profile",
+                                       profile.empty() ? desc.m_platform : profile};
+    // The content that the engine gives every project, next to its cooker.
+    const fs::path content = desc.m_cooker.parent_path() / "Content";
+    if (fs::is_directory(content, missing))
+    {
+        arguments.insert(arguments.end(), {"--engine-content", Utf8(content)});
+    }
+    if (!RunCooker(desc, arguments, result))
     {
         return result;
     }

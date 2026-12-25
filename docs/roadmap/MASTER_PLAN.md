@@ -1482,7 +1482,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 **Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.28a, E.29f, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
 
 **Orden desde el 2026-12-25 (petición del autor: que el editor cubra todo lo que el motor ya hace, con editores de materiales, texturas y mallas y con previsualizaciones):**
-1. Primer lote, con headers escritos: E.19a; E.19b y E.19c; E.19d; E.19e; E.19f; E.19g. E.26f puede ir en paralelo.
+1. Primer lote, con headers escritos: E.19a y E.19h; E.19b y E.19c; E.19d; E.19e; E.19f; E.19g. E.26f puede ir en paralelo.
 2. Miniaturas y cobertura: E.22a, E.23, E.30a, E.30b, E.30c.
 3. Grafo: E.20a, E.20b, E.20c, E.20d, 8.3a, 8.3b, E.21, 8.3c. E.20a y 8.3a no dependen entre sí.
 4. Después: E.15, E.18, E.29f, E.22b (con 9.7) y E.24 (con 17.4).
@@ -1763,10 +1763,11 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/architecture/asset-editors.md`, que lista también los cambios en headers que ya existen. Los headers nuevos de E.19a a E.19g y de E.26f están escritos; quien los implementa los añade a CMake.
 
 ### Ticket E.19a — Fuentes de material compartidos y metadatos de parámetros
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta, RealityCore, AssetCooker
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta, RealityCore, AssetCooker
 - Depende de: E.26d, 8.2b | Spec: §6, §10 (R6.1, R10.22)
 - Alcance: la lectura, la escritura, la validación, la resolución de instancias y el `.rmat` pasan del cooker a `RealityAssetMeta/Material`; metadatos en los parámetros, texturas y opciones de `MaterialShaderDesc`, rellenados en `Core_PBR`.
 - Archivos principales: `RealityAssetMeta/Material, RealityCore/Material, Tools/AssetCooker/Material`
+- Hecho: verificado en Windows: Sandbox cocinado byte a byte igual que antes. `StringTable` pasa del cooker a `RealityAssetMeta`. «Límites» son los de cada parámetro en sus metadatos (`Min`, `Max`), para el editor: el cooker no rechaza valores fuera de ellos. Linux y macOS pendientes de CI.
 - Aceptación: los assets de Sandbox se cocinan byte a byte igual que antes; round trip de los dos fuentes; un error dice su clave; todo parámetro de `Core_PBR` tiene nombre, ayuda, categoría y límites.
 
 ### Ticket E.19b — Recargar un asset y borradores de material
@@ -1782,6 +1783,14 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Alcance: `SceneProxy::view` (`SceneViewSettings`: clave de la historia, LOD forzado y vista de depuración) y el pase de `TexturePreviewProxy`, con su campo en `FrameProxy`.
 - Archivos principales: `RealityRenderer/Scene, RealityRenderer/Preview, Shaders/Preview`
 - Aceptación: alternar dos mundos con los mismos `objectId` da la misma imagen que un arranque limpio, también con sombras RT; el LOD forzado no cambia la CVar; cada mip y canal de una textura conocida da sus valores; sin usarlos, las imágenes de referencia no cambian y no se crea ningún pipeline.
+
+### Ticket E.19h — Cielo por defecto y contenido del motor
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityEditor, Build
+- Depende de: E.17, E.25a | Spec: §10 (R6.1)
+- Alcance: `Content/` del motor (rutas `Engine/`, ids estables), cocinado junto a cada proyecto sin copiarse en sus `Assets/`; el cielo del editor de referencia como `Engine/Sky/DefaultSky.dds`, usado por las escenas nuevas y las plantillas; visible y de solo lectura en el navegador. Las previsualizaciones lo usarán por defecto (E.19d).
+- Archivos principales: `Content/`, `Tools/AssetCooker/Cook/EngineContentCooker`, `Source/RealityEditor/Private/Scene/DefaultScene.cpp`, `Templates/`
+- Aceptación: una escena nueva de cualquier plantilla se ve con el cielo; el juego exportado lo lleva solo si lo usa; las escenas que eligen su cielo no cambian.
+- Hecho: verificado en Windows con capturas del editor y `Tests/AssetCooker/EngineContentTest.cpp`; una exportación Shipping completa no se ha probado. Los materiales aún no pueden nombrar texturas del motor. Linux y macOS pendientes de CI.
 
 ### Ticket E.19d — Documentos de asset y escenario de previsualización
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps

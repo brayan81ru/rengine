@@ -7,10 +7,10 @@
 #include <Import/ImportedTextureBinder.h>
 #include <Import/SceneImporter.h>
 #include <Material/ImportedMaterialDescriber.h>
-#include <Material/MaterialSourceWriter.h>
 #include <Output/LogicalPath.h>
 
 #include <RealityAssetMeta/AssetMetaFile.h>
+#include <RealityAssetMeta/Material/MaterialSourceFile.h>
 
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
@@ -35,24 +35,23 @@ bool IsSlotOf(const assetmeta::ModelMaterialSlot& slot, const ImportSlotKey& key
            slot.m_occurrence == key.occurrence;
 }
 
-SourceMaterial ToSource(const ImportedMaterial& material, std::vector<SourceTexture> textures)
+assetmeta::MaterialSource ToSource(const ImportedMaterial& material,
+                                   std::vector<assetmeta::MaterialSourceTexture> textures)
 {
-    const MaterialDescription description = ImportedMaterialDescriber::Describe(material);
-    SourceMaterial source;
-    source.shader = description.shader;
-    source.blendMode = description.blendMode;
-    source.twoSided = description.twoSided;
-    if (description.blendMode == core::MaterialBlendMode::Masked)
+    const assetmeta::MaterialDescription description = ImportedMaterialDescriber::Describe(material);
+    assetmeta::MaterialSource source;
+    source.m_shader = description.m_shader;
+    source.m_blendMode = description.m_blendMode;
+    source.m_twoSided = description.m_twoSided;
+    if (description.m_blendMode == core::MaterialBlendMode::Masked)
     {
-        source.alphaCutoff = description.alphaCutoff;
+        source.m_alphaCutoff = description.m_alphaCutoff;
     }
-    for (const MaterialParameterValue& value : description.parameters)
+    for (const assetmeta::MaterialDescription::Parameter& value : description.m_parameters)
     {
-        const auto count = static_cast<std::size_t>(value.type);
-        source.parameters.push_back(
-            {value.name, std::vector<float>(value.value.begin(), value.value.begin() + count)});
+        source.m_parameters.push_back({value.m_name, value.m_value, static_cast<std::uint32_t>(value.m_type)});
     }
-    source.textures = std::move(textures);
+    source.m_textures = std::move(textures);
     return source;
 }
 
@@ -195,8 +194,8 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
             else
             {
                 const std::string file = materialFolder + name + ".rmaterial";
-                const SourceMaterial material = ToSource(*part.material, textures.Bind(*part.material));
-                materials.push_back(TextFile(file, MaterialSourceWriter::Write(material)));
+                const assetmeta::MaterialSource material = ToSource(*part.material, textures.Bind(*part.material));
+                materials.push_back(TextFile(file, assetmeta::MaterialSourceFile::Write(material)));
                 slot.m_material = metadata.Add(file, identity + "/" + name, materials) + ".rmat";
             }
         }

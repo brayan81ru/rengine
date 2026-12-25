@@ -3,4 +3,5 @@ reality_add_test(RealityAssetMeta
     CookSettingsResolverTest.cpp
     CookPolicyFileTest.cpp
     AssetIdentityIndexTest.cpp
+    MaterialSourceFileTest.cpp
 )

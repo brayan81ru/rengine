@@ -1,6 +1,7 @@
 #include <Output/ManifestWriter.h>
 
-#include <Output/StringTable.h>
+
+#include <RealityAssetMeta/StringTable.h>
 
 #include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
@@ -19,7 +20,7 @@ namespace reality::cooker
 std::vector<std::byte> ManifestWriter::Write(const std::vector<CookedAsset>& assets)
 {
     std::vector<const CookedAsset*> sorted;
-    StringTable strings;
+    assetmeta::StringTable strings;
     for (const CookedAsset& asset : assets)
     {
         sorted.push_back(&asset);

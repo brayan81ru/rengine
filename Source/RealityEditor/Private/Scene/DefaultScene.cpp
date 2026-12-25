@@ -23,8 +23,8 @@ core::CVar<std::string> CVarFloor("sys.Editor.DefaultScene.Floor", "",
                                   "Mesh of 1 m of the floor of a new scene, scaled up. Empty: without floor.");
 core::CVar<std::string> CVarObject("sys.Editor.DefaultScene.Object", "",
                                    "Mesh of 1 m, centered, in the middle of a new scene. Empty: without it.");
-core::CVar<std::string> CVarSky("sys.Editor.DefaultScene.Sky", "",
-                                "Sky texture of a new scene. Empty: a sky of a single color.");
+core::CVar<std::string> CVarSky("sys.Editor.DefaultScene.Sky", "Engine/Sky/DefaultSky.dds",
+                                "Sky texture of a new scene, that of the engine by default. Empty: a sky of a single color.");
 core::CVar<float> CVarSkyIntensity("sys.Editor.DefaultScene.SkyIntensity", 9000.0f,
                                    "Luminance of a texel of value 1 of the sky of a new scene, cd/m2.");
 

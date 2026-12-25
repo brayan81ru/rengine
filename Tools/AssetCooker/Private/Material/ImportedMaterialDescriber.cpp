@@ -7,17 +7,17 @@
 namespace reality::cooker
 {
 
-MaterialDescription ImportedMaterialDescriber::Describe(const ImportedMaterial& material)
+assetmeta::MaterialDescription ImportedMaterialDescriber::Describe(const ImportedMaterial& material)
 {
     using core::CorePbrMaterial;
     using Type = core::MaterialParameterType;
 
-    MaterialDescription description;
-    description.shader = CorePbrMaterial::kShader;
-    description.blendMode = material.blendMode;
-    description.twoSided = material.twoSided;
-    description.alphaCutoff = material.alphaCutoff;
-    description.parameters = {
+    assetmeta::MaterialDescription description;
+    description.m_shader = CorePbrMaterial::kShader;
+    description.m_blendMode = material.blendMode;
+    description.m_twoSided = material.twoSided;
+    description.m_alphaCutoff = material.alphaCutoff;
+    description.m_parameters = {
         {std::string(CorePbrMaterial::kBaseColorFactor), Type::Float4,
          {material.baseColor[0], material.baseColor[1], material.baseColor[2], material.baseColor[3]}},
         {std::string(CorePbrMaterial::kMetallicFactor), Type::Float, {material.metallic}},

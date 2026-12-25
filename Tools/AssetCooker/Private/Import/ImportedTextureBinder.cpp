@@ -21,9 +21,9 @@ ImportedTextureBinder::ImportedTextureBinder(const std::filesystem::path& root, 
 {
 }
 
-std::vector<SourceTexture> ImportedTextureBinder::Bind(const ImportedMaterial& material)
+std::vector<assetmeta::MaterialSourceTexture> ImportedTextureBinder::Bind(const ImportedMaterial& material)
 {
-    std::vector<SourceTexture> bound;
+    std::vector<assetmeta::MaterialSourceTexture> bound;
     for (const ImportedTexture& texture : material.textures)
     {
         const bool isNormal =
@@ -73,13 +73,13 @@ std::vector<SourceTexture> ImportedTextureBinder::Bind(const ImportedMaterial& m
         {
             continue;
         }
-        SourceTexture result;
-        result.name = CorePbrSlot::GetTextureName(texture.slot);
-        result.path = std::move(*path);
-        result.addressU = texture.addressU;
-        result.addressV = texture.addressV;
-        result.filter = texture.filter;
-        result.texCoordSet = texture.texCoordSet;
+        assetmeta::MaterialSourceTexture result;
+        result.m_name = CorePbrSlot::GetTextureName(texture.slot);
+        result.m_path = std::move(*path);
+        result.m_addressU = texture.addressU;
+        result.m_addressV = texture.addressV;
+        result.m_filter = texture.filter;
+        result.m_texCoordSet = texture.texCoordSet;
         bound.push_back(std::move(result));
     }
     return bound;

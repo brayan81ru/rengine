@@ -1,6 +1,6 @@
 {
     "version": 1,
-    "identity": "Environment/Sky",
+    "identity": "Engine/Sky/DefaultSky",
     "importer": "Texture",
     "importerVersion": 1
 }

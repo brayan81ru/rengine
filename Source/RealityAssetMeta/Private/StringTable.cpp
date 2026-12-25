@@ -1,11 +1,11 @@
-#include <Output/StringTable.h>
+#include <RealityAssetMeta/StringTable.h>
 
 #include <RealityCore/Assert/Assert.h>
 
 #include <cstdint>
 #include <cstring>
 
-namespace reality::cooker
+namespace reality::assetmeta
 {
 
 void StringTable::Add(std::string_view text)
@@ -40,4 +40,4 @@ core::FileString StringTable::Find(std::string_view text) const
     return found != m_locations.end() ? found->second : core::FileString{};
 }
 
-} // namespace reality::cooker
+} // namespace reality::assetmeta

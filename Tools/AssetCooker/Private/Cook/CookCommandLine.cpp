@@ -75,7 +75,7 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
             continue;
         }
         if (argument != "--source" && argument != "--output" && argument != "--cache" && argument != "--index" &&
-            argument != "--project" && argument != "--library" && argument != "--shaders")
+            argument != "--project" && argument != "--library" && argument != "--shaders" && argument != "--engine-content")
         {
             error = "unknown argument \"" + argument + "\"";
             return std::nullopt;
@@ -86,6 +86,7 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
                                         : argument == "--index"   ? request.indexFile
                                         : argument == "--project" ? project
                                         : argument == "--shaders" ? request.shaderDirectory
+                                        : argument == "--engine-content" ? request.engineContentDirectory
                                                                   : library;
         const auto path = i + 1 < arguments.size() ? core::Paths::FromUtf8(arguments[i + 1]) : std::nullopt;
         if (!path || path->empty())
@@ -143,12 +144,13 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
 const char* CookCommandLine::Usage() noexcept
 {
     return "AssetCooker --source <dir> --output <dir> [--platform <name> | --profile <name>] [--cache <dir>]\n"
-           "            [--index <file>] [--shaders <dir>] [--cvar name=value]...\n"
+           "            [--index <file>] [--shaders <dir>] [--engine-content <dir>] [--cvar name=value]...\n"
            "AssetCooker --project <dir> [--library <dir>] (--platform <name> | --profile <name>) [--cvar name=value]...\n"
            "Cooks Assets/ of a project into its Library/, or into --library, with ProjectSettings/Assets.rcook. --import\n"
            "and --create-metadata take --project instead of --source too.\n"
            "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory,\n"
            "with the settings of their .rmeta and Assets.rcook, and writes Assets.rmanifest and Pipelines.rpipelines.\n"
+           "--engine-content cooks the content of the engine too; with --project, by default Content/ next to the cooker.\n"
            "It warns of material programs without compiled SPIR-V in --shaders (by default Shaders/ next to the cooker).\n"
            "AssetCooker --source <dir> --import <model>... [--cvar name=value]...\n"
            "Imports .glb or .obj models of the source directory, by their relative paths: writes their materials and\n"

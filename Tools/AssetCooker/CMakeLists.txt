@@ -62,6 +62,7 @@ add_library(AssetCooker STATIC
     Private/Cook/CookReport.cpp
     Private/Cook/CookSettingsCVars.cpp
     Private/Cook/Cooker.cpp
+    Private/Cook/EngineContentCooker.cpp
     Private/Cook/FontCooker.cpp
     Private/Font/AtlasPacker.cpp
     Private/Font/FontCharset.cpp
@@ -86,10 +87,6 @@ add_library(AssetCooker STATIC
     Private/Import/TextureExtractor.cpp
     Private/Material/CorePbrSlot.cpp
     Private/Material/ImportedMaterialDescriber.cpp
-    Private/Material/MaterialSourceReader.cpp
-    Private/Material/MaterialSourceWriter.cpp
-    Private/Material/MaterialValidator.cpp
-    Private/Material/MaterialWriter.cpp
     Private/Mesh/AffineTransform.cpp
     Private/Mesh/LodGenerator.cpp
     Private/Mesh/MeshBuilder.cpp
@@ -105,7 +102,6 @@ add_library(AssetCooker STATIC
     Private/Output/LogicalPath.cpp
     Private/Output/ManifestWriter.cpp
     Private/Output/PipelineSetWriter.cpp
-    Private/Output/StringTable.cpp
     Private/Project/DeployedConfig.cpp
     Private/Project/ExportAudit.cpp
     Private/Project/ExportCommandLine.cpp
@@ -167,3 +163,11 @@ target_include_directories(AssetCookerCli PRIVATE Private)
 reality_target_defaults(AssetCookerCli)
 reality_cooker_fp_model(AssetCookerCli)
 target_link_libraries(AssetCookerCli PRIVATE AssetCooker)
+
+# The content of the engine (Content/README.md), next to the cooker.
+add_custom_target(EngineContent ALL
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
+        "${PROJECT_SOURCE_DIR}/Content" "$<TARGET_FILE_DIR:AssetCookerCli>/Content"
+    VERBATIM
+)
+add_dependencies(EngineContent AssetCookerCli)

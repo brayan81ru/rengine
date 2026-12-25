@@ -169,6 +169,12 @@ std::optional<ExportResult> ProjectExporter::Run(const ExportRequest& request, c
     const auto data = core::Paths::FromUtf8(package->m_dataDirectory);
     cook.shaderDirectory = package->m_directory / PlayerPackageFile::kFilesFolder / *data / "Shaders";
     cook.requirePrograms = true;
+    std::error_code noContent;
+    if (std::filesystem::is_directory(request.m_toolsDirectory / "Content", noContent))
+    {
+        cook.engineContentDirectory = request.m_toolsDirectory / "Content";
+        cook.engineContentOnDemand = true;
+    }
     if (!Cooker::Run(cook, settings, report))
     {
         return std::nullopt;
