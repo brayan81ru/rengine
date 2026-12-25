@@ -28,7 +28,7 @@ public:
 
     // The programs whose shader is registered are ignored, and a repeated name is read once. An asset that is not there or
     // cannot be used is left out, with the reason added to warnings: its material will say it again when it is loaded.
-    static std::vector<core::GeneratedMaterialShader> Load(const core::AssetLoader& loader,
+    static std::vector<core::GeneratedMaterialShader> Load(core::AssetLoader& loader,
                                                            std::span<const core::MaterialProgramRef> programs,
                                                            const core::MaterialShaderRegistry& shaders,
                                                            std::vector<std::string>& warnings);

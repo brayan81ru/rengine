@@ -4,8 +4,11 @@
 #include "Application/PipelineProgramFiles.h"
 #include "Scene/SceneLog.h"
 
+#include <RealityCore/Assets/AssetLoader.h>
+#include <RealityCore/Assets/LooseAssetSource.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Material/MaterialProgramRef.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEngine/Application/ApplicationFrame.h>
@@ -14,6 +17,7 @@
 #include <RealityEngine/Application/IApplicationClient.h>
 #include <RealityEngine/Application/PipelineStartup.h>
 #include <RealityEngine/Application/StartupPhase.h>
+#include <RealityEngine/RenderBridge/GeneratedShaderLoader.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/PipelineCacheFile.h>
 #include <RealityRHI/Device/PipelineCreationBan.h>
@@ -29,6 +33,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iterator>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -100,17 +105,47 @@ std::unique_ptr<ApplicationHost> ApplicationHost::Create(ApplicationHostDesc des
 void ApplicationHost::PrewarmPipelines(const std::filesystem::path& listFile)
 {
     std::vector<core::MaterialProgramRef> programs = PipelineProgramFiles::ReadSet(listFile);
+    LoadGeneratedShaders(programs, listFile.parent_path());
     m_pendingPrograms.insert(m_pendingPrograms.end(), std::make_move_iterator(programs.begin()),
                              std::make_move_iterator(programs.end()));
     m_hasPendingPrograms = true;
+}
+
+void ApplicationHost::LoadGeneratedShaders(std::span<const core::MaterialProgramRef> programs,
+                                           const std::filesystem::path& cookedDirectory)
+{
+    const auto isGenerated = [](const core::MaterialProgramRef& program) {
+        return core::GeneratedMaterialShader::IsGeneratedName(program.m_shader);
+    };
+    if (std::ranges::none_of(programs, isGenerated))
+    {
+        return; // Without graphs there is no need of the manifest.
+    }
+    core::AssetLoadError error = core::AssetLoadError::None;
+    const auto source = core::LooseAssetSource::Open(cookedDirectory, error);
+    if (!source)
+    {
+        return; // Logged by Open. Their pipelines are compiled when their materials load.
+    }
+    core::AssetLoader loader(*source, *m_workers);
+    std::vector<std::string> warnings;
+    std::vector<core::GeneratedMaterialShader> shaders =
+        GeneratedShaderLoader::Load(loader, programs, m_renderer->GetMaterialShaders(), warnings);
+    for (const std::string& warning : warnings)
+    {
+        REALITY_LOG(LogScene, Warning, "{}", warning);
+    }
+    m_pendingShaders.insert(m_pendingShaders.end(), std::make_move_iterator(shaders.begin()),
+                            std::make_move_iterator(shaders.end()));
 }
 
 void ApplicationHost::ApplyPendingPrograms()
 {
     if (m_hasPendingPrograms)
     {
-        m_renderer->Prewarm(m_pendingPrograms);
+        m_renderer->Prewarm(m_pendingPrograms, m_pendingShaders);
         m_pendingPrograms.clear();
+        m_pendingShaders.clear();
         m_hasPendingPrograms = false;
     }
 }

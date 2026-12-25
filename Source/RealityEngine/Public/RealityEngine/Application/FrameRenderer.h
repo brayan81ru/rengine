@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityEngine/Application/FrameCaptureSource.h>
 #include <RealityRenderCore/RDG/RdgCompiledGraph.h>
@@ -101,7 +102,9 @@ public:
     FrameRenderer& operator=(const FrameRenderer&) = delete;
 
     // See renderer::SceneRenderer::Prewarm and GetUnforeseenPrograms. From the thread of the frames.
-    void Prewarm(std::span<const core::MaterialProgramRef> programs);
+    void Prewarm(std::span<const core::MaterialProgramRef> programs,
+                 std::span<const core::GeneratedMaterialShader> generated = {});
+    const core::MaterialShaderRegistry& GetMaterialShaders() const noexcept { return *m_materialShaders; } // Frozen.
     std::span<const core::MaterialProgramRef> GetUnforeseenPrograms() const noexcept;
 
     // Records and executes a frame of the startup screen into target, as Draw. Before FinishCreation.

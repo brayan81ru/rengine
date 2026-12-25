@@ -672,11 +672,12 @@ El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. 
 - Hecho: en Windows. Tests en `MaterialGraphGpuTest.cpp` (opaco, Masked y Blend, con mapas de sombra y con rayos; sustitución en caliente con `banned == 0`), `MaterialLibraryTest.cpp`, `MaterialProgramsTest.cpp` y `GeneratedShaderSourceTest.cpp`. Editor, Player y un juego exportado en Shipping dibujan el mismo grafo sin errores de validación (en Shipping no hay capas). Ejemplo: `Projects/Sandbox/Assets/Materials/Tiles.rmatgraph`, que ninguna escena usa. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3c — Shaders generados en el juego exportado
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` (cooker y exportación), `graphics-shader-eng` (precarga) | Módulo: AssetCooker, RealityEngine, RealityRenderer
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` (cooker y exportación), `graphics-shader-eng` (precarga) | Módulo: AssetCooker, RealityEngine, RealityRenderer
 - Depende de: 8.3b2, E.28a | Spec: §5, §10 (R5.12, R10.22)
 - Alcance: los programas de los grafos en `Pipelines.rpipelines`, `GeneratedShaderLoader`, su precarga al arrancar y la exportación.
 - Archivos principales: `Tools/AssetCooker/Project`, `RealityEngine/RenderBridge`
 - Aceptación: un juego exportado en Shipping con un material de grafo se ve como en el editor, sin fuentes `.rmatgraph` ni HLSL en su carpeta y con `banned == 0`.
+- Hecho: en Windows. La lista de programas y la exportación ya valían (8.3b1, E.28a); faltaban `GeneratedShaderLoader` y la precarga, que también usa el editor. Comprobado a mano con una copia de Sandbox y `Tiles` en la malla Knot: el Player exportado en Shipping lo dibuja como el editor, sin `.rmatgraph` ni HLSL; con la caché vacía compila 164 pipelines al arrancar y ninguno después (`0 in a frame`). Tests en `Tests/RealityEngine/GeneratedShaderLoaderTest.cpp` y `MaterialProgramsTest.cpp`. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3d — Biblioteca completa de nodos de material
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityAssetMeta

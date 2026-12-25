@@ -15,6 +15,7 @@ namespace reality::core
 {
 class MaterialShaderRegistry;
 class MaterialView;
+struct GeneratedMaterialShader;
 }
 
 namespace reality::rendercore
@@ -37,6 +38,11 @@ class MaterialFileReader
 {
 public:
     MaterialFileReader() = delete;
+
+    // Gives the code of a generated shader to its source and returns its description. Before anything asks for a pipeline
+    // of it, because rendercore::ShaderLibrary remembers the failures. Again with the same code: nothing.
+    static std::shared_ptr<const core::MaterialShaderDesc> AddCode(core::GeneratedMaterialShader program,
+                                                                   rendercore::GeneratedShaderSource& generated);
 
     // The defaults of the shader, opaque. shader: not null. isGenerated: it is not of the registry. program: the one of its
     // options, or nullptr for the one of their default values.

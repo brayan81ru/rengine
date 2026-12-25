@@ -8,6 +8,7 @@
 #include "../RealityRHI/Gpu/ScopedCVar.h"
 
 #include <RealityCore/Material/CoreMaterialShaders.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Material/MaterialParameterCode.h>
 #include <RealityCore/Material/MaterialProgramRef.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
@@ -172,6 +173,7 @@ TEST_CASE("MaterialPrograms: a generated shader is named by its material, and th
     const auto programs = MaterialPrograms::Create(f.registry, f.passes);
     REQUIRE(programs);
     programs->Prewarm(std::vector<reality::core::MaterialProgramRef>{{"Materials/Known.rmat", {}}});
+    f.log->m_entries.clear(); // Its shader is not given: see the test of the graphs of the list.
     const auto request = [&](const char* name, const char* path) {
         reality::core::MaterialShaderDesc desc;
         desc.m_name = name;
@@ -187,6 +189,31 @@ TEST_CASE("MaterialPrograms: a generated shader is named by its material, and th
     CHECK(request("Materials/New.rmat", "Generated/2") != known);
     REQUIRE(programs->GetUnforeseen().size() == 1);
     CHECK(programs->GetUnforeseen()[0] == reality::core::MaterialProgramRef{"Materials/New.rmat", {}});
+}
+
+TEST_CASE("MaterialPrograms: the graphs of the list are requested by Prewarm, and one without its shader is logged")
+{
+    ProgramsFixture f;
+    const auto programs = MaterialPrograms::Create(f.registry, f.passes);
+    REQUIRE(programs);
+    reality::core::GeneratedMaterialShader shader;
+    reality::core::MaterialShaderDesc desc;
+    desc.m_name = "Materials/Known.rmat";
+    desc.m_shaderBase = "Core_PBR";
+    desc.m_shader = "Generated/1";
+    shader.m_desc = std::make_shared<const reality::core::MaterialShaderDesc>(desc);
+    const std::uint32_t count = programs->GetCount();
+    programs->Prewarm(std::vector<reality::core::MaterialProgramRef>{{"Materials/Known.rmat", {}},
+                                                                     {"Materials/Gone.rmat", {}}},
+                      std::span(&shader, 1));
+    REQUIRE(programs->GetCount() == count + 1);
+    CHECK(f.first.programs.back().shader == "Generated/1");
+    CHECK(f.first.urgencies.back() == PipelineUrgency::Predicted);
+    CHECK(f.log->m_entries.size() == 1);
+    // Its material finds it there.
+    programs->Request(MaterialPrograms::MakeDefaultProgram(f.registry, *shader.m_desc), shader.m_desc);
+    CHECK(programs->GetCount() == count + 1);
+    CHECK(programs->GetUnforeseen().empty());
 }
 
 TEST_CASE("MaterialPrograms: only what is pending can be hidden, and mesh shaders are used when they all are ready")

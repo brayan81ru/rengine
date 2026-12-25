@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityRenderCore/RDG/RdgTextureId.h>
 #include <RealityRenderer/Renderer/SceneRendererStats.h>
@@ -159,7 +160,9 @@ public:
 
     // Requests the pipelines of the materials that the game is going to use, as PipelineUrgency::Predicted. Those that do not
     // exist are logged and skipped.
-    void Prewarm(std::span<const core::MaterialProgramRef> programs);
+    // generated: the shaders of the material graphs that the list names, which are added to the source given to Create.
+    void Prewarm(std::span<const core::MaterialProgramRef> programs,
+                 std::span<const core::GeneratedMaterialShader> generated = {});
 
     // The programs that materials asked for and Prewarm had not named, to record them. Valid until the next ApplyAssets.
     std::span<const core::MaterialProgramRef> GetUnforeseenPrograms() const noexcept;

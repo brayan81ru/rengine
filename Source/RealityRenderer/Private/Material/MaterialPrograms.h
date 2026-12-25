@@ -2,6 +2,7 @@
 
 #include "Material/MaterialProgramId.h"
 
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -72,8 +73,10 @@ public:
 
     // Requests as PipelineUrgency::Predicted those that the game is going to use, so that no material has to wait for them
     // later. Those that the registry does not have, or with an option that it does not know, are logged and skipped.
-    // Those of core::GeneratedMaterialShader::IsGeneratedName only count as foreseen: their code comes with their material.
-    void Prewarm(std::span<const core::MaterialProgramRef> programs);
+    // Those of core::GeneratedMaterialShader::IsGeneratedName are those of generated with that name, whose code must be in
+    // its source already. One that is not there is logged and only counts as foreseen.
+    void Prewarm(std::span<const core::MaterialProgramRef> programs,
+                 std::span<const core::GeneratedMaterialShader> generated = {});
 
     // Those that Request added after the first Prewarm: the list of the game did not foresee them. Each one once, logged
     // when it arrives. Empty before a Prewarm.

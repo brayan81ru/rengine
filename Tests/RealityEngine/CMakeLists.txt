@@ -4,6 +4,7 @@ reality_add_test(RealityEngine
     ConsoleTest.cpp
     FrameClockTest.cpp
     FreeCameraTest.cpp
+    GeneratedShaderLoaderTest.cpp
     GameLoopTest.cpp
     ImGuiSessionLookTest.cpp
     ImGuiSessionTest.cpp
@@ -38,3 +39,6 @@ target_include_directories(RealityEngineTests PRIVATE "${PROJECT_SOURCE_DIR}/Tes
 # Some tests draw windows of their own.
 find_package(imgui CONFIG REQUIRED)
 target_link_libraries(RealityEngineTests PRIVATE imgui::imgui)
+# The cooked graphs of TestMaterialGraphs, of Tests/AssetCooker. Without the cooker there are none, and the test says so.
+target_compile_definitions(RealityEngineTests PRIVATE
+    REALITY_MATERIAL_GRAPH_DIR="${PROJECT_BINARY_DIR}/Tests/MaterialGraphs")

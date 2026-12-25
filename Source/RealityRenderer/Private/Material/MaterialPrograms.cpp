@@ -306,7 +306,8 @@ std::span<const core::MaterialProgramRef> MaterialPrograms::GetUnforeseen() cons
     return m_impl->unforeseen;
 }
 
-void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> programs)
+void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> programs,
+                               std::span<const core::GeneratedMaterialShader> generated)
 {
     m_impl->isExpecting = true;
     for (const core::MaterialProgramRef& ref : programs)
@@ -314,6 +315,18 @@ void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> program
         if (core::GeneratedMaterialShader::IsGeneratedName(ref.m_shader))
         {
             m_impl->foreseenGenerated.insert(ref.m_shader);
+            const auto found = std::ranges::find_if(generated, [&ref](const core::GeneratedMaterialShader& shader) {
+                return shader.m_desc->m_name == ref.m_shader;
+            });
+            if (found == generated.end())
+            {
+                REALITY_LOG(LogRenderer, Warning,
+                            "The material shader of {} is not there: its pipelines are compiled when it is loaded",
+                            ref.m_shader);
+                continue;
+            }
+            m_impl->Require(MakeDefaultProgram(m_impl->registry, *found->m_desc), PipelineUrgency::Predicted,
+                            found->m_desc);
             continue;
         }
         const core::MaterialShaderDesc* const shader = m_impl->registry.FindShader(ref.m_shader);

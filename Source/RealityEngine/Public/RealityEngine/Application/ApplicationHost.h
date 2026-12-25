@@ -12,11 +12,13 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace reality::core
 {
 class ThreadPool;
+struct GeneratedMaterialShader;
 struct MaterialProgramRef;
 }
 
@@ -94,7 +96,8 @@ public:
 
     // Requests the programs of a pipeline set before materials need them. Before Run it is part of what the start waits
     // for; during Run, such as from IApplicationClient::Update, they are compiled in the background. A missing or damaged
-    // file is logged and the game goes on: its programs are found out as materials load.
+    // file is logged and the game goes on: its programs are found out as materials load. The shaders of the material graphs
+    // that it names are read from the .rmat of the folder of the file, which blocks: see GeneratedShaderLoader.
     void PrewarmPipelines(const std::filesystem::path& listFile);
 
     // Until the client or the limit of frames ends it. Once. When it returns, the Render Thread and the GPU are idle, the
@@ -109,6 +112,9 @@ private:
     explicit ApplicationHost(ApplicationHostDesc desc) noexcept;
 
     bool HandleRenderStatus(); // false to stop.
+    // Into m_pendingShaders, those of the graphs that the programs name.
+    void LoadGeneratedShaders(std::span<const core::MaterialProgramRef> programs,
+                              const std::filesystem::path& cookedDirectory);
     void ApplyPendingPrograms(); // With the Render Thread idle, or without it.
     // Draws the startup screen until the game may start. Nothing to go on, otherwise how Run ends.
     std::optional<ApplicationStatus> RunStartup();
@@ -128,6 +134,7 @@ private:
     rendercore::ProxyBuffer<FrameProxy> m_proxies;
     FrameStats m_stats; // The last ones, for ApplicationFrame.
     std::vector<core::MaterialProgramRef> m_pendingPrograms; // Of PrewarmPipelines, still to be requested.
+    std::vector<core::GeneratedMaterialShader> m_pendingShaders; // The generated ones that they name.
     bool m_hasPendingPrograms = false; // Also an empty set counts: from then on a program can be unforeseen.
     bool m_isLoadConfirmed = false;
     bool m_isWindowShown = false;

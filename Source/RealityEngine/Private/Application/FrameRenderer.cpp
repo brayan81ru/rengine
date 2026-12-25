@@ -130,9 +130,10 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     return renderer;
 }
 
-void FrameRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs)
+void FrameRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs,
+                            std::span<const core::GeneratedMaterialShader> generated)
 {
-    m_scene->Prewarm(programs);
+    m_scene->Prewarm(programs, generated);
 }
 
 std::span<const core::MaterialProgramRef> FrameRenderer::GetUnforeseenPrograms() const noexcept

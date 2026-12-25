@@ -108,3 +108,6 @@ add_custom_command(
 )
 add_custom_target(TestMaterialGraphs DEPENDS "${cooked_graphs}/Assets.rmanifest")
 add_dependencies(RealityRendererGpuTests TestMaterialGraphs)
+if(TARGET RealityEngineTests)
+    add_dependencies(RealityEngineTests TestMaterialGraphs)
+endif()

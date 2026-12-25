@@ -28,6 +28,7 @@
 #include "Lighting/LightingInputs.h"
 #include "Lighting/LightingPass.h"
 #include "Material/IMaterialPass.h"
+#include "Material/MaterialFileReader.h"
 #include "Material/MaterialProgram.h"
 #include "Material/MaterialPrograms.h"
 #include "Meshlets/ClusterCulling.h"
@@ -60,6 +61,7 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/Math/Frustum.h>
@@ -566,9 +568,15 @@ bool SceneRenderer::FinishCreation()
     return !HasFailedPipelines();
 }
 
-void SceneRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs)
+void SceneRenderer::Prewarm(std::span<const core::MaterialProgramRef> programs,
+                            std::span<const core::GeneratedMaterialShader> generated)
 {
-    m_impl->programs->Prewarm(programs);
+    // Their code first: Prewarm asks for their pipelines.
+    for (const core::GeneratedMaterialShader& shader : generated)
+    {
+        static_cast<void>(MaterialFileReader::AddCode(shader, m_impl->shared->GetGenerated()));
+    }
+    m_impl->programs->Prewarm(programs, generated);
 }
 
 std::span<const core::MaterialProgramRef> SceneRenderer::GetUnforeseenPrograms() const noexcept

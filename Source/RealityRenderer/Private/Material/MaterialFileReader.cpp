@@ -213,12 +213,7 @@ std::shared_ptr<const MaterialShaderDesc> FindShader(core::AssetId id, const cor
                     id.m_value, error);
         return nullptr;
     }
-    for (core::MaterialEntryCode& entry : program->m_entries)
-    {
-        generated.Add({program->m_desc->m_shader, GetEntryName(entry.m_entryPoint), nvrhi::ShaderType::Pixel, {}},
-                      std::move(entry.m_spirv));
-    }
-    return program->m_desc;
+    return MaterialFileReader::AddCode(std::move(*program), generated);
 }
 
 void LogIgnored(core::AssetId id, const std::string& ignored)
@@ -232,6 +227,17 @@ void LogIgnored(core::AssetId id, const std::string& ignored)
 }
 
 } // namespace
+
+std::shared_ptr<const MaterialShaderDesc> MaterialFileReader::AddCode(core::GeneratedMaterialShader program,
+                                                                     rendercore::GeneratedShaderSource& generated)
+{
+    for (core::MaterialEntryCode& entry : program.m_entries)
+    {
+        generated.Add({program.m_desc->m_shader, GetEntryName(entry.m_entryPoint), nvrhi::ShaderType::Pixel, {}},
+                      std::move(entry.m_spirv));
+    }
+    return program.m_desc;
+}
 
 MaterialMaster MaterialFileReader::MakeMaster(const core::MaterialShaderRegistry& registry, MaterialPrograms& programs,
                                               std::shared_ptr<const MaterialShaderDesc> usedShader, bool isGenerated,

@@ -1,6 +1,6 @@
 # Grafo de materiales
 
-Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a, 8.3b1, 8.3b2, E.20a, E.20b, E.20d y E.21a. Del resto, solo los headers. El botón Focus y la disposición automática quedan para E.20c. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
+Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a, 8.3b1, 8.3b2, 8.3c, E.20a, E.20b, E.20d y E.21a. Del resto, solo los headers. El botón Focus y la disposición automática quedan para E.20c. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
 
 ## Decisiones
 
@@ -145,10 +145,9 @@ Un nodo sin seleccionar enseña un resumen de sus valores; el activo, los campos
 - Recargar un master cambia su programa y su bloque a la vez: hasta que sus pipelines están, se dibuja el master anterior, y no el gris de respaldo. Es lo que evita un parpadeo en cada edición.
   - Lo hace `MaterialLibrary::BeginReplacement`, que usa `SceneResources::Apply` cuando un material se libera y se carga en la misma llamada, y `FinishReplacements`, tras `MaterialPrograms::Update`. Vale para cualquier material, también sin grafo. El anterior conserva su bloque y sus texturas (`TextureResources::Retire`).
   - Un parámetro que cambia mientras tanto se escribe en los dos. Si un pipeline nuevo falla, se ve el respaldo, como en cualquier shader.
-- Hasta 8.3c, `Prewarm` solo apunta los nombres generados de la lista: sus pipelines se piden al cargar el material, en segundo plano y sin contarlos como no previstos.
 
 **8.3c, `RealityEngine` y `RealityRenderer`**
-- `SceneRenderer::Prewarm` recibe también `span<const core::GeneratedMaterialShader>`. `ApplicationHost` los pide a `GeneratedShaderLoader` tras leer la lista y antes del primer frame.
+- `SceneRenderer::Prewarm` recibe también `span<const core::GeneratedMaterialShader>`. `ApplicationHost` los pide a `GeneratedShaderLoader` al leer la lista (también en el editor), con los `.rmat` de la carpeta de la lista, y antes del primer frame.
 - `Prewarm` solo trata como generado un nombre de `IsGeneratedName`; si falta, avisa.
 
 **E.20a, `RealityEditorUI`**

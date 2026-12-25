@@ -31,6 +31,7 @@ add_library(RealityEngine STATIC
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/MaterialParameters.cpp
     Private/RenderBridge/AssetReplacement.cpp
+    Private/RenderBridge/GeneratedShaderLoader.cpp
         Private/RenderBridge/RenderAssets.cpp
     Private/RenderBridge/SceneExtractor.cpp
     Private/Scene/FrameClock.cpp
@@ -127,6 +128,7 @@ target_sources(RealityEngine
         Public/RealityEngine/Reflection/EngineTypes.h
         Public/RealityEngine/Project/GameWindowSettings.h
         Public/RealityEngine/Project/ProjectSettings.h
+        Public/RealityEngine/RenderBridge/GeneratedShaderLoader.h
         Public/RealityEngine/RenderBridge/MaterialParameters.h
         Public/RealityEngine/RenderBridge/MeshComponent.h
         Public/RealityEngine/RenderBridge/RenderAssets.h

@@ -60,6 +60,7 @@ public:
     bool Apply(const SceneAssetUpdates& updates);
 
     MaterialPrograms& GetPrograms() const noexcept { return *m_programs; }
+    rendercore::GeneratedShaderSource& GetGenerated() const noexcept { return m_generated; }
     const SceneResources& GetResources() const noexcept { return *m_resources; }
 
     // nullptr without ray tracing. An Apply that fails destroys it: a build from undefined indices may hang the GPU.
