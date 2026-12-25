@@ -16,6 +16,8 @@ class RenderGraph;
 namespace reality::renderer
 {
 
+struct PreviousCamera;
+
 struct RelativeCamera;
 struct RendererContext;
 
@@ -32,7 +34,9 @@ public:
     FrameBuffers(const FrameBuffers&) = delete;
     FrameBuffers& operator=(const FrameBuffers&) = delete;
 
-    static ViewConstants MakeViewConstants(const RelativeCamera& camera, float nearPlane, rhi::Extent2D extent) noexcept;
+    static ViewConstants MakeViewConstants(const RelativeCamera& camera, float nearPlane, rhi::Extent2D extent,
+                                           const PreviousCamera* previous = nullptr,
+                                           glm::vec2 jitter = glm::vec2(0.0f)) noexcept;
 
     // Declares the pass that writes it, which is never culled: the first one of the scene. Volatile buffers are used
     // without declaring them.

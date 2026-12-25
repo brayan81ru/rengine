@@ -16,6 +16,12 @@ struct GpuInstanceData
     uint reserved0;
 };
 
+// ShaderTypes/GpuPreviousTransform.h.
+struct GpuPreviousTransform
+{
+    float4 rows[3];
+};
+
 // The constants of GpuInstanceData.
 static const uint INSTANCE_FLAG_ACTIVE = 1u << 0;
 static const uint INSTANCE_FLAG_SELECTED = 1u << 1;

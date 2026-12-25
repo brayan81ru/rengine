@@ -2,6 +2,7 @@
 // that is always opaque and reads no parameter. Its shading model is 0, whatever the one of the material is: that
 // belongs to a surface that this one does not have.
 #include "Core_PBR/ShaderBase.hlsli"
+#include "Material/Velocity.hlsli"
 
 MaterialBlockHeader MakeFallbackHeader(MeshVaryings varyings)
 {
@@ -22,8 +23,10 @@ void maskedPS(MeshVaryings varyings)
 
 GBufferTargets gbufferPS(MeshVaryings varyings, bool isFrontFace : SV_IsFrontFace)
 {
-    return EncodeMaterialSurface(MakeMaterialInput(varyings, isFrontFace), MakeFallbackHeader(varyings),
-                                 MakeDefaultMaterialSurface());
+    GBufferTargets targets = EncodeMaterialSurface(MakeMaterialInput(varyings, isFrontFace),
+                                                   MakeFallbackHeader(varyings), MakeDefaultMaterialSurface());
+    targets.velocity = GetVelocity(varyings);
+    return targets;
 }
 
 float4 forwardPS(MeshVaryings varyings, bool isFrontFace : SV_IsFrontFace) : SV_Target0

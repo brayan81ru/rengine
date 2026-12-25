@@ -131,6 +131,7 @@ void DeferredGeometry::AddGBufferPass(rendercore::RenderGraph& graph, const GBuf
         pass.Color({.texture = gbuffer.sceneColor,
                     .load = isOfClusters ? RdgLoad::Keep : RdgLoad::Clear,
                     .clearColor = nvrhi::Color(0.0f)});
+        pass.Color({.texture = gbuffer.velocity, .load = load});
         pass.Depth({.texture = gbuffer.depth, .load = RdgLoad::Keep, .isReadOnly = true});
         pass.Execute([this, &programs, &scene, &meshes, isOfClusters](const rendercore::RdgPassContext& context) {
             for (const SceneDrawLists& lists : m_gbufferPhases)

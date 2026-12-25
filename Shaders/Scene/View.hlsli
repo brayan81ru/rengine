@@ -11,6 +11,8 @@ struct ViewConstants
     float2 inverseExtent;
     float nearPlane;
     float exposure;
+    float2 jitter; // Of viewProjection, in pixels.
+    float4x4 previousViewProjection; // From this space to the clip space of the previous frame, without jitter.
 };
 
 // The ray from the camera through a pixel, as SV_Position. It is the point where it crosses the near plane, of depth 1,

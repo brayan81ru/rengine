@@ -22,6 +22,7 @@ namespace
 {
 
 static_assert(shaderlayout::GBuffer::Mesh::GpuInstanceData::Matches<GpuInstanceData>());
+static_assert(shaderlayout::GBuffer::Mesh::GpuPreviousTransform::Matches<GpuPreviousTransform>());
 
 // Elements at the start: the buffers double when they are full.
 constexpr std::uint32_t kInitialInstanceCapacity = 1024;
@@ -130,8 +131,10 @@ std::unique_ptr<GpuScene> GpuScene::Create(const RendererContext& context)
     scene->m_translations = create("Scene translations", sizeof(glm::vec4), kInitialInstanceCapacity);
     scene->m_draws = create("Scene draws", sizeof(InstanceDrawData), kInitialDrawCapacity);
     scene->m_commandIndices = create("Scene command indices", sizeof(std::uint32_t), kInitialBatchCapacity);
-    const bool isReady =
-        scene->m_instances && scene->m_translations && scene->m_draws && scene->m_commandIndices;
+    scene->m_previousTransforms =
+        create("Scene previous transforms", sizeof(GpuPreviousTransform), kInitialInstanceCapacity);
+    const bool isReady = scene->m_instances && scene->m_translations && scene->m_draws && scene->m_commandIndices
+        && scene->m_previousTransforms;
     return isReady ? std::move(scene) : nullptr;
 }
 
@@ -150,6 +153,17 @@ void GpuScene::AddStaticChange(const MeshProxy& proxy)
     const glm::dvec3 center = world.m_scale * glm::dvec3(proxy.localBounds.GetCenter());
     m_staticChanges.spheres.push_back({world.m_position + world.m_rotation * center,
                                        glm::length(world.m_scale * glm::dvec3(proxy.localBounds.GetExtents()))});
+}
+
+void GpuScene::WritePreviousTransform(std::uint32_t slot, const glm::vec4 (&rows)[3], const glm::dvec3& offset)
+{
+    GpuPreviousTransform previous;
+    for (int row = 0; row < 3; ++row)
+    {
+        previous.rows[static_cast<std::size_t>(row)] =
+            glm::vec4(glm::vec3(rows[row]), static_cast<float>(offset[row]));
+    }
+    WriteElement(*m_previousTransforms, slot, previous);
 }
 
 void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, const SceneResources& resources,
@@ -223,6 +237,11 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
         object.proxy = proxy;
         if (!isChanged && !isMoved)
         {
+            if (object.isMoving) // It has stopped.
+            {
+                WritePreviousTransform(object.slot, GetInstances()[object.slot].localToWorld, glm::dvec3(0.0));
+                object.isMoving = false;
+            }
             continue;
         }
 
@@ -288,13 +307,29 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
         }
         object.casterFlags = casterFlags;
         m_movedProxies[instance.proxyIndex] = isCasterChanged ? 1 : 0;
+
+        GpuInstanceData data;
+        SetTransform(instance, proxy.localBounds, data);
+        // A new object was nowhere: it does not move.
+        const bool isMoving = !isNew
+            && (isMoved && (proxy.world.m_position != before.world.m_position
+                            || proxy.world.m_rotation != before.world.m_rotation
+                            || proxy.world.m_scale != before.world.m_scale));
+        if (isMoving)
+        {
+            WritePreviousTransform(object.slot, GetInstances()[object.slot].localToWorld,
+                                   before.world.m_position - proxy.world.m_position);
+        }
+        else if (isNew || isChanged || object.isMoving)
+        {
+            WritePreviousTransform(object.slot, data.localToWorld, glm::dvec3(0.0));
+        }
+        object.isMoving = isMoving;
         if (!isChanged)
         {
             continue;
         }
 
-        GpuInstanceData data;
-        SetTransform(instance, proxy.localBounds, data);
         data.mesh = mesh->index;
         data.firstDraw = object.firstDraw;
         data.flags = GpuInstanceData::kFlagActive | (proxy.isSelected ? GpuInstanceData::kFlagSelected : 0u)
@@ -339,6 +374,7 @@ SceneBufferIds GpuScene::AddUploadPass(rendercore::RenderGraph& graph)
     ids.translations = m_translations->AddUploadPass(graph);
     ids.draws = m_draws->AddUploadPass(graph);
     ids.commandIndices = m_commandIndices->AddUploadPass(graph);
+    ids.previousTransforms = m_previousTransforms->AddUploadPass(graph);
     return ids;
 }
 

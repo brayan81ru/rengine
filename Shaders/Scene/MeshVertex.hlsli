@@ -16,6 +16,7 @@ struct MeshVaryings
     float4 texCoords : TEXCOORD0; // Both sets.
     float4 color : COLOR0;
     nointerpolation uint material : MATERIAL; // Its address in g_Materials / MATERIAL_BLOCK_ALIGNMENT.
+    float3 previousClip : PREVIOUS_CLIP; // x, y and w of the clip position in the previous frame.
 };
 
 // Strides of docs/formats/rmesh.md.
@@ -101,6 +102,12 @@ MeshVaryings LoadMeshVertex(uint instanceIndex, uint lodIndex, uint material, ui
                                            dot(float4(instance.localToWorld[1].xyz, translation.y), local),
                                            dot(float4(instance.localToWorld[2].xyz, translation.z), local), 1.0);
     output.position = mul(g_View.viewProjection, relative);
+
+    const GpuPreviousTransform previous = g_PreviousTransforms[instanceIndex];
+    const float4 before = float4(dot(float4(previous.rows[0].xyz, translation.x + previous.rows[0].w), local),
+                                 dot(float4(previous.rows[1].xyz, translation.y + previous.rows[1].w), local),
+                                 dot(float4(previous.rows[2].xyz, translation.z + previous.rows[2].w), local), 1.0);
+    output.previousClip = mul(g_View.previousViewProjection, before).xyw;
 
     const uint4 attributes =
         BINDLESS_BUFFER(lod.vertexBuffer).Load4(lod.attributesOffset + vertex * ATTRIBUTES_STRIDE);

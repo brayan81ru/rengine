@@ -9,7 +9,8 @@ namespace reality::renderer
 void SceneBufferIds::DeclareReads(rendercore::RdgPassBuilder& pass, rendercore::RdgAccess access) const
 {
     REALITY_ASSERT(IsValid());
-    pass.Read(instances, access).Read(translations, access).Read(draws, access).Read(commandIndices, access);
+    pass.Read(instances, access).Read(translations, access).Read(draws, access).Read(commandIndices, access)
+        .Read(previousTransforms, access);
 }
 
 } // namespace reality::renderer

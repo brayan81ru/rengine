@@ -28,6 +28,7 @@ struct GBufferTargets
     float2 normal : SV_Target1;
     float4 surface : SV_Target2;
     float4 sceneColor : SV_Target3;
+    float4 velocity : SV_Target4; // See GetVelocity in Material/Velocity.hlsli.
 };
 
 // Of each of the two that write sceneColor: the emission and what lighting adds. Their sum is at most the largest
@@ -43,6 +44,7 @@ GBufferTargets EncodeGBuffer(Surface surface, float3 luminance, uint shadingMode
     targets.normal = EncodeOctahedral(surface.normal) * 0.5 + 0.5;
     targets.surface = float4(surface.roughness, surface.metallic, surface.reflectance, shadingModel / 255.0);
     targets.sceneColor = float4(min(luminance, GBUFFER_MAX_LUMINANCE), 1.0);
+    targets.velocity = 0.0;
     return targets;
 }
 

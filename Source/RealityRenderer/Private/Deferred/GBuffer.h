@@ -27,6 +27,9 @@ namespace reality::renderer
 //   surface     RGBA8_UNORM     roughness    metallic     reflectance   shading model / 255
 //   depth       D32             reversed and infinite: 0 where there is no geometry, and there the rest is undefined
 //   sceneColor  RGBA16_FLOAT    luminance with the exposure              1
+//   velocity    RGBA16_FLOAT    motion since the previous frame          previous depth, m
+//
+// Velocity: see Shaders/Material/Velocity.hlsli. It is not cleared: without geometry it is undefined.
 //
 // The shading model is the one of MaterialPrograms::GetShadingModel: how LightingPass lights the pixel, and what metallic
 // and reflectance mean. Everything is as in the material: roughness is perceptual and has no minimum yet. The normal is
@@ -44,19 +47,21 @@ struct GBuffer
     static constexpr nvrhi::Format kSurfaceFormat = nvrhi::Format::RGBA8_UNORM;
     static constexpr nvrhi::Format kDepthFormat = nvrhi::Format::D32;
     static constexpr nvrhi::Format kSceneColorFormat = nvrhi::Format::RGBA16_FLOAT;
+    static constexpr nvrhi::Format kVelocityFormat = nvrhi::Format::RGBA16_FLOAT;
 
     rendercore::RdgTextureId baseColor = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId normal = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId surface = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId depth = rendercore::RdgTextureId::Invalid;
     rendercore::RdgTextureId sceneColor = rendercore::RdgTextureId::Invalid;
+    rendercore::RdgTextureId velocity = rendercore::RdgTextureId::Invalid;
 
     rhi::Extent2D extent; // Of all of them, in pixels.
 
     static GBuffer Create(rendercore::RenderGraph& graph, rhi::Extent2D extent);
 
-    // Targets of the pass that fills it, for pipelines. In the order of SV_Target: baseColor, normal, surface and
-    // sceneColor.
+    // Targets of the pass that fills it, for pipelines. In the order of SV_Target: baseColor, normal, surface,
+    // sceneColor and velocity.
     static nvrhi::FramebufferInfo GetFramebufferInfo();
 
     // Whether the device can draw to and sample every format. false, with the missing ones logged. Vulkan does not

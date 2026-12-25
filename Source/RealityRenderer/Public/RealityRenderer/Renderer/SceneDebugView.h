@@ -38,6 +38,8 @@ enum class SceneDebugView : std::int32_t
     // The distance of the ray against the depth. Red: the ray hits something nearer. Blue: farther, or nothing. Grey: the
     // same, within the error that the level of detail of raster may have. Black: neither has geometry.
     RayTracedDifference = 19,
+    // Motion since the previous frame: grey is none, and each end of red (right) and green (down) is 16 pixels.
+    Velocity = 20,
     Count
 };
 

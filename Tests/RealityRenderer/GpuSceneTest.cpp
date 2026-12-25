@@ -356,7 +356,7 @@ TEST_CASE("GpuScene: everything is sent at first, and the buffers grow")
     reality::rendercore::RenderGraph graph;
     const SceneBufferIds ids = f.gpuScene->AddUploadPass(graph);
     CHECK(ids.IsValid());
-    CHECK(graph.GetPasses().size() == 4);
+    CHECK(graph.GetPasses().size() == 5);
     CHECK(f.gpuScene->GetInstanceBuffer()->getDesc().byteSize == 4096 * sizeof(GpuInstanceData));
     CHECK(f.gpuScene->GetTranslationBuffer()->getDesc().byteSize == 4096 * sizeof(glm::vec4));
     CHECK(f.gpuScene->GetDrawBuffer()->getDesc().byteSize == 16384 * sizeof(InstanceDrawData));

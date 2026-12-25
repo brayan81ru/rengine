@@ -905,11 +905,12 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 ## Fase 12 — Imagen: AA, exposición, color, post y salida
 
 ### Ticket 12.1 — Velocity buffer y jitter
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: 7.5, 7.6 | Spec: §5, §8 (R5.16, R8.44)
 - Alcance: vectores de movimiento por objeto, jitter y bias de mips.
 - Archivos principales: `RealityRenderer/Velocity`
 - Aceptación: vectores correctos con instancias y meshlets.
+- Hecho: velocidad y profundidad anterior en el G-buffer (`r.Debug.View` 20), transformaciones anteriores por instancia y jitter de Halton (`r.TemporalJitter.Samples`, 0 por defecto). El bias de mips se hará con el TAA (12.3): sin escalado ni acumulación solo añadiría aliasing.
 
 ### Ticket 12.2 — FXAA y SMAA
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer

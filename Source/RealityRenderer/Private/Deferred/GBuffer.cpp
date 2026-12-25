@@ -25,6 +25,7 @@ GBuffer GBuffer::Create(rendercore::RenderGraph& graph, rhi::Extent2D extent)
     gbuffer.surface = create("GBuffer.Surface", kSurfaceFormat);
     gbuffer.depth = create("SceneDepth", kDepthFormat);
     gbuffer.sceneColor = create("SceneColor", kSceneColorFormat);
+    gbuffer.velocity = create("SceneVelocity", kVelocityFormat);
     return gbuffer;
 }
 
@@ -35,6 +36,7 @@ nvrhi::FramebufferInfo GBuffer::GetFramebufferInfo()
         .addColorFormat(kNormalFormat)
         .addColorFormat(kSurfaceFormat)
         .addColorFormat(kSceneColorFormat)
+        .addColorFormat(kVelocityFormat)
         .setDepthFormat(kDepthFormat);
 }
 

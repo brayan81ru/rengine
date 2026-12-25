@@ -5,6 +5,8 @@
 #ifndef REALITY_MATERIAL_SURFACE_PASSES_HLSLI
 #define REALITY_MATERIAL_SURFACE_PASSES_HLSLI
 
+#include "Material/Velocity.hlsli"
+
 struct EvaluatedMaterial
 {
     MaterialInput input;
@@ -37,7 +39,9 @@ void maskedPS(MeshVaryings varyings, bool isFrontFace : SV_IsFrontFace)
 GBufferTargets gbufferPS(MeshVaryings varyings, bool isFrontFace : SV_IsFrontFace)
 {
     const EvaluatedMaterial material = EvaluateMaterialOfPixel(varyings, isFrontFace);
-    return EncodeMaterialSurface(material.input, material.header, material.surface);
+    GBufferTargets targets = EncodeMaterialSurface(material.input, material.header, material.surface);
+    targets.velocity = GetVelocity(varyings);
+    return targets;
 }
 
 #ifndef SURFACE_NO_BLEND

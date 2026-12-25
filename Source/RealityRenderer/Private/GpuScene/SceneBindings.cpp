@@ -24,6 +24,10 @@ std::unique_ptr<SceneBindings> SceneBindings::Create(const RendererContext& cont
     static_assert(kViewSlot == 0 && kInstancesSlot == 1);
     for (std::uint32_t slot = kInstancesSlot; slot < kBufferCount; ++slot)
     {
+        if (slot == kSamplersSlot)
+        {
+            continue;
+        }
         desc.addItem(slot == kMaterialsSlot ? nvrhi::BindingLayoutItem::RawBuffer_SRV(slot)
                                             : nvrhi::BindingLayoutItem::StructuredBuffer_SRV(slot));
     }
@@ -51,6 +55,7 @@ bool SceneBindings::Update(nvrhi::IBuffer& view, const GpuScene& scene, const Me
     buffers[kGroupsSlot] = meshes.GetGroupTable();
     buffers[kNodesSlot] = meshes.GetNodeTable();
     buffers[kMaterialsSlot] = &materials;
+    buffers[kPreviousTransformsSlot] = scene.GetPreviousTransformBuffer();
     if (m_set && buffers == m_buffers)
     {
         return true;
@@ -60,6 +65,10 @@ bool SceneBindings::Update(nvrhi::IBuffer& view, const GpuScene& scene, const Me
     desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(kViewSlot, &view));
     for (std::uint32_t slot = kInstancesSlot; slot < kBufferCount; ++slot)
     {
+        if (slot == kSamplersSlot)
+        {
+            continue;
+        }
         desc.addItem(slot == kMaterialsSlot ? nvrhi::BindingSetItem::RawBuffer_SRV(slot, buffers[slot])
                                             : nvrhi::BindingSetItem::StructuredBuffer_SRV(slot, buffers[slot]));
     }
@@ -75,7 +84,8 @@ bool SceneBindings::Update(nvrhi::IBuffer& view, const GpuScene& scene, const Me
 
 std::uint32_t SceneBindings::GetCapacity(std::uint32_t slot) const noexcept
 {
-    const bool isStructured = slot >= kInstancesSlot && slot < kBufferCount && slot != kMaterialsSlot;
+    const bool isStructured = slot >= kInstancesSlot && slot < kBufferCount && slot != kMaterialsSlot
+        && slot != kSamplersSlot;
     REALITY_ASSERT(isStructured);
     if (!m_set || !isStructured)
     {

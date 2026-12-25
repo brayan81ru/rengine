@@ -27,12 +27,12 @@ namespace
 static_assert(shaderlayout::GBuffer::DebugView::DebugViewConstants::Matches<DebugViewConstants>());
 
 // The bindings of Shaders/GBuffer/DebugView.hlsl: the textures of the G-buffer, from 0.
-constexpr std::uint32_t kTextureCount = 5;
+constexpr std::uint32_t kTextureCount = 6;
 constexpr std::uint32_t kPushConstantsSlot = kTextureCount;
 
 std::array<rendercore::RdgTextureId, kTextureCount> GetTextures(const GBuffer& gbuffer) noexcept
 {
-    return {gbuffer.baseColor, gbuffer.normal, gbuffer.surface, gbuffer.depth, gbuffer.sceneColor};
+    return {gbuffer.baseColor, gbuffer.normal, gbuffer.surface, gbuffer.depth, gbuffer.sceneColor, gbuffer.velocity};
 }
 
 } // namespace

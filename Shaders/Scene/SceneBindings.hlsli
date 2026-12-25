@@ -25,6 +25,7 @@
 [[vk::binding(9, SCENE_SET)]] StructuredBuffer<GpuClusterNode> g_ClusterNodes;
 [[vk::binding(10, SCENE_SET)]] ByteAddressBuffer g_Materials; // Blocks, see MaterialBlockHeader.
 [[vk::binding(11, SCENE_SET)]] SamplerState g_MaterialSamplers[MATERIAL_SAMPLER_COUNT];
+[[vk::binding(12, SCENE_SET)]] StructuredBuffer<GpuPreviousTransform> g_PreviousTransforms; // By instance.
 
 // One draw has instances with different materials, so everything that comes from them needs NonUniformResourceIndex.
 // Within a triangle, and so within a quad of pixels, the material is the same: texture reads inside of an if that

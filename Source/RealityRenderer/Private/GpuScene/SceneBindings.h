@@ -31,6 +31,7 @@ struct RendererContext;
 //   9  StructuredBuffer<GpuClusterNode>
 //   10 ByteAddressBuffer                  blocks of MaterialLibrary
 //   11 SamplerState[MaterialSamplers::kCount]
+//   12 StructuredBuffer<GpuPreviousTransform>
 //
 // Visible to all the stages. What only one pass needs goes in a set of its own, the next one, with slots from
 // kFirstPassSlot on, because NVRHI does not accept a slot twice in a pipeline; the push constants too. A shader that uses
@@ -54,6 +55,7 @@ public:
     static constexpr std::uint32_t kNodesSlot = 9;
     static constexpr std::uint32_t kMaterialsSlot = 10;
     static constexpr std::uint32_t kSamplersSlot = 11;
+    static constexpr std::uint32_t kPreviousTransformsSlot = 12;
     static constexpr std::uint32_t kFirstPassSlot = 16;
 
     // nullptr, with the reason logged, if the layout or a sampler could not be created.
@@ -73,7 +75,7 @@ public:
     const nvrhi::BindingLayoutHandle& GetLayout() const noexcept { return m_layout; }
 
 private:
-    static constexpr std::uint32_t kBufferCount = kSamplersSlot;
+    static constexpr std::uint32_t kBufferCount = kPreviousTransformsSlot + 1; // The one of the samplers is empty.
 
     explicit SceneBindings(const RendererContext& context) noexcept;
 

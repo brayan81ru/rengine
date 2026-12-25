@@ -11,6 +11,7 @@ add_library(RealityRenderer STATIC
     Private/Deferred/FrameBuffers.cpp
     Private/Deferred/GBuffer.cpp
     Private/Deferred/IndirectMeshPass.cpp
+    Private/Deferred/TemporalJitter.cpp
     Private/Environment/DfgLut.cpp
     Private/Environment/EnvironmentMaps.cpp
     Private/Environment/EnvironmentPrefilter.cpp

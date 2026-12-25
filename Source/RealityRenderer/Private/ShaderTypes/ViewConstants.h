@@ -24,6 +24,11 @@ struct ViewConstants
     glm::vec2 inverseExtent{1.0f};
     float nearPlane = 0.1f; // Distance along the view direction = nearPlane / depth.
     float exposure = 1.0f; // RelativeCamera::exposure.
+    glm::vec2 jitter{0.0f}; // That viewProjection has, in pixels. See TemporalJitter.
+
+    // From the space of this frame to the clip space of the previous one, without jitter. Without a previous frame, the
+    // viewProjection of this one without jitter.
+    glm::mat4 previousViewProjection{1.0f};
 };
 
 } // namespace reality::renderer

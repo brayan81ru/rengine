@@ -9,7 +9,9 @@
 #include "Deferred/DeferredGeometry.h"
 #include "Deferred/FrameBuffers.h"
 #include "Deferred/GBuffer.h"
+#include "Deferred/PreviousCamera.h"
 #include "Deferred/SceneDrawLists.h"
+#include "Deferred/TemporalJitter.h"
 #include "Environment/DfgLut.h"
 #include "Environment/EnvironmentMaps.h"
 #include "Environment/SkyPass.h"
@@ -88,7 +90,7 @@ core::CVar<std::int32_t> CVarDebugView(
     "6 occlusion, 7 emissive, 8 depth, 9 shadow cascades, 10 shadow texels, 11 shadow penumbra, 12 shadow "
     "visibility; of the point and spot lights: 13 shadow texels, 14 shadow penumbra, 15 shadow visibility, 16 number of "
     "shadows, 17 shadow atlas; of rays from the camera, with r.RayTracing.Enabled: 18 base color, 19 difference of "
-    "distance with the depth: red nearer, blue farther.",
+    "distance with the depth: red nearer, blue farther; 20 motion since the previous frame.",
     core::CVarFlags::DevelopmentOnly);
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
@@ -330,6 +332,8 @@ struct SceneRenderer::Impl
     std::unique_ptr<UiPass> ui;
 
     RelativeScene relative;
+    std::optional<PreviousCamera> previousCamera;
+    std::uint64_t frame = 0;
     TranslucentDrawList translucentDraws;
     GizmoDrawList gizmoDraws;
     UiDrawList uiDraws;
@@ -473,6 +477,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     if (!impl.relative.Build(scene))
     {
         impl.hzb->Invalidate();
+        impl.previousCamera.reset();
         return false;
     }
     const CameraProxy& camera = *scene.camera;
@@ -490,7 +495,10 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     impl.gpuScene->Update(scene, impl.relative, *impl.resources, isUsingClusters);
     RayTracingView rays = impl.AddRayTracing(graph, scene);
     impl.frameBuffers->AddUploadPass(
-        graph, FrameBuffers::MakeViewConstants(relativeCamera, camera.nearPlane, camera.extent));
+        graph, FrameBuffers::MakeViewConstants(relativeCamera, camera.nearPlane, camera.extent,
+                                               impl.previousCamera ? &*impl.previousCamera : nullptr,
+                                               TemporalJitter::Get(impl.frame++)));
+    impl.previousCamera = PreviousCamera{relativeCamera.viewProjection, relativeCamera.origin};
     const SceneBufferIds sceneBuffers = impl.gpuScene->AddUploadPass(graph);
     const bool canDraw = impl.areAssetsReady && sceneBuffers.IsValid()
         && impl.sceneBindings->Update(*impl.frameBuffers->GetViewBuffer(), *impl.gpuScene, meshes,

@@ -5,6 +5,7 @@
 #include "GpuScene/RangeAllocator.h"
 #include "GpuScene/SceneBufferIds.h"
 #include "ShaderTypes/GpuInstanceData.h"
+#include "ShaderTypes/GpuPreviousTransform.h"
 #include "ShaderTypes/InstanceDrawData.h"
 #include "Shadows/StaticCasterChanges.h"
 
@@ -38,6 +39,7 @@ struct SceneProxy;
 // double, but only sends what is different:
 // - GpuInstanceData and InstanceDrawData: when the object, its mesh or its materials change.
 // - The translation relative to the camera, 16 bytes: when the object or the camera moves.
+// - GpuPreviousTransform: while the object moves, and once more when it stops.
 //
 // Ownership: SceneRenderer. Threads: the Render Thread.
 class GpuScene
@@ -89,6 +91,7 @@ public:
     nvrhi::IBuffer* GetTranslationBuffer() const noexcept { return m_translations->Get(); }
     nvrhi::IBuffer* GetDrawBuffer() const noexcept { return m_draws->Get(); }
     nvrhi::IBuffer* GetCommandIndexBuffer() const noexcept { return m_commandIndices->Get(); }
+    nvrhi::IBuffer* GetPreviousTransformBuffer() const noexcept { return m_previousTransforms->Get(); }
 
 private:
     // What was sent of an object, to compare.
@@ -101,6 +104,7 @@ private:
         std::uint32_t drawCount = 0;
         std::uint32_t casterFlags = 0; // Those of GpuInstanceData about shadows.
         bool hasOpaque = false; // Some submesh does not blend.
+        bool isMoving = false; // Its GpuPreviousTransform differs from where it is.
         std::uint64_t lastFrame = 0; // The last Update in which it was in the scene.
     };
 
@@ -109,12 +113,16 @@ private:
     // proxy: where it is seen now, or where it was.
     void AddStaticChange(const MeshProxy& proxy);
 
+    // rows: of localToWorld in the previous frame. offset: the position of then minus the one of now.
+    void WritePreviousTransform(std::uint32_t slot, const glm::vec4 (&rows)[3], const glm::dvec3& offset);
+
     const RendererContext& m_context;
     // Filled by Create: an object that exists has all of them.
     std::unique_ptr<PersistentBuffer> m_instances;
     std::unique_ptr<PersistentBuffer> m_translations;
     std::unique_ptr<PersistentBuffer> m_draws;
     std::unique_ptr<PersistentBuffer> m_commandIndices;
+    std::unique_ptr<PersistentBuffer> m_previousTransforms;
 
     std::unordered_map<std::uint64_t, Object> m_objects; // By MeshProxy::objectId.
     RangeAllocator m_slots;

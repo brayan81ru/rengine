@@ -17,6 +17,7 @@ struct DebugViewConstants
 [[vk::binding(2, BINDLESS_FIRST_REGULAR_SET)]] Texture2D<float4> g_Surface;
 [[vk::binding(3, BINDLESS_FIRST_REGULAR_SET)]] Texture2D<float> g_Depth;
 [[vk::binding(4, BINDLESS_FIRST_REGULAR_SET)]] Texture2D<float4> g_SceneColor;
+[[vk::binding(5, BINDLESS_FIRST_REGULAR_SET)]] Texture2D<float4> g_Velocity;
 
 // The values of renderer::SceneDebugView.
 static const uint VIEW_BASE_COLOR = 1;
@@ -27,6 +28,8 @@ static const uint VIEW_REFLECTANCE = 5;
 static const uint VIEW_OCCLUSION = 6;
 static const uint VIEW_EMISSIVE = 7;
 static const uint VIEW_DEPTH = 8;
+static const uint VIEW_VELOCITY = 20;
+static const float VELOCITY_RANGE = 16.0; // Pixels from grey to the ends.
 
 FullscreenVaryings mainVS(uint vertex : SV_VertexID)
 {
@@ -76,6 +79,9 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
         break;
     case VIEW_DEPTH:
         value = depth;
+        break;
+    case VIEW_VELOCITY:
+        value = float3(0.5 + g_Velocity.Load(texel).xy * float2(size) / (2.0 * VELOCITY_RANGE), 0.5);
         break;
     }
 

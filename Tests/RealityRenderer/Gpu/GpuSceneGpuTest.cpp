@@ -177,7 +177,7 @@ TEST_CASE("GPU scene: a still scene sends nothing, and a camera that moves only 
         }
         constexpr std::string_view kUpload = "UploadPersistentBuffer";
         CHECK(scene.CountWrong() == 0);
-        CHECK(CountPasses(scene.f, kUpload) == 4);
+        CHECK(CountPasses(scene.f, kUpload) == 5);
         for (int frame = 0; frame < 5; ++frame)
         {
             CHECK(scene.CountWrong() == 0);
@@ -191,7 +191,9 @@ TEST_CASE("GPU scene: a still scene sends nothing, and a camera that moves only 
             mesh.world.m_position += offset;
         }
         CHECK(scene.CountWrong() == 0);
-        CHECK(CountPasses(scene.f, kUpload) == 0);
+        CHECK(CountPasses(scene.f, kUpload) == 1); // Only where they were: they are as far from the camera.
+        CHECK(scene.CountWrong() == 0);
+        CHECK(CountPasses(scene.f, kUpload) == 1); // They have stopped.
         // Only the camera.
         scene.f.scene.camera->position.z += 0.25;
         scene.f.Render(SceneDebugView::BaseColor);
