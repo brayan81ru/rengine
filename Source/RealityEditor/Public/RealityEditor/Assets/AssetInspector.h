@@ -2,11 +2,13 @@
 
 #include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityEditor/Assets/AssetMetaDocument.h>
+#include <RealityEditor/Documents/ISettingsEditor.h>
 
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace reality::editorui
 {
@@ -29,31 +31,32 @@ class Selection;
 // Revert.
 //
 // Ownership: the application. Everything given must outlive it. Threads: the Game Thread.
-class AssetInspector
+class AssetInspector final : public ISettingsEditor
 {
 public:
     AssetInspector(const AssetCatalog& catalog, const AssetBrowserPanel& browser, const InspectorRegistry& registry,
                    editorui::ToastManager& toasts);
 
-    AssetInspector(const AssetInspector&) = delete;
-    AssetInspector& operator=(const AssetInspector&) = delete;
-
     // Once per frame, before drawing: follows the two selections.
     void Update(const Selection& scene);
-    void EndFrame(); // After everything has been drawn: PropertyEditSession::EndFrame.
+    void EndFrame() override; // After everything has been drawn: PropertyEditSession::EndFrame.
 
     bool IsActive() const noexcept { return m_isActive; }
     void Draw(); // The content of the window of the inspector.
 
-    bool HasUnappliedChanges() const;
-    bool ApplyChanges(); // As the button Apply. false if something could not be written.
-    void DiscardChanges(); // As the button Revert.
+    std::string_view GetSettingsName() const noexcept override { return "asset settings"; }
+    bool HasUnappliedChanges() const override;
+    bool ApplyChanges() override; // As the button Apply. false if something could not be written.
+    void DiscardChanges() override; // As the button Revert.
+
+    // Assets.rcook has been written: it is read again, once there is nothing unapplied.
+    void ReloadPolicy() noexcept { m_isStale = true; }
 
     // Called after settings have been written, so that they are cooked.
     void SetOnApplied(std::function<void()> onApplied) { m_onApplied = std::move(onApplied); }
 
-    void Undo();
-    void Redo();
+    void Undo() override;
+    void Redo() override;
 
     // The tab to show next, as a PropertyAddress::m_component: "Platform/macos". Empty: the one that there is.
     void SetLayer(std::string layer) { m_wantedLayer = std::move(layer); }

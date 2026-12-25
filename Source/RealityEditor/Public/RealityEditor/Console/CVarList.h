@@ -24,6 +24,9 @@ public:
     // Sorted by category and then by name. query: in the name, the help or the category, in any case; empty, all.
     void Refresh(const core::CVarRegistry& cvars, std::string_view query);
 
+    // The row of one CVar, for whoever lists them by itself.
+    static CVarRow MakeRow(const core::ICVar& cvar);
+
     // Valid until Refresh. The CVars must still exist.
     std::span<const CVarRow> GetRows() const noexcept { return m_rows; }
 

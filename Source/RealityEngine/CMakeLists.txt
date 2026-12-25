@@ -14,6 +14,7 @@ add_library(RealityEngine STATIC
     Private/ImGui/ImGuiSession.cpp
     Private/Light/LightPresets.cpp
     Private/Light/PunctualPhotometry.cpp
+    Private/Project/GameWindowSettings.cpp
     Private/Project/ProjectSettings.cpp
     Private/Reflection/EngineTypes.cpp
     Private/RenderBridge/MaterialParameters.cpp
@@ -86,6 +87,7 @@ target_sources(RealityEngine
         Public/RealityEngine/Light/SpotLightComponent.h
         Public/RealityEngine/Light/SpotLightPreset.h
         Public/RealityEngine/Reflection/EngineTypes.h
+        Public/RealityEngine/Project/GameWindowSettings.h
         Public/RealityEngine/Project/ProjectSettings.h
         Public/RealityEngine/RenderBridge/MaterialParameters.h
         Public/RealityEngine/RenderBridge/MeshComponent.h

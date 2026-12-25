@@ -29,6 +29,16 @@ add_library(RealityEditor STATIC
     Private/Application/EditorShell.cpp
     Private/Scene/DefaultScene.cpp
     Private/Scene/SceneSession.cpp
+    Private/Deploy/CookPolicyDocument.cpp
+    Private/Deploy/CookPolicyPropertySource.cpp
+    Private/Deploy/DeployPanel.cpp
+    Private/Deploy/ProfileUsageScan.cpp
+    Private/Documents/SettingsActionBar.cpp
+    Private/Project/ProjectPropertySource.cpp
+    Private/Project/ProjectSettingsDocument.cpp
+    Private/Project/ProjectSettingsPanel.cpp
+    Private/Project/SettingsTextFile.cpp
+    Private/Project/StartupCVars.cpp
     Private/Commands/ComponentCommand.cpp
     Private/Commands/EntitiesCommand.cpp
     Private/Commands/MoveEntitiesCommand.cpp
@@ -160,6 +170,23 @@ target_sources(RealityEditor
         Public/RealityEditor/UI/EditorImGuiCustomization.h
         Public/RealityEditor/Application/SceneEditCommands.h
         Public/RealityEditor/Commands/ComponentCommand.h
+        Public/RealityEditor/Commands/ValueChangeCommand.h
+        Public/RealityEditor/Deploy/CookPolicyDocument.h
+        Public/RealityEditor/Deploy/CookPolicyDraft.h
+        Public/RealityEditor/Deploy/CookPolicyPropertySource.h
+        Public/RealityEditor/Deploy/DeployPanel.h
+        Public/RealityEditor/Deploy/DeployPanelDesc.h
+        Public/RealityEditor/Deploy/ProfileUsage.h
+        Public/RealityEditor/Deploy/ProfileUsageScan.h
+        Public/RealityEditor/Documents/ISettingsEditor.h
+        Public/RealityEditor/Documents/SettingsActionBar.h
+        Public/RealityEditor/Project/ProjectPropertySource.h
+        Public/RealityEditor/Project/ProjectSettingsData.h
+        Public/RealityEditor/Project/ProjectSettingsDocument.h
+        Public/RealityEditor/Project/ProjectSettingsPanel.h
+        Public/RealityEditor/Project/ProjectSettingsPanelDesc.h
+        Public/RealityEditor/Project/SettingsTextFile.h
+        Public/RealityEditor/Project/StartupCVars.h
         Public/RealityEditor/Commands/EntitiesCommand.h
         Public/RealityEditor/Commands/IEditCommand.h
         Public/RealityEditor/Commands/MoveEntitiesCommand.h

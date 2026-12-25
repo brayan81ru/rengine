@@ -30,6 +30,11 @@
 #include <RealityEditor/Application/EditorShell.h>
 #include <RealityEditor/Application/SceneEditCommands.h>
 #include <RealityEditor/Commands/SceneEditState.h>
+#include <RealityEditor/Deploy/DeployPanel.h>
+#include <RealityEditor/Deploy/DeployPanelDesc.h>
+#include <RealityEditor/Documents/ISettingsEditor.h>
+#include <RealityEditor/Project/ProjectSettingsPanel.h>
+#include <RealityEditor/Project/ProjectSettingsPanelDesc.h>
 #include <RealityEditor/Documents/SceneDocument.h>
 #include <RealityEditor/Documents/SceneDocumentCommands.h>
 #include <RealityEditor/Documents/SceneRecovery.h>
@@ -195,6 +200,13 @@ void EditorApplication::CreateEditor()
     CreateEditingTools();
     CreateDocument();
     CreateAssetTools();
+    CreateSettingsPanels();
+    // Without a scene there may still be settings that were not applied.
+    m_shell->SetQuitGuard([this](std::function<void()> quit) {
+        ConfirmSettings([this, quit = std::move(quit)] {
+            m_documentCommands ? m_documentCommands->ConfirmChanges(quit) : quit();
+        });
+    });
     AddProjectCommands();
     AddCommands();
     AddBranding();
@@ -282,9 +294,6 @@ void EditorApplication::CreateDocument()
                                                                          m_shell->GetDialogs(), m_shell->GetToasts());
     m_documentCommands->SetSaveFolder(m_project->GetLayout().GetAssetDirectory() / "Scenes");
     m_documentCommands->Add(m_shell->GetCommands());
-    m_shell->SetQuitGuard([this](std::function<void()> quit) {
-        m_documentCommands->ConfirmChanges(std::move(quit));
-    });
 }
 
 void EditorApplication::CreateAssetTools()
@@ -298,7 +307,7 @@ void EditorApplication::CreateAssetTools()
     desc.m_indexFile = m_cookIndex;
     desc.m_roots.push_back({m_project->GetLayout().GetAssetDirectory(), {}});
     desc.m_policyFile = m_project->GetLayout().GetCookPolicyFile();
-    CreateImportTools(desc);
+    CreateImportTools();
     m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), *m_workers);
     m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
     m_inspector->SetAssetPicker(m_assetPicker.get());
@@ -333,9 +342,6 @@ void EditorApplication::CreateAssetTools()
     {
         m_assetInspector->SetOnApplied([this] { m_cook->Cook(); });
     }
-    m_shell->SetQuitGuard([this](std::function<void()> quit) {
-        ConfirmAssetSettings([this, quit = std::move(quit)] { m_documentCommands->ConfirmChanges(quit); });
-    });
     // While the inspector shows assets, undo in it and in the browser is theirs, not the one of the scene.
     for (const char* const panel : {"inspector", "assets"})
     {
@@ -354,6 +360,81 @@ void EditorApplication::CreateAssetTools()
                                     .panel = panel,
                                     .execute = [this] { m_assetInspector->Redo(); },
                                     .isEnabled = isActive});
+    }
+}
+
+void EditorApplication::CreateSettingsPanels()
+{
+    if (!m_inspectors)
+    {
+        m_inspectors = std::make_unique<editor::InspectorRegistry>();
+        editor::StandardInspectors::Register(*m_inspectors);
+    }
+    m_projectSettings = std::make_unique<editor::ProjectSettingsPanel>(editor::ProjectSettingsPanelDesc{
+        .project = *m_project,
+        .cvars = m_registry,
+        .registry = *m_inspectors,
+        .dialogs = m_shell->GetDialogs(),
+        .toasts = m_shell->GetToasts(),
+        .catalog = m_assetCatalog.get(),
+        .picker = m_assetPicker.get(),
+        .getOpenScene = [this]() -> std::string {
+            if (!m_assetCatalog || !m_scene || m_scene->GetFile().empty())
+            {
+                return {};
+            }
+            for (const editor::AssetCatalogEntry& entry : m_assetCatalog->GetData().m_entries)
+            {
+                std::error_code error;
+                if (entry.m_type == core::AssetType::Scene && !entry.m_file.empty()
+                    && std::filesystem::equivalent(entry.m_file, m_scene->GetFile(), error))
+                {
+                    return entry.m_cookedPath;
+                }
+            }
+            return {};
+        }});
+    m_deploy = std::make_unique<editor::DeployPanel>(editor::DeployPanelDesc{
+        .project = *m_project,
+        .registry = *m_inspectors,
+        .workers = *m_workers,
+        .dialogs = m_shell->GetDialogs(),
+        .toasts = m_shell->GetToasts(),
+        .editorPlatform = REALITY_EDITOR_PLATFORM,
+        .canCook = m_cook != nullptr, // Only with AssetCooker next to the editor.
+        .onApplied =
+            [this] {
+                if (m_cook)
+                {
+                    m_cook->SetProfile(m_project->GetUserState().m_cookProfile);
+                    m_cook->Cook();
+                }
+                if (m_assetInspector)
+                {
+                    m_assetInspector->ReloadPolicy();
+                }
+            }});
+    for (const char* const panel : {"project", "deploy"})
+    {
+        const auto settings = [this, panel]() -> editor::ISettingsEditor& {
+            if (std::string_view(panel) == "project")
+            {
+                return *m_projectSettings;
+            }
+            return *m_deploy;
+        };
+        m_shell->GetCommands().Add({.id = std::string("settings.undo.") + panel,
+                                    .label = "Undo Setting",
+                                    .shortcut = ImGuiMod_Ctrl | ImGuiKey_Z,
+                                    .isRepeated = true,
+                                    .panel = panel,
+                                    .execute = [settings] { settings().Undo(); }});
+        m_shell->GetCommands().Add({.id = std::string("settings.redo.") + panel,
+                                    .label = "Redo Setting",
+                                    .shortcut = ImGuiMod_Ctrl | ImGuiKey_Y,
+                                    .isRepeated = true,
+                                    .panel = panel,
+                                    .execute = [settings] { settings().Redo(); }});
     }
 }
 
@@ -475,9 +556,8 @@ void EditorApplication::AddPanels()
     });
     add("environment", "Environment", Icon::Environment, PanelRegion::RightBottom, 10,
         placeholder("The settings of the environment are not implemented yet."));
-    add("project", "Project", Icon::Project, PanelRegion::RightBottom, 20,
-        placeholder("The settings of the project are not implemented yet."));
-    add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30, [this] { DrawDeploy(); });
+    add("project", "Project", Icon::Project, PanelRegion::RightBottom, 20, [this] { m_projectSettings->Draw(); });
+    add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30, [this] { m_deploy->Draw(); });
     add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0, [this] {
         m_assetBrowser ? m_assetBrowser->Draw() : editor::PlaceholderPanel::Draw("No assets");
     });
@@ -784,10 +864,11 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
         // What the shell changed, such as with a dialog or a shortcut, is in this frame.
         m_editState->EndFrame();
     }
-    if (m_assetInspector)
+    for (editor::ISettingsEditor* const settings : GetSettingsEditors())
     {
-        m_assetInspector->EndFrame();
+        settings->EndFrame();
     }
+    m_projectName = m_project->GetDescriptor().m_name; // The panel Project may have changed it.
 
     proxy.framebufferSize = window.GetFramebufferSize();
     proxy.viewportExtent = m_viewport->GetExtent();
@@ -828,11 +909,12 @@ void EditorApplication::UpdateScene()
         }
         m_scene->ClearError();
     }
+    editor::EditorCamera& camera = m_viewport->GetCamera();
+    // In every frame: what the inspector changes of the camera is seen at once, as the game would.
+    camera.SetOptics(m_scene->GetViewOptics());
     if (m_scene->GetGeneration() != m_sceneGeneration)
     {
         m_sceneGeneration = m_scene->GetGeneration();
-        editor::EditorCamera& camera = m_viewport->GetCamera();
-        camera.SetOptics(m_scene->GetViewOptics());
         static_cast<void>(m_scene->GetStartPose(camera));
         if (m_options.camera)
         {

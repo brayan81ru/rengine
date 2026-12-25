@@ -1,5 +1,7 @@
 #include <RealityAssetMeta/AssetMetaTypes.h>
 
+#include <RealityAssetMeta/CookProfile.h>
+
 #include <RealityCore/Formats/MeshFormat.h>
 #include <RealityCore/Reflection/EnumBuilder.h>
 #include <RealityCore/Reflection/PropertyMetadata.h>
@@ -152,6 +154,19 @@ void RegisterFont(core::TypeRegistry& registry)
             "Characters", Describe("Characters", "Code points in hexadecimal, as ranges: 20-7E,A0-FF."));
 }
 
+void RegisterProfile(core::TypeRegistry& registry)
+{
+    core::EnumBuilder<CookPlatform>(registry, "CookPlatform")
+        .Value("Windows", CookPlatform::Windows)
+        .Value("Linux", CookPlatform::Linux)
+        .Value("MacOs", CookPlatform::MacOs);
+    // Not the name: it is the key of the settings, and renaming is an operation of its own.
+    core::TypeBuilder<CookProfile>(registry, "CookProfile")
+        .Meta(std::string(Keys::kDisplayName), std::string("Profile"))
+        .Meta(std::string(Keys::kTooltip), std::string("A way of deploying the game."))
+        .Property<&CookProfile::m_platform>("Platform", Describe("Platform", "Where this profile runs."));
+}
+
 template <class Variant>
 const core::TypeInfo* TypeOf(const core::TypeRegistry& registry, const Variant& settings) noexcept
 {
@@ -193,6 +208,7 @@ void AssetMetaTypes::Register(core::TypeRegistry& registry)
     RegisterTexture(registry);
     RegisterModel(registry);
     RegisterFont(registry);
+    RegisterProfile(registry);
 }
 
 AssetImportSettings AssetMetaTypes::MakeImportSettings(AssetImporterKind kind)

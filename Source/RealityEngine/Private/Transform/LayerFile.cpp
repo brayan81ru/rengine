@@ -35,14 +35,20 @@ void LayerFile::Read(std::string_view text, LayerRegistry& layers, std::vector<s
     }
 }
 
-std::string LayerFile::Write(const LayerRegistry& layers)
+std::string LayerFile::Write(const LayerRegistry& layers, std::string_view previous)
 {
-    core::IniDocument document;
+    core::IniDocument document = core::IniDocument::Parse(previous);
     for (std::uint8_t layer = 0; layer < LayerMask::kLayerCount; ++layer)
     {
-        if (const std::string_view name = layers.GetName(layer); !name.empty())
+        const std::string key = std::to_string(layer);
+        const std::string_view name = layers.GetName(layer);
+        if (name.empty())
         {
-            document.Set(kSection, std::to_string(layer), name);
+            document.Remove(kSection, key);
+        }
+        else if (document.Find(kSection, key) != name)
+        {
+            document.Set(kSection, key, name);
         }
     }
     return document.ToText();

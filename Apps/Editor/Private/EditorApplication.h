@@ -31,12 +31,14 @@ namespace reality::editor
 {
 class AssetBrowserPanel;
 class AssetCatalog;
-struct AssetCatalogDesc;
 class AssetInspector;
 class AssetPicker;
 class SceneOpenDialog;
 class ConsolePanel;
 class CookQueue;
+class DeployPanel;
+class ProjectSettingsPanel;
+class ISettingsEditor;
 class GizmoToolbar;
 class SceneDocument;
 class SceneDocumentCommands;
@@ -147,18 +149,21 @@ private:
     void CreateEditingTools(); // With a scene: selection, undo, inspector and tools of the viewport.
     void CreateDocument(); // With a scene: the file commands and the recovery copy.
     void CreateAssetTools(); // With a scene: catalog, browser, fields and drops.
+    void CreateSettingsPanels(); // Project and Deploy.
+    // The editors of settings that there are.
+    std::vector<editor::ISettingsEditor*> GetSettingsEditors() const;
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
     void DropOnViewport(); // A mesh dragged from the browser.
     // EditorImport.cpp: the queue of the cooker and what happens with its results.
-    void CreateImportTools(const editor::AssetCatalogDesc& desc);
+    void CreateImportTools();
     void ImportWithDialog(bool isFolder);
     void Import(std::vector<std::filesystem::path> files);
     void UpdateImport();
     void CookUncooked(); // The sources that the manifest does not have, once each.
     void RunImportOptions(); // --import and --add.
     bool IsImporting() const; // For --screenshot, which waits.
-    void DrawDeploy(); // The profile that is cooked.
-    void ConfirmAssetSettings(std::function<void()> proceed); // Asks if there are unapplied ones.
+    // Asks about the settings that were not applied, one editor after another from first.
+    void ConfirmSettings(std::function<void()> proceed, std::size_t first = 0);
     void SelectFromOptions(); // --select
     void SelectAssetsFromOptions(); // --select-asset, once the catalog has them.
     void AddCommands();
@@ -220,11 +225,12 @@ private:
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
+    std::unique_ptr<editor::ProjectSettingsPanel> m_projectSettings;
+    std::unique_ptr<editor::DeployPanel> m_deploy;
     std::unique_ptr<editor::CookQueue> m_cook; // Null without cooker, and in a read only run with cooked assets.
     std::unique_ptr<editor::ProjectHub> m_hub; // Only without a project.
     std::unordered_set<std::uint64_t> m_requestedCooks; // Ids that CookUncooked has asked for.
     std::function<void()> m_pendingDialog{}; // Of the system, opened between two frames.
-    std::vector<std::string> m_profiles; // Of Assets.rcook.
     std::uint64_t m_checkedGeneration = 0; // Of the catalog, for CookUncooked.
     bool m_hasImportedFromOptions = false;
     bool m_hasAddedFromOptions = false;

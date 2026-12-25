@@ -4,17 +4,17 @@
 #include "EditorLog.h"
 #include "EditorPaths.h"
 
-#include <RealityAssetMeta/AssetMetaTypes.h>
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Platform/PlatformFileDialog.h>
-#include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityEditor/Application/EditorShell.h>
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetInspector.h>
-#include <RealityEditor/Assets/CookPolicyReader.h>
+#include <RealityEditor/Deploy/DeployPanel.h>
+#include <RealityEditor/Documents/ISettingsEditor.h>
+#include <RealityEditor/Project/ProjectSettingsPanel.h>
 #include <RealityEditor/Import/CookQueue.h>
 #include <RealityEditor/Import/CookWorkspace.h>
 #include <RealityEditor/Import/ImportPlanner.h>
@@ -39,23 +39,11 @@ constexpr std::size_t kShownErrors = 8;
 
 } // namespace
 
-void EditorApplication::CreateImportTools(const editor::AssetCatalogDesc& desc)
+void EditorApplication::CreateImportTools()
 {
     if (!m_cook)
     {
         return;
-    }
-
-    core::TypeRegistry types;
-    assetmeta::AssetMetaTypes::Register(types);
-    types.Freeze();
-    std::vector<std::string> errors;
-    if (const auto policy = editor::CookPolicyReader::Read(desc, types, errors))
-    {
-        for (const assetmeta::CookProfile& profile : policy->m_profiles)
-        {
-            m_profiles.push_back(profile.m_name);
-        }
     }
 
     editorui::CommandRegistry& commands = m_shell->GetCommands();
@@ -232,63 +220,51 @@ void EditorApplication::RunImportOptions()
     }
 }
 
-void EditorApplication::DrawDeploy()
+std::vector<editor::ISettingsEditor*> EditorApplication::GetSettingsEditors() const
 {
-    if (!m_cook)
+    std::vector<editor::ISettingsEditor*> editors;
+    for (editor::ISettingsEditor* const settings :
+         {static_cast<editor::ISettingsEditor*>(m_projectSettings.get()),
+          static_cast<editor::ISettingsEditor*>(m_deploy.get()),
+          static_cast<editor::ISettingsEditor*>(m_assetInspector.get())})
     {
-        ImGui::TextWrapped("The editor only reads cooked assets here: there is nothing to cook.");
-        return;
-    }
-    ImGui::TextWrapped("The viewport shows the assets cooked for this target.");
-    const std::string current = m_project->GetUserState().m_cookProfile;
-    const auto choose = [this](const std::string& profile) {
-        m_project->GetUserState().m_cookProfile = profile;
-        static_cast<void>(m_project->SaveUserState());
-    };
-    const std::string editorTarget = std::string("Editor platform (") + REALITY_EDITOR_PLATFORM + ")";
-    if (ImGui::BeginCombo("Target", current.empty() ? editorTarget.c_str() : current.c_str()))
-    {
-        if (ImGui::Selectable(editorTarget.c_str(), current.empty()))
+        if (settings != nullptr)
         {
-            choose(std::string());
+            editors.push_back(settings);
         }
-        for (const std::string& profile : m_profiles)
-        {
-            if (ImGui::Selectable(profile.c_str(), current == profile))
-            {
-                choose(profile);
-            }
-        }
-        ImGui::EndCombo();
     }
-    if (m_profiles.empty())
-    {
-        ImGui::TextDisabled("Assets.rcook has no deployment profiles.");
-    }
+    return editors;
 }
 
-void EditorApplication::ConfirmAssetSettings(std::function<void()> proceed)
+void EditorApplication::ConfirmSettings(std::function<void()> proceed, std::size_t first)
 {
-    if (!m_assetInspector || !m_assetInspector->HasUnappliedChanges())
+    const std::vector<editor::ISettingsEditor*> editors = GetSettingsEditors();
+    while (first < editors.size() && !editors[first]->HasUnappliedChanges())
+    {
+        ++first;
+    }
+    if (first >= editors.size())
     {
         proceed();
         return;
     }
+    editor::ISettingsEditor* const settings = editors[first];
+    const std::string name(settings->GetSettingsName());
     m_shell->GetDialogs().ShowConfirm(
-        {.title = "Unapplied asset settings",
-         .message = "The settings of the selected assets have changes that were not applied.",
+        {.title = "Unapplied " + name,
+         .message = "The " + name + " have changes that were not applied.",
          .confirmLabel = "Apply",
          .alternativeLabel = "Discard"},
-        [this, proceed] {
-            if (m_assetInspector->ApplyChanges())
+        [this, proceed, settings, first] {
+            if (settings->ApplyChanges())
             {
-                proceed();
+                ConfirmSettings(proceed, first + 1);
             }
         },
         {},
-        [this, proceed] {
-            m_assetInspector->DiscardChanges();
-            proceed();
+        [this, proceed, settings, first] {
+            settings->DiscardChanges();
+            ConfirmSettings(proceed, first + 1);
         });
 }
 

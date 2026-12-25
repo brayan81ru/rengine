@@ -28,7 +28,9 @@ public:
     static void Read(std::string_view text, LayerRegistry& layers, std::vector<std::string>& errors);
 
     // Sorted by number, only the layers with a name.
-    static std::string Write(const LayerRegistry& layers);
+    //
+    // previous: the current text of the file, whose comments and unknown entries are kept. Empty for a new one.
+    static std::string Write(const LayerRegistry& layers, std::string_view previous = {});
 };
 
 } // namespace reality::engine

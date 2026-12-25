@@ -181,10 +181,10 @@ void EditorApplication::LeaveFor(std::vector<std::string> arguments)
     };
     if (!m_documentCommands)
     {
-        leave();
+        ConfirmSettings(leave);
         return;
     }
-    ConfirmAssetSettings([this, leave] { m_documentCommands->ConfirmChanges(leave); });
+    ConfirmSettings([this, leave] { m_documentCommands->ConfirmChanges(leave); });
 }
 
 } // namespace reality::editorapp

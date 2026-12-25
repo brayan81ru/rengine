@@ -1,3 +1,4 @@
+#include <RealityAssetMeta/CookProfile.h>
 #include <RealityAssetMeta/AssetMetaFile.h>
 #include <RealityAssetMeta/AssetMetaTypes.h>
 
@@ -139,4 +140,7 @@ TEST_CASE("Every setting has valid metadata for the editor")
     check(AssetMetaTypes::MakeCookSettings(AssetImporterKind::Model));
     check(AssetMetaTypes::MakeCookSettings(AssetImporterKind::Texture));
     check(AssetMetaTypes::MakeCookSettings(AssetImporterKind::Font));
+    reality::assetmeta::CookProfile profile;
+    CHECK(reality::core::MetadataValidator::Validate(*types.registry.Find<reality::assetmeta::CookProfile>(), &profile)
+              .empty());
 }

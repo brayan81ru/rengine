@@ -51,6 +51,8 @@ public:
 
     bool IsModified() const { return m_draft != m_saved; }
 
+    std::vector<std::string> GetSavedProfiles() const; // The names that the file has: those that can be cooked.
+
     // The name that a profile of the file has now, to follow the one that the user has chosen. Empty: it was removed. Before
     // Apply, after which both are the same.
     std::string FindCurrentName(std::string_view savedName) const;
@@ -67,7 +69,7 @@ private:
     SettingsTextFile m_file;
     CookPolicyDraft m_draft;
     CookPolicyDraft m_saved; // As it is in the disk.
-    UndoHistory m_history; // Its commands use m_draft and m_source.
+    UndoHistory m_history; // Its commands use m_draft and m_source. Cleared by Apply.
     PropertyEditSession m_session{m_history};
     CookPolicyPropertySource m_source;
 };

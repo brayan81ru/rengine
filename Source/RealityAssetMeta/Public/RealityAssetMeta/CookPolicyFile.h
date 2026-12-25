@@ -29,6 +29,9 @@ public:
     static std::optional<CookPolicy> Read(const core::TypeRegistry& types, std::string_view text,
                                           std::vector<std::string>& errors);
     static std::string Write(const core::TypeRegistry& types, const CookPolicy& policy);
+
+    // Whether a CookProfile may have that name, without looking at the others.
+    static bool IsValidProfileName(std::string_view name) noexcept;
 };
 
 } // namespace reality::assetmeta

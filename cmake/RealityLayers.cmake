@@ -18,6 +18,7 @@ set(REALITY_MODULES
     AssetCooker
     Sandbox
     Editor
+    Player
 )
 
 # Internal modules each module may include and link directly.
@@ -48,6 +49,7 @@ set(REALITY_DEPS_AssetCooker RealityCore RealityAssetMeta)
 # Applications (Apps/) use the runtime modules. No list above may name one: the engine never depends on
 # its applications.
 set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)
+set(REALITY_DEPS_Player ${REALITY_DEPS_RealityEngine} RealityEngine)
 set(REALITY_DEPS_Editor ${REALITY_DEPS_RealityEditor} RealityEditor)
 
 # Restricted third-party libraries. Only the modules in _MODULES may use them.

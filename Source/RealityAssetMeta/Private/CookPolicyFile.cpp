@@ -15,14 +15,6 @@ namespace reality::assetmeta
 namespace
 {
 
-bool IsProfileName(std::string_view name) noexcept
-{
-    return !name.empty() && name.size() <= 64 && std::all_of(name.begin(), name.end(), [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '_' ||
-               c == '-';
-    });
-}
-
 bool IsSameIgnoringCase(std::string_view a, std::string_view b) noexcept
 {
     const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
@@ -51,7 +43,7 @@ bool ReadProfiles(const rapidjson::Value& list, CookPolicy& policy, std::vector<
         const auto found = platform != nullptr && platform->IsString()
                                ? CookPlatforms::FindByName(JsonText::View(*platform))
                                : std::nullopt;
-        if (name == nullptr || !name->IsString() || !IsProfileName(JsonText::View(*name)) || !found)
+        if (name == nullptr || !name->IsString() || !CookPolicyFile::IsValidProfileName(JsonText::View(*name)) || !found)
         {
             errors.push_back(where + "it needs a \"name\" of up to 64 characters of [A-Za-z0-9 _-] and a "
                                      "\"platform\": windows, linux or macos");
@@ -115,6 +107,14 @@ bool ReadImporters(const core::TypeRegistry& types, const rapidjson::Value& obje
 }
 
 } // namespace
+
+bool CookPolicyFile::IsValidProfileName(std::string_view name) noexcept
+{
+    return !name.empty() && name.size() <= 64 && std::all_of(name.begin(), name.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '_' ||
+               c == '-';
+    });
+}
 
 std::optional<CookPolicy> CookPolicyFile::Read(const core::TypeRegistry& types, std::string_view text,
                                                std::vector<std::string>& errors)

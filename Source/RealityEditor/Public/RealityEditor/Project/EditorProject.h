@@ -5,6 +5,7 @@
 #include <RealityCore/Project/ProjectLayout.h>
 #include <RealityEditor/Project/ProjectAccess.h>
 #include <RealityEditor/Project/ProjectUserState.h>
+#include <RealityEditor/Project/SettingsTextFile.h>
 #include <RealityEngine/Transform/LayerRegistry.h>
 #include <RealityEngine/Transform/TagNames.h>
 
@@ -48,10 +49,17 @@ public:
 
     ProjectUserState& GetUserState() noexcept { return m_userState; }
 
-    // Each one writes its files atomically, and only if something changed. false, with the reason logged; also in ReadOnly.
+    // Each one writes its files atomically, and only if something changed. false, with the reason logged; also in ReadOnly
+    // and, for tags and layers, if their file was changed by somebody else.
     [[nodiscard]] bool SaveDescriptor(const core::ProjectDescriptor& descriptor);
     [[nodiscard]] bool SaveTagsAndLayers();
     [[nodiscard]] bool SaveUserState();
+
+    // After somebody else has written them, such as ProjectSettingsDocument: what the files say takes the place of what
+    // was in memory, in the same objects.
+    void ReloadDescriptor();
+    void ReloadLayers();
+    void ReloadTags();
 
 private:
     EditorProject(core::ProjectLayout layout, core::ProjectDescriptor descriptor,
@@ -63,6 +71,8 @@ private:
     engine::LayerRegistry m_layers;
     engine::TagNames m_tags;
     ProjectUserState m_userState;
+    SettingsTextFile m_layersFile; // As they were read or written last: SaveTagsAndLayers overwrites nothing else.
+    SettingsTextFile m_tagsFile;
 };
 
 } // namespace reality::editor

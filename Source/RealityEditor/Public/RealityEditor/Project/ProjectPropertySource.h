@@ -5,6 +5,8 @@
 #include <RealityEditor/Properties/IPropertyOverrides.h>
 #include <RealityEditor/Properties/IPropertySource.h>
 
+#include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -61,6 +63,7 @@ private:
     ProjectSettingsData& m_data;
     core::TypeRegistry m_types; // The built-in ones, frozen.
     CVarPropertySource m_descriptions; // Only for Describe.
+    mutable std::map<std::string, core::Metadata, std::less<>> m_metadata; // Made by Describe. Its elements do not move.
 };
 
 } // namespace reality::editor

@@ -1709,11 +1709,12 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 - Nota: verificado solo en Windows (Release): capturas del Hub y del formulario, `Projects.Template.Empty` y `.Scene3D`, creación desde la plantilla (`ProjectCreator`) y `StartDetached` lanzando otro editor. Sin probar a mano los clics del Hub (abrir, buscar, quitar, crear), los diálogos nativos ni "New/Open Project" con cambios sin guardar. El Hub no tiene "Show in Explorer" del editor anterior (usaba el shell) y las fechas se muestran en UTC. Ampliados: `ProjectHubDesc::m_error` y `m_isCreating`, `ProjectHub::IsQuitRequested` y `--new-project`.
 
 ### Ticket E.25e — Ajustes de proyecto y perfiles de despliegue
-- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore
+- Estado: Hecho | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore
 - Depende de: E.25c, E.26e | Spec: §3 (R3.19, R3.21)
 - Alcance: panel Project con nombre, escena inicial, capas, tags y CVars de la capa Project, y panel Deploy para crear y editar los perfiles y los ajustes por tipo de `Assets.rcook`, con el inspector común, undo, aplicar y revertir.
 - Archivos principales: `RealityEditor/Project, RealityEditor/Properties`
 - Aceptación: cambiar la escena inicial, una capa y una CVar escribe solo sus archivos y conserva los comentarios; una CVar que otra capa sustituye lo indica, y una de solo arranque avisa de reiniciar; crear un perfil con `MaxDimension`, elegirlo y ver la textura con ese tamaño; renombrar o borrar un perfil dice cuántos assets tienen ajustes suyos; deshacer restaura; un archivo cambiado en disco no se sobrescribe.
+- Nota: verificado solo en Windows (Release): tests `Settings:*`, capturas de los paneles Project y Deploy, cocinado con un perfil con `MaxDimension` 64 (texturas reducidas, visible en el viewport) y cero errores de validación. Sin probar a mano los clics, diálogos (crear, renombrar, borrar, preguntar al salir) ni el aviso de reinicio. `r.Swapchain.VSync` se edita como número. Sin compilar con GCC ni Apple Clang. Ampliados: `GetSavedProfiles` (`CookPolicyDocument`), `HasChangedOnDisk` (`ProjectSettingsDocument`), `CVarList::MakeRow`, `ProjectPropertySource::m_metadata` y `EditorProject::Reload*`. Además, el viewport relee la óptica de la cámara en cada fotograma.
 
 ### Ticket E.25f — El pueblo como escena del proyecto
 - Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: Apps

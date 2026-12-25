@@ -57,6 +57,8 @@ public:
 
     bool IsModified() const { return m_data != m_saved; }
 
+    bool HasChangedOnDisk() const; // Some of the four files. Blocks on the disk.
+
     // Checks first that no file with changes was changed in the disk: then nothing is written, with the reason in errors.
     // Afterwards writes each one; those that fail stay modified. What was written is used at once: the names in the
     // registries of EditorProject, the CVars in the Project layer.

@@ -64,7 +64,9 @@ std::string DomainName(std::string_view prefix)
     return Humanize(prefix);
 }
 
-CVarRow MakeRow(const core::ICVar& cvar)
+} // namespace
+
+CVarRow CVarList::MakeRow(const core::ICVar& cvar)
 {
     const std::string_view name = cvar.GetName();
     CVarRow row{.cvar = &cvar, .name = std::string(name)};
@@ -87,8 +89,6 @@ CVarRow MakeRow(const core::ICVar& cvar)
     row.label = Humanize(name.substr(second + 1));
     return row;
 }
-
-} // namespace
 
 void CVarList::Refresh(const core::CVarRegistry& cvars, std::string_view query)
 {

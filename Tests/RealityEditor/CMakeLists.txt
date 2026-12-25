@@ -10,6 +10,7 @@ reality_add_test(RealityEditor
     PropertyModelTest.cpp
     SceneDocumentTest.cpp
     SceneEditingTest.cpp
+    SettingsTest.cpp
     UndoTest.cpp
     # Shared with the RealityCore tests.
     ../RealityCore/AllocationCounter.cpp

@@ -59,6 +59,8 @@ EditorProject::EditorProject(core::ProjectLayout layout, core::ProjectDescriptor
     : m_layout(std::move(layout))
     , m_descriptor(std::move(descriptor))
     , m_lock(std::move(lock))
+    , m_layersFile(m_layout.GetLayersFile())
+    , m_tagsFile(m_layout.GetTagsFile())
 {
 }
 
@@ -95,19 +97,8 @@ std::unique_ptr<EditorProject> EditorProject::Open(core::ProjectLayout layout, P
     std::unique_ptr<EditorProject> project(
         new EditorProject(std::move(layout), std::move(*descriptor), std::move(lock)));
     const core::ProjectLayout& folders = project->m_layout;
-    if (const auto layers = core::FileSystem::ReadText(folders.GetLayersFile()))
-    {
-        std::vector<std::string> errors;
-        engine::LayerFile::Read(*layers, project->m_layers, errors);
-        for (const std::string& reason : errors)
-        {
-            REALITY_LOG(LogEditor, Warning, "Layers.ini: {}", reason);
-        }
-    }
-    if (const auto tags = core::FileSystem::ReadText(folders.GetTagsFile()))
-    {
-        project->m_tags.Read(*tags);
-    }
+    project->ReloadLayers();
+    project->ReloadTags();
     if (const auto state = core::FileSystem::ReadText(folders.GetUserSettingsDirectory()
                                                       / std::string(ProjectUserStateFile::kFileName)))
     {
@@ -149,28 +140,71 @@ bool EditorProject::SaveTagsAndLayers()
     {
         return false;
     }
-    // Against what the files say, so that their comments stay while nothing changes.
+    // Against what the files said, so that their comments stay while nothing changes.
     engine::LayerRegistry layers;
-    if (const auto text = core::FileSystem::ReadText(m_layout.GetLayersFile()))
-    {
-        std::vector<std::string> errors;
-        engine::LayerFile::Read(*text, layers, errors);
-    }
+    std::vector<std::string> errors;
+    engine::LayerFile::Read(m_layersFile.GetText(), layers, errors);
     engine::TagNames tags;
-    if (const auto text = core::FileSystem::ReadText(m_layout.GetTagsFile()))
-    {
-        tags.Read(*text);
-    }
+    tags.Read(m_tagsFile.GetText());
+
+    const auto write = [](SettingsTextFile& file, const std::string& text) {
+        std::string error;
+        const bool isWritten = file.Write(text, error);
+        if (!isWritten)
+        {
+            REALITY_LOG(LogEditor, Error, "{}", error);
+        }
+        return isWritten;
+    };
     bool isSaved = true;
-    if (const std::string current = engine::LayerFile::Write(m_layers); current != engine::LayerFile::Write(layers))
+    if (engine::LayerFile::Write(m_layers) != engine::LayerFile::Write(layers))
     {
-        isSaved = Write(m_layout.GetLayersFile(), current);
+        isSaved = write(m_layersFile, engine::LayerFile::Write(m_layers, m_layersFile.GetText()));
     }
     if (const std::string current = m_tags.Write(); current != tags.Write())
     {
-        isSaved = Write(m_layout.GetTagsFile(), current) && isSaved;
+        isSaved = write(m_tagsFile, current) && isSaved;
     }
     return isSaved;
+}
+
+void EditorProject::ReloadDescriptor()
+{
+    std::string error;
+    const auto text = core::FileSystem::ReadText(m_layout.GetProjectFile());
+    if (auto descriptor = text ? core::ProjectFile::Read(*text, error) : std::nullopt)
+    {
+        m_descriptor = std::move(*descriptor);
+    }
+}
+
+void EditorProject::ReloadLayers()
+{
+    std::string error;
+    if (!m_layersFile.Read(error))
+    {
+        REALITY_LOG(LogEditor, Warning, "{}", error);
+        return;
+    }
+    m_layers = engine::LayerRegistry();
+    std::vector<std::string> errors;
+    engine::LayerFile::Read(m_layersFile.GetText(), m_layers, errors);
+    for (const std::string& reason : errors)
+    {
+        REALITY_LOG(LogEditor, Warning, "Layers.ini: {}", reason);
+    }
+}
+
+void EditorProject::ReloadTags()
+{
+    std::string error;
+    if (!m_tagsFile.Read(error))
+    {
+        REALITY_LOG(LogEditor, Warning, "{}", error);
+        return;
+    }
+    m_tags = engine::TagNames();
+    m_tags.Read(m_tagsFile.GetText());
 }
 
 bool EditorProject::SaveUserState()
