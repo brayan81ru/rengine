@@ -95,6 +95,8 @@ TEST_CASE("CullingSettings: the CVars are limited to their ranges")
     CHECK_FALSE(CullingSettings::FromCVars().isFrustumCulling);
     error.Set(1.0e6f);
     CHECK(CullingSettings::FromCVars().maxErrorPixels == 100.0f);
+    CHECK(CullingSettings::FromCVars(2).forcedLod == 2); // Of SceneViewSettings.
+    CHECK(CullingSettings::FromCVars(-9).forcedLod == -1);
 }
 
 TEST_CASE("CullingView: of the camera, of the selection and as constants")

@@ -311,8 +311,8 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
 
         GpuInstanceData data;
         SetTransform(instance, proxy.localBounds, data);
-        // A new object was nowhere: it does not move.
-        const bool isMoving = !isNew
+        // A new object, or one of another scene, was nowhere: it does not move.
+        const bool isMoving = !isNew && m_hasHistory
             && (isMoved && (proxy.world.m_position != before.world.m_position
                             || proxy.world.m_rotation != before.world.m_rotation
                             || proxy.world.m_scale != before.world.m_scale));
@@ -363,6 +363,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
         }
     }
 
+    m_hasHistory = true;
     if (m_batches.Update())
     {
         m_commandIndices->Write(0, std::as_bytes(m_batches.GetCommandIndices()));

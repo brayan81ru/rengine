@@ -261,6 +261,11 @@ void FrameRenderer::ReleaseFramebuffers()
 
 void FrameRenderer::DeclareScene(rendercore::RdgTextureId output, const FrameProxy& proxy)
 {
+    if (proxy.m_texturePreview)
+    {
+        m_scene->AddTexturePreviewPass(*m_graph, *proxy.m_texturePreview, output);
+        return;
+    }
     if (!m_scene->AddPasses(*m_graph, proxy.m_scene, output))
     {
         // Without a camera there is nothing to draw, but the image must be written.

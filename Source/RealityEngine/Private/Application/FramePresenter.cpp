@@ -154,7 +154,7 @@ rhi::SwapchainStatus FramePresenter::DrawAndPresent(const FrameProxy& proxy)
         const auto timings = m_renderer.GetGpuTimings();
         m_frameStats.gpu.assign(timings.begin(), timings.end());
         m_exchange.Publish(m_frameStats);
-        const bool hasScene = isDrawn && proxy.m_scene.camera && proxy.m_scene.environment
+        const bool hasScene = isDrawn && !proxy.m_texturePreview && proxy.m_scene.camera && proxy.m_scene.environment
             && m_frameStats.scene.draws != 0;
         if (hasScene)
         {

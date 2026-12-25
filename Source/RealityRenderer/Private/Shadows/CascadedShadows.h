@@ -77,6 +77,7 @@ public:
 
     // See CascadeCache. Also for each frame with a camera in which AddPasses is not called.
     void Invalidate() noexcept { m_cache.Invalidate(); }
+    void Reset() noexcept { m_cache.Reset(); } // Another scene.
 
     const Stats& GetStats() const noexcept { return m_stats; }
 

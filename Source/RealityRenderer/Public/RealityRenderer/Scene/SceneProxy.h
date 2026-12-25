@@ -8,6 +8,7 @@
 #include <RealityRenderer/Scene/MeshProxy.h>
 #include <RealityRenderer/Scene/PunctualLightProxy.h>
 #include <RealityRenderer/Scene/SceneAssetUpdates.h>
+#include <RealityRenderer/Scene/SceneViewSettings.h>
 #include <RealityRenderer/UI/UiProxy.h>
 
 #include <optional>
@@ -24,6 +25,7 @@ namespace reality::renderer
 struct SceneProxy
 {
     std::optional<CameraProxy> camera; // Without it, there is nothing to draw. The assets must be applied anyway.
+    SceneViewSettings view{}; // SceneExtractor leaves the defaults: who asks for something else writes it after.
     std::vector<MeshProxy> meshes; // In any order, but the same in every run.
     std::vector<core::AssetId> materials; // See MeshProxy. Zero: the default material of the engine.
     std::vector<DirectionalLightProxy> directionalLights;
@@ -38,6 +40,7 @@ struct SceneProxy
     void Clear() noexcept
     {
         camera.reset();
+        view = {};
         meshes.clear();
         materials.clear();
         directionalLights.clear();

@@ -68,6 +68,13 @@ public:
     // For a frame without these passes: what is kept is no longer of the previous frame.
     void Invalidate() noexcept { m_hasHistory = false; }
 
+    // Another scene: the sequence of the noise starts again too, so the image does not depend on what was drawn before.
+    void Reset() noexcept
+    {
+        m_hasHistory = false;
+        m_frame = 0;
+    }
+
 private:
     enum Pass : std::uint32_t
     {

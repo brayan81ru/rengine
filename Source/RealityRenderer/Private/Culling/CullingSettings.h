@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace reality::renderer
 {
@@ -22,7 +23,8 @@ struct CullingSettings
     std::int32_t forcedLod = -1; // Negative: by its error.
     float maxErrorPixels = 1.0f;
 
-    static CullingSettings FromCVars();
+    // lod: of SceneViewSettings, instead of r.Mesh.Lod.
+    static CullingSettings FromCVars(std::optional<std::int32_t> lod = std::nullopt);
 };
 
 } // namespace reality::renderer

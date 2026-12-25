@@ -6,6 +6,7 @@
 #include "ShaderTypes/TonemapConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRenderCore/Bindings/BindingSetCache.h>
@@ -28,6 +29,26 @@ static_assert(shaderlayout::Tonemap::Tonemap::TonemapConstants::Matches<TonemapC
 constexpr std::uint32_t kSceneColorSlot = 0;
 constexpr std::uint32_t kSamplerSlot = 1;
 constexpr std::uint32_t kPushConstantsSlot = 2;
+
+core::CVar<bool> CVarDither("r.Tonemap.Dither", true,
+                            "Hides the bands of smooth gradients, such as the sky, with a fixed pattern of one code of the screen.");
+
+// The distance between two codes of the output, which has the range [0, 1]. 0 if it is so small that no band is seen.
+float GetCodeSize(nvrhi::Format format) noexcept
+{
+    switch (format)
+    {
+    case nvrhi::Format::RGBA8_UNORM:
+    case nvrhi::Format::SRGBA8_UNORM:
+    case nvrhi::Format::BGRA8_UNORM:
+    case nvrhi::Format::SBGRA8_UNORM:
+        return 1.0f / 255.0f;
+    case nvrhi::Format::R10G10B10A2_UNORM:
+        return 1.0f / 1023.0f;
+    default:
+        return 0.0f;
+    }
+}
 
 } // namespace
 
@@ -78,10 +99,12 @@ void TonemapPass::AddPass(rendercore::RenderGraph& graph, rendercore::RdgTexture
     rendercore::RdgPassBuilder pass = graph.AddPass("Tonemap", rendercore::RdgPassKind::Raster);
     pass.Read(sceneColor, rendercore::RdgAccess::PixelShaderRead);
     pass.Color({.texture = output, .load = rendercore::RdgLoad::Discard});
-    pass.Execute([this, sceneColor, mode](const rendercore::RdgPassContext& context) {
+    const float ditherSize = CVarDither.Get() ? GetCodeSize(m_outputFormat) : 0.0f;
+    pass.Execute([this, sceneColor, mode, ditherSize](const rendercore::RdgPassContext& context) {
         TonemapConstants constants;
         constants.mode = static_cast<std::uint32_t>(mode);
         constants.isOutputSrgb = nvrhi::getFormatInfo(m_outputFormat).isSRGB ? 1u : 0u;
+        constants.ditherSize = ditherSize;
 
         nvrhi::BindingSetDesc desc;
         desc.addItem(nvrhi::BindingSetItem::Texture_SRV(kSceneColorSlot, &context.GetTexture(sceneColor)))

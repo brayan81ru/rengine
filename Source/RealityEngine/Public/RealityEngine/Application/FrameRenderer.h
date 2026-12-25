@@ -61,7 +61,7 @@ struct FrameProxy;
 //
 //   1. The scene, with m_sceneExtent, in the format of the window: SceneRenderer::AddPasses and AddUiPass, or a clear if it
 //      has no camera. Without FrameProxy::m_sceneImage it goes straight into the window, or into a texture that is copied to
-//      it if the size is another one or somebody captures it.
+//      it if the size is another one or somebody captures it. With FrameProxy::m_texturePreview, that texture instead.
 //   2. With m_sceneImage, a clear of the window. The image is then an opaque ImGuiImage of that id.
 //   3. ImGuiRenderer::AddPass over the window, with the images of ImGuiProxy::assets.
 //   4. The copies of the IFrameCaptures.

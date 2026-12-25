@@ -45,6 +45,9 @@ public:
     // draw them could not, or if a program of a material that was a fallback is ready (see MaterialPrograms).
     void Invalidate() noexcept { m_isValid = false; }
 
+    // Another scene: also forgets where the texels were fixed, as if it had just been created.
+    void Reset() noexcept { *this = CascadeCache(); }
+
     // Once per frame. camera: world space. movableBounds: of the objects that move and cast shadows, relative to the
     // camera. shapes: those of the settings.
     // The result, one for each cascade, is valid until the next call. The maps with isDrawingStatic count as drawn.

@@ -86,6 +86,8 @@ reality_compile_shader(SOURCE ForwardPlus/BuildLightGrid.hlsl PROFILE cs_6_6 ENT
 reality_compile_shader(SOURCE ForwardPlus/Translucent.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Tonemap/Tonemap.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Tonemap/Tonemap.hlsl PROFILE ps_6_6 ENTRY mainPS)
+reality_compile_shader(SOURCE Preview/TexturePreview.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE Preview/TexturePreview.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Gizmos/GizmoLine.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Gizmos/GizmoLine.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Gizmos/GizmoTriangle.hlsl PROFILE vs_6_6 ENTRY mainVS)

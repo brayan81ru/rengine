@@ -57,6 +57,13 @@ public:
     // objects again.
     void Invalidate() noexcept { m_isInvalid = true; }
 
+    // The next Update is of another scene: like Invalidate, and nothing has moved, even if an objectId is in both.
+    void DropHistory() noexcept
+    {
+        m_isInvalid = true;
+        m_hasHistory = false;
+    }
+
     // Once per frame. relative: built from scene, which has a camera. isUsingClusters: whether the instances of meshes
     // with clusters have kFlagClusters; changing it is like Invalidate. Two proxies with the same objectId are a
     // programming error (asserted; otherwise only the first one is drawn).
@@ -135,6 +142,7 @@ private:
     std::uint64_t m_frame = 0;
     bool m_isUsingClusters = false;
     bool m_isInvalid = false;
+    bool m_hasHistory = true; // See DropHistory.
 };
 
 } // namespace reality::renderer

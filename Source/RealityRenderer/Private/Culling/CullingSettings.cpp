@@ -27,13 +27,13 @@ core::CVar<float> CVarMaxErrorPixels("r.Mesh.MaxErrorPixels", 1.0f,
 
 } // namespace
 
-CullingSettings CullingSettings::FromCVars()
+CullingSettings CullingSettings::FromCVars(std::optional<std::int32_t> lod)
 {
     CullingSettings settings;
     settings.isFrustumCulling = CVarFrustumCulling.Get();
     settings.isOnCpu = CVarOnCpu.Get();
     settings.isOcclusionCulling = CVarOcclusionCulling.Get() && !settings.isOnCpu;
-    settings.forcedLod = std::max(CVarMeshLod.Get(), -1);
+    settings.forcedLod = std::max(lod.value_or(CVarMeshLod.Get()), -1);
     // In this order, NaN is the minimum.
     settings.maxErrorPixels = std::min(std::max(kMinErrorPixels, CVarMaxErrorPixels.Get()), kMaxErrorPixels);
     return settings;

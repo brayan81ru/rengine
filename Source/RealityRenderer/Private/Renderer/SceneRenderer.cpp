@@ -34,6 +34,7 @@
 #include "Meshlets/MeshletSettings.h"
 #include "Outline/OutlinePass.h"
 #include "Outline/OutlineSettings.h"
+#include "Preview/TexturePreviewPass.h"
 #include "RayTracing/RayTracingDebugPass.h"
 #include "RayTracing/RayTracingScene.h"
 #include "RayTracing/RayTracingView.h"
@@ -302,10 +303,27 @@ struct SceneRenderer::Impl
         return view;
     }
 
-    // r.Debug.View, or the final image if it needs rays and there are none, or while its pipelines are not ready.
-    SceneDebugView GetDebugView(const RayTracingView& rays)
+    // Nothing of the previous frame is useful for the next one: it is of another scene, or there is a gap between them.
+    void DropHistory() noexcept
     {
-        const auto view = GetEnum<SceneDebugView>(CVarDebugView);
+        previousCamera.reset();
+        frame = 0;
+        hzb->Invalidate();
+        gpuScene->DropHistory();
+        shadows->Reset();
+        localShadows->Reset();
+        if (rayTracedShadows)
+        {
+            rayTracedShadows->Reset();
+        }
+    }
+
+    // wanted: SceneViewSettings::debugView. That or r.Debug.View, or the final image if it needs rays and there are none, or while its pipelines are not ready.
+    SceneDebugView GetDebugView(std::optional<SceneDebugView> wanted, const RayTracingView& rays)
+    {
+        const SceneDebugView view =
+            wanted && REALITY_SHIPPING == 0 ? *wanted : GetEnum<SceneDebugView>(CVarDebugView);
+        REALITY_ASSERT(view >= SceneDebugView::None && view < SceneDebugView::Count);
         if (!IsRayTracingView(view))
         {
             const bool isReady = view == SceneDebugView::None
@@ -318,7 +336,7 @@ struct SceneRenderer::Impl
         {
             hasLoggedRayTracingView = true;
             REALITY_LOG(LogRenderer, Warning,
-                        "r.Debug.View {} needs ray tracing, which is off or not supported: the final image is shown",
+                        "The debug view {} needs ray tracing, which is off or not supported: the final image is shown",
                         static_cast<std::int32_t>(view));
         }
         return rayTracingDebug && rays.IsValid() && rayTracingDebug->Prepare() ? view : SceneDebugView::None;
@@ -360,10 +378,12 @@ struct SceneRenderer::Impl
     std::unique_ptr<TonemapPass> tonemap;
     std::unique_ptr<GizmoPass> gizmos;
     std::unique_ptr<UiPass> ui;
+    std::unique_ptr<TexturePreviewPass> texturePreview;
 
     RelativeScene relative;
     std::optional<PreviousCamera> previousCamera;
     std::uint64_t frame = 0;
+    std::optional<std::uint64_t> viewKey = 0; // Of the previous frame. Empty: it was not of a scene.
     TranslucentDrawList translucentDraws;
     GizmoDrawList gizmoDraws;
     UiDrawList uiDraws;
@@ -472,13 +492,15 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     impl->tonemap = TonemapPass::Create(context, outputFormat);
     impl->gizmos = GizmoPass::Create(context, *impl->frameBuffers->GetViewBuffer(), outputFormat, hasTools);
     impl->ui = UiPass::Create(context, outputFormat);
+    impl->texturePreview = TexturePreviewPass::Create(context, outputFormat);
     if (!impl->shadows || !impl->localShadows || !impl->shadowMask || !impl->shadowDebug
         || !impl->localShadowDebug)
     {
         return nullptr;
     }
     if (!impl->resources || !impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
-        || !impl->lighting || !impl->sky || !impl->tonemap || !impl->gizmos || !impl->ui)
+        || !impl->lighting || !impl->sky || !impl->tonemap || !impl->gizmos || !impl->ui
+        || !impl->texturePreview)
     {
         return nullptr;
     }
@@ -557,12 +579,17 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     }
     const CameraProxy& camera = *scene.camera;
     REALITY_ASSERT(!camera.extent.IsEmpty());
+    if (impl.viewKey != scene.view.key)
+    {
+        impl.DropHistory();
+        impl.viewKey = scene.view.key;
+    }
     impl.bindingSets.BeginFrame();
     impl.programs->Update();
 
     const RelativeCamera& relativeCamera = impl.relative.GetCamera();
     const MeshTables& meshes = impl.resources->GetMeshes();
-    const CullingSettings settings = CullingSettings::FromCVars();
+    const CullingSettings settings = CullingSettings::FromCVars(scene.view.forcedLod);
     MeshletSettings meshlets = MeshletSettings::FromCVars(impl.context.device.GetCaps());
     if (!impl.programs->AreMeshletsReady())
     {
@@ -632,7 +659,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
     impl.stats.punctualLights = 0;
     impl.stats.translucentDraws = 0;
-    const SceneDebugView debugView = impl.GetDebugView(rays);
+    const SceneDebugView debugView = impl.GetDebugView(scene.view.debugView, rays);
     impl.stats.staticShadowCascades = 0;
     impl.stats.movableShadowCascades = 0;
     impl.stats.shadowedLights = 0;
@@ -739,6 +766,15 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     impl.stats.culledMeshes = impl.stats.culling.frustumCulledInstances;
     impl.stats.triangles = impl.stats.culling.triangles;
     return true;
+}
+
+void SceneRenderer::AddTexturePreviewPass(rendercore::RenderGraph& graph, const TexturePreviewProxy& preview,
+                                          rendercore::RdgTextureId output)
+{
+    Impl& impl = *m_impl;
+    impl.bindingSets.BeginFrame();
+    impl.viewKey.reset(); // The scene may have changed a lot when it is drawn again.
+    impl.texturePreview->AddPass(graph, impl.resources->GetTextures(), preview, output);
 }
 
 void SceneRenderer::AddUiPass(rendercore::RenderGraph& graph, const UiProxy& ui, rendercore::RdgTextureId output)

@@ -1,5 +1,6 @@
 // From the color of the scene, which has the exposure, to the one of the screen: renderer::TonemapPass.
 #include "Common/Fullscreen.hlsli"
+#include "Common/Noise.hlsli"
 #include "Common/Srgb.hlsli"
 
 // ShaderTypes/TonemapConstants.h: the build fails if their layouts differ.
@@ -7,6 +8,7 @@ struct TonemapConstants
 {
     uint mode;
     uint isOutputSrgb;
+    float ditherSize;
 };
 [[vk::push_constant]] TonemapConstants g_Constants;
 
@@ -54,5 +56,14 @@ float4 mainPS(FullscreenVaryings input) : SV_Target0
         color = TonemapPbrNeutral(color);
     }
     color = saturate(color);
+    if (g_Constants.ditherSize > 0.0)
+    {
+        // Half a code up or down before the output rounds it, so a gradient has no steps. The pattern is the same in every
+        // frame, so nothing flickers, and in the three channels, so it has no color.
+        // Roberts, "Picture Coding Using Pseudo-Random Noise", IRE Transactions on Information Theory, 1962.
+        const float offset = (InterleavedGradientNoise(input.position.xy) - 0.5) * g_Constants.ditherSize;
+        const float3 code = saturate(LinearToSrgb(color) + offset);
+        return float4(g_Constants.isOutputSrgb != 0 ? SrgbToLinear(code) : code, 1.0);
+    }
     return float4(g_Constants.isOutputSrgb != 0 ? color : LinearToSrgb(color), 1.0);
 }

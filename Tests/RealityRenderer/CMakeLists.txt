@@ -99,9 +99,11 @@ add_executable(RealityRendererGpuTests
     Gpu/ShadowsGpuTest.cpp
     Gpu/ShadowStabilityGpuTest.cpp
     Gpu/StartupScreenGpuTest.cpp
+    Gpu/TexturePreviewGpuTest.cpp
     Gpu/TranslucentGpuTest.cpp
     Gpu/UiGpuTest.cpp
     Gpu/VelocityGpuTest.cpp
+    Gpu/ViewSettingsGpuTest.cpp
     MaterialBuilder.cpp
     PunctualVisibilityReference.cpp
     SunVisibilityReference.cpp

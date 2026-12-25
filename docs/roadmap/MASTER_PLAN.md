@@ -423,6 +423,14 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Archivos principales: `RealityCore/Assets`
 - Aceptación: carga verificada por test; rechazo de archivos corruptos.
 
+### Ticket 4.6 — BC6H con extremos de más precisión
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Depende de: 4.3 | Spec: §10 (R10.20)
+- Motivo: `Bc6hEncoder` solo escribe el modo de una región con extremos de 10 bits, que son pasos de hasta un 3 % en cada canal. En `Engine/Sky/DefaultSky.dds` el error frente al `.hdr` es de menos del 2 % en el 98 % de los texels (en pantalla, 0,2 códigos de media y 2 como mucho en la zona medida), y en las zonas lisas se adivinan los bloques. No es la causa principal de las bandas del cielo, que era la salida de 8 bits sin tramado (`r.Tonemap.Dither`).
+- Alcance: los modos de una región con extremos de 11, 12 y 16 bits y diferencias (12, 13 y 14 de la referencia); por cada bloque, el de menos error. `BlockDecoder` de los tests los descodifica. Sube `CookVersions::kTexture`.
+- Archivos principales: `Tools/AssetCooker/Texture/Bc6hEncoder`
+- Aceptación: un degradado HDR suave se descodifica con menos error que hoy; el resto no empeora; salida determinista.
+
 ## Fase 5 — Vertical: primera malla PBR
 
 ### Ticket 5.1 — ECS y escena
@@ -1779,11 +1787,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Hecho: verificado en Windows con `RenderAssetsTest` y `SceneExtractorTest` (sin GPU). Qué ha cambiado sale de comparar los dos manifiestos en `SceneAssets::Reload`, no de `AssetCatalog`. Sin probar con GPU: el cambio en caliente en el renderer con validación y la imagen de un borrador frente a la de su `.rmat` cocinado (son los mismos bytes por el mismo camino). Linux y macOS pendientes de CI.
 
 ### Ticket E.19c — Ajustes de vista y vista de una textura
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
+- Estado: Hecho | Agente: `graphics-shader-eng` | Módulo: RealityRenderer, RealityEngine
 - Depende de: E.5b | Spec: §3 (R3.19)
 - Alcance: `SceneProxy::view` (`SceneViewSettings`: clave de la historia, LOD forzado y vista de depuración) y el pase de `TexturePreviewProxy`, con su campo en `FrameProxy`.
 - Archivos principales: `RealityRenderer/Scene, RealityRenderer/Preview, Shaders/Preview`
 - Aceptación: alternar dos mundos con los mismos `objectId` da la misma imagen que un arranque limpio, también con sombras RT; el LOD forzado no cambia la CVar; cada mip y canal de una textura conocida da sus valores; sin usarlos, las imágenes de referencia no cambian y no se crea ningún pipeline.
+- Hecho: verificado en Windows con GPU, sin errores de validación: `ViewSettingsGpuTest` (dos escenas alternadas, iguales byte a byte en cada frame a un arranque limpio, con cascadas, luces locales y sombras RT), `TexturePreviewGpuTest`, los 173 casos de GPU del renderer y `RealityEditor.Parity`. El pipeline de la vista se pide la primera vez. Incluye el tramado de la salida (`r.Tonemap.Dither`, activo por defecto): cambia como mucho un código de 8 bits y quita las bandas de los degradados, como el cielo; lo que queda de BC6H es del Ticket 4.6. Sin medir el coste de GPU. Linux y macOS pendientes de CI.
 
 ### Ticket E.19h — Cielo por defecto y contenido del motor
 - Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityEditor, Build
@@ -2221,7 +2230,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R10.17 | Audio Cues sobre Node Graph | 18.5 |
 | R10.18 | Formato .rscene | 6.10, 20.5, E.26a, E.26b, E.26f |
 | R10.19 | Formato .rprefab | 6.10, 20.5 |
-| R10.20 | Texturas DDS con mipmaps, BC1-BC7 y BC6H | 4.1, 4.3 |
+| R10.20 | Texturas DDS con mipmaps, BC1-BC7 y BC6H | 4.1, 4.3, 4.6 |
 | R10.21 | LUT .cube / .dds | 12.7 |
 | R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3a, 8.3b, 8.3c, 20.5, E.19a, E.21, E.26a, E.26b, E.26f |
 | R10.23 | Formato .rparticle | 19.1, 20.5 |

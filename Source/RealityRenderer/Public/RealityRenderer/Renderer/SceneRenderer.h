@@ -34,6 +34,7 @@ namespace reality::renderer
 
 struct SceneAssetUpdates;
 struct SceneProxy;
+struct TexturePreviewProxy;
 struct UiProxy;
 
 // Draws a scene with deferred shading: declares its passes in the graph of whoever owns the frame, which may have
@@ -60,11 +61,15 @@ struct UiProxy;
 // ForwardPass and TranslucentDrawList, in this module. They write no depth, hide nothing and are not in the views of
 // r.Debug.View, nor in the outline of the selection.
 //
+// SceneProxy::view may replace r.Mesh.Lod and r.Debug.View in a frame, without changing them.
+//
 // CVars, read by every AddPasses:
 // - r.Debug.View: a SceneDebugView as an integer, clamped to the valid range. Defaults to None. DevelopmentOnly.
 // - r.Pipelines.HideUnready: does not draw the objects whose material is still being compiled, instead of drawing them in
 //   grey. Defaults to false.
 // - r.Tonemap.Mode: a TonemapMode as an integer, clamped to the valid range. Defaults to PbrNeutral.
+// - r.Tonemap.Dither: mixes the two nearest codes of the screen with a fixed pattern of one code, so that smooth
+//   gradients show no bands. Without effect if the output is not of 8 or 10 bits. Defaults to true.
 // - r.Mesh.Lod: level of detail of every mesh, 0 is the most detailed; clamped to those that it has. Defaults to -1:
 //   the least detailed one whose error is acceptable, by r.Mesh.MaxErrorPixels.
 // - r.Mesh.MaxErrorPixels: error on the screen, in pixels, that a mesh may have because of its level of detail. Smaller
@@ -150,6 +155,12 @@ public:
     //
     // false, and nothing is declared, if the scene has no camera: whoever calls must write output.
     bool AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, rendercore::RdgTextureId output);
+
+    // Declares the pass that shows a texture of ApplyAssets in the whole of output, instead of the scene: not in the same
+    // graph as AddPasses. output: as there. Only with the background while its pipeline is not ready, which is requested
+    // the first time. The next AddPasses uses nothing of the scenes that were drawn before, and GetStats does not change.
+    void AddTexturePreviewPass(rendercore::RenderGraph& graph, const TexturePreviewProxy& preview,
+                               rendercore::RdgTextureId output);
 
     // Declares the pass that draws in 2D over output, whose contents are kept: something must have written it before.
     // After AddPasses, whatever it returned, or without it, because this needs no camera. At most once for each graph.

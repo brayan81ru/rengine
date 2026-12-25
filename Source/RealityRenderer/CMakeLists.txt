@@ -45,6 +45,7 @@ add_library(RealityRenderer STATIC
     Private/Meshlets/MeshletSettings.cpp
     Private/Outline/OutlinePass.cpp
     Private/Outline/OutlineSettings.cpp
+    Private/Preview/TexturePreviewPass.cpp
     Private/RayTracing/RayTracingDebugPass.cpp
     Private/RayTracing/RayTracingScene.cpp
     Private/Renderer/SceneRenderer.cpp
@@ -102,6 +103,8 @@ target_sources(RealityRenderer
         Public/RealityRenderer/ImGui/ImGuiTextureId.h
         Public/RealityRenderer/ImGui/ImGuiTextureUpdate.h
         Public/RealityRenderer/ImGui/ImGuiVertex.h
+        Public/RealityRenderer/Preview/TexturePreviewChannel.h
+        Public/RealityRenderer/Preview/TexturePreviewProxy.h
         Public/RealityRenderer/Renderer/GpuCullingStats.h
         Public/RealityRenderer/Renderer/SceneDebugView.h
         Public/RealityRenderer/Renderer/SceneRenderer.h
@@ -120,6 +123,7 @@ target_sources(RealityRenderer
         Public/RealityRenderer/Scene/RelativeScene.h
         Public/RealityRenderer/Scene/SceneAssetUpdates.h
         Public/RealityRenderer/Scene/SceneProxy.h
+        Public/RealityRenderer/Scene/SceneViewSettings.h
         Public/RealityRenderer/Startup/StartupScreen.h
         Public/RealityRenderer/Startup/StartupScreenProxy.h
         Public/RealityRenderer/Startup/StartupScreenStyle.h

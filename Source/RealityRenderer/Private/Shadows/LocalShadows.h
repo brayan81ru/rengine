@@ -79,6 +79,13 @@ public:
     // See LocalShadowCache. With the same rules as CascadedShadows::Invalidate.
     void Invalidate() noexcept { m_cache.Invalidate(); }
 
+    // Another scene, whose lights may have the same ids: no old map is read, not even until the new ones are drawn.
+    void Reset() noexcept
+    {
+        m_cache.Reset();
+        m_planner.Reset();
+    }
+
     const Stats& GetStats() const noexcept { return m_stats; }
 
 private:

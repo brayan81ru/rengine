@@ -3,9 +3,11 @@
 #include <RealityRHI/Platform/Extent2D.h>
 #include <RealityRenderer/ImGui/ImGuiProxy.h>
 #include <RealityRenderer/ImGui/ImGuiTextureId.h>
+#include <RealityRenderer/Preview/TexturePreviewProxy.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
 #include <cstdint>
+#include <optional>
 
 namespace reality::engine
 {
@@ -27,6 +29,11 @@ struct FrameProxy
     std::uint64_t m_tag = 0; // Of the client, which IFrameObserver receives back.
 
     renderer::SceneProxy m_scene{}; // By a SceneExtractor in every frame, or Clear.
+
+    // Shown instead of the scene and its UI, with m_sceneExtent and in the same image: the texture editor. The texture is one
+    // of m_scene.assets, which are applied as always. Empty in a game.
+    std::optional<renderer::TexturePreviewProxy> m_texturePreview{};
+
     renderer::ImGuiProxy m_imgui{}; // By an ImGuiSession in every frame, or empty.
 
     void Clear() noexcept // Releases the assets and keeps the memory of the vectors.
@@ -36,6 +43,7 @@ struct FrameProxy
         m_sceneImage = renderer::ImGuiTextureId::Invalid;
         m_tag = 0;
         m_scene.Clear();
+        m_texturePreview.reset();
         m_imgui.Clear();
     }
 };

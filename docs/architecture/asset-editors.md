@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: diseñado. Los headers del primer lote (E.19a a E.19g y E.26f) están escritos pero sin compilar y sin añadir a CMake.
+Estado: E.19a, E.19b, E.19c y E.19h implementados. Los headers de E.19d a E.19g y E.26f están escritos pero sin compilar y sin añadir a CMake.
 
 ## Principios
 
@@ -55,7 +55,7 @@ En un master los valores se editan directamente. En una instancia, cada fila se 
 
 ## Cambios en lo que ya existe
 
-No están hechos: los hace el ticket indicado.
+Los hace el ticket indicado.
 
 **E.19a, `RealityCore` y `AssetCooker`**
 - `core::Metadata m_metadata` en `MaterialParameterDesc`, `MaterialTextureDesc` y `MaterialOptionDesc`, con las claves de `PropertyMetadata`. `Core_PBR` las rellena: nombre, ayuda, categoría, `Color`, límites.
@@ -68,9 +68,10 @@ No están hechos: los hace el ticket indicado.
 - `SceneSession::ExtractPreview(world, camera, extent, proxy)`: en lugar de `Extract` en ese frame.
 
 **E.19c, `RealityRenderer` y `RealityEngine`**
-- `SceneProxy::view` (`SceneViewSettings`). Si cambia `key`, `SceneRenderer` descarta todo lo temporal. Hace falta porque los `objectId` de dos mundos coinciden.
+- `SceneProxy::view` (`SceneViewSettings`). Si cambia `key`, `SceneRenderer` descarta todo lo temporal, como en un arranque limpio. También tras dibujar una textura. `Extract` deja los valores por defecto: la vista se escribe después. Hace falta porque los `objectId` de dos mundos coinciden.
 - `SceneRenderer::AddTexturePreviewPass(TexturePreviewProxy)`. El pase es privado: triángulo completo y una vista de un solo mip (`nvrhi::BindingSetItem::Texture_SRV` con `TextureSubresourceSet`, comprobado en `nvrhi.h`).
-- `FrameProxy::m_texturePreview`, opcional. `FrameRenderer` dibuja la textura en lugar de la escena.
+- `FrameProxy::m_texturePreview`, opcional. `FrameRenderer` dibuja la textura en lugar de la escena y de su UI. La aplicación lo escribe en cada frame: vacío, con la escena.
+- El pipeline del pase se pide la primera vez que se muestra una textura; hasta que está, se ve el fondo.
 
 **E.19d, `RealityEditor` y `Apps/Editor`**
 - `AssetBrowserActions::m_openAsset`. `AssetInspector` pasa a usar `AssetSettingsView`. `EditorApplication` incluye los documentos en `ConfirmSettings`.
