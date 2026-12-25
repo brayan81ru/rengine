@@ -17,6 +17,9 @@ enum class WindowEventType : std::uint8_t
     // Not reported on Wayland, which does not tell the application.
     Iconified,
     Restored,
+    // Files or folders were dropped on the window: take them with Window::TakeDroppedFiles. At most one per window and
+    // poll.
+    FilesDropped,
 };
 
 } // namespace reality::rhi

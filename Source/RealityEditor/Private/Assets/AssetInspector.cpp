@@ -3,12 +3,11 @@
 #include <RealityAssetMeta/AssetImporterKinds.h>
 #include <RealityAssetMeta/AssetMetaTypes.h>
 #include <RealityAssetMeta/CookPlatforms.h>
-#include <RealityAssetMeta/CookPolicyFile.h>
-#include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
+#include <RealityEditor/Assets/CookPolicyReader.h>
 #include <RealityEditor/Inspector/InspectorContext.h>
 #include <RealityEditor/Inspector/PropertyTree.h>
 #include <RealityEditor/Selection/Selection.h>
@@ -54,29 +53,6 @@ std::optional<std::pair<std::filesystem::path, std::string>> FindSource(const As
         }
     }
     return std::nullopt;
-}
-
-// Assets.rcook of the sources; without it, a project without profiles. Empty: it cannot be read.
-std::optional<assetmeta::CookPolicy> ReadPolicy(const AssetCatalogDesc& desc, const core::TypeRegistry& types,
-                                                std::vector<std::string>& errors)
-{
-    for (const AssetSourceRoot& root : desc.m_roots)
-    {
-        const std::filesystem::path file = root.m_directory / std::string(assetmeta::CookPolicyFile::kFileName);
-        std::error_code error;
-        if (!root.m_prefix.empty() || !std::filesystem::exists(file, error))
-        {
-            continue;
-        }
-        const auto text = core::FileSystem::ReadText(file);
-        auto policy = text ? assetmeta::CookPolicyFile::Read(types, *text, errors) : std::nullopt;
-        if (!policy && errors.empty())
-        {
-            errors.emplace_back("Assets.rcook cannot be read");
-        }
-        return policy;
-    }
-    return assetmeta::CookPolicy{};
 }
 
 std::string Join(const std::vector<std::string>& lines)
@@ -195,7 +171,7 @@ void AssetInspector::Load()
         return;
     }
     std::vector<std::string> errors;
-    if (auto policy = ReadPolicy(m_catalog.GetDesc(), m_types, errors))
+    if (auto policy = CookPolicyReader::Read(m_catalog.GetDesc(), m_types, errors))
     {
         m_document = AssetMetaDocument::Open(m_types, std::move(root), paths, std::move(*policy), errors);
     }
@@ -287,20 +263,45 @@ void AssetInspector::DrawActions()
 
     if (isApplied)
     {
-        std::vector<std::string> errors;
-        const std::vector<std::string> applied = m_document->Apply(errors);
-        if (!errors.empty())
-        {
-            m_toasts.Show(editorui::MessageSeverity::Error, "Apply failed", Join(errors));
-        }
-        else
-        {
-            m_toasts.Show(editorui::MessageSeverity::Success,
-                          "Saved the settings of " + std::to_string(applied.size()) + " asset(s)",
-                          "They are cooked with the next build.");
-        }
+        static_cast<void>(ApplyChanges());
     }
     else if (isReverted)
+    {
+        DiscardChanges();
+    }
+}
+
+bool AssetInspector::HasUnappliedChanges() const
+{
+    return m_document && m_document->IsModified();
+}
+
+bool AssetInspector::ApplyChanges()
+{
+    if (!HasUnappliedChanges())
+    {
+        return true;
+    }
+    std::vector<std::string> errors;
+    const std::vector<std::string> applied = m_document->Apply(errors);
+    if (!applied.empty() && m_onApplied)
+    {
+        m_onApplied();
+    }
+    if (!errors.empty())
+    {
+        m_toasts.Show(editorui::MessageSeverity::Error, "Apply failed", Join(errors));
+        return false;
+    }
+    m_toasts.Show(editorui::MessageSeverity::Success,
+                  "Saved the settings of " + std::to_string(applied.size()) + " asset(s)",
+                  m_onApplied ? "Cooking them..." : "They are cooked with the next build.");
+    return true;
+}
+
+void AssetInspector::DiscardChanges()
+{
+    if (m_document)
     {
         m_document->Revert();
         m_isStale = true; // Read again, so that a change in the disk is seen.

@@ -19,7 +19,7 @@ namespace reality::editor
 // The settings of the assets selected in the browser, while they are edited. Like the import settings of Unity, nothing is
 // written nor cooked until Apply, because cooking takes time; it has its own undo, apart from the one of the scene.
 //
-// It neither cooks nor knows the cooker: whoever calls Apply cooks the sources again (Ticket E.17).
+// It neither cooks nor knows the cooker: whoever calls Apply cooks the sources again (CookQueue).
 //
 // Ownership: the inspector of assets. types must outlive it. Threads: the Game Thread.
 class AssetMetaDocument

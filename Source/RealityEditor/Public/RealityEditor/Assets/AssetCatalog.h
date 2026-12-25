@@ -30,6 +30,9 @@ public:
     AssetCatalog(const AssetCatalog&) = delete;
     AssetCatalog& operator=(const AssetCatalog&) = delete;
 
+    // Reads the manifest and the index of another cook from now on, such as after cooking again. Scans.
+    void SetCooked(std::filesystem::path directory, std::filesystem::path indexFile);
+
     // Scans again. During a scan, once more after it.
     void Refresh();
 
@@ -45,7 +48,7 @@ public:
     const AssetCatalogEntry* Find(core::AssetId id) const noexcept { return m_data.Find(id); }
 
 private:
-    AssetCatalogDesc m_desc;
+    AssetCatalogDesc m_desc; // The scan reads its own copy.
     core::ThreadPool& m_workers;
     core::TypeRegistry m_types;
     AssetCatalogData m_data;

@@ -66,13 +66,17 @@ void CopyInfo(const core::MeshView& view, RenderMeshInfo& info)
 struct RenderAssets::Impl
 {
     explicit Impl(core::AssetLoader& assetLoader) noexcept
-        : loader(assetLoader)
+        : loader(&assetLoader)
     {
     }
 
     using Material = TrackedAsset<core::MaterialView, TrackedMaterial>;
 
-    core::AssetLoader& loader;
+    core::AssetLoader* loader;
+    // Of a Reset, for the next Update.
+    std::vector<core::AssetId> releasedMeshes{};
+    std::vector<core::AssetId> releasedMaterials{};
+    std::vector<core::AssetId> releasedTextures{};
     MaterialParameters parameters;
     TrackedAssets<core::MeshView, RenderMeshInfo> meshes;
     TrackedAssets<core::MaterialView, TrackedMaterial> materials;
@@ -102,12 +106,12 @@ struct RenderAssets::Impl
             for (const core::MaterialTexture& texture : view->GetTextures())
             {
                 material.data.textures.push_back(texture.m_texture);
-                textures.Use(loader, texture.m_texture, material.lastUsedFrame);
+                textures.Use(*loader, texture.m_texture, material.lastUsedFrame);
             }
             if (view->IsInstance())
             {
                 material.data.master = view->GetParent();
-                materials.Use(loader, material.data.master, material.lastUsedFrame);
+                materials.Use(*loader, material.data.master, material.lastUsedFrame);
             }
         }
     }
@@ -211,6 +215,13 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
     Impl& impl = *m_impl;
     ++impl.frame;
     const auto retained = static_cast<std::uint64_t>(std::max(CVarRetainedFrames.Get(), 1));
+    const auto take = [](std::vector<core::AssetId>& from, std::vector<core::AssetId>& to) {
+        to.insert(to.end(), from.begin(), from.end());
+        from.clear();
+    };
+    take(impl.releasedMeshes, updates.releasedMeshes);
+    take(impl.releasedMaterials, updates.releasedMaterials);
+    take(impl.releasedTextures, updates.releasedTextures);
     impl.meshes.Release(impl.frame, retained, updates.releasedMeshes);
     // A master is used as much as its instances, so it is never released without them, and goes after them.
     impl.materials.ReleaseIf(impl.frame, retained, updates.releasedMaterials,
@@ -237,6 +248,18 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
         updates.materialParameters);
 }
 
+void RenderAssets::Reset(core::AssetLoader& loader)
+{
+    Impl& impl = *m_impl;
+    const auto all = [](const auto&) { return true; };
+    impl.meshes.ReleaseAll(impl.releasedMeshes, all);
+    impl.materials.ReleaseAll(impl.releasedMaterials,
+                              [](const Impl::Material& material) { return material.data.isInstance; });
+    impl.materials.ReleaseAll(impl.releasedMaterials, all);
+    impl.textures.ReleaseAll(impl.releasedTextures, all);
+    impl.loader = &loader;
+}
+
 const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
 {
     REALITY_ASSERT(mesh.m_value != 0);
@@ -244,7 +267,7 @@ const RenderMeshInfo* RenderAssets::UseMesh(core::AssetId mesh)
     {
         return nullptr;
     }
-    const auto& entry = m_impl->meshes.Use(m_impl->loader, mesh, m_impl->frame);
+    const auto& entry = m_impl->meshes.Use(*m_impl->loader, mesh, m_impl->frame);
     return entry.isAnnounced ? &entry.data : nullptr;
 }
 
@@ -262,10 +285,10 @@ core::AssetId RenderAssets::UseMaterial(core::AssetId material)
     }
     Impl& impl = *m_impl;
     const auto use = [&impl](core::AssetId id) -> const Impl::Material& {
-        const Impl::Material& used = impl.materials.Use(impl.loader, id, impl.frame);
+        const Impl::Material& used = impl.materials.Use(*impl.loader, id, impl.frame);
         for (const core::AssetId texture : used.data.textures)
         {
-            impl.textures.Use(impl.loader, texture, impl.frame);
+            impl.textures.Use(*impl.loader, texture, impl.frame);
         }
         return used;
     };
@@ -289,7 +312,7 @@ core::AssetId RenderAssets::UseTexture(core::AssetId texture)
         return {};
     }
     Impl& impl = *m_impl;
-    return impl.textures.Use(impl.loader, texture, impl.frame).isAnnounced ? texture : core::AssetId{};
+    return impl.textures.Use(*impl.loader, texture, impl.frame).isAnnounced ? texture : core::AssetId{};
 }
 
 } // namespace reality::engine

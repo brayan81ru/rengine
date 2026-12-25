@@ -89,6 +89,12 @@ void Window::Show()
     glfwShowWindow(m_impl->handle);
 }
 
+std::vector<std::filesystem::path> Window::TakeDroppedFiles()
+{
+    m_impl->system->AssertOwnerThread();
+    return std::exchange(m_impl->droppedFiles, {});
+}
+
 void Window::RequestClose()
 {
     m_impl->system->AssertOwnerThread();

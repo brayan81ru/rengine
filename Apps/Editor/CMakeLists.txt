@@ -5,6 +5,7 @@ add_executable(Editor
     Private/BrandingAssets.cpp
     Private/SplashScreen.cpp
     Private/EditorApplication.cpp
+    Private/EditorImport.cpp
     Private/EditorFrameRenderer.cpp
     Private/EditorGraphics.cpp
     Private/EditorPaths.cpp
@@ -14,6 +15,16 @@ add_executable(Editor
 )
 target_include_directories(Editor PRIVATE Private)
 target_compile_definitions(Editor PRIVATE REALITY_EDITOR_VERSION="${PROJECT_VERSION}")
+# As AssetCooker names the platforms.
+if(WIN32)
+    set(editor_platform windows)
+elseif(APPLE)
+    set(editor_platform macos)
+else()
+    set(editor_platform linux)
+endif()
+target_compile_definitions(Editor PRIVATE REALITY_EDITOR_PLATFORM="${editor_platform}"
+    REALITY_EDITOR_COOKER="${CMAKE_EXECUTABLE_PREFIX}AssetCooker${CMAKE_EXECUTABLE_SUFFIX}")
 if(WIN32)
     target_sources(Editor PRIVATE Resources/Editor.rc) # The icon of the executable and of its window.
 endif()
@@ -71,6 +82,14 @@ add_dependencies(EditorData RealityShaders)
 # Scripts/generate_primitives.py), cooked together into Assets/ next to the executable: there is one manifest. Without the
 # cooker (REALITY_BUILD_COOKER=OFF) the editor runs without a scene and says so.
 if(TARGET AssetCookerCli)
+    # The editor imports and cooks with the cooker next to it, for its own platform, as the build does here.
+    add_custom_target(EditorCooker
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:AssetCookerCli>" "$<TARGET_FILE_DIR:Editor>"
+        VERBATIM
+    )
+    add_dependencies(EditorCooker AssetCookerCli)
+    add_dependencies(EditorData EditorCooker)
+
     set(sandbox_dir "${PROJECT_SOURCE_DIR}/Apps/Sandbox/Assets")
     set(editor_dir "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
     set(source_dir "${CMAKE_CURRENT_BINARY_DIR}/SourceAssets") # Both, merged.
@@ -88,6 +107,7 @@ if(TARGET AssetCookerCli)
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${sandbox_dir}" "${source_dir}"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${editor_dir}" "${source_dir}"
         COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}" --index "${index}"
+            --platform ${editor_platform}
         DEPENDS ${assets} "${asset_list}" AssetCookerCli
         COMMENT "Cooking the assets of the editor"
         VERBATIM
@@ -95,6 +115,8 @@ if(TARGET AssetCookerCli)
     add_custom_target(EditorAssets
         COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Editor>/Assets"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${index}" "$<TARGET_FILE_DIR:Editor>/AssetIndex.json"
+        # Always, which keeps its time: the editor cooks again the sources that are newer than this file.
+        COMMAND "${CMAKE_COMMAND}" -E copy "${manifest}" "$<TARGET_FILE_DIR:Editor>/Assets/Assets.rmanifest"
         DEPENDS "${manifest}" "${index}"
         VERBATIM
     )

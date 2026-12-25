@@ -4,8 +4,10 @@
 #include <RealityRHI/Platform/WindowId.h>
 #include <RealityRHI/Platform/WindowMode.h>
 
+#include <filesystem>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace reality::rhi
 {
@@ -69,6 +71,10 @@ public:
 
     // Makes the next PollEvents report CloseRequested, as if the user had asked for it.
     void RequestClose();
+
+    // What was dropped on the window since the previous call, see WindowEventType::FilesDropped. The paths are of the
+    // user and untrusted. Headless never gets any.
+    std::vector<std::filesystem::path> TakeDroppedFiles();
 
     Impl& GetImpl() noexcept { return *m_impl; }
 

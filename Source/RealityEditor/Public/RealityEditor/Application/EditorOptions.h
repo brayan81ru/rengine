@@ -45,6 +45,10 @@ struct EditorOptions
     std::string selectAsset{};
     // --asset-layer <Cook|Platform/macos|Profile/Demo>: the tab of the cooking settings. Empty: the first one.
     std::string assetLayer{};
+    // --import <file,file>: imports them into the root of the project once the sources have been read.
+    std::string import{};
+    // --add <asset path>: adds that mesh to the scene once it is cooked, as the browser does.
+    std::string add{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

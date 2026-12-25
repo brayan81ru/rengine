@@ -118,6 +118,7 @@ add_library(RealityCore STATIC
     Private/Platform/${platform_dir}/PlatformCommandLine.cpp
     Private/Platform/${platform_dir}/PlatformConsole.cpp
     Private/Platform/${platform_dir}/PlatformDebug.cpp
+    Private/Platform/${platform_dir}/PlatformFileDialog.cpp
     Private/Platform/${platform_dir}/PlatformFile.cpp
     Private/Platform/${platform_dir}/PlatformPaths.cpp
     Private/Platform/${platform_dir}/PlatformProcess.cpp
@@ -330,6 +331,6 @@ endif()
 # would mix two configurations of the same symbols.
 target_link_libraries(RealityCore PUBLIC Threads::Threads glm::glm-header-only)
 if(WIN32)
-    target_link_libraries(RealityCore PRIVATE shell32 ole32)
+    target_link_libraries(RealityCore PRIVATE shell32 ole32 uuid)
 endif()
 reality_target_defaults(RealityCore)

@@ -12,6 +12,7 @@ struct AssetBrowserActions
 {
     std::function<void(const AssetCatalogEntry& entry)> m_addToScene{}; // Of a mesh.
     std::function<void(const AssetCatalogEntry& entry)> m_openScene{}; // Of a scene with a file.
+    std::function<void()> m_import{}; // Asks for files of the disk, for the folder that is shown.
 };
 
 } // namespace reality::editor

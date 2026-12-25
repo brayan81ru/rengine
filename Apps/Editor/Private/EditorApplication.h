@@ -11,8 +11,12 @@
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 namespace reality::core
 {
@@ -25,10 +29,12 @@ namespace reality::editor
 {
 class AssetBrowserPanel;
 class AssetCatalog;
+struct AssetCatalogDesc;
 class AssetInspector;
 class AssetPicker;
 class SceneOpenDialog;
 class ConsolePanel;
+class CookQueue;
 class GizmoToolbar;
 class SceneDocument;
 class SceneDocumentCommands;
@@ -126,6 +132,16 @@ private:
     void CreateAssetTools(const EditorPaths& paths); // With a scene: catalog, browser, fields and drops.
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
     void DropOnViewport(); // A mesh dragged from the browser.
+    // EditorImport.cpp: the queue of the cooker and what happens with its results.
+    void CreateImportTools(const EditorPaths& paths, const editor::AssetCatalogDesc& desc);
+    void ImportWithDialog(bool isFolder);
+    void Import(std::vector<std::filesystem::path> files);
+    void UpdateImport();
+    void CookUncooked(); // The sources that the manifest does not have, once each.
+    void RunImportOptions(); // --import and --add.
+    bool IsImporting() const; // For --screenshot, which waits.
+    void DrawDeploy(); // The profile that is cooked.
+    void ConfirmAssetSettings(std::function<void()> proceed); // Asks if there are unapplied ones.
     void SelectFromOptions(); // --select
     void SelectAssetsFromOptions(); // --select-asset, once the catalog has them.
     void AddCommands();
@@ -176,6 +192,13 @@ private:
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
+    std::unique_ptr<editor::CookQueue> m_cook; // Null without source folders.
+    std::unordered_set<std::uint64_t> m_requestedCooks; // Ids that CookUncooked has asked for.
+    std::function<void()> m_pendingDialog{}; // Of the system, opened between two frames.
+    std::vector<std::string> m_profiles; // Of Assets.rcook.
+    std::uint64_t m_checkedGeneration = 0; // Of the catalog, for CookUncooked.
+    bool m_hasImportedFromOptions = false;
+    bool m_hasAddedFromOptions = false;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;
     std::unique_ptr<editor::EditorShell> m_shell;

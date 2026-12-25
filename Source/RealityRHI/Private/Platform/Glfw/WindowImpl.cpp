@@ -8,6 +8,7 @@
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/Paths.h>
 
 #include <GLFW/glfw3.h>
 
@@ -93,6 +94,31 @@ void OnScroll(GLFWwindow* handle, double x, double y)
     InputOf(handle).OnScroll(x, y);
 }
 
+void OnDrop(GLFWwindow* handle, int count, const char** paths)
+{
+    Window::Impl& window = ImplOf(handle);
+    try
+    {
+        const bool isReported = !window.droppedFiles.empty();
+        for (int i = 0; i < count; ++i)
+        {
+            // GLFW gives UTF-8 on every platform.
+            if (auto path = core::Paths::FromUtf8(paths[i]))
+            {
+                window.droppedFiles.push_back(std::move(*path));
+            }
+        }
+        if (!isReported && !window.droppedFiles.empty())
+        {
+            Push(handle, WindowEventType::FilesDropped);
+        }
+    }
+    catch (...)
+    {
+        REALITY_LOG(LogRHI, Error, "The dropped files were lost: out of memory");
+    }
+}
+
 } // namespace
 
 Window::Impl::Impl(WindowSystem::Impl& owner) noexcept
@@ -142,6 +168,7 @@ bool Window::Impl::Open(const WindowDesc& desc)
     glfwSetMouseButtonCallback(handle, &OnMouseButton);
     glfwSetCursorPosCallback(handle, &OnCursorPos);
     glfwSetScrollCallback(handle, &OnScroll);
+    glfwSetDropCallback(handle, &OnDrop);
     system->GetInputSource().OnWindowOpened(*this);
     system->GetCursor().OnWindowOpened(*this);
 

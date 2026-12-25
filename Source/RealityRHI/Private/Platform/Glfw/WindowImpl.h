@@ -3,7 +3,9 @@
 #include <RealityRHI/Platform/Window.h>
 #include <RealityRHI/Platform/WindowSystem.h>
 
+#include <filesystem>
 #include <optional>
+#include <vector>
 
 struct GLFWwindow;
 
@@ -45,6 +47,7 @@ struct Window::Impl
     GLFWwindow* handle = nullptr;
     WindowId id = WindowId::Invalid;
     WindowMode mode = WindowMode::Windowed;
+    std::vector<std::filesystem::path> droppedFiles{}; // Until Window::TakeDroppedFiles.
 
 private:
     void EnterFullscreen();

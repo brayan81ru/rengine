@@ -51,6 +51,11 @@ public:
     // SceneAssetUpdates. The order within each list is the one of the first uses, not the one of the loads.
     void Update(renderer::SceneAssetUpdates& updates);
 
+    // Loads from another source from now on, such as when the assets have been cooked again: forgets everything, which
+    // the next Update releases, and the next uses load it again. loader must outlive this object; the previous one may
+    // be destroyed afterwards. The values of the materials are kept.
+    void Reset(core::AssetLoader& loader);
+
     // nullptr while it cannot be drawn: loading, or failed. Valid until the next Update. mesh: not zero (asserted).
     const RenderMeshInfo* UseMesh(core::AssetId mesh);
 

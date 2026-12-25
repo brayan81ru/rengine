@@ -4,6 +4,7 @@
 #include <RealityEditor/Assets/AssetMetaDocument.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -44,6 +45,13 @@ public:
     bool IsActive() const noexcept { return m_isActive; }
     void Draw(); // The content of the window of the inspector.
 
+    bool HasUnappliedChanges() const;
+    bool ApplyChanges(); // As the button Apply. false if something could not be written.
+    void DiscardChanges(); // As the button Revert.
+
+    // Called after settings have been written, so that they are cooked.
+    void SetOnApplied(std::function<void()> onApplied) { m_onApplied = std::move(onApplied); }
+
     void Undo();
     void Redo();
 
@@ -61,6 +69,7 @@ private:
     editorui::ToastManager& m_toasts;
     core::TypeRegistry m_types; // Before the document, which uses it.
     std::unique_ptr<AssetMetaDocument> m_document;
+    std::function<void()> m_onApplied{};
     std::string m_message; // Why there is no document.
     std::string m_search;
     std::string m_wantedLayer;

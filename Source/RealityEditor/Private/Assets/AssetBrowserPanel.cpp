@@ -351,6 +351,14 @@ void AssetBrowserPanel::DrawToolbar()
 void AssetBrowserPanel::DrawCreateMenu()
 {
     using editorui::Icon;
+    if (m_actions.m_import)
+    {
+        if (editorui::MenuItem("Import Asset...", Icon::Package))
+        {
+            m_actions.m_import();
+        }
+        ImGui::Separator();
+    }
     if (editorui::MenuItem("Create Folder...", Icon::Folder))
     {
         Ask("Create Folder", "NewFolder", {});
@@ -382,7 +390,7 @@ void AssetBrowserPanel::Ask(const char* title, const char* initial, std::string 
                 return;
             }
             m_toasts.Show(editorui::MessageSeverity::Success, "Created " + name,
-                          kind == "Create Folder" ? "" : "It is cooked with the next build.");
+                          "");
             m_catalog.Refresh();
         });
 }

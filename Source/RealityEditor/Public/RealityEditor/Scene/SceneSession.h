@@ -56,6 +56,10 @@ public:
     SceneSession(const SceneSession&) = delete;
     SceneSession& operator=(const SceneSession&) = delete;
 
+    // Draws from now on with the assets of another directory, such as after cooking them again: the scene stays as it
+    // is. false, with the reason logged, and nothing changes, if it has no cooked assets.
+    bool ReloadAssets(const std::filesystem::path& assetDirectory);
+
     // Replaces the scene with a DefaultScene, without file.
     void New();
 

@@ -11,6 +11,11 @@ add_library(RealityEditor STATIC
     Private/Assets/AssetListing.cpp
     Private/Assets/AssetPicker.cpp
     Private/Assets/AssetPresentation.cpp
+    Private/Assets/CookPolicyReader.cpp
+    Private/Import/CookProgressOverlay.cpp
+    Private/Import/CookQueue.cpp
+    Private/Import/CookWorkspace.cpp
+    Private/Import/ImportPlanner.cpp
     Private/Assets/SceneOpenDialog.cpp
     Private/Application/EditorCommandLine.cpp
     Private/Console/ConsoleInput.cpp
@@ -108,6 +113,17 @@ target_sources(RealityEditor
         Public/RealityEditor/Assets/AssetListing.h
         Public/RealityEditor/Assets/AssetPicker.h
         Public/RealityEditor/Assets/AssetPresentation.h
+        Public/RealityEditor/Assets/CookPolicyReader.h
+        Public/RealityEditor/Import/CookProgress.h
+        Public/RealityEditor/Import/CookProgressOverlay.h
+        Public/RealityEditor/Import/CookQueue.h
+        Public/RealityEditor/Import/CookQueueDesc.h
+        Public/RealityEditor/Import/CookResult.h
+        Public/RealityEditor/Import/CookWorkspace.h
+        Public/RealityEditor/Import/CookedState.h
+        Public/RealityEditor/Import/ImportFileCopy.h
+        Public/RealityEditor/Import/ImportPlan.h
+        Public/RealityEditor/Import/ImportPlanner.h
         Public/RealityEditor/Assets/AssetQuery.h
         Public/RealityEditor/Assets/AssetSourceRoot.h
         Public/RealityEditor/Assets/SceneOpenDialog.h

@@ -1665,11 +1665,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: verificado solo en Windows con capturas y tests filtrados; sin probar a mano el ratón ni los atajos. Se seleccionan juntos assets del mismo importador y de la misma carpeta de fuentes. Un valor sustituido se muestra como lo dice su capa, y el límite del perfil se indica debajo. Los ajustes sin aplicar se conservan al cambiar de selección, pero se pierden sin preguntar al cerrar el editor. Los huecos de material (`Materials`) no se pueden editar por fila: es un límite del árbol de propiedades con arrays de structs.
 
 ### Ticket E.17 — Importar con AssetCooker
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
 - Depende de: E.16, E.26d, E.26e, 4.2, 4.3 | Spec: §10 (R10.32, R10.35)
 - Alcance: lanzar el cooker como proceso con la caché, progreso y errores legibles, cola y recarga del asset; importar crea el `.rmeta` y aplicar ajustes recocina. El editor cocina para su plataforma o para el perfil de despliegue que se elija, de modo que el viewport muestre los mismos datos que el juego desplegado.
 - Archivos principales: `RealityEditor/Import, Tools/AssetCooker`
 - Aceptación: importar glTF y PNG sin cerrar el editor; cambiar `MaxDimension` de una textura y aplicar recocina solo esa textura y se ve en el viewport; cambiar de perfil muestra sus assets; un fallo del cooker no afecta al editor ni sustituye el asset válido; el editor no enlaza Assimp, DXC ni `stb`.
+- Nota: verificado solo en Windows: importar un `.glb` y un PNG, recocinar una sola textura y un import fallido, con capturas; los diálogos nativos, soltar archivos, "Apply", cambiar de perfil (no hay ninguno en el proyecto) y la pregunta al salir, sin probar a mano. glTF es `.glb`: un `.gltf` con archivos sueltos se rechaza. Sin diálogo nativo en Linux ni macOS (se pide la ruta). El cooker no informa de su avance: la barra es indeterminada. Al recargar, los objetos desaparecen unos frames. Contratos ampliados: `WindowEventType::FilesDropped` y `Window::TakeDroppedFiles` (RHI), `PlatformFileDialog` (Core), `RenderAssets::Reset`, `SceneExtractor::SetLoader` y `SceneSession::ReloadAssets`.
 
 ### Ticket E.26f — Mover y renombrar assets
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

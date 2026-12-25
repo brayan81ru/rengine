@@ -38,8 +38,15 @@ void AssetCatalog::Refresh()
     }
     m_result = std::make_shared<AssetCatalogData>();
     m_task = m_workers.Submit(
-        [result = m_result, desc = &m_desc, types = &m_types] { *result = AssetCatalogScanner::Scan(*desc, *types); },
+        [result = m_result, desc = std::make_shared<const AssetCatalogDesc>(m_desc), types = &m_types] { *result = AssetCatalogScanner::Scan(*desc, *types); },
         core::TaskPriority::Background);
+}
+
+void AssetCatalog::SetCooked(std::filesystem::path directory, std::filesystem::path indexFile)
+{
+    m_desc.m_cookedDirectory = std::move(directory);
+    m_desc.m_indexFile = std::move(indexFile);
+    Refresh();
 }
 
 void AssetCatalog::Update()

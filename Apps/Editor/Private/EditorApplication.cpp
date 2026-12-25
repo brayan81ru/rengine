@@ -22,6 +22,9 @@
 #include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Assets/AssetPicker.h>
 #include <RealityEditor/Assets/SceneOpenDialog.h>
+#include <RealityEditor/Import/CookProgressOverlay.h>
+#include <RealityEditor/Import/CookQueue.h>
+#include <RealityEditor/Import/CookWorkspace.h>
 #include <RealityEditor/Scene/SceneOperations.h>
 #include <RealityEditor/Viewport/ViewportProjection.h>
 #include <RealityEditor/Application/EditorMenus.h>
@@ -291,6 +294,25 @@ void EditorApplication::CreateAssetTools(const EditorPaths& paths)
     if (m_options.assets.empty())
     {
         desc.m_indexFile = paths.GetRoot() / "AssetIndex.json";
+        CreateImportTools(paths, desc);
+    }
+    if (m_cook)
+    {
+        // What the last cook of the editor gave, if it is not older than the build.
+        const auto roots = editor::CookWorkspace::CookedRoots(desc.m_roots);
+        const auto current = editor::CookWorkspace::FindCurrent(m_cook->GetDesc().m_workDirectory, roots);
+        if (current && !editor::CookWorkspace::IsOutdated(current->m_directory, {&desc.m_cookedDirectory, 1})
+            && m_scene->ReloadAssets(current->m_directory))
+        {
+            desc.m_cookedDirectory = current->m_directory;
+            desc.m_indexFile = current->m_indexFile;
+        }
+        const bool isCurrent = current && desc.m_cookedDirectory == current->m_directory;
+        const std::string cookedProfile = isCurrent ? current->m_profile : std::string();
+        if (cookedProfile != m_cook->GetProfile() || editor::CookWorkspace::IsOutdated(desc.m_cookedDirectory, roots))
+        {
+            m_cook->Cook();
+        }
     }
     m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), *m_workers);
     m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
@@ -311,13 +333,24 @@ void EditorApplication::CreateAssetTools(const EditorPaths& paths)
             .m_openScene =
                 [this, open](const editor::AssetCatalogEntry& entry) {
                     m_documentCommands->ConfirmChanges([open, file = entry.m_file] { open(file); });
-                }});
+                },
+            .m_import = m_cook ? std::function<void()>([this] {
+                m_pendingDialog = [this] { ImportWithDialog(false); };
+            })
+                               : std::function<void()>()});
     m_viewport->SetDropHandler([this] { DropOnViewport(); });
 
     m_assetInspector = std::make_unique<editor::AssetInspector>(*m_assetCatalog, *m_assetBrowser, *m_inspectors,
                                                                 m_shell->GetToasts());
     m_assetInspector->SetLayer(m_options.assetLayer);
     m_inspector->SetAssetInspector(m_assetInspector.get());
+    if (m_cook)
+    {
+        m_assetInspector->SetOnApplied([this] { m_cook->Cook(); });
+    }
+    m_shell->SetQuitGuard([this](std::function<void()> quit) {
+        ConfirmAssetSettings([this, quit = std::move(quit)] { m_documentCommands->ConfirmChanges(quit); });
+    });
     // While the inspector shows assets, undo in it and in the browser is theirs, not the one of the scene.
     for (const char* const panel : {"inspector", "assets"})
     {
@@ -459,8 +492,7 @@ void EditorApplication::AddPanels()
         placeholder("The settings of the environment are not implemented yet."));
     add("project", "Project", Icon::Project, PanelRegion::RightBottom, 20,
         placeholder("The settings of the project are not implemented yet."));
-    add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30,
-        placeholder("Build and deployment are not implemented yet."));
+    add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30, [this] { DrawDeploy(); });
     add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0, [this] {
         m_assetBrowser ? m_assetBrowser->Draw() : editor::PlaceholderPanel::Draw("No assets");
     });
@@ -633,11 +665,20 @@ bool EditorApplication::HandleRenderStatus()
 void EditorApplication::UpdateFrame(EditorProxy& proxy)
 {
     rhi::Window& window = m_graphics->GetWindow();
+    // A dialog of the system is modal: opened here, outside of the frame of Dear ImGui.
+    if (const auto dialog = std::exchange(m_pendingDialog, nullptr))
+    {
+        dialog();
+    }
     for (const rhi::WindowEvent& event : m_graphics->GetWindowSystem().PollEvents())
     {
         if (event.window == window.GetId() && event.type == rhi::WindowEventType::CloseRequested)
         {
             m_shell->RequestQuit();
+        }
+        else if (event.window == window.GetId() && event.type == rhi::WindowEventType::FilesDropped)
+        {
+            Import(window.TakeDroppedFiles());
         }
     }
     m_input->Update();
@@ -661,6 +702,7 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     if (m_assetCatalog)
     {
         m_assetCatalog->Update();
+        UpdateImport();
     }
     if (m_assetInspector)
     {
@@ -694,6 +736,11 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     m_shell->EndFrame({.toastOrigin = m_viewport->GetContentPosition(),
                        .isNavigating = m_splash->IsActive() || m_viewport->IsNavigating() || isToolDragging,
                        .isViewportFocused = m_viewport->IsFocused()});
+    if (m_cook)
+    {
+        editor::CookProgressOverlay::Draw(m_cook->GetProgress(), m_viewport->GetContentPosition(),
+                                          m_viewport->GetContentSize());
+    }
     if (m_recovery)
     {
         m_recovery->Update(static_cast<double>(elapsed));
@@ -771,7 +818,7 @@ void EditorApplication::UpdateScene()
 bool EditorApplication::IsScreenshotFrame()
 {
     if (m_options.screenshot.empty() || m_screenshot->GetStatus() != WindowScreenshot::Status::None
-        || (m_assetCatalog && m_assetCatalog->IsScanning())
+        || (m_assetCatalog && m_assetCatalog->IsScanning()) || IsImporting()
         || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening))
     {
         return false;

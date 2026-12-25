@@ -44,6 +44,9 @@ public:
     // The content of its window.
     void Draw();
 
+    // The folder that it shows: empty, the root.
+    const std::string& GetFolder() const noexcept { return m_query.m_folder; }
+
     // The paths of the selected assets and folders, in order of bytes. Ctrl adds or removes one, Shift takes a range.
     std::span<const std::string> GetSelection() const noexcept { return m_selection; }
     std::uint64_t GetSelectionRevision() const noexcept { return m_selectionRevision; } // Also with a click on the same.

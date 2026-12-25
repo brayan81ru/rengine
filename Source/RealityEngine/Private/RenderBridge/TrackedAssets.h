@@ -58,6 +58,13 @@ public:
         ReleaseIf(frame, retainedFrames, released, [](const Entry&) { return true; });
     }
 
+    // Forgets all, or those that filter accepts.
+    template <class Filter>
+    void ReleaseAll(std::vector<core::AssetId>& released, const Filter& filter)
+    {
+        ReleaseIf(1, 0, released, filter);
+    }
+
     // The same, only among those that filter accepts.
     template <class Filter>
     void ReleaseIf(std::uint64_t frame, std::uint64_t retainedFrames, std::vector<core::AssetId>& released,
