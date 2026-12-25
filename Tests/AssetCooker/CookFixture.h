@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Cook/CookReport.h>
+#include <Cook/CookRequest.h>
 #include <Cook/CookSettings.h>
 
 #include <RealityCore/Material/MaterialShaderRegistry.h>
@@ -32,6 +33,10 @@ public:
     bool Cook(const reality::cooker::CookSettings& settings = {},
               const reality::core::MaterialShaderRegistry* shaders = nullptr);
 
+    // The target, cache and index of the following cooks. The directories are those of the fixture.
+    reality::cooker::CookRequest& GetOptions() { return m_options; }
+    const reality::cooker::CookReport& GetReport() const { return m_report; }
+
     // All the errors or warnings of the last cook, one per line.
     std::string GetErrors() const;
     std::string GetWarnings() const;
@@ -42,4 +47,5 @@ public:
 private:
     ScopedTempDirectory m_directory;
     reality::cooker::CookReport m_report;
+    reality::cooker::CookRequest m_options;
 };

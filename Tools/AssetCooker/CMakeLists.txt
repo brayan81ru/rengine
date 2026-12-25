@@ -54,6 +54,10 @@ function(reality_cooker_fp_model target)
 endfunction()
 
 add_library(AssetCooker STATIC
+    Private/Cache/CookCache.cpp
+    Private/Cook/CookSettingsBridge.cpp
+    Private/Cook/MetadataCreator.cpp
+    Private/Cook/SourceCatalog.cpp
     Private/Cook/CookCommandLine.cpp
     Private/Cook/CookReport.cpp
     Private/Cook/CookSettingsCVars.cpp
@@ -71,6 +75,7 @@ add_library(AssetCooker STATIC
     Private/Cook/StandaloneMaterialCooker.cpp
     Private/Import/GlbValidator.cpp
     Private/Import/ImportFile.cpp
+    Private/Import/ImportedAssetMeta.cpp
     Private/Import/ImportedTextureBinder.cpp
     Private/Import/MaterialImporter.cpp
     Private/Import/MemoryIOStream.cpp

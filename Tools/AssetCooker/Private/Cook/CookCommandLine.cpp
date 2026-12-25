@@ -1,5 +1,7 @@
 #include <Cook/CookCommandLine.h>
 
+#include <RealityAssetMeta/CookPlatforms.h>
+
 #include <RealityCore/Platform/Paths.h>
 
 #include <cstddef>
@@ -37,16 +39,50 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
             request.imports.push_back(arguments[++i]);
             continue;
         }
-        if (argument != "--source" && argument != "--output")
+        if (argument == "--create-metadata")
+        {
+            request.createMetadata = true;
+            continue;
+        }
+        if (argument == "--platform" || argument == "--profile")
+        {
+            if (i + 1 >= arguments.size() || arguments[i + 1].empty() || arguments[i + 1].starts_with("--"))
+            {
+                error = argument + " needs a name";
+                return std::nullopt;
+            }
+            if (request.platform || !request.profile.empty())
+            {
+                error = "only one of --platform and --profile can be given, once";
+                return std::nullopt;
+            }
+            const std::string& name = arguments[++i];
+            if (argument == "--profile")
+            {
+                request.profile = name;
+                continue;
+            }
+            request.platform = assetmeta::CookPlatforms::FindByName(name);
+            if (!request.platform)
+            {
+                error = "unknown platform \"" + name + "\": windows, linux or macos";
+                return std::nullopt;
+            }
+            continue;
+        }
+        if (argument != "--source" && argument != "--output" && argument != "--cache" && argument != "--index")
         {
             error = "unknown argument \"" + argument + "\"";
             return std::nullopt;
         }
-        std::filesystem::path& target = argument == "--source" ? request.sourceDirectory : request.outputDirectory;
+        std::filesystem::path& target = argument == "--source"   ? request.sourceDirectory
+                                        : argument == "--output" ? request.outputDirectory
+                                        : argument == "--cache"  ? request.cacheDirectory
+                                                                 : request.indexFile;
         const auto path = i + 1 < arguments.size() ? core::Paths::FromUtf8(arguments[i + 1]) : std::nullopt;
         if (!path || path->empty())
         {
-            error = argument + " needs a directory";
+            error = argument + " needs a path";
             return std::nullopt;
         }
         if (!target.empty())
@@ -57,14 +93,21 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
         target = *path;
         ++i;
     }
-    if (!request.imports.empty() && !request.outputDirectory.empty())
+    const bool isCook = request.imports.empty() && !request.createMetadata;
+    if (!isCook && (!request.outputDirectory.empty() || !request.cacheDirectory.empty() || !request.indexFile.empty() ||
+                    request.platform || !request.profile.empty()))
     {
-        error = "--import and --output cannot be used together";
+        error = "--import and --create-metadata cook nothing: they only take --source and --cvar";
         return std::nullopt;
     }
-    if (request.sourceDirectory.empty() || (request.outputDirectory.empty() && request.imports.empty()))
+    if (!request.imports.empty() && request.createMetadata)
     {
-        error = "--source and --output (or --import) are required";
+        error = "--import and --create-metadata cannot be used together";
+        return std::nullopt;
+    }
+    if (request.sourceDirectory.empty() || (request.outputDirectory.empty() && isCook))
+    {
+        error = "--source and --output (or --import, or --create-metadata) are required";
         return std::nullopt;
     }
     return request;
@@ -72,12 +115,15 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
 
 const char* CookCommandLine::Usage() noexcept
 {
-    return "AssetCooker --source <dir> --output <dir> [--cvar name=value]...\n"
-           "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory and\n"
-           "writes Assets.rmanifest.\n"
+    return "AssetCooker --source <dir> --output <dir> [--platform <name> | --profile <name>] [--cache <dir>]\n"
+           "            [--index <file>] [--cvar name=value]...\n"
+           "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory,\n"
+           "with the settings of their .rmeta and Assets.rcook, and writes Assets.rmanifest.\n"
            "AssetCooker --source <dir> --import <model>... [--cvar name=value]...\n"
-           "Imports .glb or .obj models of the source directory, by their relative paths: writes their materials,\n"
-           "textures and <model>.rimport next to them, without replacing materials or textures. Nothing is cooked.";
+           "Imports .glb or .obj models of the source directory, by their relative paths: writes their materials and\n"
+           "textures next to them, without replacing any, and their slots in <model>.rmeta. Nothing is cooked.\n"
+           "AssetCooker --source <dir> --create-metadata\n"
+           "Writes the .rmeta that are missing and moves the .rimport files into them.";
 }
 
 } // namespace reality::cooker

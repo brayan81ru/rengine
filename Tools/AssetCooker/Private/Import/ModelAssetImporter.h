@@ -13,10 +13,10 @@ namespace reality::cooker
 
 // Turns the materials and textures of a model into assets of their own, next to it, for the command line and the
 // editor. "Props/Crate.glb" gets "Props/Crate/Materials/*.rmaterial", "Props/Crate/Textures/*" with its embedded
-// images and "Props/Crate.glb.rimport" with the material of each slot. See docs/formats/rimport.md.
+// images, their .rmeta, and the slots in "Props/Crate.glb.rmeta". The new assets have as identity the path that they had
+// inside the model. See docs/formats/rmeta.md.
 //
-// Importing again only adds: the materials of new slots and their entries in the .rimport. No other file that exists
-// is written. It is the only thing of the cooker that writes in the source directory.
+// Importing again only adds: the materials of new slots and their entries. It changes no other file that exists.
 class ModelAssetImporter
 {
 public:

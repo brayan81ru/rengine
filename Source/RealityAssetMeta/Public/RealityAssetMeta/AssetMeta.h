@@ -14,14 +14,14 @@ namespace reality::assetmeta
 // A value type; the settings are those of m_importer.
 struct AssetMeta
 {
-    AssetImporterKind m_importer;
+    AssetImporterKind m_importer = AssetImporterKind::Material;
 
     // Where the asset was when it was created, without extension: "Props/Crate". It never changes. The cooked files are
     // named after it, and their hash is the core::AssetId, so moving the source changes nothing. See AssetIdentity.
-    std::string m_identity;
+    std::string m_identity{};
 
-    AssetImportSettings m_import;
-    CookLayers m_cook;
+    AssetImportSettings m_import{};
+    CookLayers m_cook{};
 
     friend bool operator==(const AssetMeta&, const AssetMeta&) = default;
 };

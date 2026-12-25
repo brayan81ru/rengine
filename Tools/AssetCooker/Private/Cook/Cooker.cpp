@@ -1,8 +1,10 @@
 #include <Cook/Cooker.h>
 
+#include <Cache/CookCache.h>
 #include <Cook/FontCooker.h>
 #include <Cook/ModelCooker.h>
 #include <Cook/SceneFileCooker.h>
+#include <Cook/SourceCatalog.h>
 #include <Cook/SourceScanner.h>
 #include <Cook/StandaloneMaterialCooker.h>
 #include <Import/ImportFile.h>
@@ -11,6 +13,9 @@
 #include <Output/ManifestWriter.h>
 #include <Texture/TextureEncoder.h>
 #include <Texture/TextureLibrary.h>
+
+#include <RealityAssetMeta/AssetImporterKinds.h>
+#include <RealityAssetMeta/AssetIndexFile.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
@@ -23,6 +28,7 @@
 #include <charconv>
 #include <exception>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -52,32 +58,7 @@ bool WriteAsset(const std::filesystem::path& root, const std::string& path, cons
     return false;
 }
 
-// The .rimport of a model, if it has one. False, with the reason in the report, if it cannot be used.
-bool ReadImport(const std::filesystem::path& sourceRoot, const ScanResult& sources, const SourceFile& model,
-                const CookSettings& settings, std::optional<ImportFile>& importFile, CookReport& report)
-{
-    const std::string path = model.relativePath + std::string(ImportFile::kExtension);
-    if (!std::binary_search(sources.imports.begin(), sources.imports.end(), path))
-    {
-        return true;
-    }
-    report.SetContext(path);
-    const auto relative = core::Paths::FromUtf8(path);
-    std::error_code error;
-    const std::uintmax_t size = relative ? std::filesystem::file_size(sourceRoot / *relative, error) : 0;
-    const auto text = relative && !error && size <= settings.maxSourceBytes
-                          ? core::FileSystem::ReadBinary(sourceRoot / *relative)
-                          : std::nullopt;
-    if (!text)
-    {
-        report.AddError("cannot read the file, or it is larger than sys.Cooker.MaxSourceFileMB");
-        return false;
-    }
-    importFile = ImportFile::Read(*text, report);
-    return importFile.has_value();
-}
-
-// The materials that the .rimport of the models name must be among those of the run.
+// The materials that the .rmeta of the models name must be among those of the run.
 void CheckAssignedMaterials(const std::vector<std::pair<std::string, std::string>>& assigned,
                             const std::vector<PendingMaterial>& materials, CookReport& report)
 {
@@ -90,11 +71,46 @@ void CheckAssignedMaterials(const std::vector<std::pair<std::string, std::string
     {
         if (!paths.contains(path))
         {
-            report.SetContext(model + std::string(ImportFile::kExtension));
+            report.SetContext(model + ".rmeta");
             report.AddError("the material \"" + path + "\" does not exist (paths are case sensitive)");
         }
     }
     report.SetContext({});
+}
+
+// Whether path is directory or inside it.
+bool IsInside(const std::filesystem::path& path, const std::filesystem::path& directory)
+{
+    std::error_code error;
+    const std::filesystem::path inner = std::filesystem::weakly_canonical(std::filesystem::absolute(path), error);
+    const std::filesystem::path outer = std::filesystem::weakly_canonical(std::filesystem::absolute(directory), error);
+    const std::filesystem::path relative = inner.lexically_relative(outer);
+    return !relative.empty() && *relative.begin() != "..";
+}
+
+// What each source gave, in the order that the assets were made: the main one first.
+bool WriteIndex(const std::filesystem::path& path, const SourceCatalog& catalog, const std::vector<CookedAsset>& assets)
+{
+    std::map<std::string, assetmeta::AssetIndexEntry> entries;
+    for (const CookedAsset& asset : assets)
+    {
+        const assetmeta::AssetMeta* const meta = catalog.Find(asset.source);
+        if (meta == nullptr)
+        {
+            continue;
+        }
+        assetmeta::AssetIndexEntry& entry = entries[asset.source];
+        entry.m_sourcePath = asset.source;
+        entry.m_importer = meta->m_importer;
+        entry.m_outputs.push_back(asset.path);
+    }
+    std::vector<assetmeta::AssetIndexEntry> list;
+    for (auto& [source, entry] : entries)
+    {
+        list.push_back(std::move(entry));
+    }
+    return (path.parent_path().empty() || core::FileSystem::CreateDirectories(path.parent_path())) &&
+           core::FileSystem::WriteText(path, assetmeta::AssetIndexFile::Write(list));
 }
 
 // The .rmat of a material, now that its textures have their paths.
@@ -154,6 +170,16 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         return false;
     }
 
+    for (const auto& [name, path] : {std::pair("--index", &request.indexFile),
+                                     std::pair("--cache", &request.cacheDirectory)})
+    {
+        if (!path->empty() && IsInside(*path, request.outputDirectory))
+        {
+            report.AddError(std::string(name) + " must be out of the output directory, which only has cooked assets");
+            return false;
+        }
+    }
+
     const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
     if (sources.models.empty() && sources.images.empty() && sources.fonts.empty() && sources.scenes.empty() &&
         sources.materials.empty())
@@ -161,39 +187,76 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         report.AddError(
             "there is no model nor image under the source directory, nor any font, scene, prefab or material");
     }
-
-    TextureLibrary textures(sourceRoot, sources.images, settings);
-    std::vector<CookedAsset> assets;
-    std::vector<PendingMaterial> materials;
-    std::vector<std::pair<std::string, std::string>> assigned; // Model and material that its .rimport names.
     for (const std::string& path : sources.imports)
     {
-        const std::string_view model = std::string_view(path).substr(0, path.size() - ImportFile::kExtension.size());
-        if (std::none_of(sources.models.begin(), sources.models.end(),
-                         [model](const SourceFile& source) { return source.relativePath == model; }))
+        report.SetContext(path);
+        report.AddError(".rimport files are no longer used: run AssetCooker --source <dir> --create-metadata to move it "
+                        "into the .rmeta of its model");
+    }
+    report.SetContext({});
+    SourceCatalog catalog;
+    catalog.Load(sourceRoot, sources, settings, report);
+    if (report.HasErrors() || !catalog.SelectTarget(request.platform, request.profile, report))
+    {
+        return false;
+    }
+
+    const CookCache cache(request.cacheDirectory);
+    TextureLibrary textures(sourceRoot, sources.images, settings, &catalog);
+    std::vector<CookedAsset> assets;
+    std::vector<PendingMaterial> materials;
+    std::vector<std::pair<std::string, std::string>> assigned; // Model and material that its .rmeta names.
+
+    // The models with materials of their own first: the slots of the others may name them.
+    std::vector<std::pair<const SourceFile*, const assetmeta::ModelImportSettings*>> models;
+    for (const bool isExternal : {false, true})
+    {
+        for (const SourceFile& source : sources.models)
         {
-            report.AddWarning("\"" + path + "\" has no model with that name: it is ignored");
+            const auto& importSettings = std::get<assetmeta::ModelImportSettings>(catalog.Find(source.relativePath)->m_import);
+            if ((importSettings.m_materialMode == assetmeta::ModelMaterialMode::External) == isExternal)
+            {
+                models.emplace_back(&source, &importSettings);
+            }
         }
     }
-    for (const SourceFile& source : sources.models)
+    std::set<std::string, std::less<>> materialPaths; // Those that a slot may name.
+    for (const std::string& path : sources.materials)
     {
-        std::optional<ImportFile> importFile;
-        if (!ReadImport(sourceRoot, sources, source, settings, importFile, report))
+        materialPaths.insert(catalog.GetIdentity(path) + ".rmat");
+    }
+    const auto isMaterial = [&materialPaths](std::string_view path) { return materialPaths.contains(path); };
+    for (const auto& [source, importSettings] : models)
+    {
+        report.SetContext(source->relativePath);
+        const bool isExternal = importSettings->m_materialMode == assetmeta::ModelMaterialMode::External;
+        assetmeta::ModelImportSettings resolved = *importSettings;
+        for (assetmeta::ModelMaterialSlot& slot : resolved.m_materials)
         {
-            continue;
+            if (!slot.m_material.empty())
+            {
+                slot.m_material = catalog.ResolveAssetPath(slot.m_material, isMaterial, report);
+            }
         }
-        report.SetContext(source.relativePath);
         try
         {
-            if (std::optional<CookedModel> model = ModelCooker::Cook(sourceRoot, source, settings,
-                                                                     importFile ? &*importFile : nullptr, textures, report))
+            const CookSettings modelSettings = catalog.Resolve(source->relativePath);
+            if (std::optional<CookedModel> model = ModelCooker::Cook(
+                    sourceRoot, *source, catalog.GetIdentity(source->relativePath), modelSettings,
+                    isExternal ? &resolved : nullptr,
+                    catalog.SerializeSettings(assetmeta::AssetImporterKind::Model, modelSettings), cache, textures,
+                    report))
             {
                 for (std::string& material : model->assignedMaterials)
                 {
-                    assigned.emplace_back(source.relativePath, std::move(material));
+                    assigned.emplace_back(source->relativePath, std::move(material));
                 }
                 assets.push_back(std::move(model->mesh));
-                std::move(model->materials.begin(), model->materials.end(), std::back_inserter(materials));
+                for (PendingMaterial& material : model->materials)
+                {
+                    materialPaths.insert(material.path);
+                    materials.push_back(std::move(material));
+                }
             }
         }
         catch (const std::exception& exception)
@@ -203,7 +266,8 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
     report.SetContext({});
     // After the models: an instance may name one of their materials, and use one of their embedded textures.
-    StandaloneMaterialCooker::Cook(sourceRoot, sources.materials, settings, *shaders, textures, materials, report);
+    StandaloneMaterialCooker::Cook(sourceRoot, sources.materials, settings, *shaders, textures, materials, catalog,
+                                   report);
     if (!report.HasErrors())
     {
         CheckAssignedMaterials(assigned, materials, report);
@@ -216,7 +280,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
 
     core::ThreadPool pool(settings.texture.workerCount != 0 ? settings.texture.workerCount
                                                             : core::ThreadPool::GetDefaultWorkerCount());
-    for (CookedAsset& asset : textures.Cook(pool, report))
+    for (CookedAsset& asset : textures.Cook(pool, cache, report))
     {
         assets.push_back(std::move(asset));
     }
@@ -225,7 +289,10 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         report.SetContext(font);
         try
         {
-            for (CookedAsset& asset : FontCooker::Cook(sourceRoot, font, settings, pool, report))
+            const CookSettings fontSettings = catalog.Resolve(font);
+            for (CookedAsset& asset : FontCooker::Cook(
+                     sourceRoot, font, catalog.GetIdentity(font), fontSettings,
+                     catalog.SerializeSettings(assetmeta::AssetImporterKind::Font, fontSettings), cache, pool, report))
             {
                 assets.push_back(std::move(asset));
             }
@@ -239,6 +306,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     for (const PendingMaterial& material : materials)
     {
         assets.push_back(WriteMaterial(material, textures));
+        assets.back().source = material.source;
     }
     std::vector<std::size_t> scenes; // Positions in assets.
     for (const std::string& scene : sources.scenes)
@@ -246,6 +314,9 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         report.SetContext(scene);
         if (std::optional<CookedAsset> asset = SceneFileCooker::Cook(sourceRoot, scene, settings, report))
         {
+            // Named after its identity, with its extension.
+            asset->path = catalog.GetIdentity(scene) + scene.substr(scene.find_last_of('.'));
+            asset->source = scene;
             scenes.push_back(assets.size());
             assets.push_back(std::move(*asset));
         }
@@ -289,7 +360,16 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
             return false;
         }
     }
-    return WriteAsset(request.outputDirectory, std::string(core::ManifestFormat::kFileName), manifest, report);
+    if (!WriteAsset(request.outputDirectory, std::string(core::ManifestFormat::kFileName), manifest, report))
+    {
+        return false;
+    }
+    if (!request.indexFile.empty() && !WriteIndex(request.indexFile, catalog, assets))
+    {
+        report.AddError("cannot write the index");
+        return false;
+    }
+    return true;
 }
 
 } // namespace reality::cooker

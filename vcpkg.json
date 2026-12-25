@@ -17,6 +17,12 @@
     "vulkan-headers"
   ],
   "features": {
+    "asset-metadata": {
+      "description": "RealityAssetMeta, the module of the .rmeta files: the cooker and the editor. Never the runtime.",
+      "dependencies": [
+        "rapidjson"
+      ]
+    },
     "cooker": {
       "description": "Offline AssetCooker tool. Never used by the runtime.",
       "dependencies": [
@@ -29,7 +35,6 @@
           "default-features": false
         },
         "openexr",
-        "rapidjson",
         "stb"
       ]
     },

@@ -25,6 +25,7 @@ set(REALITY_LAYER_CASES
     runtime_includes_editor_ui runtime_includes_editor runtime_includes_editor_app
     runtime_links_editor_ui runtime_links_editor runtime_links_editor_app
     editor_ui_includes_engine editor_includes_entt sandbox_links_editor
+    runtime_includes_asset_meta runtime_links_asset_meta sandbox_includes_asset_meta sandbox_links_asset_meta
 )
 foreach(case IN LISTS REALITY_LAYER_CASES)
     add_test(NAME Layers.Case.${case}
@@ -96,6 +97,7 @@ if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
         add_subdirectory(RealityEditor)
     endif()
     if(REALITY_BUILD_COOKER)
+        add_subdirectory(RealityAssetMeta)
         add_subdirectory(AssetCooker)
     endif()
     add_subdirectory(Sandbox)

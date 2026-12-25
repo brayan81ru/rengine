@@ -42,9 +42,9 @@ public:
 private:
     struct Entry
     {
-        AssetImporterKind kind;
-        std::string sourcePath;
-        std::string identity;
+        AssetImporterKind kind = AssetImporterKind::Material;
+        std::string sourcePath{};
+        std::string identity{};
     };
 
     std::vector<Entry> m_entries;

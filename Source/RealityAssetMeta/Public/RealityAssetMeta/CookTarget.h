@@ -12,8 +12,8 @@ namespace reality::assetmeta
 // cooks, whose output must be the same everywhere.
 struct CookTarget
 {
-    std::optional<CookPlatform> m_platform; // The one of the profile, if there is a profile (CookPolicy::MakeTarget).
-    std::string m_profile; // Name of a CookProfile. Empty: none.
+    std::optional<CookPlatform> m_platform{}; // The one of the profile, if there is a profile (CookPolicy::MakeTarget).
+    std::string m_profile{}; // Name of a CookProfile. Empty: none.
 
     friend bool operator==(const CookTarget&, const CookTarget&) = default;
 };

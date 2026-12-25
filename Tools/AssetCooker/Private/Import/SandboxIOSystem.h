@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Cache/CookInput.h>
+
 #include <assimp/IOSystem.hpp>
 
 #include <cstddef>
@@ -27,6 +29,8 @@ public:
 
     // Paths refused for leaving the directory, being too large or not being readable.
     const std::vector<std::string>& GetRefused() const noexcept { return m_refused; }
+    // The files that were opened besides the main one, with their paths relative to its directory.
+    const std::vector<CookInput>& GetRead() const noexcept { return m_read; }
     // Paths inside the directory that do not exist.
     const std::vector<std::string>& GetMissing() const noexcept { return m_missing; }
 
@@ -40,6 +44,7 @@ private:
     std::uint64_t m_maxFileBytes;
     std::vector<std::string> m_refused;
     std::vector<std::string> m_missing;
+    std::vector<CookInput> m_read;
 };
 
 } // namespace reality::cooker

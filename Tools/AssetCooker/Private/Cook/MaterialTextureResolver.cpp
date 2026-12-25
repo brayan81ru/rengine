@@ -9,9 +9,10 @@
 namespace reality::cooker
 {
 
-MaterialTextureResolver::MaterialTextureResolver(TextureLibrary& library, std::string modelPath, SourceFormat format,
-                                                 std::vector<EmbeddedImage>& embedded)
-    : m_library(library), m_modelPath(std::move(modelPath)), m_format(format), m_embedded(embedded)
+MaterialTextureResolver::MaterialTextureResolver(TextureLibrary& library, std::string modelPath, std::string identity,
+                                                 SourceFormat format, std::vector<EmbeddedImage>& embedded)
+    : m_library(library), m_modelPath(std::move(modelPath)), m_identity(std::move(identity)), m_format(format),
+      m_embedded(embedded)
 {
 }
 
@@ -19,7 +20,7 @@ std::optional<std::size_t> MaterialTextureResolver::FindSource(const std::string
 {
     if (!reference.starts_with('*'))
     {
-        return m_library.Find(m_modelPath, reference, m_format == SourceFormat::Glb, report);
+        return m_library.Find(m_modelPath, m_identity, reference, m_format == SourceFormat::Glb, report);
     }
     if (const auto found = m_added.find(reference); found != m_added.end())
     {
@@ -37,10 +38,10 @@ std::optional<std::size_t> MaterialTextureResolver::FindSource(const std::string
         {
             name.resize(name.find_last_of('.'));
         }
-        const std::string folder = m_modelPath.substr(0, m_modelPath.find_last_of('.'));
         const std::string fileName = LogicalPath::UniqueFileName(name.empty() ? "Texture" + std::to_string(i) : name,
                                                                  i, m_names);
-        const std::size_t source = m_library.AddEmbedded(folder + "/" + fileName, std::move(image.data));
+        const std::size_t source =
+            m_library.AddEmbedded(m_identity + "/" + fileName, std::move(image.data), m_modelPath);
         m_added.emplace(reference, source);
         return source;
     }

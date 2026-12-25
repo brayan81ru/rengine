@@ -1,6 +1,9 @@
 #pragma once
 
+#include <RealityAssetMeta/CookPlatform.h>
+
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,10 +13,16 @@ namespace reality::cooker
 // What the command line asks for.
 struct CookRequest
 {
-    std::filesystem::path sourceDirectory; // Every model and image under it is cooked.
-    std::filesystem::path outputDirectory; // Root of the cooked assets.
+    std::filesystem::path sourceDirectory{}; // Every model and image under it is cooked.
+    std::filesystem::path outputDirectory{}; // Root of the cooked assets.
     // Models to import, relative to the source directory. Not empty: nothing is cooked and there is no output.
-    std::vector<std::string> imports;
+    std::vector<std::string> imports{};
+    // The target, at most one of both. Without them, only the settings that are common to all.
+    std::optional<assetmeta::CookPlatform> platform{};
+    std::string profile{}; // Name of a profile of Assets.rcook.
+    std::filesystem::path cacheDirectory{}; // Empty: no cache.
+    std::filesystem::path indexFile{}; // Empty: no index. Out of the output directory.
+    bool createMetadata = false; // Nothing is cooked and there is no output.
     bool showHelp = false;
 };
 

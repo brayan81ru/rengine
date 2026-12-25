@@ -2,6 +2,7 @@
 #include <Cook/CookCommandLine.h>
 #include <Cook/CookSettingsCVars.h>
 #include <Cook/Cooker.h>
+#include <Cook/MetadataCreator.h>
 #include <Import/ModelAssetImporter.h>
 
 #include <RealityCore/CVar/CVarRegistry.h>
@@ -52,9 +53,25 @@ int main()
     cooker::CookReport report;
     const cooker::CookSettings settings = cooker::CookSettingsCVars::Read();
     bool succeeded = true;
-    if (request->imports.empty())
+    if (request->createMetadata)
+    {
+        const auto written = cooker::MetadataCreator::Create(request->sourceDirectory, settings, report);
+        if (written)
+        {
+            for (const std::string& file : *written)
+            {
+                std::printf("wrote %s\n", file.c_str());
+            }
+        }
+        succeeded = written.has_value();
+    }
+    else if (request->imports.empty())
     {
         succeeded = cooker::Cooker::Run(*request, settings, report);
+        if (succeeded && !request->cacheDirectory.empty())
+        {
+            std::printf("cache: %zu reused, %zu cooked\n", report.GetReusedCount(), report.GetCookedCount());
+        }
     }
     // Each model on its own: one that fails does not stop the others.
     for (const std::string& model : request->imports)

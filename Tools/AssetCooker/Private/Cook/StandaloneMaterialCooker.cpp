@@ -171,7 +171,8 @@ std::optional<std::string> FindMaster(const Entries& entries, const std::string&
 void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
                                     const std::vector<std::string>& relativePaths, const CookSettings& settings,
                                     const core::MaterialShaderRegistry& shaders, TextureLibrary& textures,
-                                    std::vector<PendingMaterial>& materials, CookReport& report)
+                                    std::vector<PendingMaterial>& materials, const SourceCatalog& catalog,
+                                    CookReport& report)
 {
     if (relativePaths.empty())
     {
@@ -189,7 +190,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
     for (const std::string& sourcePath : relativePaths)
     {
         report.SetContext(sourcePath);
-        std::string path = sourcePath.substr(0, sourcePath.find_last_of('.')) + ".rmat";
+        std::string path = catalog.GetIdentity(sourcePath) + ".rmat";
         Entry entry;
         entry.sourcePath = sourcePath;
         entry.source = ReadSource(sourceRoot, sourcePath, settings, report);
@@ -199,6 +200,18 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
             continue;
         }
         paths.push_back(std::move(path));
+    }
+
+    // A parent is named by its identity path or by the current place of its source.
+    const auto exists = [&entries](std::string_view path) { return entries.contains(std::string(path)); };
+    for (const std::string& path : paths)
+    {
+        Entry& entry = entries.at(path);
+        if (entry.source && entry.source->isInstance)
+        {
+            report.SetContext(entry.sourcePath);
+            entry.source->parent = catalog.ResolveAssetPath(entry.source->parent, exists, report);
+        }
     }
 
     // Masters first: the instances are checked against their shaders.
@@ -291,6 +304,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
         }
         PendingMaterial pending;
         pending.path = path;
+        pending.source = entry.sourcePath;
         pending.material.shader = entry.source->shader;
         pending.material.blendMode = entry.source->blendMode;
         pending.material.twoSided = entry.source->twoSided;
@@ -309,6 +323,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
                                                                 : pendingMasters.at(masterPath).material;
         PendingMaterial pending;
         pending.path = path;
+        pending.source = entries.at(path).sourcePath;
         pending.material.shader = masterData.shader;
         pending.material.blendMode = masterData.blendMode;
         pending.material.twoSided = masterData.twoSided;

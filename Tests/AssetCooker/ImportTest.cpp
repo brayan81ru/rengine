@@ -2,7 +2,7 @@
 #include "GlbBuilder.h"
 #include "TestImages.h"
 
-#include <Cook/SourceScanner.h>
+#include <Cook/MetadataCreator.h>
 #include <Import/ImportFile.h>
 #include <Import/ModelAssetImporter.h>
 
@@ -28,7 +28,7 @@
 
 using namespace reality::core;
 using reality::cooker::CookReport;
-using reality::cooker::ImportFile;
+using reality::cooker::MetadataCreator;
 using reality::cooker::ModelAssetImporter;
 using reality::cooker::ModelImportResult;
 
@@ -205,57 +205,14 @@ std::vector<AssetId> SlotMaterials(const std::vector<std::byte>& mesh)
     return ids;
 }
 
-// The same material, but for the paths of its textures, which map gives.
-void CheckSameMaterial(const std::vector<std::byte>& before, const std::vector<std::byte>& after,
-                       const std::map<std::uint64_t, AssetId>& textures)
-{
-    const Opened<MaterialView> a(before);
-    const Opened<MaterialView> b(after);
-    CHECK(a.view.GetShader() == b.view.GetShader());
-    CHECK(a.view.GetInfo().m_blendMode == b.view.GetInfo().m_blendMode);
-    CHECK(a.view.GetInfo().m_flags == b.view.GetInfo().m_flags);
-    CHECK(a.view.GetInfo().m_alphaCutoff == b.view.GetInfo().m_alphaCutoff);
-    REQUIRE(a.view.GetParameters().size() == b.view.GetParameters().size());
-    for (std::size_t i = 0; i < a.view.GetParameters().size(); ++i)
-    {
-        const MaterialParameter& first = a.view.GetParameters()[i];
-        const MaterialParameter& second = b.view.GetParameters()[i];
-        CHECK(a.view.GetString(first.m_name) == b.view.GetString(second.m_name));
-        CHECK(first.m_type == second.m_type);
-        CHECK(std::memcmp(&first.m_value, &second.m_value, sizeof(first.m_value)) == 0);
-    }
-    REQUIRE(a.view.GetTextures().size() == b.view.GetTextures().size());
-    for (std::size_t i = 0; i < a.view.GetTextures().size(); ++i)
-    {
-        const MaterialTexture& first = a.view.GetTextures()[i];
-        const MaterialTexture& second = b.view.GetTextures()[i];
-        CHECK(a.view.GetString(first.m_name) == b.view.GetString(second.m_name));
-        REQUIRE(textures.contains(first.m_texture.m_value));
-        CHECK(textures.at(first.m_texture.m_value) == second.m_texture);
-        CHECK(first.m_addressU == second.m_addressU);
-        CHECK(first.m_addressV == second.m_addressV);
-        CHECK(first.m_filter == second.m_filter);
-        CHECK(first.m_texCoordSet == second.m_texCoordSet);
-    }
-}
-
-std::map<std::uint64_t, AssetId> MapTextures(const std::vector<std::pair<std::string, std::string>>& paths)
-{
-    std::map<std::uint64_t, AssetId> map;
-    for (const auto& [before, after] : paths)
-    {
-        map.emplace(AssetId::FromPath(before).m_value, AssetId::FromPath(after));
-    }
-    return map;
-}
-
 } // namespace
 
-TEST_CASE("Importing a model with embedded textures organizes them and cooks the same")
+TEST_CASE("Importing a model with embedded textures organizes them and keeps every asset path")
 {
     CookFixture fixture;
     fixture.Write("Props/Box.glb", RichModel());
     fixture.Write("Props/Shared.png", Color(3));
+    // A scene would name the materials and textures by these paths.
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
     const auto before = fixture.ReadOutput();
 
@@ -264,51 +221,24 @@ TEST_CASE("Importing a model with embedded textures organizes them and cooks the
     const auto sources = ReadSources(fixture);
     for (const char* path : {"Props/Box/Materials/Painted.rmaterial", "Props/Box/Materials/Glass.rmaterial",
                              "Props/Box/Textures/Wood.png", "Props/Box/Textures/Orm.png",
-                             "Props/Box/Textures/Bumps.png", "Props/Box/Textures/Cavity.png", "Props/Box.glb.rimport"})
+                             "Props/Box/Textures/Bumps.png", "Props/Box/Textures/Cavity.png"})
     {
         CAPTURE(path);
         CHECK(sources.contains(path));
+        CHECK(sources.contains(std::string(path) + ".rmeta"));
     }
-    CHECK(sources.size() == 9); // Those, the model and the external image, which is not copied.
+    CHECK(sources.size() == 15); // Those, the model, its .rmeta and the external image, which is not copied.
     CHECK(sources.at("Props/Box/Textures/Wood.png") == Color()); // The bytes of the model.
     CHECK(ReadText(fixture, "Props/Box/Materials/Glass.rmaterial").find("\"Props/Shared.dds\"") != std::string::npos);
+    CHECK(ReadText(fixture, "Props/Box/Materials/Painted.rmaterial").find("\"Props/Box/Wood.dds\"") !=
+          std::string::npos);
     REQUIRE(imported.result->slots.size() == 3);
-    CHECK_FALSE(imported.result->slots[2].key.name); // The primitive without material.
-    CHECK(imported.result->slots[2].material.empty());
+    CHECK(imported.result->slots[2].m_isUnnamed); // The primitive without material.
+    CHECK(imported.result->slots[2].m_material.empty());
 
     std::filesystem::remove_all(fixture.GetOutput());
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
-    const auto after = fixture.ReadOutput();
-    CHECK(after.size() == before.size());
-
-    std::vector<std::pair<std::string, std::string>> textures = {{"Props/Shared.dds", "Props/Shared.dds"}};
-    for (const char* name : {"Wood.dds", "Orm.dds", "Bumps.dds", "Cavity.dds"})
-    {
-        textures.emplace_back(std::string("Props/Box/") + name, std::string("Props/Box/Textures/") + name);
-    }
-    for (const auto& [old, now] : textures)
-    {
-        CAPTURE(old);
-        REQUIRE(before.contains(old));
-        REQUIRE(after.contains(now));
-        CHECK(before.at(old) == after.at(now)); // Same format, mips and bytes: the gray occlusion too.
-    }
-    for (const char* name : {"Painted", "Glass"})
-    {
-        CAPTURE(name);
-        CheckSameMaterial(before.at(std::string("Props/Box/") + name + ".rmat"),
-                          after.at(std::string("Props/Box/Materials/") + name + ".rmat"), MapTextures(textures));
-    }
-    CHECK(SlotMaterials(after.at("Props/Box.rmesh")) ==
-          std::vector<AssetId>{AssetId::FromPath("Props/Box/Materials/Painted.rmat"),
-                               AssetId::FromPath("Props/Box/Materials/Glass.rmat"), AssetId{}});
-    const Opened<MeshView> first(before.at("Props/Box.rmesh"));
-    const Opened<MeshView> second(after.at("Props/Box.rmesh"));
-    for (std::size_t i = 0; i < 3; ++i)
-    {
-        CHECK(first.view.GetString(first.view.GetMaterialSlots()[i].m_name) ==
-              second.view.GetString(second.view.GetMaterialSlots()[i].m_name));
-    }
+    CHECK(fixture.ReadOutput() == before); // The same paths, ids and bytes.
 }
 
 TEST_CASE("Importing again keeps what was edited and adds only the new slots")
@@ -332,8 +262,9 @@ TEST_CASE("Importing again keeps what was edited and adds only the new slots")
                                    false, 2.0f));
     const Imported again = Import(fixture, "Box.glb");
     REQUIRE_MESSAGE(again.result, again.messages);
-    CHECK(again.result->writtenFiles ==
-          std::vector<std::string>{"Box/Materials/New.rmaterial", "Box.glb.rimport"});
+    CHECK(again.result->writtenFiles == std::vector<std::string>{"Box/Materials/New.rmaterial",
+                                                                 "Box/Materials/New.rmaterial.rmeta",
+                                                                 "Box.glb.rmeta"});
     CHECK(again.messages.find("no longer has the slot of the material \"Old\"") != std::string::npos);
     const auto after = ReadSources(fixture);
     CHECK(after.at("Box/Materials/Wood.rmaterial") == edited.at("Box/Materials/Wood.rmaterial"));
@@ -344,7 +275,7 @@ TEST_CASE("Importing again keeps what was edited and adds only the new slots")
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
     const auto output = fixture.ReadOutput();
     CHECK(output.at("Box.rmesh") != mesh);
-    const Opened<MaterialView> wood(output.at("Box/Materials/Wood.rmat"));
+    const Opened<MaterialView> wood(output.at("Box/Wood.rmat"));
     CHECK(wood.view.FindParameter("RoughnessFactor")->m_value[0] == 0.125f);
 }
 
@@ -356,28 +287,29 @@ TEST_CASE("A slot takes any material, the default one or a warning")
     fixture.Write("Worn.rmatinst", std::string_view(R"({"parent": "Gold.rmat"})"));
     REQUIRE(Import(fixture, "Box.glb").result);
 
-    Replace(fixture, "Box.glb.rimport", "Box/Materials/Wood.rmat", "Worn.rmat");
+    Replace(fixture, "Box.glb.rmeta", "Box/Wood.rmat", "Worn.rmat");
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
     CHECK(SlotMaterials(fixture.ReadOutput().at("Box.rmesh")) == std::vector<AssetId>{AssetId::FromPath("Worn.rmat")});
     // Importing again keeps the assignment.
     REQUIRE(Import(fixture, "Box.glb").result);
-    CHECK(ReadText(fixture, "Box.glb.rimport").find("\"Worn.rmat\"") != std::string::npos);
+    CHECK(ReadText(fixture, "Box.glb.rmeta").find("\"Worn.rmat\"") != std::string::npos);
 
-    Replace(fixture, "Box.glb.rimport", "\"Worn.rmat\"", "null");
+    Replace(fixture, "Box.glb.rmeta", "\"Worn.rmat\"", "\"\"");
     std::filesystem::remove_all(fixture.GetOutput());
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
     CHECK(SlotMaterials(fixture.ReadOutput().at("Box.rmesh")) == std::vector<AssetId>{AssetId{}});
 
-    Replace(fixture, "Box.glb.rimport", "null", "\"worn.rmat\"");
+    Replace(fixture, "Box.glb.rmeta", "\"\"", "\"worn.rmat\"");
     std::filesystem::remove_all(fixture.GetOutput());
     CHECK_FALSE(fixture.Cook());
     CHECK(fixture.GetErrors().find("\"worn.rmat\" does not exist") != std::string::npos);
     CHECK(fixture.ReadOutput().empty());
 
     // A model changed without importing it again.
+    Replace(fixture, "Box.glb.rmeta", "\"worn.rmat\"", "\"Worn.rmat\"");
     fixture.Write("Box.glb", Model({{"Stone", ""}}, {}));
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
-    CHECK(fixture.GetWarnings().find("\"Stone\" is not in the .rimport") != std::string::npos);
+    CHECK(fixture.GetWarnings().find("\"Stone\" is not in the .rmeta") != std::string::npos);
     CHECK(SlotMaterials(fixture.ReadOutput().at("Box.rmesh")) == std::vector<AssetId>{AssetId{}});
 }
 
@@ -391,12 +323,13 @@ TEST_CASE("Materials of the same name, or without name, have a slot each")
     REQUIRE_MESSAGE(imported.result, imported.messages);
     const auto& slots = imported.result->slots;
     REQUIRE(slots.size() == 4);
-    CHECK(slots[0].material == "Box/Materials/Wood.rmat");
-    CHECK(slots[1].key.name == std::string());
-    CHECK(slots[2].key.occurrence == 1);
-    CHECK(slots[2].material == "Box/Materials/Wood_2.rmat");
-    CHECK(slots[3].key.occurrence == 1);
-    CHECK(slots[1].material != slots[3].material);
+    CHECK(slots[0].m_material == "Box/Wood.rmat");
+    CHECK(slots[1].m_name.empty());
+    CHECK_FALSE(slots[1].m_isUnnamed);
+    CHECK(slots[2].m_occurrence == 1);
+    CHECK(slots[2].m_material == "Box/Wood_2.rmat");
+    CHECK(slots[3].m_occurrence == 1);
+    CHECK(slots[1].m_material != slots[3].m_material);
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
     CHECK(Import(fixture, "Box.glb").result->writtenFiles.empty());
 }
@@ -422,12 +355,12 @@ TEST_CASE("Hostile names of materials and images stay inside the folders of the 
     fixture.Write("Box.glb", Model(materials, images));
     const Imported imported = Import(fixture, "Box.glb");
     REQUIRE_MESSAGE(imported.result, imported.messages);
-    CHECK(imported.result->writtenFiles.size() == names.size() + imageNames.size() + 1);
+    CHECK(imported.result->writtenFiles.size() == 2 * (names.size() + imageNames.size()) + 1);
     for (const std::string& file : imported.result->writtenFiles)
     {
         CAPTURE(file);
         CHECK(AssetPath::IsValid(file));
-        CHECK((file == "Box.glb.rimport" || file.starts_with("Box/Materials/") || file.starts_with("Box/Textures/")));
+        CHECK((file == "Box.glb.rmeta" || file.starts_with("Box/Materials/") || file.starts_with("Box/Textures/")));
         CHECK(std::filesystem::is_regular_file(fixture.GetSource() / *Paths::FromUtf8(file)));
     }
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
@@ -446,15 +379,15 @@ TEST_CASE("Importing never replaces a file of textures or materials")
     CHECK(ReadSources(fixture).at("Box/Textures/Grain.png") == Color(9));
     CHECK(ReadSources(fixture).at("Box/Textures/Grain_2.png") == Color(1));
     CHECK(ReadText(fixture, "Box/Materials/Iron.rmaterial").find("Box/Textures/rust.dds") != std::string::npos);
-    CHECK(first.result->writtenFiles.size() == 4);
+    CHECK(first.result->writtenFiles.size() == 7);
 
-    // Without the .rimport, the materials that are there are taken as they are.
+    // Without the slots, the materials that are there are taken as they are.
     Replace(fixture, "Box/Materials/Wood.rmaterial", "1.0", "0.5");
     const auto edited = ReadSources(fixture);
-    std::filesystem::remove(fixture.GetSource() / "Box.glb.rimport");
+    std::filesystem::remove(fixture.GetSource() / "Box.glb.rmeta");
     const Imported second = Import(fixture, "Box.glb");
     REQUIRE_MESSAGE(second.result, second.messages);
-    CHECK(second.result->writtenFiles == std::vector<std::string>{"Box.glb.rimport"});
+    CHECK(second.result->writtenFiles == std::vector<std::string>{"Box.glb.rmeta"});
     CHECK(second.messages.find("already exists") != std::string::npos);
     CHECK(ReadSources(fixture) == edited);
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
@@ -473,12 +406,12 @@ TEST_CASE("An OBJ imports and cooks the same, with a gray bump map left out")
     const auto before = fixture.ReadOutput();
     const Imported imported = Import(fixture, "Tri.obj");
     REQUIRE_MESSAGE(imported.result, imported.messages);
-    CHECK(imported.result->writtenFiles ==
-          std::vector<std::string>{"Tri/Materials/Stone.rmaterial", "Tri.obj.rimport"});
+    CHECK(imported.result->writtenFiles == std::vector<std::string>{"Tri/Materials/Stone.rmaterial",
+                                                                    "Tri/Materials/Stone.rmaterial.rmeta",
+                                                                    "Tri.obj.rmeta"});
     std::filesystem::remove_all(fixture.GetOutput());
     REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
-    CheckSameMaterial(before.at("Tri/Stone.rmat"), fixture.ReadOutput().at("Tri/Materials/Stone.rmat"),
-                      MapTextures({{"Stone.dds", "Stone.dds"}}));
+    CHECK(fixture.ReadOutput().at("Tri/Stone.rmat") == before.at("Tri/Stone.rmat"));
 }
 
 TEST_CASE("A wrong model path or import file fails and writes nothing")
@@ -514,26 +447,33 @@ TEST_CASE("A wrong model path or import file fails and writes nothing")
         CAPTURE(text.substr(0, 100));
         fixture.Write("Props/Box.glb.rimport", std::string_view(text));
         const auto unchanged = ReadSources(fixture);
-        CHECK_FALSE(Import(fixture, "Props/Box.glb").result);
+        CookReport report;
+        CHECK_FALSE(MetadataCreator::Create(fixture.GetSource(), {}, report));
         CHECK(ReadSources(fixture) == unchanged);
-        CHECK_FALSE(fixture.Cook());
-        CHECK(fixture.GetErrors().find("Box.glb.rimport") != std::string::npos);
     }
 }
 
-TEST_CASE("The import file reads back what it writes")
+TEST_CASE("A .rimport is refused by the cooker and moved into the .rmeta with its assignments")
 {
-    ImportFile file;
-    file.slots = {{{"a \"quoted\" \\ name", 0}, "A.rmat"}, {{"", 2}, ""}, {{std::nullopt, 0}, "B/C.rmat"}};
-    const std::string text = file.Write();
+    CookFixture fixture;
+    fixture.Write("Box.glb", Model({{"Wood", ""}, {"Iron", ""}}, {}, true));
+    fixture.Write("Gold.rmaterial", std::string_view(R"({"shader": "Core_PBR"})"));
+    fixture.Write("Box.glb.rimport", std::string_view(
+        R"({"version": 1, "slots": [{"name": "Wood", "material": "Gold.rmat"},)"
+        R"( {"name": "Iron", "material": null}, {"name": null, "material": "Gold.rmat"}]})"));
+    CHECK_FALSE(fixture.Cook());
+    CHECK(fixture.GetErrors().find("--create-metadata") != std::string::npos);
+    CHECK_FALSE(Import(fixture, "Box.glb").result);
+
     CookReport report;
-    const auto read = ImportFile::Read(std::as_bytes(std::span(text.data(), text.size())), report);
-    REQUIRE(read);
-    REQUIRE(read->slots.size() == 3);
-    for (std::size_t i = 0; i < 3; ++i)
-    {
-        CHECK(read->slots[i].key == file.slots[i].key);
-        CHECK(read->slots[i].material == file.slots[i].material);
-    }
-    CHECK(read->Write() == text);
+    const auto written = MetadataCreator::Create(fixture.GetSource(), {}, report);
+    REQUIRE(written);
+    CHECK_FALSE(ReadSources(fixture).contains("Box.glb.rimport"));
+    REQUIRE_MESSAGE(fixture.Cook(), fixture.GetErrors());
+    CHECK(SlotMaterials(fixture.ReadOutput().at("Box.rmesh")) ==
+          std::vector<AssetId>{AssetId::FromPath("Gold.rmat"), AssetId{}, AssetId::FromPath("Gold.rmat")});
+    // Importing again adds nothing.
+    const Imported again = Import(fixture, "Box.glb");
+    REQUIRE_MESSAGE(again.result, again.messages);
+    CHECK(again.result->writtenFiles.empty());
 }

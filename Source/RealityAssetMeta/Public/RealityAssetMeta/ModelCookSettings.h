@@ -14,7 +14,7 @@ struct ModelCookSettings
     float m_lodTriangleRatio = 0.5f; // [0.01, 0.99]. Target triangles of each LOD relative to the previous one.
     float m_lodMaxRelativeError = 0.05f; // [0, 1]. Of the largest side of the bounds of the mesh.
     float m_overdrawThreshold = 1.05f; // [1, 3]. Vertex cache efficiency that the overdraw pass may lose.
-    ModelClusterSettings m_clusters;
+    ModelClusterSettings m_clusters{};
 
     friend bool operator==(const ModelCookSettings&, const ModelCookSettings&) = default;
 };

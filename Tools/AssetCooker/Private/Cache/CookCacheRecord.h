@@ -17,18 +17,18 @@ namespace reality::cooker
 // The target is not here, only what it resolved to: two profiles that agree on an asset share its result.
 struct CookCacheRecord
 {
-    std::string path; // Logical path of the output.
+    std::string path{}; // Logical path of the output.
     core::AssetType type = core::AssetType::Unknown;
     std::uint32_t formatVersion = 0; // Of the container of the output. 0 in a .dds.
     std::uint32_t cookVersion = 0; // Of the code that makes this type: increased by whoever changes its output.
-    std::vector<CookInput> inputs; // By path.
+    std::vector<CookInput> inputs{}; // By path.
 
     // core::ArchiveSerializer of the resolved cooking settings, and of the import settings when they count.
-    std::vector<std::byte> settings;
+    std::vector<std::byte> settings{};
 
     // What other assets ask of this one, such as the use and the channels of a texture, or the paths that the slots of a model
     // resolve to. Text, with a format of each type.
-    std::string context;
+    std::string context{};
 
     friend bool operator==(const CookCacheRecord&, const CookCacheRecord&) = default;
 };

@@ -1,6 +1,5 @@
 #include "CookFixture.h"
 
-#include <Cook/CookRequest.h>
 #include <Cook/Cooker.h>
 
 #include <RealityCore/Platform/FileSystem.h>
@@ -57,7 +56,7 @@ bool CookFixture::Cook(const reality::cooker::CookSettings& settings,
                        const reality::core::MaterialShaderRegistry* shaders)
 {
     m_report = {};
-    reality::cooker::CookRequest request;
+    reality::cooker::CookRequest request = m_options;
     request.sourceDirectory = GetSource();
     request.outputDirectory = GetOutput();
     return reality::cooker::Cooker::Run(request, settings, m_report, shaders);

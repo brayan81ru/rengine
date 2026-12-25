@@ -16,6 +16,8 @@ reality_add_test(AssetCooker
     GlbCookTest.cpp
     ImportTest.cpp
     LodTest.cpp
+    MetadataCacheTest.cpp
+    MetadataCookTest.cpp
     MaterialSourceTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp

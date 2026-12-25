@@ -12,7 +12,7 @@ namespace reality::assetmeta
 struct ModelImportSettings
 {
     ModelMaterialMode m_materialMode = ModelMaterialMode::Embedded;
-    std::vector<ModelMaterialSlot> m_materials; // Only with External. In the order of the file, without repeated keys.
+    std::vector<ModelMaterialSlot> m_materials{}; // Only with External. In the order of the file, without repeated keys.
 
     friend bool operator==(const ModelImportSettings&, const ModelImportSettings&) = default;
 };

@@ -1621,28 +1621,28 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: tras Play y Stop la escena guardada es idéntica byte a byte y conserva el undo; 50 ciclos no aumentan la memoria.
 
 ### Ticket E.26a — Metadatos de assets: modelo y archivos
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta (nuevo), Build
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta (nuevo), Build
 - Depende de: E.7, 4.3, 7.4 | Spec: §10 (R10.18, R10.22)
 - Alcance: **va antes que E.16** (exigencia del autor). Módulo de herramientas `RealityAssetMeta`, que solo depende de Core y solo enlazan el cooker y el editor: ajustes por importador con su reflexión y metadatos de editor, lectura y escritura de `.rmeta` y `Assets.rcook`, capas y su resolución, e identidad. RapidJSON pasa a una feature de vcpkg que activan el cooker y el editor. La fila del módulo en `CLAUDE.md` necesita permiso del autor.
 - Archivos principales: `Source/RealityAssetMeta, cmake/RealityLayers.cmake, vcpkg.json, docs/formats/rmeta.md`
 - Aceptación: round trip exacto y texto estable de ambos archivos; claves, tipos, rangos y versiones no válidos dan un error con su motivo; un test por cada par de capas contiguas de la precedencia; `MetadataValidator` pasa con todos los ajustes; un test comprueba que los defectos son los de las CVars del cooker; `CheckLayers` falla, con su caso de prueba, si un módulo del runtime, Sandbox o Player incluye o enlaza `RealityAssetMeta`.
 
 ### Ticket E.26b — Cocinar con metadatos y perfiles
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, Apps
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, Apps
 - Depende de: E.26a | Spec: §10 (R10.18, R10.20, R10.22, R10.24)
 - Alcance: el cooker lee `.rmeta` y `Assets.rcook`, resuelve los ajustes de cada asset, nombra las salidas por la identidad y busca las rutas de los textos por identidad y luego por ruta actual. `--platform`, `--profile`, `--index` y `--create-metadata`; este último sin `.rimport` todavía. `CookSettings` conserva los límites de la ejecución y sus CVars dan la capa de defecto. `.rmeta` de los assets de `Apps/`, con sus dependencias en CMake.
 - Archivos principales: `Tools/AssetCooker/Cook, Tools/AssetCooker/Texture, Apps/*/Assets`
 - Aceptación: con los `.rmeta` recién creados, la salida de Sandbox y del editor es idéntica byte a byte a la anterior, y la escena guardada `Showcase.rscene` carga; mover una imagen, un modelo y un material con sus `.rmeta` da la misma salida byte a byte; una identidad duplicada se rechaza nombrando los dos fuentes; dos texturas con distinto `MaxDimension` por perfil salen con su tamaño; sin destino, la salida no depende de la plataforma que cocina; el directorio de salida no contiene ningún metadato.
 
 ### Ticket E.26c — Importación de modelos en los metadatos
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: E.26b, 8.2b | Spec: §10 (R10.32, R10.34)
 - Alcance: los huecos del `.rimport` pasan a los ajustes de importación del modelo y el `.rimport` se retira: cocinar con uno da un error que indica `--create-metadata`, que lo convierte. Los assets que nacen al importar reciben la identidad que tenían dentro del modelo.
 - Archivos principales: `Tools/AssetCooker/Import, docs/formats/rimport.md`
 - Aceptación: los casos de prueba de 8.2b siguen en verde con `.rmeta`; convertir un `.rimport` conserva todas las asignaciones; una escena que usa un material embebido lo sigue encontrando tras importar el modelo; reimportar no pierde ajustes ni asignaciones.
 
 ### Ticket E.26d — Caché del cooker por asset
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker
 - Depende de: E.26c | Spec: §10 (R10.20, R10.24)
 - Alcance: `--cache` con la clave de `CookCacheRecord`: bytes de los fuentes, ajustes resueltos, contexto y versiones de formato y de código. Adelanta la caché de 20.5, que E.17 necesita para no recocinar todo en cada cambio.
 - Archivos principales: `Tools/AssetCooker/Cache`

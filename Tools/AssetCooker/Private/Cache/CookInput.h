@@ -10,7 +10,9 @@ namespace reality::cooker
 // in CookCacheRecord, so that a change that does not reach an asset does not cook it again.
 struct CookInput
 {
-    std::string path; // Relative to the root of the sources.
+    // Empty for the source of the asset; for another file, relative to the directory of that source. So moving a source
+    // does not cook it again.
+    std::string path{};
     std::uint64_t size = 0;
     std::uint64_t contentHash = 0; // core::Fnv1a64 of the file.
 

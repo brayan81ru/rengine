@@ -3,8 +3,6 @@
 #include <Output/LogicalPath.h>
 
 #include <rapidjson/document.h>
-#include <rapidjson/prettywriter.h>
-#include <rapidjson/stringbuffer.h>
 
 #include <algorithm>
 
@@ -117,7 +115,8 @@ std::optional<ImportFile> ImportFile::Read(std::span<const std::byte> text, Cook
                             ".rmat, or null)");
             return std::nullopt;
         }
-        if (file.Find(slot.key) != nullptr)
+        if (std::any_of(file.slots.begin(), file.slots.end(),
+                        [&slot](const ImportSlot& other) { return other.key == slot.key; }))
         {
             report.AddError("the slot number " + number + " is repeated");
             return std::nullopt;
@@ -125,58 +124,6 @@ std::optional<ImportFile> ImportFile::Read(std::span<const std::byte> text, Cook
         file.slots.push_back(std::move(slot));
     }
     return file;
-}
-
-std::string ImportFile::Write() const
-{
-    rapidjson::StringBuffer buffer;
-    rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
-    const auto text = [&writer](std::string_view value) {
-        writer.String(value.data(), static_cast<rapidjson::SizeType>(value.size()));
-    };
-    writer.StartObject();
-    writer.Key("version");
-    writer.Uint(kVersion);
-    writer.Key("slots");
-    writer.StartArray();
-    for (const ImportSlot& slot : slots)
-    {
-        writer.StartObject();
-        writer.Key("name");
-        if (slot.key.name)
-        {
-            text(*slot.key.name);
-        }
-        else
-        {
-            writer.Null();
-        }
-        if (slot.key.occurrence != 0)
-        {
-            writer.Key("occurrence");
-            writer.Uint(slot.key.occurrence);
-        }
-        writer.Key("material");
-        if (slot.material.empty())
-        {
-            writer.Null();
-        }
-        else
-        {
-            text(slot.material);
-        }
-        writer.EndObject();
-    }
-    writer.EndArray();
-    writer.EndObject();
-    return std::string(buffer.GetString(), buffer.GetSize()) + "\n";
-}
-
-const ImportSlot* ImportFile::Find(const ImportSlotKey& key) const noexcept
-{
-    const auto found =
-        std::find_if(slots.begin(), slots.end(), [&key](const ImportSlot& slot) { return slot.key == key; });
-    return found != slots.end() ? &*found : nullptr;
 }
 
 } // namespace reality::cooker

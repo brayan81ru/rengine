@@ -2,6 +2,7 @@
 
 #include <Import/MemoryIOStream.h>
 
+#include <RealityCore/Hash/Fnv1a64.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -95,6 +96,9 @@ Assimp::IOStream* SandboxIOSystem::Open(const char* file, const char* mode)
         m_refused.emplace_back(file);
         return nullptr;
     }
+    const std::filesystem::path mainDirectory = (m_root / core::Paths::FromUtf8(m_mainPath).value_or("")).parent_path();
+    m_read.push_back({core::Paths::ToUtf8(path.lexically_relative(mainDirectory)).value_or(std::string(file)),
+                      data->size(), core::Fnv1a64::Hash(std::span<const std::byte>(*data))});
     return new MemoryIOStream(std::move(*data));
 }
 

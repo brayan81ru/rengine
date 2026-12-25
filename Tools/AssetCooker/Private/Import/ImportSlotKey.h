@@ -11,7 +11,7 @@ namespace reality::cooker
 // except between materials of the same name.
 struct ImportSlotKey
 {
-    std::optional<std::string> name; // Of the source material. Empty result: the primitives without material.
+    std::optional<std::string> name{}; // Of the source material. Empty result: the primitives without material.
     std::uint32_t occurrence = 0; // Among the materials of the file with that name, in file order.
 
     bool operator==(const ImportSlotKey&) const = default;

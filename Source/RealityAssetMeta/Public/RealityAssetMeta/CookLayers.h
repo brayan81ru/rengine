@@ -14,9 +14,9 @@ namespace reality::assetmeta
 // All the patches are of the same importer.
 struct CookLayers
 {
-    CookSettingsPatch m_base;
-    std::map<CookPlatform, CookSettingsPatch> m_platforms; // Without empty patches.
-    std::map<std::string, CookSettingsPatch, std::less<>> m_profiles; // By CookProfile::m_name. Without empty patches.
+    CookSettingsPatch m_base{AssetImporterKind::Material}; // Material: the importer without settings.
+    std::map<CookPlatform, CookSettingsPatch> m_platforms{}; // Without empty patches.
+    std::map<std::string, CookSettingsPatch, std::less<>> m_profiles{}; // By CookProfile::m_name. Without empty patches.
 
     friend bool operator==(const CookLayers&, const CookLayers&) = default;
 };

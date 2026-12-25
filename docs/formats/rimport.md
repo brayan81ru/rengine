@@ -1,6 +1,6 @@
 # Importar un modelo (`.rimport`)
 
-> El Ticket E.26c pasa el contenido de este archivo al [`.rmeta`](rmeta.md) del modelo y retira el `.rimport`. Hasta entonces, vale lo que dice este documento.
+> **Retirado (E.26c).** Los huecos de un modelo importado están ahora en los ajustes de importación de su [`.rmeta`](rmeta.md#model-import). Cocinar o importar con un `.rimport` es un error: `AssetCooker --source <dir> --create-metadata` pasa sus huecos al `.rmeta` y lo borra. Este documento describe el formato que convierte; las reglas de importar y reimportar siguen valiendo, con el `.rmeta` en lugar del `.rimport`, y los assets nuevos ya no cambian de ruta.
 
 Cocinar un `.glb` u `.obj` genera sus materiales dentro de la salida, y no se pueden editar. **Importarlo** los convierte en assets propios, con fuente en el directorio de fuentes, como en Unreal y Unity. El runtime no distingue nada: la malla cocinada referencia materiales por `AssetId`.
 

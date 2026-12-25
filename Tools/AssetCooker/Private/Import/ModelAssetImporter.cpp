@@ -1,12 +1,16 @@
 #include <Import/ModelAssetImporter.h>
 
+#include <Cook/SourceCatalog.h>
 #include <Cook/SourceScanner.h>
 #include <Import/ImportFile.h>
+#include <Import/ImportedAssetMeta.h>
 #include <Import/ImportedTextureBinder.h>
 #include <Import/SceneImporter.h>
 #include <Material/ImportedMaterialDescriber.h>
 #include <Material/MaterialSourceWriter.h>
 #include <Output/LogicalPath.h>
+
+#include <RealityAssetMeta/AssetMetaFile.h>
 
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
@@ -25,23 +29,10 @@ namespace reality::cooker
 namespace
 {
 
-std::optional<std::vector<std::byte>> ReadLimited(const std::filesystem::path& root, const std::string& path,
-                                                  const CookSettings& settings, CookReport& report)
+bool IsSlotOf(const assetmeta::ModelMaterialSlot& slot, const ImportSlotKey& key)
 {
-    const auto relative = core::Paths::FromUtf8(path);
-    std::error_code error;
-    const std::uintmax_t size = relative ? std::filesystem::file_size(root / *relative, error) : 0;
-    if (!relative || error || size > settings.maxSourceBytes)
-    {
-        report.AddError("cannot read \"" + path + "\", or it is larger than sys.Cooker.MaxSourceFileMB");
-        return std::nullopt;
-    }
-    auto data = core::FileSystem::ReadBinary(root / *relative);
-    if (!data)
-    {
-        report.AddError("cannot read \"" + path + "\"");
-    }
-    return data;
+    return slot.m_isUnnamed == !key.name && slot.m_name == key.name.value_or(std::string()) &&
+           slot.m_occurrence == key.occurrence;
 }
 
 SourceMaterial ToSource(const ImportedMaterial& material, std::vector<SourceTexture> textures)
@@ -125,58 +116,67 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
         return std::nullopt;
     }
 
-    const std::string importPath = path + std::string(ImportFile::kExtension);
-    ImportFile file;
-    const bool hasImportFile = std::binary_search(sources.imports.begin(), sources.imports.end(), importPath);
-    if (hasImportFile)
+    if (std::binary_search(sources.imports.begin(), sources.imports.end(),
+                           path + std::string(ImportFile::kExtension)))
     {
-        const auto text = ReadLimited(root, importPath, settings, report);
-        auto read = text ? ImportFile::Read(*text, report) : std::nullopt;
-        if (!read)
-        {
-            return std::nullopt;
-        }
-        file = std::move(*read);
+        report.AddError("it has a .rimport: run AssetCooker --source <dir> --create-metadata first");
+        return std::nullopt;
     }
+    SourceCatalog catalog;
+    catalog.Load(root, sources, settings, report);
+    if (report.HasErrors())
+    {
+        return std::nullopt;
+    }
+    report.SetContext(path);
+    const std::string identity = catalog.GetIdentity(path);
+    assetmeta::AssetMeta meta = *catalog.Find(path);
+    auto& importSettings = std::get<assetmeta::ModelImportSettings>(meta.m_import);
 
     const std::optional<ImportedModel> model = SceneImporter::Import(root, *source, settings, report);
     if (!model)
     {
         return std::nullopt;
     }
-    for (const ImportSlot& slot : file.slots)
+    for (const assetmeta::ModelMaterialSlot& slot : importSettings.m_materials)
     {
         if (std::none_of(model->parts.begin(), model->parts.end(),
-                         [&slot](const ImportedPart& part) { return part.key == slot.key; }))
+                         [&slot](const ImportedPart& part) { return IsSlotOf(slot, part.key); }))
         {
-            report.AddWarning("the model no longer has the slot of the material \"" + slot.key.name.value_or("") +
-                              "\": it is kept in the .rimport");
+            report.AddWarning("the model no longer has the slot of the material \"" + slot.m_name +
+                              "\": it is kept in the .rmeta");
         }
     }
 
-    // The names that the slots of the .rimport have taken.
+    // The names that the slots have taken: "<identity>/<name>.rmat", or "Materials/<name>.rmat" if they come from a
+    // .rimport.
     const std::string materialFolder = stem + "/Materials/";
+    const std::string prefix = LogicalPath::ToLower(identity) + "/";
     std::vector<std::string> usedNames;
-    for (const ImportSlot& slot : file.slots)
+    for (const assetmeta::ModelMaterialSlot& slot : importSettings.m_materials)
     {
-        if (LogicalPath::ToLower(slot.material).starts_with(LogicalPath::ToLower(materialFolder)))
+        std::string name = LogicalPath::ToLower(slot.m_material);
+        if (name.starts_with(prefix))
         {
-            usedNames.push_back(LogicalPath::ToLower(
-                slot.material.substr(materialFolder.size(), slot.material.find_last_of('.') - materialFolder.size())));
+            name = name.substr(prefix.size(), name.find_last_of('.') - prefix.size());
+            usedNames.push_back(name.starts_with("materials/") ? name.substr(10) : name);
         }
     }
 
-    ImportedTextureBinder textures(root, *source, sources, *model, stem + "/Textures", settings, report);
+    ImportedAssetMeta metadata(root, catalog);
+    ImportedTextureBinder textures(root, *source, sources, *model, stem + "/Textures", identity, catalog, metadata,
+                                   settings, report);
     std::vector<PendingFile> materials;
     bool isChanged = false;
     for (const ImportedPart& part : model->parts)
     {
-        if (file.Find(part.key) != nullptr)
+        if (std::any_of(importSettings.m_materials.begin(), importSettings.m_materials.end(),
+                        [&part](const assetmeta::ModelMaterialSlot& slot) { return IsSlotOf(slot, part.key); }))
         {
             continue;
         }
-        ImportSlot slot;
-        slot.key = part.key;
+        assetmeta::ModelMaterialSlot slot{!part.key.name, part.key.name.value_or(std::string()), part.key.occurrence,
+                                          {}};
         if (part.material)
         {
             const std::string name =
@@ -190,21 +190,22 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
             if (existing != sources.materials.end())
             {
                 report.AddWarning("\"" + *existing + "\" already exists: it is used as it is");
-                slot.material = existing->substr(0, existing->find_last_of('.')) + ".rmat";
+                slot.m_material = catalog.GetIdentity(*existing) + ".rmat";
             }
             else
             {
-                slot.material = materialFolder + name + ".rmat";
+                const std::string file = materialFolder + name + ".rmaterial";
                 const SourceMaterial material = ToSource(*part.material, textures.Bind(*part.material));
-                materials.push_back(
-                    TextFile(materialFolder + name + ".rmaterial", MaterialSourceWriter::Write(material)));
+                materials.push_back(TextFile(file, MaterialSourceWriter::Write(material)));
+                slot.m_material = metadata.Add(file, identity + "/" + name, materials) + ".rmat";
             }
         }
-        file.slots.push_back(std::move(slot));
+        importSettings.m_materials.push_back(std::move(slot));
+        importSettings.m_materialMode = assetmeta::ModelMaterialMode::External;
         isChanged = true;
     }
 
-    // Textures, then the materials that name them, and the .rimport that names those at the end.
+    // Textures, then the materials that name them, and the slots that name those at the end.
     std::vector<PendingFile> files = std::move(textures.GetFiles());
     std::move(materials.begin(), materials.end(), std::back_inserter(files));
     for (const PendingFile& pending : files)
@@ -213,8 +214,9 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
     }
     if (isChanged)
     {
-        files.push_back(TextFile(importPath, file.Write()));
-        CanWrite(root, files.back(), hasImportFile, report);
+        files.push_back(TextFile(path + std::string(assetmeta::AssetMetaFile::kExtension),
+                                 assetmeta::AssetMetaFile::Write(catalog.GetTypes(), meta)));
+        CanWrite(root, files.back(), catalog.HasMetadataFile(path), report);
     }
     if (report.HasErrors())
     {
@@ -234,7 +236,7 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
         result.writtenFiles.push_back(pending.path);
     }
     report.SetContext({});
-    result.slots = std::move(file.slots);
+    result.slots = std::move(importSettings.m_materials);
     return result;
 }
 

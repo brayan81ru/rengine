@@ -17,8 +17,8 @@ namespace reality::assetmeta
 // of Assets.rcook, see docs/formats/rmeta.md.
 struct CookPolicy
 {
-    std::vector<CookProfile> m_profiles;
-    std::map<AssetImporterKind, CookLayers> m_layers; // Only of the importers with cooking settings.
+    std::vector<CookProfile> m_profiles{};
+    std::map<AssetImporterKind, CookLayers> m_layers{}; // Only of the importers with cooking settings.
 
     // The target of a profile, with its platform. Empty: there is none with that name (case sensitive).
     std::optional<CookTarget> MakeTarget(std::string_view profile) const;

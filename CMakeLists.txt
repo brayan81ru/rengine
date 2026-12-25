@@ -11,6 +11,10 @@ cmake_dependent_option(REALITY_BUILD_EDITOR "Build the editor modules and applic
 if(REALITY_BUILD_COOKER)
     list(APPEND VCPKG_MANIFEST_FEATURES "cooker")
 endif()
+# RealityAssetMeta, which the cooker and the editor link.
+if(REALITY_BUILD_COOKER OR REALITY_BUILD_EDITOR)
+    list(APPEND VCPKG_MANIFEST_FEATURES "asset-metadata")
+endif()
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
@@ -30,6 +34,9 @@ add_subdirectory(third_party)
 
 # Ordered from the lowest layer to the highest. Allowed dependencies: cmake/RealityLayers.cmake.
 add_subdirectory(Source/RealityCore)
+if(REALITY_BUILD_COOKER OR REALITY_BUILD_EDITOR)
+    add_subdirectory(Source/RealityAssetMeta)
+endif()
 add_subdirectory(Source/RealityRHI)
 add_subdirectory(Source/RealityRenderCore)
 add_subdirectory(Source/RealityRenderer)

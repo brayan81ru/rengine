@@ -1,5 +1,6 @@
 #include <Cook/FontCooker.h>
 
+#include <Cache/CookVersions.h>
 #include <Font/AtlasPacker.h>
 #include <Font/FontCharset.h>
 #include <Font/FontReader.h>
@@ -8,6 +9,8 @@
 #include <Texture/TextureEncoder.h>
 
 #include <RealityCore/Formats/DdsFileHeader.h>
+#include <RealityCore/Formats/FontFormat.h>
+#include <RealityCore/Hash/Fnv1a64.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -135,27 +138,22 @@ std::uint32_t FindFallback(const std::vector<core::FontGlyph>& glyphs)
 
 // The atlas is always linear rgba8 without mips: block compression breaks the edges of the field.
 std::vector<std::byte> EncodeAtlas(const DecodedImage& image, const TextureSettings& textures, core::ThreadPool& pool,
-                                   CookReport& report)
+                                   std::vector<std::string>& warnings)
 {
     TextureSettings settings = textures;
     settings.dataFormat = "rgba8";
     settings.generateMips = false;
     settings.alphaWeightedMips = false;
     settings.maxDimension = core::DdsFileHeader::kMaxDimension2D; // Never filtered down.
-    std::vector<std::string> warnings;
-    std::vector<std::byte> bytes =
-        TextureEncoder::Encode(image, TextureVariant::Data, false, settings, pool, warnings);
-    for (const std::string& warning : warnings)
-    {
-        report.AddWarning(warning);
-    }
-    return bytes;
+    return TextureEncoder::Encode(image, TextureVariant::Data, false, settings, pool, warnings);
 }
 
 } // namespace
 
 std::vector<CookedAsset> FontCooker::Cook(const std::filesystem::path& sourceRoot, const std::string& relativePath,
-                                          const CookSettings& settings, core::ThreadPool& pool, CookReport& report)
+                                          const std::string& identity, const CookSettings& settings,
+                                          std::vector<std::byte> settingsKey, const CookCache& cache,
+                                          core::ThreadPool& pool, CookReport& report)
 {
     const FontSettings& options = settings.font;
     const auto characters = FontCharset::Parse(options.characters);
@@ -182,6 +180,41 @@ std::vector<CookedAsset> FontCooker::Cook(const std::filesystem::path& sourceRoo
         report.AddError("cannot read the file");
         return {};
     }
+
+    CookCacheRecord record;
+    record.path = identity + ".rfont";
+    record.type = core::AssetType::Font;
+    record.formatVersion = core::FontFormat::kVersion;
+    record.cookVersion = CookVersions::kFont;
+    record.inputs.push_back({{}, data->size(), core::Fnv1a64::Hash(std::span<const std::byte>(*data))});
+    record.settings = std::move(settingsKey);
+    CookCacheRecord atlasRecord = record;
+    atlasRecord.path = identity + "/Atlas.dds";
+    atlasRecord.type = core::AssetType::Texture;
+    atlasRecord.formatVersion = 0;
+    {
+        std::optional<CookedAsset> cached = cache.Find(record);
+        std::optional<CookedAsset> cachedAtlas = cache.Find(atlasRecord);
+        if (cached && cachedAtlas)
+        {
+            report.AddCacheResult(true);
+            report.AddCacheResult(true);
+            for (const std::string& warning : cachedAtlas->warnings)
+            {
+                report.AddWarning(warning);
+            }
+            std::vector<CookedAsset> assets;
+            assets.push_back(std::move(*cached));
+            assets.push_back(std::move(*cachedAtlas));
+            for (CookedAsset& asset : assets)
+            {
+                asset.source = relativePath;
+            }
+            return assets;
+        }
+    }
+    report.AddCacheResult(false);
+    report.AddCacheResult(false);
 
     std::string message;
     const std::optional<ImportedFont> font = FontReader::Read(*data, *characters, message);
@@ -258,11 +291,15 @@ std::vector<CookedAsset> FontCooker::Cook(const std::filesystem::path& sourceRoo
         glyphs.push_back(glyph);
     }
 
-    const std::string stem = relativePath.substr(0, relativePath.rfind('.'));
     CookedAsset atlas;
-    atlas.path = stem + "/Atlas.dds";
-    atlas.type = core::AssetType::Texture;
-    atlas.bytes = EncodeAtlas(image, settings.texture, pool, report);
+    atlas.path = atlasRecord.path;
+    atlas.type = atlasRecord.type;
+    atlas.source = relativePath;
+    atlas.bytes = EncodeAtlas(image, settings.texture, pool, atlas.warnings);
+    for (const std::string& warning : atlas.warnings)
+    {
+        report.AddWarning(warning);
+    }
 
     core::FontInfo info;
     info.m_atlas = core::AssetId::FromPath(atlas.path);
@@ -276,10 +313,13 @@ std::vector<CookedAsset> FontCooker::Cook(const std::filesystem::path& sourceRoo
     info.m_fallbackGlyph = FindFallback(glyphs);
 
     CookedAsset cooked;
-    cooked.path = stem + ".rfont";
-    cooked.type = core::AssetType::Font;
+    cooked.path = record.path;
+    cooked.type = record.type;
+    cooked.source = relativePath;
     cooked.dependencies = {info.m_atlas};
     cooked.bytes = FontWriter::Write(info, glyphs, font->kerning);
+    cache.Store(record, cooked);
+    cache.Store(atlasRecord, atlas);
 
     std::vector<CookedAsset> assets;
     assets.push_back(std::move(cooked));

@@ -5,6 +5,7 @@
 #include <Import/SandboxIOSystem.h>
 #include <Mesh/AffineTransform.h>
 
+#include <RealityCore/Hash/Fnv1a64.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -193,6 +194,7 @@ std::optional<ImportedModel> SceneImporter::Import(const std::filesystem::path& 
         }
     }
 
+    const CookInput main{{}, data->size(), core::Fnv1a64::Hash(std::span<const std::byte>(*data))};
     Assimp::Importer importer;
     // Owned by the importer.
     auto* files = new SandboxIOSystem(sourceRoot, source.relativePath, std::move(*data), settings.maxSourceBytes);
@@ -218,6 +220,12 @@ std::optional<ImportedModel> SceneImporter::Import(const std::filesystem::path& 
     }
 
     ImportedModel model;
+    model.inputs = files->GetRead();
+    std::sort(model.inputs.begin(), model.inputs.end(), [](const CookInput& a, const CookInput& b) {
+        return a.path < b.path;
+    });
+    model.inputs.erase(std::unique(model.inputs.begin(), model.inputs.end()), model.inputs.end());
+    model.inputs.insert(model.inputs.begin(), main);
     std::map<unsigned int, std::vector<ImportedCorner>> parts; // By material, in the order of the source.
     std::uint64_t triangleCount = 0;
     std::size_t nodeCount = 0;

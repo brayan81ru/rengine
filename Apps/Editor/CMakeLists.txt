@@ -106,7 +106,7 @@ if(TARGET AssetCookerCli)
     set(source_dir "${CMAKE_CURRENT_SOURCE_DIR}/Branding")
     set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedBranding")
     set(manifest "${cooked_dir}/Assets.rmanifest")
-    file(GLOB assets CONFIGURE_DEPENDS "${source_dir}/*.png")
+    file(GLOB assets CONFIGURE_DEPENDS "${source_dir}/*.png" "${source_dir}/*.rmeta")
     add_custom_command(
         OUTPUT "${manifest}"
         COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}"

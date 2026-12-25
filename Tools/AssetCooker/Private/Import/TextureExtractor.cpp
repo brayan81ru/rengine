@@ -51,9 +51,11 @@ std::string_view Extension(std::span<const std::byte> data, std::string_view nam
 
 } // namespace
 
-TextureExtractor::TextureExtractor(std::filesystem::path root, std::string folder,
-                                   const std::vector<std::string>& images, std::uint64_t maxFileBytes)
-    : m_root(std::move(root)), m_folder(std::move(folder)), m_maxFileBytes(maxFileBytes)
+TextureExtractor::TextureExtractor(std::filesystem::path root, std::string folder, std::string identity,
+                                   const std::vector<std::string>& images, std::uint64_t maxFileBytes,
+                                   const SourceCatalog& catalog, ImportedAssetMeta& metadata)
+    : m_root(std::move(root)), m_folder(std::move(folder)), m_identity(std::move(identity)), m_catalog(catalog),
+      m_metadata(metadata), m_maxFileBytes(maxFileBytes)
 {
     const std::string prefix = LogicalPath::ToLower(m_folder) + "/";
     for (const std::string& path : images)
@@ -88,6 +90,7 @@ std::optional<std::string> TextureExtractor::Extract(const EmbeddedImage& image,
     {
         name = "Texture" + std::to_string(index);
     }
+    const std::string inside = LogicalPath::UniqueFileName(name, index, m_identityNames);
 
     while (true)
     {
@@ -107,9 +110,11 @@ std::optional<std::string> TextureExtractor::Extract(const EmbeddedImage& image,
         const auto [first, last] = m_existing.equal_range(lower);
         if (first == last)
         {
-            m_files.push_back({stem + std::string(extension), image.data});
-            m_extracted.emplace(image.reference, stem + ".dds");
-            return stem + ".dds";
+            const std::string file = stem + std::string(extension);
+            m_files.push_back({file, image.data});
+            const std::string path = m_metadata.Add(file, m_identity + "/" + inside, m_files) + ".dds";
+            m_extracted.emplace(image.reference, path);
+            return path;
         }
         for (auto existing = first; existing != last; ++existing)
         {
@@ -121,7 +126,7 @@ std::optional<std::string> TextureExtractor::Extract(const EmbeddedImage& image,
             }
             if (const auto data = core::FileSystem::ReadBinary(m_root / *relative); data && *data == image.data)
             {
-                const std::string path = existing->second.substr(0, existing->second.find_last_of('.')) + ".dds";
+                const std::string path = m_catalog.GetIdentity(existing->second) + ".dds";
                 m_extracted.emplace(image.reference, path);
                 return path;
             }

@@ -1,5 +1,6 @@
 #include <Cook/ModelCooker.h>
 
+#include <Cache/CookVersions.h>
 #include <Cook/MaterialTextureResolver.h>
 #include <Import/SceneImporter.h>
 #include <Material/ImportedMaterialDescriber.h>
@@ -11,6 +12,7 @@
 #include <Output/LogicalPath.h>
 
 #include <RealityCore/Formats/AssetId.h>
+#include <RealityCore/Formats/MeshFormat.h>
 
 #include <algorithm>
 #include <string>
@@ -32,23 +34,37 @@ std::size_t TriangleCount(const LodData& lod) noexcept
     return count;
 }
 
-} // namespace
-
-std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
-                                             const CookSettings& settings, const ImportFile* importFile,
-                                             TextureLibrary& textures, CookReport& report)
+const assetmeta::ModelMaterialSlot* FindSlot(const assetmeta::ModelImportSettings& import, const ImportSlotKey& key)
 {
-    std::optional<ImportedModel> model = SceneImporter::Import(sourceRoot, source, settings, report);
-    if (!model)
+    const auto found = std::find_if(import.m_materials.begin(), import.m_materials.end(),
+                                    [&key](const assetmeta::ModelMaterialSlot& slot) {
+                                        return slot.m_isUnnamed == !key.name && slot.m_name == key.name.value_or("") &&
+                                               slot.m_occurrence == key.occurrence;
+                                    });
+    return found != import.m_materials.end() ? &*found : nullptr;
+}
+
+// What the mesh says of its slots, for the key of the cache.
+std::string Describe(const std::vector<MeshSlot>& slots)
+{
+    std::string text;
+    for (const MeshSlot& slot : slots)
     {
-        return std::nullopt;
+        text += std::to_string(slot.material.m_value) + ":" + std::to_string(slot.name.size()) + ":" + slot.name;
     }
-    if (!TangentGenerator::Generate(*model))
+    return text;
+}
+
+// The geometry: tangents, LODs and clusters, which is the slow part of a model.
+std::optional<CookedAsset> BuildMesh(ImportedModel& model, const std::vector<MeshSlot>& slots,
+                                     const CookSettings& settings, CookReport& report)
+{
+    if (!TangentGenerator::Generate(model))
     {
         report.AddError("MikkTSpace could not generate the tangents");
         return std::nullopt;
     }
-    MeshData mesh = MeshBuilder::Build(*model);
+    MeshData mesh = MeshBuilder::Build(model);
     if (mesh.lods.front().submeshes.empty())
     {
         report.AddError("the model has no triangle with area");
@@ -56,40 +72,53 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
     }
     LodGenerator::Generate(mesh, settings);
     mesh.clusters = ClusterBuilder::Build(mesh.lods.front(), settings.clusters);
+    CookedAsset asset;
     if (mesh.clusters.IsEmpty() && settings.clusters.isEnabled &&
         TriangleCount(mesh.lods.front()) >= settings.clusters.minTriangles)
     {
-        report.AddWarning("the hierarchy of clusters could not be built: the mesh has only its LODs");
+        asset.warnings.emplace_back("the hierarchy of clusters could not be built: the mesh has only its LODs");
+    }
+    asset.bytes = MeshWriter::Write(mesh, slots);
+    return asset;
+}
+
+} // namespace
+
+std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& sourceRoot, const SourceFile& source,
+                                             const std::string& identity, const CookSettings& settings,
+                                             const assetmeta::ModelImportSettings* external,
+                                             std::vector<std::byte> settingsKey, const CookCache& cache,
+                                             TextureLibrary& textures, CookReport& report)
+{
+    std::optional<ImportedModel> model = SceneImporter::Import(sourceRoot, source, settings, report);
+    if (!model)
+    {
+        return std::nullopt;
     }
 
-    // "Dir/Hero.glb" gives "Dir/Hero.rmesh" and "Dir/Hero/<material>.rmat".
-    const std::string stem = source.relativePath.substr(0, source.relativePath.find_last_of('.'));
-
+    // "Dir/Hero" gives "Dir/Hero.rmesh" and "Dir/Hero/<material>.rmat".
     CookedModel cooked;
-    CookedAsset& meshAsset = cooked.mesh;
-    meshAsset.path = stem + ".rmesh";
-    meshAsset.type = core::AssetType::Mesh;
-
-    MaterialTextureResolver resolver(textures, source.relativePath, source.format, model->embedded);
+    std::vector<core::AssetId> dependencies;
+    MaterialTextureResolver resolver(textures, source.relativePath, identity, source.format, model->embedded);
     std::vector<std::string> usedNames;
     std::vector<MeshSlot> slots;
     for (std::size_t i = 0; i < model->parts.size(); ++i)
     {
         const std::optional<ImportedMaterial>& material = model->parts[i].material;
         MeshSlot slot;
-        if (importFile != nullptr)
+        if (external != nullptr)
         {
-            const ImportSlot* const assigned = importFile->Find(model->parts[i].key);
+            const assetmeta::ModelMaterialSlot* const assigned = FindSlot(*external, model->parts[i].key);
             if (assigned == nullptr)
             {
                 report.AddWarning("the slot of the material \"" + model->parts[i].key.name.value_or("") +
-                                  "\" is not in the .rimport: it has the default material. Import the model again");
+                                  "\" is not in the .rmeta: it has the default material. Import the model again");
             }
-            else if (!assigned->material.empty())
+            else if (!assigned->m_material.empty())
             {
-                slot.material = core::AssetId::FromPath(assigned->material);
-                meshAsset.dependencies.push_back(slot.material);
-                cooked.assignedMaterials.push_back(assigned->material);
+                slot.material = core::AssetId::FromPath(assigned->m_material);
+                dependencies.push_back(slot.material);
+                cooked.assignedMaterials.push_back(assigned->m_material);
             }
             if (material)
             {
@@ -100,21 +129,48 @@ std::optional<CookedModel> ModelCooker::Cook(const std::filesystem::path& source
         {
             const std::string fileName = LogicalPath::UniqueFileName(material->name, material->sourceIndex, usedNames);
             PendingMaterial pending;
-            pending.path = stem + "/" + fileName + ".rmat";
+            pending.path = identity + "/" + fileName + ".rmat";
+            pending.source = source.relativePath;
             pending.material = ImportedMaterialDescriber::Describe(*material);
             pending.textures = resolver.Resolve(*material, report);
             slot.material = core::AssetId::FromPath(pending.path);
             slot.name = material->name;
-            meshAsset.dependencies.push_back(slot.material);
+            dependencies.push_back(slot.material);
             cooked.materials.push_back(std::move(pending));
         }
         slots.push_back(std::move(slot));
     }
-    std::sort(meshAsset.dependencies.begin(), meshAsset.dependencies.end());
-    meshAsset.dependencies.erase(std::unique(meshAsset.dependencies.begin(), meshAsset.dependencies.end()),
-                                 meshAsset.dependencies.end());
+    std::sort(dependencies.begin(), dependencies.end());
+    dependencies.erase(std::unique(dependencies.begin(), dependencies.end()), dependencies.end());
 
-    meshAsset.bytes = MeshWriter::Write(mesh, slots);
+    CookCacheRecord record;
+    record.path = identity + ".rmesh";
+    record.type = core::AssetType::Mesh;
+    record.formatVersion = core::MeshFormat::kVersion;
+    record.cookVersion = CookVersions::kMesh;
+    record.inputs = model->inputs;
+    record.settings = std::move(settingsKey);
+    record.context = Describe(slots);
+    std::optional<CookedAsset> mesh = cache.Find(record);
+    report.AddCacheResult(mesh.has_value());
+    if (!mesh)
+    {
+        mesh = BuildMesh(*model, slots, settings, report);
+        if (!mesh)
+        {
+            return std::nullopt;
+        }
+        mesh->path = record.path;
+        mesh->type = record.type;
+        mesh->dependencies = std::move(dependencies);
+        cache.Store(record, *mesh);
+    }
+    for (const std::string& warning : mesh->warnings)
+    {
+        report.AddWarning(warning);
+    }
+    mesh->source = source.relativePath;
+    cooked.mesh = std::move(*mesh);
     return cooked;
 }
 

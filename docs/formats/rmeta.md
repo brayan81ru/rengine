@@ -4,7 +4,7 @@ Cada fuente tiene a su lado un `.rmeta`: quién es el asset, cómo se interpreta
 
 **Nunca se despliega.** El cooker aplica los metadatos al cocinar; el juego solo ve assets cocinados y `.pak`. Leer estos archivos es cosa del módulo `RealityAssetMeta`, que solo enlazan el cooker y el editor. Lo que el runtime necesita (id, tipo y dependencias) ya está en `Assets.rmanifest`, que no cambia.
 
-Estado: contrato. Lo implementan los tickets E.26a a E.26f; hasta E.26c sigue vigente [`.rimport`](rimport.md).
+Estado: el modelo, los archivos, el cocinado y la caché están implementados (E.26a a E.26d). Faltan el inspector (E.26e) y mover en el editor (E.26f).
 
 ## `.rmeta`
 
@@ -171,7 +171,7 @@ De menor a mayor. Se decide **ajuste por ajuste**, y gana la última capa que lo
 | 6 | Asset, plataforma | `platforms` |
 | 7 | Asset, perfil | `profiles` |
 
-El asset gana siempre al proyecto, incluso a su perfil: con el ejemplo anterior, una textura cuyo `cook` diga `MaxDimension: 4096` sigue en 4096 en `Demo`, salvo que lo cambie en su propio `profiles`. El inspector muestra de qué capa sale cada valor. `--cvar` cambia la capa 1, así que no gana a los archivos.
+El asset gana siempre al proyecto, incluso a su perfil, **salvo en los límites de tamaño** (`MaxDimension` de una textura y `MaxAtlasDimension` de una fuente): el que el proyecto da a un perfil de despliegue (capa 4) es un máximo, y gana el menor de los dos. Con el ejemplo anterior, una textura cuyo `cook` diga `MaxDimension: 4096` sale a 2048 en `Demo`, y una que diga 1024 sigue en 1024; tampoco su propio `profiles` puede pasarlo. Las capas 2 y 3 del proyecto no son topes. En el resto de ajustes, un asset se aparta del perfil del proyecto con su `cook`. El inspector muestra de qué capa sale cada valor. `--cvar` cambia la capa 1, así que no gana a los archivos.
 
 ## Cooker
 
@@ -194,5 +194,7 @@ Con `--cache`, un asset se reutiliza si coincide todo lo que decide sus bytes (`
 - sus ajustes **ya resueltos**, no el texto del `.rmeta`;
 - lo que le piden otros assets, como el uso de una textura;
 - la versión de su formato y la del código que lo cocina.
+
+Se guardan las mallas, las texturas y las fuentes (`.rfont` y su atlas), que es lo que cuesta; los materiales y las escenas se escriben siempre. Las rutas de los fuentes en la clave son relativas al fuente del asset.
 
 Por eso cambiar un ajuste de `macos` no recocina nada en Windows, dos perfiles que coinciden en un asset comparten su resultado, y mover un fuente no lo recocina si el resto de sus datos es igual. Con caché o sin ella, los bytes de la salida son los mismos.

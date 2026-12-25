@@ -13,10 +13,12 @@ namespace reality::cooker
 // A file to write, with what the manifest says about it.
 struct CookedAsset
 {
-    std::string path; // Logical path.
+    std::string path{}; // Logical path.
     core::AssetType type = core::AssetType::Unknown;
-    std::vector<std::byte> bytes;
-    std::vector<core::AssetId> dependencies; // Direct, strictly increasing.
+    std::vector<std::byte> bytes{};
+    std::vector<core::AssetId> dependencies{}; // Direct, strictly increasing.
+    std::string source{}; // Of the source that gave it, relative to the root of the sources, for --index.
+    std::vector<std::string> warnings{}; // Of cooking its bytes, which a result of the cache gives again.
 };
 
 } // namespace reality::cooker

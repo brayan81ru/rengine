@@ -4,6 +4,7 @@
 # Ordered from the lowest layer to the highest.
 set(REALITY_MODULES
     RealityCore
+    RealityAssetMeta
     RealityRHI
     RealityRenderCore
     RealityRenderer
@@ -21,6 +22,8 @@ set(REALITY_MODULES
 
 # Internal modules each module may include and link directly.
 set(REALITY_DEPS_RealityCore "")
+# Metadata of the assets, for the tools only: a game never reads it. No runtime list above may name it.
+set(REALITY_DEPS_RealityAssetMeta RealityCore)
 set(REALITY_DEPS_RealityRHI RealityCore)
 set(REALITY_DEPS_RealityRenderCore RealityCore RealityRHI)
 set(REALITY_DEPS_RealityRenderer RealityCore RealityRHI RealityRenderCore)
@@ -40,8 +43,8 @@ set(REALITY_DEPS_RealityEngine
 )
 # The editor, outside of Shipping (REALITY_BUILD_EDITOR). No runtime list above may name one of its modules.
 set(REALITY_DEPS_RealityEditorUI RealityCore)
-set(REALITY_DEPS_RealityEditor ${REALITY_DEPS_RealityEngine} RealityEngine RealityEditorUI)
-set(REALITY_DEPS_AssetCooker RealityCore)
+set(REALITY_DEPS_RealityEditor ${REALITY_DEPS_RealityEngine} RealityEngine RealityEditorUI RealityAssetMeta)
+set(REALITY_DEPS_AssetCooker RealityCore RealityAssetMeta)
 # Applications (Apps/) use the runtime modules. No list above may name one: the engine never depends on
 # its applications.
 set(REALITY_DEPS_Sandbox ${REALITY_DEPS_RealityEngine} RealityEngine)

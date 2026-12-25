@@ -59,8 +59,8 @@ TEST_CASE("The command line tool imports models without cooking")
     const ProcessResult imported = Run({"--source", source, "--import", "Grid.glb"});
     INFO(imported.output);
     CHECK(imported.exitCode == 0);
-    CHECK(imported.output.find("wrote Grid.glb.rimport") != std::string::npos);
-    CHECK(std::filesystem::is_regular_file(fixture.GetSource() / "Grid.glb.rimport"));
+    CHECK(imported.output.find("wrote Grid.glb.rmeta") != std::string::npos);
+    CHECK(std::filesystem::is_regular_file(fixture.GetSource() / "Grid.glb.rmeta"));
     CHECK(fixture.ReadOutput().empty());
 
     CHECK(Run({"--source", source, "--import", "Missing.glb"}).exitCode == 1);
@@ -81,4 +81,14 @@ TEST_CASE("The command line tool reports failures with its exit code")
     CHECK(Run({"--source"}).exitCode == 2);
     CHECK(Run({"--frobnicate"}).exitCode == 2);
     CHECK(Run({"--help"}).exitCode == 0);
+    const std::vector<std::string> paths = {"--source", Utf8(fixture.GetSource()), "--output",
+                                            Utf8(fixture.GetOutput())};
+    const auto with = [&paths](std::initializer_list<const char*> more) {
+        std::vector<std::string> arguments = paths;
+        arguments.insert(arguments.end(), more.begin(), more.end());
+        return Run(arguments).exitCode;
+    };
+    CHECK(with({"--platform", "amiga"}) == 2);
+    CHECK(with({"--platform", "linux", "--profile", "Demo"}) == 2);
+    CHECK(with({"--create-metadata"}) == 2);
 }

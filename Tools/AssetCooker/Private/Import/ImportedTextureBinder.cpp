@@ -12,11 +12,12 @@ namespace reality::cooker
 
 ImportedTextureBinder::ImportedTextureBinder(const std::filesystem::path& root, const SourceFile& source,
                                              const ScanResult& sources, const ImportedModel& model,
-                                             const std::string& folder, const CookSettings& settings,
-                                             CookReport& report)
-    : m_source(source), m_model(model), m_settings(settings), m_report(report),
-      m_library(root, sources.images, settings),
-      m_extractor(root, folder, sources.images, settings.maxSourceBytes)
+                                             const std::string& folder, const std::string& identity,
+                                             const SourceCatalog& catalog, ImportedAssetMeta& metadata,
+                                             const CookSettings& settings, CookReport& report)
+    : m_source(source), m_identity(identity), m_model(model), m_settings(settings), m_report(report),
+      m_library(root, sources.images, settings, &catalog),
+      m_extractor(root, folder, identity, sources.images, settings.maxSourceBytes, catalog, metadata)
 {
 }
 
@@ -46,8 +47,9 @@ std::vector<SourceTexture> ImportedTextureBinder::Bind(const ImportedMaterial& m
         }
         else
         {
-            const std::optional<std::size_t> found = m_library.Find(
-                m_source.relativePath, texture.reference, m_source.format == SourceFormat::Glb, m_report);
+            const std::optional<std::size_t> found =
+                m_library.Find(m_source.relativePath, m_identity, texture.reference,
+                               m_source.format == SourceFormat::Glb, m_report);
             if (!found)
             {
                 continue;

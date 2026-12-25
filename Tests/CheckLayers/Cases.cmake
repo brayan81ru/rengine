@@ -30,7 +30,8 @@ if(CASE STREQUAL "allowed_dependencies")
 #include <RealityRHI/Device.h>]])
     links(Sandbox RealityCore RealityRHI RealityEngine)
     links(RealityRHI RealityCore nvrhi)
-    links(AssetCooker RealityCore assimp::assimp)
+    links(AssetCooker RealityCore RealityAssetMeta assimp::assimp)
+    links(RealityAssetMeta RealityCore rapidjson)
     links(RealityEditorUI RealityCore imgui::imgui)
     links(RealityEditor RealityEngine RealityEditorUI)
     links(Editor RealityEditor RealityEditorUI RealityEngine)
@@ -150,6 +151,23 @@ elseif(CASE STREQUAL "editor_includes_entt")
 elseif(CASE STREQUAL "sandbox_links_editor")
     links(Sandbox RealityEditor)
     set(expected "Sandbox must not link RealityEditor")
+
+# --- Asset metadata is for the tools only -------------------------------------
+elseif(CASE STREQUAL "runtime_includes_asset_meta")
+    source(Source/RealityEngine/Private/World.cpp "#include <RealityAssetMeta/AssetMeta.h>")
+    set(expected "RealityEngine must not include RealityAssetMeta")
+
+elseif(CASE STREQUAL "runtime_links_asset_meta")
+    links(RealityCore RealityAssetMeta)
+    set(expected "RealityCore must not link RealityAssetMeta")
+
+elseif(CASE STREQUAL "sandbox_includes_asset_meta")
+    source(Apps/Sandbox/Private/Main.cpp "#include <RealityAssetMeta/AssetMetaFile.h>")
+    set(expected "Sandbox must not include RealityAssetMeta")
+
+elseif(CASE STREQUAL "sandbox_links_asset_meta")
+    links(Sandbox RealityAssetMeta)
+    set(expected "Sandbox must not link RealityAssetMeta")
 
 # --- Restricted libraries ----------------------------------------------------
 elseif(CASE STREQUAL "runtime_includes_assimp")
