@@ -60,6 +60,9 @@ void RegisterTexture(core::TypeRegistry& registry)
         .Value("Auto", TextureHdrFormat::Auto)
         .Value("Bc6h", TextureHdrFormat::Bc6h)
         .Value("Rgba16f", TextureHdrFormat::Rgba16f);
+    core::Metadata maxDimension =
+        Ranged("Max size", "Larger images are halved until they fit. A deployment profile caps it.", 1, 16384);
+    maxDimension.emplace(std::string(Keys::kUnit), std::string("px"));
     core::TypeBuilder<TextureCookSettings>(registry, "TextureCookSettings")
         .Meta(std::string(Keys::kDisplayName), std::string("Texture"))
         .Meta(std::string(Keys::kTooltip), std::string("How the image is cooked."))
@@ -76,9 +79,7 @@ void RegisterTexture(core::TypeRegistry& registry)
         .Property<&TextureCookSettings::m_alphaWeightedMips>(
             "AlphaWeightedMips",
             Describe("Alpha weighted mips", "Transparent texels do not bleed their color into smaller mips."))
-        .Property<&TextureCookSettings::m_maxDimension>(
-            "MaxDimension",
-            Ranged("Max size", "Larger images are halved until they fit. A deployment profile caps it.", 1, 16384))
+        .Property<&TextureCookSettings::m_maxDimension>("MaxDimension", std::move(maxDimension))
         .Property<&TextureCookSettings::m_refinePasses>(
             "RefinePasses", Ranged("Refine passes", "Least squares passes of the block compressors.", 0, 16));
 }

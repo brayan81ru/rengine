@@ -18,11 +18,13 @@
 #include <RealityEditor/Mesh/MeshEditor.h>
 #include <RealityEditor/Preview/PreviewFrame.h>
 #include <RealityEditor/Scene/SceneSession.h>
+#include <RealityEditor/Texture/TextureEditor.h>
 #include <RealityEditor/Viewport/SceneViewport.h>
 #include <RealityEditorUI/Panels/PanelHost.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
 #include <RealityEngine/Application/FrameProxy.h>
 #include <RealityEngine/ImGui/ImGuiSession.h>
+#include <RealityEngine/RenderBridge/SceneExtractor.h>
 #include <RealityEngine/Scene/World.h>
 
 #include <imgui.h>
@@ -71,7 +73,10 @@ void EditorApplication::CreateDocuments()
                 }
             }});
     m_documents = std::make_unique<editor::AssetDocumentHost>(*m_documentContext);
-    // The editor of textures registers here (Ticket E.19g).
+    m_documents->Register(core::AssetType::Texture,
+                          [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
+                              return editor::TextureEditor::Open(*m_documentContext, entry, errors);
+                          });
     m_documents->Register(core::AssetType::Material,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
                               return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
@@ -135,6 +140,10 @@ void EditorApplication::ExtractDocument(engine::FrameProxy& proxy)
     // After the extraction, which resets it.
     proxy.m_scene.view = frame.m_view;
     proxy.m_texturePreview = frame.m_texture;
+    if (frame.m_texture)
+    {
+        m_scene->GetExtractor().UseTexture(frame.m_texture->texture);
+    }
 }
 
 void EditorApplication::UpdateDocuments()

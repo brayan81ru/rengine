@@ -47,6 +47,8 @@ add_library(RealityEditor STATIC
     Private/Mesh/MeshMaterialSlots.cpp
     Private/Preview/PreviewStage.cpp
     Private/Preview/PreviewViewport.cpp
+    Private/Texture/TextureEditor.cpp
+    Private/Texture/TextureFacts.cpp
     Private/Project/ProjectPropertySource.cpp
     Private/Project/ProjectSettingsDocument.cpp
     Private/Project/ProjectSettingsPanel.cpp
@@ -214,6 +216,8 @@ target_sources(RealityEditor
         Public/RealityEditor/Preview/PreviewShape.h
         Public/RealityEditor/Preview/PreviewStage.h
         Public/RealityEditor/Preview/PreviewViewport.h
+        Public/RealityEditor/Texture/TextureEditor.h
+        Public/RealityEditor/Texture/TextureFacts.h
         Public/RealityEditor/Project/ProjectPropertySource.h
         Public/RealityEditor/Project/ProjectSettingsData.h
         Public/RealityEditor/Project/ProjectSettingsDocument.h

@@ -1827,11 +1827,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Hecho: verificado en Windows: `MeshEditorTest` (metadatos, editar/deshacer/rehacer y cocinado de los LOD; extraer materiales con `CookQueue` y reasignar un hueco con un paso de undo y tras cocinar; datos frente al `.rmesh`) y capturas del editor sin errores de validación. Sustituye a `AssetPreviewDocument`. Antes de guardar, elegir "None" en un hueco sigue mostrando el material cocinado. El ratón, el LOD forzado, las vistas de depuración y el botón de extraer en la interfaz no se han probado a mano. Linux y macOS pendientes de CI.
 
 ### Ticket E.19g — Editor de texturas
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.19d | Spec: §3 (R3.19)
 - Alcance: la textura cocinada con mip, canal, exposición, mosaico, zoom y desplazamiento; formato, tamaño y memoria; variantes por uso; ajustes de su `.rmeta` por plataforma y perfil.
 - Archivos principales: `RealityEditor/Texture`
 - Aceptación: 1:1 muestra un texel por píxel; HDR se ve con exposición; cambiar formato o tamaño máximo y aplicar se ve sin reabrir; una textura de dentro de un modelo se ve, pero no se edita.
+- Hecho: verificado en Windows: `TextureEditorTest` (metadatos, deshacer/rehacer y cocinado con otro tamaño máximo) y capturas del editor sin errores de validación con el cielo del motor (solo lectura), `Environment/Sky.hdr` y `Props/Checker.png`; el editor no copiaba `Shaders/Preview`. `SceneExtractor::UseTexture` carga la textura que se muestra. No probados a mano: ratón (zoom, desplazamiento), 1:1, exposición, canales, mosaico, lista de usos, textura de dentro de un modelo y el cambio en caliente tras guardar. Cubos, arrays y 3D no se previsualizan. Linux y macOS pendientes de CI.
 
 El Ticket E.20 se divide en E.20a a E.20d. `reality-architect` escribe antes los headers de cada uno.
 

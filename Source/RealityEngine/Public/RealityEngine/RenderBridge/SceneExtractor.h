@@ -73,6 +73,10 @@ public:
     // are left out until then. After Extract in the same frame; it may be called several times.
     void ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy);
 
+    // For a texture that is drawn by itself, such as the one of the texture editor: starts its load and keeps it, see
+    // RenderAssets::UseTexture. In every frame that draws it, after Extract.
+    void UseTexture(core::AssetId texture) { static_cast<void>(m_assets.UseTexture(texture)); }
+
     // See RenderAssets::GetProgress. After Extract.
     LoadProgress GetLoadProgress() const noexcept { return m_assets.GetProgress(); }
 
