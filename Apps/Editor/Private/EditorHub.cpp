@@ -74,6 +74,11 @@ void EditorApplication::CreateHub(const EditorPaths& paths)
         static_cast<void>(core::FileSystem::CreateDirectories(desc.m_newProjectParent));
     }
     desc.m_engineVersion = REALITY_EDITOR_VERSION;
+    if (m_branding)
+    {
+        desc.m_logo = m_branding->GetLogoHorizontal().id;
+        desc.m_logoAspect = m_branding->GetLogoHorizontal().aspect;
+    }
     desc.m_error = m_hubError;
     desc.m_isCreating = m_options.isNewProject;
     m_recentCount = recent.size();

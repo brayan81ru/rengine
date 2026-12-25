@@ -1,18 +1,31 @@
 #include "VillageMotion.h"
 
+#include "VillageCrowd.h"
+
 #include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Transform/TagComponent.h>
 
 #include <glm/gtc/quaternion.hpp>
 
 #include <cmath>
-#include <utility>
 
 namespace reality::sandbox
 {
 
-VillageMotion::VillageMotion(std::vector<VillageMover> movers) noexcept
-    : m_movers(std::move(movers))
+VillageMotion::VillageMotion(engine::World& world)
 {
+    for (const VillageMover& mover : VillageCrowd::GetMovers())
+    {
+        const engine::Tag tag = engine::Tag::FromName(mover.tag);
+        for (const auto [entity, tags] : world.GetRegistry().view<engine::TagComponent>().each())
+        {
+            if (tags.Has(tag))
+            {
+                m_actors.push_back({entity, mover});
+                break;
+            }
+        }
+    }
 }
 
 core::WorldTransform VillageMotion::GetTransform(const VillageMover& mover, double time)
@@ -39,10 +52,10 @@ core::WorldTransform VillageMotion::GetTransform(const VillageMover& mover, doub
 
 void VillageMotion::Update(engine::World& world, double time) const
 {
-    for (const VillageMover& mover : m_movers)
+    for (const Actor& actor : m_actors)
     {
-        // None has a parent, so it cannot fail.
-        static_cast<void>(world.GetTransforms().SetLocal(mover.entity, GetTransform(mover, time)));
+        // It only fails under a parent or if it is Static, as an edited scene may have it: then it stays.
+        static_cast<void>(world.GetTransforms().SetLocal(actor.entity, GetTransform(actor.mover, time)));
     }
 }
 

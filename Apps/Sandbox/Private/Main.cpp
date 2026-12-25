@@ -1,4 +1,5 @@
 // Sandbox: the incremental demo of Reality Engine. See docs/roadmap/MASTER_PLAN.md, section "Sandbox".
+#include "Reference/VillageExport.h"
 #include "SandboxApplication.h"
 #include "SandboxLog.h"
 #include "SandboxPaths.h"
@@ -7,11 +8,13 @@
 #include <RealityCore/Config/ConfigSession.h>
 #include <RealityCore/Config/ConfigSessionDesc.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Platform/PlatformCommandLine.h>
 #include <RealityCore/Project/GameContentCommandLine.h>
 #include <RealityCore/Project/GameContentLocator.h>
 #include <RealityRHI/Device/DeviceMessageCounters.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <optional>
@@ -56,6 +59,19 @@ reality::sandbox::SandboxExitCode RunSandbox()
         return SandboxExitCode::Failure;
     }
     paths->SetAssetDirectory(content->m_cookedDirectory);
+    // "--export-village <file>" writes Scenes/Village.rscene and quits. Before the configuration, so that no CVar of
+    // the user changes what is written.
+    if (const auto option = std::ranges::find(config.m_arguments, "--export-village"); option != config.m_arguments.end())
+    {
+        const auto file = option + 1 != config.m_arguments.end() ? core::Paths::FromUtf8(*(option + 1)) : std::nullopt;
+        if (!file)
+        {
+            REALITY_LOG(LogSandbox, Error, "--export-village needs a file");
+            return SandboxExitCode::Failure;
+        }
+        return sandbox::VillageExport::Write(content->m_cookedDirectory, *file) ? SandboxExitCode::Success
+                                                                                : SandboxExitCode::Failure;
+    }
     config.m_projectFile = content->m_configFile;
     config.m_scalabilityFile =
         content->m_scalabilityFile.empty() ? paths->GetScalabilityConfig() : content->m_scalabilityFile;

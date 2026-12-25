@@ -1,0 +1,22 @@
+#pragma once
+
+#include <RealityRHI/Platform/WindowDesc.h>
+
+#include <cstdint>
+#include <filesystem>
+
+namespace reality::engine
+{
+
+// How an ApplicationHost starts. Each application has its own CVars for these values, and fills it with them.
+struct ApplicationHostDesc
+{
+    rhi::WindowDesc m_window{}; // Not visible: it is shown once it has presented some frames.
+    std::filesystem::path m_shaderDirectory{}; // Of the compiled shaders, next to the executable.
+    std::filesystem::path m_pipelineCache{}; // In the data folder of the user. Empty: none.
+    bool m_hasImGui = true; // See FrameRenderer::Create.
+    std::uint32_t m_idleMilliseconds = 10; // Pause of a frame that cannot be presented, such as while minimized.
+    std::uint64_t m_frameLimit = 0; // Quits after that many frames, for unattended runs. 0: never.
+};
+
+} // namespace reality::engine

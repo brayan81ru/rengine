@@ -28,9 +28,13 @@ bool IsReservedName(std::string_view name) noexcept
     {
         return false;
     }
+    // Not std::transform into the array: GCC 13 reports a false overflow of it in optimized builds.
     std::array<char, 4> upper{};
-    std::transform(stem.begin(), stem.end(), upper.begin(),
-                   [](char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
+    for (std::size_t i = 0; i < upper.size() && i < stem.size(); ++i)
+    {
+        const char c = stem[i];
+        upper[i] = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+    }
     const std::string_view text(upper.data(), stem.size());
     if (text.size() == 3)
     {

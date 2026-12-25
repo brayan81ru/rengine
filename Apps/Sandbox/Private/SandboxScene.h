@@ -47,15 +47,15 @@ class VillageMotion;
 // The 3D scene on the Game Thread: its world and systems, the loads of its assets and the extraction of its
 // proxy, with the lights, the gizmos and the 2D of the demo. One of its meshes may be selected, with its outline.
 //
-// CVar sys.Sandbox.Village, read by Create: the reference scene of docs/architecture/performance.md (see VillageBuilder), alone,
-// in place of the one of the demo. Defaults to false; the benchmark always uses it.
+// CVar sys.Sandbox.Village, read by Create: the reference scene of docs/architecture/performance.md, the cooked
+// Scenes/Village.rscene (see VillageBuilder), alone, in place of the one of the demo. Defaults to false; the benchmark always uses it.
 //
 // Lifetime: the ThreadPool and the InputSystem must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread.
 class SandboxScene
 {
 public:
-    // nullptr, logged, if there are no cooked assets.
+    // nullptr, logged, if there are no cooked assets, or the village is asked for and cannot be loaded.
     static std::unique_ptr<SandboxScene> Create(const std::filesystem::path& assetDirectory,
                                                 core::ThreadPool& workers, core::InputSystem& input,
                                                 bool isBenchmark);
@@ -89,10 +89,10 @@ public:
 
 private:
     SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core::ThreadPool& workers,
-                 core::InputSystem& input, bool isVillage);
+                 core::InputSystem& input);
 
     void BuildDemo();
-    void BuildVillage();
+    bool LoadVillage(const std::filesystem::path& file);
     void LoadScene(const std::filesystem::path& file);
     // Finds again the entities that change, after a load.
     void FindEntities();

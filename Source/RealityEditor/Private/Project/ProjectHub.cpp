@@ -24,7 +24,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <numbers>
 #include <system_error>
 #include <utility>
 
@@ -107,6 +109,49 @@ void Heading(const char* text)
     ImGui::Dummy(ImVec2(0.0f, 40.0f * Scale()));
     const editorui::FontScope font(editorui::FontRole::Title);
     ImGui::TextUnformatted(text);
+}
+
+// The gradient behind the Hub, and its soft circle of the color of the theme. The circle has its color already mixed
+// in each corner: the interface blends in linear space, where an alpha this low over a dark color looks much stronger.
+void DrawBackdrop(ImDrawList& drawList, ImVec2 origin, ImVec2 size, float sidebar)
+{
+    // Top left, top right, bottom right and bottom left.
+    static constexpr ImVec4 kCorners[] = {{0.075f, 0.09f, 0.11f, 1.0f},
+                                   {0.055f, 0.065f, 0.08f, 1.0f},
+                                   {0.035f, 0.04f, 0.05f, 1.0f},
+                                   {0.05f, 0.06f, 0.075f, 1.0f}};
+    constexpr float kGlow = 0.055f;
+    constexpr int kSegments = 64;
+    drawList.AddRectFilledMultiColor(
+        origin, ImVec2(origin.x + size.x, origin.y + size.y), ImGui::GetColorU32(kCorners[0]),
+        ImGui::GetColorU32(kCorners[1]), ImGui::GetColorU32(kCorners[2]), ImGui::GetColorU32(kCorners[3]));
+
+    const ImVec4 accent = Palette().accent;
+    const auto getColor = [&](ImVec2 point) {
+        const float u = std::clamp((point.x - origin.x) / size.x, 0.0f, 1.0f);
+        const float v = std::clamp((point.y - origin.y) / size.y, 0.0f, 1.0f);
+        const auto mix = [&](float ImVec4::*channel) {
+            const float top = std::lerp(kCorners[0].*channel, kCorners[1].*channel, u);
+            const float bottom = std::lerp(kCorners[3].*channel, kCorners[2].*channel, u);
+            return std::lerp(std::lerp(top, bottom, v), accent.*channel, kGlow);
+        };
+        return ImGui::GetColorU32(ImVec4(mix(&ImVec4::x), mix(&ImVec4::y), mix(&ImVec4::z), 1.0f));
+    };
+    const ImVec2 center(origin.x + sidebar * 0.7f, origin.y + size.y * 0.12f);
+    const float radius = size.y * 0.48f;
+    const ImVec2 white = ImGui::GetFontTexUvWhitePixel();
+    drawList.PrimReserve(kSegments * 3, kSegments + 1);
+    const unsigned int first = drawList._VtxCurrentIdx;
+    drawList.PrimWriteVtx(center, white, getColor(center));
+    for (int i = 0; i < kSegments; ++i)
+    {
+        const float angle = static_cast<float>(i) * 2.0f * std::numbers::pi_v<float> / kSegments;
+        const ImVec2 point(center.x + radius * std::cos(angle), center.y + radius * std::sin(angle));
+        drawList.PrimWriteVtx(point, white, getColor(point));
+        drawList.PrimWriteIdx(static_cast<ImDrawIdx>(first));
+        drawList.PrimWriteIdx(static_cast<ImDrawIdx>(first + 1 + i));
+        drawList.PrimWriteIdx(static_cast<ImDrawIdx>(first + 1 + (i + 1) % kSegments));
+    }
 }
 
 void ErrorText(const std::string& error)
@@ -311,13 +356,17 @@ struct ProjectHub::Impl
         ImGui::BeginChild("##HubSidebar", ImVec2(width, 0.0f));
         ImGui::Dummy(ImVec2(0.0f, 20.0f * scale));
         ImGui::SetCursorPosX(22.0f * scale);
-        editorui::IconItem(Icon::Environment, 34.0f * scale, Palette().accent);
-        ImGui::SameLine();
+        if (m_desc.m_logo != 0)
+        {
+            const float height = 44.0f * scale;
+            ImGui::Image(m_desc.m_logo, ImVec2(height * m_desc.m_logoAspect, height));
+        }
+        else
         {
             const editorui::FontScope font(editorui::FontRole::Title);
             ImGui::TextUnformatted("REALITY");
         }
-        ImGui::SetCursorPosX(62.0f * scale);
+        ImGui::SetCursorPosX(22.0f * scale);
         ImGui::TextDisabled("STUDIO  /  PROJECT HUB");
         ImGui::Dummy(ImVec2(0.0f, 18.0f * scale));
         ImGui::Separator();
@@ -549,7 +598,7 @@ std::optional<RecentProject> ProjectHub::Draw()
     const float sidebar = std::clamp(size.x * 0.29f, 300.0f * scale, 430.0f * scale);
     ImGui::SetNextWindowPos(origin);
     ImGui::SetNextWindowSize(size);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, Palette().windowBg);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     ImGui::Begin("###ProjectHub", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings
@@ -557,10 +606,7 @@ std::optional<RecentProject> ProjectHub::Draw()
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
-    ImVec4 glow = Palette().accent;
-    glow.w = 0.055f;
-    drawList.AddCircleFilled(ImVec2(origin.x + sidebar * 0.7f, origin.y + size.y * 0.12f), size.y * 0.48f,
-                             ImGui::GetColorU32(glow), 64);
+    DrawBackdrop(drawList, origin, size, sidebar);
     impl.DrawSidebar(sidebar);
     ImGui::SameLine(0.0f, 0.0f);
     drawList.AddLine(ImVec2(origin.x + sidebar, origin.y), ImVec2(origin.x + sidebar, origin.y + size.y),

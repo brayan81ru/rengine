@@ -15,6 +15,8 @@ add_executable(Sandbox
     Private/Main.cpp
     Private/NightSceneBuilder.cpp
     Private/Reference/VillageBuilder.cpp
+    Private/Reference/VillageCrowd.cpp
+    Private/Reference/VillageExport.cpp
     Private/Reference/VillageMotion.cpp
     Private/Reference/VillageRoute.cpp
     Private/SandboxApplication.cpp

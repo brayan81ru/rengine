@@ -1,7 +1,6 @@
 #include "SandboxScene.h"
 
 #include "NightSceneBuilder.h"
-#include "Reference/VillageBuilder.h"
 #include "Reference/VillageMotion.h"
 #include "Reference/VillageRoute.h"
 #include "SandboxHud.h"
@@ -78,30 +77,30 @@ std::unique_ptr<SandboxScene> SandboxScene::Create(const std::filesystem::path& 
         REALITY_LOG(LogSandbox, Warning, "No 3D scene without cooked assets");
         return nullptr;
     }
-    return std::unique_ptr<SandboxScene>(
-        new SandboxScene(std::move(source), workers, input, isBenchmark || CVarVillage.Get()));
+    std::unique_ptr<SandboxScene> scene(new SandboxScene(std::move(source), workers, input));
+    if (!isBenchmark && !CVarVillage.Get())
+    {
+        scene->BuildDemo();
+    }
+    else if (!scene->LoadVillage(assetDirectory / "Scenes" / "Village.rscene"))
+    {
+        return nullptr;
+    }
+    scene->m_loop->Start();
+    return scene;
 }
 
 SandboxScene::SandboxScene(std::unique_ptr<core::LooseAssetSource> source, core::ThreadPool& workers,
-                           core::InputSystem& input, bool isVillage)
+                           core::InputSystem& input)
     : m_source(std::move(source))
     , m_loader(std::make_unique<core::AssetLoader>(*m_source, workers))
     , m_loop(std::make_unique<engine::GameLoop>())
     , m_extractor(std::make_unique<engine::SceneExtractor>(*m_loader))
     , m_materials(m_extractor->GetMaterialParameters())
 {
-    if (isVillage)
-    {
-        BuildVillage();
-    }
-    else
-    {
-        BuildDemo();
-    }
     auto freeCamera = std::make_unique<engine::FreeCameraSystem>(input);
     m_freeCamera = freeCamera.get();
     m_loop->GetSystems().Add(std::move(freeCamera), engine::SystemPhase::Update);
-    m_loop->Start();
 }
 
 void SandboxScene::BuildDemo()
@@ -119,11 +118,19 @@ void SandboxScene::BuildDemo()
     }
 }
 
-void SandboxScene::BuildVillage()
+bool SandboxScene::LoadVillage(const std::filesystem::path& file)
 {
-    VillageEntities village = VillageBuilder::Build(m_loop->GetWorld());
-    m_entities = std::move(village.scene);
-    m_village = std::make_unique<VillageMotion>(std::move(village.movers));
+    // It checks that there are a camera, a Sun and a sky. Only for the load: the village is neither saved nor changed.
+    if (!SandboxSceneFile(m_loop->GetWorld(), *m_loader).Load(file))
+    {
+        return false;
+    }
+    engine::Registry& registry = m_loop->GetWorld().GetRegistry();
+    m_entities.camera = registry.view<engine::CameraComponent>().front();
+    m_entities.sun = registry.view<engine::DirectionalLightComponent>().front();
+    m_entities.sky = registry.view<engine::EnvironmentComponent>().front();
+    m_village = std::make_unique<VillageMotion>(m_loop->GetWorld());
+    return true;
 }
 
 SandboxScene::~SandboxScene() = default;

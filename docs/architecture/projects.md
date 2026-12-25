@@ -2,7 +2,7 @@
 
 Un juego es una carpeta con `Project.rproject`. El editor, el cooker, Player, Sandbox y la exportación reciben la misma ruta (`--project`). Los contratos están en `RealityCore/Project`, `RealityEngine/Project`, `RealityEditor/Project` y `Tools/AssetCooker/Private/Project`; los tickets, E.25a a E.25f, E.27 y E.28 de `MASTER_PLAN.md`.
 
-Estado: implementados el formato, las rutas, el cooker (E.25a), la migración del Sandbox (E.25b), el editor con proyecto (E.25c), el Hub y las plantillas (E.25d). La exportación, pendiente.
+Estado: implementados el formato, las rutas, el cooker (E.25a), la migración del Sandbox (E.25b), el editor con proyecto (E.25c), el Hub y las plantillas (E.25d) y el pueblo como escena (E.25f). La exportación, pendiente.
 
 ## Carpetas
 
@@ -98,7 +98,7 @@ Player      --project Projects/Sandbox --profile "Demo"
 |---|---|
 | Aplicación, HUD, controles, luces animadas, noche y pruebas de depuración | Código. Se revisa cuando haya Player y scripts C# |
 | `Benchmark/`, recorrido de la cámara y lo que se mueve | Código: la medida depende solo del número de frame |
-| `VillageBuilder` | Pasa a ser el generador de `Scenes/Village.rscene` (E.25f), que se abre en el editor y que carga el benchmark |
+| `VillageBuilder` | Pasa a ser el generador de `Scenes/Village.rscene` (E.25f), que se abre en el editor y que carga el benchmark (`Sandbox --export-village <archivo>`). Lo que se mueve está en `VillageCrowd`, por tag |
 | `SceneBuilder` | Código; `Showcase.rscene` es su versión editable |
 
 ### Compilación

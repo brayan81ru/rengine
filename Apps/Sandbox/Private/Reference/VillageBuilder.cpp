@@ -1,6 +1,9 @@
 #include "VillageBuilder.h"
 
 #include "../SceneParts.h"
+#include "VillageCrowd.h"
+#include "VillageLayout.h"
+#include "VillageMotion.h"
 #include "VillageRoute.h"
 
 #include <RealityCore/Formats/AssetId.h>
@@ -10,6 +13,7 @@
 #include <RealityEngine/Light/PointLightComponent.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/World.h>
+#include <RealityEngine/Transform/TagComponent.h>
 
 #include <glm/gtc/quaternion.hpp>
 
@@ -17,7 +21,6 @@
 #include <cmath>
 #include <random>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace reality::sandbox
@@ -28,12 +31,11 @@ namespace
 
 using Block = SceneParts::Block;
 
-// Meters. The main street goes along -Z and the other one along X.
-constexpr double kStreetHalfWidth = 4.0;
-constexpr double kStreetStart = 24.0;
-constexpr double kStreetEnd = -136.0;
-constexpr double kCrossing = -60.0; // Z of the middle of the other street.
-constexpr double kCrossHalfLength = 72.0;
+constexpr double kStreetHalfWidth = VillageLayout::kStreetHalfWidth;
+constexpr double kStreetStart = VillageLayout::kStreetStart;
+constexpr double kStreetEnd = VillageLayout::kStreetEnd;
+constexpr double kCrossing = VillageLayout::kCrossing;
+constexpr double kCrossHalfLength = VillageLayout::kCrossHalfLength;
 constexpr double kPatch = 4.0; // Side of the mesh of the street.
 constexpr double kHouseStep = 11.0;
 constexpr double kHouseAway = kStreetHalfWidth + 4.0; // From the middle of the street to the one of a house.
@@ -44,8 +46,6 @@ constexpr int kTrees = 620;
 constexpr int kBushes = 520;
 constexpr int kRocks = 240;
 constexpr int kFarGrass = 1500;
-constexpr int kVillagers = 24;
-constexpr int kLanternBearers = 6; // The first ones of them.
 
 class Village
 {
@@ -55,7 +55,7 @@ public:
     {
     }
 
-    VillageEntities Build()
+    SceneEntities Build()
     {
         AddGround();
         AddHouses();
@@ -63,9 +63,9 @@ public:
         AddMarket();
         AddWindmill();
         AddPlants();
-        AddVillagers();
+        AddMovers();
 
-        SceneEntities& scene = m_result.scene;
+        SceneEntities scene;
         scene.camera = SceneParts::AddEntity(m_world, VillageRoute::GetPose(0.0));
         m_world.GetRegistry().emplace<engine::CameraComponent>(scene.camera);
         scene.sun = SceneParts::AddEntity(m_world, {});
@@ -73,7 +73,7 @@ public:
         scene.sky = m_world.Create();
         m_world.GetRegistry().emplace<engine::EnvironmentComponent>(scene.sky).m_skyTexture =
             core::AssetId::FromPath("Environment/Sky.dds");
-        return std::move(m_result);
+        return scene;
     }
 
 private:
@@ -234,14 +234,9 @@ private:
 
     void AddWindmill()
     {
-        const glm::dvec3 tower(-22.0, 0.0, -112.0);
+        const glm::dvec3 tower(VillageLayout::kWindmillX, 0.0, VillageLayout::kWindmillZ);
         SceneParts::AddBlock(m_world, {tower + glm::dvec3(0.0, 7.0, 0.0), {5.0, 14.0, 5.0}});
         SceneParts::AddBlock(m_world, {tower + glm::dvec3(0.0, 14.4, 0.0), {5.8, 0.8, 5.8}});
-        const glm::dvec3 axis = tower + glm::dvec3(0.0, 11.5, 3.0);
-        m_result.movers.push_back({.entity = Add("Village/Sails.rmesh", axis, 1.0, 0.0, engine::Mobility::Movable),
-                                   .start = axis,
-                                   .end = axis,
-                                   .speed = 0.7});
     }
 
     // Whether something of that size fits: out of the streets, of the houses and of the way of the camera.
@@ -349,46 +344,36 @@ private:
         }
     }
 
-    void AddVillagers()
+    // What moves, where it is at the start. VillageCrowd says where it goes from there.
+    void AddMovers()
     {
-        for (int i = 0; i < kVillagers; ++i)
+        for (const VillageMover& mover : VillageCrowd::GetMovers())
         {
-            VillageMover walker;
-            const double lane = Random(-3.0, 3.0);
-            if (i % 3 != 2)
+            const core::WorldTransform start = VillageMotion::GetTransform(mover, 0.0);
+            engine::Entity entity = engine::kNullEntity;
+            if (mover.offset != glm::dvec3(0.0))
             {
-                walker.start = {lane, 0.03, kStreetStart - 2.0};
-                walker.end = {lane, 0.03, kStreetEnd + 4.0};
+                entity = AddLight(start.m_position, 1500.0f, 7.0f, 0.03f, engine::Mobility::Movable);
+                static_cast<void>(m_world.GetTransforms().SetLocal(entity, start));
             }
             else
             {
-                walker.start = {-kCrossHalfLength + 4.0, 0.03, kCrossing + lane};
-                walker.end = {kCrossHalfLength - 4.0, 0.03, kCrossing + lane};
+                const bool isSails = mover.start == mover.end;
+                entity = SceneParts::AddMesh(m_world, isSails ? "Village/Sails.rmesh" : "Village/Villager.rmesh",
+                                             start, {}, engine::Mobility::Movable);
             }
-            walker.speed = Random(0.9, 1.6);
-            // All along the way, in both directions.
-            walker.phase = 2.0 * glm::length(walker.end - walker.start) * (i * 0.381966 - std::floor(i * 0.381966));
-            walker.entity =
-                Add("Village/Villager.rmesh", walker.start, 1.0, 0.0, engine::Mobility::Movable);
-            m_result.movers.push_back(walker);
-            if (i < kLanternBearers)
-            {
-                walker.entity = AddLight(walker.start, 1500.0f, 7.0f, 0.03f, engine::Mobility::Movable);
-                walker.offset = {0.42, 1.0, 0.45};
-                m_result.movers.push_back(walker);
-            }
+            m_world.GetRegistry().emplace<engine::TagComponent>(entity).Add(engine::Tag::FromName(mover.tag));
         }
     }
 
     engine::World& m_world;
-    VillageEntities m_result;
     std::vector<glm::dvec3> m_houses;
     std::mt19937 m_generator{95};
 };
 
 } // namespace
 
-VillageEntities VillageBuilder::Build(engine::World& world)
+SceneEntities VillageBuilder::Build(engine::World& world)
 {
     return Village(world).Build();
 }

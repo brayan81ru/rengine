@@ -1716,11 +1716,12 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 - Aceptación: cambiar la escena inicial, una capa y una CVar escribe solo sus archivos y conserva los comentarios; una CVar que otra capa sustituye lo indica, y una de solo arranque avisa de reiniciar; crear un perfil con `MaxDimension`, elegirlo y ver la textura con ese tamaño; renombrar o borrar un perfil dice cuántos assets tienen ajustes suyos; deshacer restaura; un archivo cambiado en disco no se sobrescribe.
 
 ### Ticket E.25f — El pueblo como escena del proyecto
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: Apps
 - Depende de: E.25b, E.8, E.10 | Spec: §3 (R3.8)
 - Alcance: `VillageBuilder` pasa a generar `Scenes/Village.rscene`, que carga el benchmark y se abre en el editor. El recorrido y el movimiento siguen en código y encuentran a sus entidades por tag. Si la escena pasa de 5 MB, se genera al compilar en lugar de guardarse en Git.
 - Archivos principales: `Apps/Sandbox/Private/Reference, Projects/Sandbox/Assets/Scenes`
 - Aceptación: generarla dos veces da los mismos bytes; los fotogramas de referencia del benchmark son iguales a los de antes y su tiempo no cambia fuera del ruido; se abre en el editor.
+- Nota: verificado solo en Windows (Shipping y Release): 744 KB, en Git; se regenera con `Sandbox --export-village Projects/Sandbox/Assets/Scenes/Village.rscene`. Dos generaciones dan los mismos bytes; tres fotogramas del benchmark son iguales salvo píxeles sueltos y los tiempos (600 frames por pasada) no cambian fuera del ruido; abre en el editor (5904 entidades, unos 67 fps). El movimiento está en `VillageCrowd` y encuentra sus entidades por tag (`ProjectSettings/Tags.txt`). El Hub muestra el logo horizontal y el fondo del editor anterior (`ProjectHubDesc::m_logo` y `m_logoAspect`). Sin compilar con GCC ni Apple Clang.
 
 ### Ticket E.26f — Mover y renombrar assets
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
