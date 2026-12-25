@@ -1461,9 +1461,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se reproduce y la lista de recursos están en `docs/roadmap/EDITOR_PROPOSAL.md`. El editor antiguo (`C:\dev\ReallityEngineC++`, del autor) se porta por piezas.
 
-**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.29a a E.29e, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.29a a E.29f, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
 
-**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
+**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.29f, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
 
@@ -1793,6 +1793,8 @@ El Ticket E.26 (identidad permanente) se amplió a los metadatos de assets y se 
 
 Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player respeta la política de compilación de shaders del proyecto y no tiene tirones. Van antes de exportar. Diseño, modos, invalidación y tests en `docs/architecture/pipeline-cache.md`.
 
+**Decisiones del autor (E.29):** el modo por defecto es compilar al arrancar (`r.Pipelines.CreationMode` = `Precompile`), también en los juegos exportados. La pantalla de progreso de E.29c toma sus gráficos de ajustes, no de código fijo, para que E.29f la personalice. En modo en segundo plano, lo que aún no está compilado se dibuja en gris (material por defecto, como en Unreal y según la spec), con una CVar para ocultarlo hasta que esté listo.
+
 ### Ticket E.29a — Caché de pipelines: claves, guardado y medida
 - Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `rhi-render-core-eng` | Módulo: RealityRHI, RealityRenderCore
 - Depende de: E.27, 3.5 | Spec: §5 (R5.12)
@@ -1827,6 +1829,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Alcance: `PipelineStartup` en `ApplicationHost`, con la ventana atendida mientras se compila; guardado periódico; `PipelineCreationBan` en los frames; la lista del juego en Player, Sandbox y editor; `r.Pipelines.RecordFile`; avisos de programas no previstos; las CVars de compilación en el panel Project, con sus metadatos.
 - Archivos principales: `RealityEngine/Application, Apps/Player, Apps/Editor, RealityEditor/Project`
 - Aceptación: con Player y los dos modos, un material no previsto a mitad de partida da `banned == 0`; la segunda ejecución compila cero pipelines; con otro driver simulado se recompila todo una vez y la siguiente ejecución nada; en modo 0 el primer frame de la partida no usa el respaldo; la ventana se puede cerrar durante la barra de progreso, y con caché la barra no aparece; el modo del proyecto se cambia en el panel Project y Player lo respeta; en modo 1, el tiempo de frame del benchmark mientras se compila, medido y anotado; `RealityEditor.Parity` sigue igual.
+
+### Ticket E.29f — Pantalla de arranque personalizable
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
+- Depende de: E.29c, E.25e | Spec: §3 (R3.19)
+- Alcance: el desarrollador integra la pantalla de compilación con su producto: imagen de fondo, logotipo, barra (posición y colores), textos y si muestra el porcentaje, como ajustes del proyecto editables en el panel Project, con vista previa. Las imágenes se cocinan con el juego.
+- Aceptación: cambiar los ajustes cambia la pantalla de Player sin tocar código; sin ajustes se ve la de serie; una imagen que falta no impide arrancar.
 
 ### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
