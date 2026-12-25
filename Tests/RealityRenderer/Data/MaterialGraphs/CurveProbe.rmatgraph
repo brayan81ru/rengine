@@ -1,0 +1,102 @@
+{
+    "version": 1,
+    "parameters": [
+        {
+            "name": "Time",
+            "value": 0.0
+        }
+    ],
+    "nextNodeId": 7,
+    "nodes": [
+        {
+            "id": 1,
+            "type": "Output.Core_PBR",
+            "position": [0.0, 90.0],
+            "inputs": {
+                "baseColor": [0.0, 0.0, 0.0]
+            }
+        },
+        {
+            "id": 2,
+            "type": "Parameter.Float",
+            "position": [0.0, 180.0],
+            "properties": {
+                "Name": "Time"
+            }
+        },
+        {
+            "id": 3,
+            "type": "Curve.Sample.Float3",
+            "position": [0.0, 270.0],
+            "properties": {
+                "Curve": {
+                    "object": "UkFSQwEAQACFAgAAAAAAAPs0VHunOUGNhxl8VinnF+dAAAAAAAAAAAgAAAAIAAAAAAIAAAAAAACFAAAAAAAAAB9w8993rpYFDFBDYpHl58IAAAAAAQAAAAAAAAAAAAAADwAAAAAAAACu9tXCEWMnQnsW9GF/ZSzKAAAAAAEAAAAAAAAAAAAAAA0AAAAAAAAAUtt0fO1rM7Z7FvRhf2UsygAAAAABAAAAAAAAAAAAAAANAAAAAAAAAMWoyMwKSk+2AAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAACgAAAAAAAAAMUENikeXnwgAAAAAAAAAAAAAAAAEAAAAAAAAABQAAABAAAAAAAAAAexb0YX9lLMoAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAGAAAAAAAAAKJk2RgIFbjkxajIzApKT7YDAAAAAQAAAAAAAAAAAAAADgAAAAAAAACHGXxWKecX5wAAAAAAAAAAAAAAAAEAAAAFAAAAAwAAABAAAAAAAAAAZFQOMPuG4UjFqMjMCkpPtkobP22k3PdBomTZGAgVuORX9xUEcGFb7KJk2RgIFbjkSWfT+5nXknKiZNkYCBW45H2mqfE/+4ZXUtt0fO1rM7YN3ktz3ojG1R9w8993rpYFnm3sN3FziBeu9tXCEWMnQkkl58Aa4LPXrvbVwhFjJ0IDAAAAAAAAAAAAAAAAAEhDAAB6RQAAekQAAAAAAAAAAAAAAAAAoAxGAAAAAAAAAAACzczMPgCAu0UAAHpEAAD6RAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAIA/AAB6RACAO0UAwNpFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEC"
+                }
+            }
+        },
+        {
+            "id": 4,
+            "type": "Gradient.Sample",
+            "position": [0.0, 360.0],
+            "properties": {
+                "Gradient": {
+                    "object": "UkFSQwEAQADIAwAAAAAAALgslEM1QapkyIGVzQjCHIRAAAAAAAAAAAwAAAASAAAAQAMAAAAAAACIAAAAAAAAAB9w8993rpYFDFBDYpHl58IAAAAAAQAAAAAAAAAAAAAADwAAAAAAAACu9tXCEWMnQnsW9GF/ZSzKAAAAAAEAAAAAAAAAAAAAAA0AAAAAAAAAyIGVzQjCHIQAAAAAAAAAAAAAAAABAAAAAAAAAAIAAAAQAAAAAAAAAMYGut8H6XWIAAAAAAAAAAAAAAAAAQAAAAIAAAADAAAAEAAAAAAAAAC3FbMSS7LRpAAAAAAAAAAAAAAAAAEAAAAFAAAABQAAABAAAAAAAAAAUtt0fO1rM7Z7FvRhf2UsygAAAAABAAAAAAAAAAAAAAANAAAAAAAAAMWoyMwKSk+2AAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAACgAAAAAAAAAk3cDACYDpwbcVsxJLstGkAAAAAAEAAAAAAAAAAAAAAA8AAAAAAAAADFBDYpHl58IAAAAAAAAAAAAAAAABAAAACgAAAAUAAAAQAAAAAAAAAHsW9GF/ZSzKAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAABgAAAAAAAACiZNkYCBW45MWoyMwKSk+2AwAAAAEAAAAAAAAAAAAAAA4AAAAAAAAAhxl8VinnF+cAAAAAAAAAAAAAAAABAAAADwAAAAMAAAAQAAAAAAAAAJjcnJP0qE40hxl8VinnF+cGcgJNldhkusYGut8H6XWIDd5Lc96IxtUk3cDACYDpwZ5t7Ddxc4gXrvbVwhFjJ0JJJefAGuCz16721cIRYydCZFQOMPuG4UjFqMjMCkpPtkobP22k3PdBxajIzApKT7ZX9xUEcGFb7MWoyMwKSk+2SWfT+5nXknLFqMjMCkpPtn2mqfE/+4ZXUtt0fO1rM7ZkVA4w+4bhSMWoyMwKSk+2Shs/baTc90GiZNkYCBW45Ff3FQRwYVvsomTZGAgVuORJZ9P7mdeScqJk2RgIFbjkfaap8T/7hldS23R87Wsztg3eS3PeiMbVH3Dz33eulgWebew3cXOIF6721cIRYydCSSXnwBrgs9eu9tXCEWMnQgIAAAAAAAAAAAAAAACAO0UAAAAAAAD6QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAIA/AAAAAABAnEUAQBxFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAgAAAAAAAAAAAAAAAACAPgAAAAAAAAAAAQAAgD8AAIA/AAAAAAAAAAABAAA="
+                }
+            }
+        },
+        {
+            "id": 5,
+            "type": "Math.Multiply.Float3",
+            "position": [0.0, 450.0]
+        },
+        {
+            "id": 6,
+            "type": "Math.Add.Float3",
+            "position": [0.0, 540.0]
+        }
+    ],
+    "connections": [
+        {
+            "from": 6,
+            "output": "Result",
+            "to": 1,
+            "input": "emission"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 3,
+            "input": "Time"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 4,
+            "input": "Time"
+        },
+        {
+            "from": 4,
+            "output": "RGB",
+            "to": 5,
+            "input": "A"
+        },
+        {
+            "from": 4,
+            "output": "A",
+            "to": 5,
+            "input": "B"
+        },
+        {
+            "from": 3,
+            "output": "Value",
+            "to": 6,
+            "input": "A"
+        },
+        {
+            "from": 5,
+            "output": "Result",
+            "to": 6,
+            "input": "B"
+        }
+    ]
+}

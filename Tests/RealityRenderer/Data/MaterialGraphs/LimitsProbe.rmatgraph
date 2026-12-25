@@ -1,0 +1,344 @@
+{
+    "version": 1,
+    "parameters": [
+        {
+            "name": "Zero",
+            "value": 0.0
+        }
+    ],
+    "nextNodeId": 22,
+    "nodes": [
+        {
+            "id": 1,
+            "type": "Output.Core_PBR",
+            "position": [0.0, 90.0],
+            "inputs": {
+                "baseColor": [0.0, 0.0, 0.0]
+            }
+        },
+        {
+            "id": 2,
+            "type": "Parameter.Float",
+            "position": [0.0, 180.0],
+            "properties": {
+                "Name": "Zero"
+            }
+        },
+        {
+            "id": 3,
+            "type": "Math.Log.Float",
+            "position": [0.0, 270.0]
+        },
+        {
+            "id": 4,
+            "type": "Math.Add.Float",
+            "position": [0.0, 360.0],
+            "inputs": {
+                "B": 20.0
+            }
+        },
+        {
+            "id": 5,
+            "type": "Math.Add.Float",
+            "position": [0.0, 450.0]
+        },
+        {
+            "id": 6,
+            "type": "Math.Subtract.Float",
+            "position": [0.0, 540.0],
+            "inputs": {
+                "B": 1.0
+            }
+        },
+        {
+            "id": 7,
+            "type": "Math.SquareRoot.Float",
+            "position": [0.0, 630.0]
+        },
+        {
+            "id": 8,
+            "type": "Math.Add.Float",
+            "position": [0.0, 720.0]
+        },
+        {
+            "id": 9,
+            "type": "Vector.Normalize.Float3",
+            "position": [0.0, 810.0]
+        },
+        {
+            "id": 10,
+            "type": "Math.Add.Float",
+            "position": [0.0, 900.0]
+        },
+        {
+            "id": 11,
+            "type": "Math.Divide.Float",
+            "position": [0.0, 990.0]
+        },
+        {
+            "id": 12,
+            "type": "Math.Add.Float",
+            "position": [0.0, 1080.0]
+        },
+        {
+            "id": 13,
+            "type": "Math.Power.Float",
+            "position": [0.0, 1170.0]
+        },
+        {
+            "id": 14,
+            "type": "Math.Add.Float",
+            "position": [0.0, 1260.0]
+        },
+        {
+            "id": 15,
+            "type": "Math.Modulo.Float",
+            "position": [0.0, 1350.0]
+        },
+        {
+            "id": 16,
+            "type": "Math.Add.Float",
+            "position": [0.0, 1440.0]
+        },
+        {
+            "id": 17,
+            "type": "Math.Smoothstep.Float",
+            "position": [0.0, 1530.0]
+        },
+        {
+            "id": 18,
+            "type": "Math.Add.Float",
+            "position": [0.0, 1620.0]
+        },
+        {
+            "id": 19,
+            "type": "Math.Remap.Float",
+            "position": [0.0, 1710.0]
+        },
+        {
+            "id": 20,
+            "type": "Math.Add.Float",
+            "position": [0.0, 1800.0]
+        },
+        {
+            "id": 21,
+            "type": "Math.Multiply.Float",
+            "position": [0.0, 1890.0],
+            "inputs": {
+                "B": 1000.0
+            }
+        }
+    ],
+    "connections": [
+        {
+            "from": 21,
+            "output": "Result",
+            "to": 1,
+            "input": "emission"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 3,
+            "input": "A"
+        },
+        {
+            "from": 3,
+            "output": "Result",
+            "to": 4,
+            "input": "A"
+        },
+        {
+            "from": 4,
+            "output": "Result",
+            "to": 5,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 6,
+            "input": "A"
+        },
+        {
+            "from": 6,
+            "output": "Result",
+            "to": 7,
+            "input": "A"
+        },
+        {
+            "from": 5,
+            "output": "Result",
+            "to": 8,
+            "input": "A"
+        },
+        {
+            "from": 7,
+            "output": "Result",
+            "to": 8,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 9,
+            "input": "A"
+        },
+        {
+            "from": 8,
+            "output": "Result",
+            "to": 10,
+            "input": "A"
+        },
+        {
+            "from": 9,
+            "output": "Result",
+            "to": 10,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 11,
+            "input": "A"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 11,
+            "input": "B"
+        },
+        {
+            "from": 10,
+            "output": "Result",
+            "to": 12,
+            "input": "A"
+        },
+        {
+            "from": 11,
+            "output": "Result",
+            "to": 12,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 13,
+            "input": "Base"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 13,
+            "input": "Exponent"
+        },
+        {
+            "from": 12,
+            "output": "Result",
+            "to": 14,
+            "input": "A"
+        },
+        {
+            "from": 13,
+            "output": "Result",
+            "to": 14,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 15,
+            "input": "A"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 15,
+            "input": "B"
+        },
+        {
+            "from": 14,
+            "output": "Result",
+            "to": 16,
+            "input": "A"
+        },
+        {
+            "from": 15,
+            "output": "Result",
+            "to": 16,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 17,
+            "input": "A"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 17,
+            "input": "Min"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 17,
+            "input": "Max"
+        },
+        {
+            "from": 16,
+            "output": "Result",
+            "to": 18,
+            "input": "A"
+        },
+        {
+            "from": 17,
+            "output": "Result",
+            "to": 18,
+            "input": "B"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 19,
+            "input": "A"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 19,
+            "input": "InMin"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 19,
+            "input": "InMax"
+        },
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 19,
+            "input": "OutMin"
+        },
+        {
+            "from": 18,
+            "output": "Result",
+            "to": 20,
+            "input": "A"
+        },
+        {
+            "from": 19,
+            "output": "Result",
+            "to": 20,
+            "input": "B"
+        },
+        {
+            "from": 20,
+            "output": "Result",
+            "to": 21,
+            "input": "A"
+        }
+    ]
+}

@@ -1,0 +1,36 @@
+{
+    "version": 1,
+    "parameters": [
+        {
+            "name": "Expected",
+            "value": [0.0, 0.0, 0.0]
+        }
+    ],
+    "nextNodeId": 3,
+    "nodes": [
+        {
+            "id": 1,
+            "type": "Output.Core_PBR",
+            "position": [0.0, 90.0],
+            "inputs": {
+                "baseColor": [0.0, 0.0, 0.0]
+            }
+        },
+        {
+            "id": 2,
+            "type": "Parameter.Float3",
+            "position": [0.0, 180.0],
+            "properties": {
+                "Name": "Expected"
+            }
+        }
+    ],
+    "connections": [
+        {
+            "from": 2,
+            "output": "Value",
+            "to": 1,
+            "input": "emission"
+        }
+    ]
+}

@@ -365,7 +365,8 @@ bool ReadValue(const Value& value, const core::GraphValue& expected, core::NodeV
         }
         for (rapidjson::SizeType i = 0; i < count; ++i)
         {
-            data.m_numbers.push_back(value[i].GetDouble());
+            // The text is the shortest one of a float, such as 0.1, which as a double is another number.
+            data.m_numbers.push_back(result[i]);
         }
         return true;
     };
@@ -393,7 +394,7 @@ bool ReadValue(const Value& value, const core::GraphValue& expected, core::NodeV
         {
             return false;
         }
-        data.m_numbers.push_back(value.GetDouble());
+        data.m_numbers.push_back(data.m_type == GraphValueType::Float ? checked : value.GetDouble());
         return true;
     }
     case GraphValueType::Vec2: return numbers(2);

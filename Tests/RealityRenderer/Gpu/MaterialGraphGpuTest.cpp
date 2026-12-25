@@ -3,6 +3,9 @@
 #include "../../RealityRenderCore/Gpu/WorkerBlocker.h"
 #include "RendererFixture.h"
 
+#include <RealityCore/CurveParams/ColorGradient.h>
+#include <RealityCore/CurveParams/CurveLut.h>
+#include <RealityCore/CurveParams/ParameterCurve.h>
 #include <RealityRHI/Device/PipelineCreationBan.h>
 #include <RealityRHI/Device/PipelineCreationMonitor.h>
 #include <RealityRHI/RayTracing/RayTracingSupport.h>
@@ -15,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -235,5 +239,69 @@ TEST_CASE("Material graphs: another code is seen at once when its pipelines are 
         CHECK(GetDifference(first, f.Settle()) <= 1); // Nothing of the previous one is left.
         CHECK(f.pipelines.GetStats().failedCount == 0);
         CHECK(rhi::PipelineCreationMonitor::GetStats().banned == banned);
+    });
+}
+
+// The shader bakes its curves with 64 texels: what CurveLut::Sample gives for the same ones must be its image. The
+// graphs are those of Data/MaterialGraphs.
+TEST_CASE("Material graphs: curves, gradients and the limit cases of the math nodes give the values of the CPU")
+{
+    if (!HasGraphs())
+    {
+        return;
+    }
+    using Key = core::CurveKey<glm::vec3>;
+    core::ParameterCurve<glm::vec3> curve;
+    REQUIRE(curve.SetKeys(
+        {Key{0.0f, {200.0f, 4000.0f, 1000.0f}, {}, {9000.0f, 0.0f, 0.0f}, core::CurveInterpolation::Cubic},
+         Key{0.4f, {6000.0f, 1000.0f, 2000.0f}}, Key{1.0f, {1000.0f, 3000.0f, 7000.0f}}}));
+    curve.SetExtrapolation(core::CurveExtrapolation::Repeat, core::CurveExtrapolation::Mirror);
+    core::ColorGradient gradient;
+    REQUIRE(gradient.m_color.SetKeys({Key{0.0f, {3000.0f, 0.0f, 500.0f}}, Key{1.0f, {0.0f, 5000.0f, 2500.0f}}}));
+    REQUIRE(gradient.m_opacity.SetKeys({{0.0f, 0.25f}, {1.0f, 1.0f}}));
+    constexpr core::CurveLutDesc kDesc{64, 0.002f};
+    const core::CurveLut curveLut = core::CurveLut::Bake(curve, kDesc);
+    const core::CurveLut gradientLut = core::CurveLut::Bake(gradient, kDesc);
+
+    RunValidated([&](rhi::Device& device) {
+        const auto draw = [&device](const std::string& graph, const char* parameter, std::vector<float> values) {
+            GraphScene f(device);
+            const std::string name = "Materials/" + graph;
+            const AssetId master = f.AddGraph(name, ReadGraph(graph));
+            MaterialBuilder instance((name + ".rmat").c_str());
+            instance.Parent(master);
+            if (values.size() == 1)
+            {
+                instance.Parameter(parameter, {values[0]});
+            }
+            else
+            {
+                instance.Parameter(parameter, {values[0], values[1], values[2]});
+            }
+            f.SetMaterial(f.AddMaterial("Instance", instance));
+            std::vector<std::byte> image = f.Settle();
+            CHECK(f.pipelines.GetStats().failedCount == 0);
+            return image;
+        };
+        std::vector<std::byte> previous;
+        for (const float time : {-0.3f, 0.21f, 0.77f, 1.6f})
+        {
+            CAPTURE(time);
+            const glm::vec4 color = gradientLut.Sample(time);
+            const glm::vec4 value = curveLut.Sample(time);
+            const std::vector<std::byte> expected =
+                draw("Expected", "Expected",
+                     {value.x + color.x * color.w, value.y + color.y * color.w, value.z + color.z * color.w});
+            CHECK(GetDifference(draw("CurveProbe", "Time", {time}), expected) <= 1);
+            if (!previous.empty())
+            {
+                CHECK(GetDifference(expected, previous) > 8); // The comparison can tell the values apart.
+            }
+            previous = expected;
+        }
+        // Log(0) + 20 and Power(0, 0) = 1; every other case is 0. A NaN in any of them would reach the sum.
+        const float total = (std::log(1e-6f) + 20.0f + 1.0f) * 1000.0f;
+        CHECK(GetDifference(draw("LimitsProbe", "Zero", {0.0f}), draw("Expected", "Expected", {total, total, total}))
+              <= 1);
     });
 }

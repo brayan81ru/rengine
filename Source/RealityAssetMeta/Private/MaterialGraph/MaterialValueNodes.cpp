@@ -29,6 +29,7 @@ using Library = MaterialNodeLibrary;
 
 constexpr std::array<std::string_view, 4> kChannels{"R", "G", "B", "A"};
 constexpr std::array<std::string_view, 4> kSwizzles{".r", ".g", ".b", ".a"};
+constexpr std::string_view kWorldNormal = "SafeNormalize(input.normal) * (input.isFrontFace ? 1.0 : -1.0)";
 
 // Value, and with four components also each channel: without them a graph could not use the alpha of a color.
 void AddValueOutputs(core::NodeType& node, int count)
@@ -231,6 +232,60 @@ void RegisterInputs(Builder& builder)
     });
 }
 
+// The geometry of the pixel. The normal is the one of the vertices, on the side that is seen.
+void RegisterSurfaceInputs(Builder& builder)
+{
+    core::NodeType normal = Builder::MakeNode("Input.WorldNormal", "World Normal", "Input",
+                                              "Normal of the vertices in world space, without the normal map.");
+    normal.m_outputs.push_back(Builder::MakeOutput("Normal", Library::kFloat3, "Normalized."));
+    builder.Add(std::move(normal), [](core::NodeEmitContext& context) {
+        context.SetOutput(0, kWorldNormal);
+        return true;
+    });
+
+    core::NodeType view = Builder::MakeNode("Input.ViewDirection", "View Direction", "Input",
+                                            "Direction from the pixel to the camera, in world space.");
+    view.m_outputs.push_back(Builder::MakeOutput("Direction", Library::kFloat3, "Normalized."));
+    builder.Add(std::move(view), [](core::NodeEmitContext& context) {
+        context.SetOutputInline(0, "input.view");
+        return true;
+    });
+
+    // Source: Schlick, "An Inexpensive BRDF Model for Physically-based Rendering", 1994.
+    core::NodeType fresnel = Builder::MakeNode("Input.Fresnel", "Fresnel", "Input",
+                                               "Grows towards the silhouette: Schlick's approximation.");
+    fresnel.m_inputs.push_back(
+        Builder::MakeInput("Exponent", Library::kFloat, 5.0f, "How narrow the rim is. 5 is Schlick's."));
+    Builder::SetRange(fresnel.m_inputs.back(), 0.0, 64.0);
+    fresnel.m_inputs.push_back(Builder::MakeInput("BaseReflectivity", Library::kFloat, 0.04f,
+                                                  "Value seen head on.", "Base Reflectivity"));
+    Builder::SetRange(fresnel.m_inputs.back(), 0.0, 1.0);
+    fresnel.m_outputs.push_back(Builder::MakeOutput("Result", Library::kFloat, "From the base to 1."));
+    builder.Add(std::move(fresnel), [](core::NodeEmitContext& context) {
+        const std::string exponent = context.GetInput(0);
+        const std::string base = context.GetInput(1);
+        context.SetOutput(0, "lerp(pow(max(1.0 - saturate(dot(" + std::string(kWorldNormal) +
+                                 ", input.view)), 1e-6), max(" + exponent + ", 0.0)), 1.0, " + base + ")");
+        return true;
+    });
+
+    core::NodeType pixel = Builder::MakeNode("Input.PixelPosition", "Pixel Position", "Input",
+                                             "Position of the pixel on the render target, in pixels.");
+    pixel.m_outputs.push_back(Builder::MakeOutput("XY", Library::kFloat2, "From the top left corner."));
+    builder.Add(std::move(pixel), [](core::NodeEmitContext& context) {
+        context.SetOutputInline(0, "input.fragment.xy");
+        return true;
+    });
+
+    core::NodeType face = Builder::MakeNode("Input.IsFrontFace", "Is Front Face", "Input",
+                                            "1 on the front face, 0 on the back face of a two-sided material.");
+    face.m_outputs.push_back(Builder::MakeOutput("Result", Library::kFloat, "0 or 1."));
+    builder.Add(std::move(face), [](core::NodeEmitContext& context) {
+        context.SetOutput(0, "input.isFrontFace ? 1.0 : 0.0");
+        return true;
+    });
+}
+
 } // namespace
 
 void MaterialValueNodes::Register(MaterialNodeBuilder& builder)
@@ -247,6 +302,7 @@ void MaterialValueNodes::Register(MaterialNodeBuilder& builder)
     RegisterTexture(builder, "Normal", "A public normal map.", core::MaterialTextureUsage::Normal);
     RegisterSamplers(builder);
     RegisterInputs(builder);
+    RegisterSurfaceInputs(builder);
 }
 
 } // namespace reality::assetmeta

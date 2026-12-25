@@ -680,10 +680,11 @@ El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. 
 - Hecho: en Windows. La lista de programas y la exportación ya valían (8.3b1, E.28a); faltaban `GeneratedShaderLoader` y la precarga, que también usa el editor. Comprobado a mano con una copia de Sandbox y `Tiles` en la malla Knot: el Player exportado en Shipping lo dibuja como el editor, sin `.rmatgraph` ni HLSL; con la caché vacía compila 164 pipelines al arrancar y ninguno después (`0 in a frame`). Tests en `Tests/RealityEngine/GeneratedShaderLoaderTest.cpp` y `MaterialProgramsTest.cpp`. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3d — Biblioteca completa de nodos de material
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityAssetMeta
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: RealityAssetMeta
 - Depende de: 8.3b1, 6.4, E.20d | Spec: §3, §6 (R3.14, R6.1)
 - Alcance: los nodos del lote 2 de `docs/architecture/material-graph.md`, con curvas y gradientes.
 - Archivos principales: `RealityAssetMeta/MaterialGraph`
+- Hecho: en Windows. Los nodos del lote 2 completos; curvas y gradientes horneados en el shader con hasta 64 texels. Arreglado de paso: un `.rmatgraph` con una constante como 0.1 no se podía volver a leer, y deshacer la primera edición de una curva dejaba el nodo distinto. Tests en `MaterialGraphTest.cpp`, `MaterialGraphCookTest.cpp`, `MaterialGraphEditorTest.cpp` y `MaterialGraphGpuTest.cpp` (curva, gradiente y casos límite contra la CPU). Player y exportación no se han probado aparte. Linux y macOS pendientes de CI.
 - Aceptación: todas las variantes compilan con DXC sin avisos; las divisiones, potencias, normalizaciones y logaritmos no dan NaN en sus casos límite; el valor de una curva en el shader coincide con `CurveLut::Sample`; cada nodo tiene categoría, ayuda y límites.
 
 ### Ticket 8.3e — Liberar programas generados

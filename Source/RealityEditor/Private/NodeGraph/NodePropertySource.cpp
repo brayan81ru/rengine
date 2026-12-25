@@ -204,9 +204,13 @@ std::optional<core::GraphValue> StoreObject(const core::TypeRegistry& types, std
     VisitObjectType(name, [&]<class T>(const T*) {
         if (const T* const held = value.Get<T>())
         {
-            if (auto object = core::GraphObject::Store(core::ArchiveSerializer(types), *held))
+            const core::ArchiveSerializer serializer(types);
+            if (auto object = core::GraphObject::Store(serializer, *held))
             {
-                result = std::move(*object);
+                // A new object is stored as the empty archive of a new node: undoing its first edit leaves the node
+                // as it was.
+                const auto untouched = core::GraphObject::Store(serializer, T{});
+                result = untouched && *object == *untouched ? core::GraphObject{} : std::move(*object);
             }
         }
     });

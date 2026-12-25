@@ -11,6 +11,8 @@
 #include <RealityCore/Assets/AssetContainerWriter.h>
 #include <RealityCore/Assets/MaterialView.h>
 #include <RealityCore/Assets/PipelineSetView.h>
+#include <RealityCore/CurveParams/CurveParamTypes.h>
+#include <RealityCore/CurveParams/ParameterCurve.h>
 #include <RealityCore/Formats/AssetFileHeader.h>
 #include <RealityCore/Formats/AssetSectionRecord.h>
 #include <RealityCore/Formats/MaterialFormat.h>
@@ -20,6 +22,8 @@
 #include <RealityCore/NodeGraph/NodeType.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
+#include <RealityCore/Reflection/TypeRegistry.h>
+#include <RealityCore/Serialization/ArchiveSerializer.h>
 
 #include <doctest/doctest.h>
 
@@ -67,6 +71,31 @@ struct Graphs
         const auto index = graph.FindNode(to)->m_type->FindInput(input);
         REQUIRE(index);
         REQUIRE(graph.Connect({to, *index, from, output}) == core::GraphEditResult::Success);
+    }
+
+    // The textures of the graph, which need one of its names: MakeEveryNode has one of each.
+    static bool IsTexture(std::string_view name)
+    {
+        return name == "Texture.Color" || name == "Texture.Data" || name == "Texture.Normal";
+    }
+
+    // A curve with a jump and both extrapolations that write code, so that it is compiled too.
+    static void SetKeys(MaterialGraphSource& source, core::NodeId node)
+    {
+        const core::NodeType& type = *source.m_content.m_graph.FindNode(node)->m_type;
+        if (type.m_name != "Curve.Sample.Float")
+        {
+            return;
+        }
+        core::ParameterCurve<float> curve;
+        REQUIRE(curve.SetKeys({{0.0f, 0.0f, 0.0f, 0.0f, core::CurveInterpolation::Constant}, {1.0f, 1.0f}}));
+        curve.SetExtrapolation(core::CurveExtrapolation::Repeat, core::CurveExtrapolation::Mirror);
+        core::TypeRegistry types;
+        core::CurveParamTypes::Register(types);
+        types.Freeze();
+        const auto stored = core::GraphObject::Store(core::ArchiveSerializer(types), curve);
+        REQUIRE(stored);
+        source.m_content.m_graph.SetProperty(node, 0, *stored);
     }
 
     // Every node of the library, with every numeric output added up into the roughness.
@@ -146,9 +175,10 @@ struct Graphs
                     }
                 }
             }
-            else if (!name.starts_with("Texture."))
+            else if (!IsTexture(name))
             {
                 const core::NodeId node = Add(source, name);
+                SetKeys(source, node);
                 gather(node);
                 if (name == "UV.TilingOffset")
                 {

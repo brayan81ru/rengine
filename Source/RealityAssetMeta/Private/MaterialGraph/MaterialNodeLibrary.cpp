@@ -1,8 +1,10 @@
 #include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
 
+#include "MaterialCurveNodes.h"
 #include "MaterialMathNodes.h"
 #include "MaterialNodeBuilder.h"
 #include "MaterialValueNodes.h"
+#include "MaterialVectorNodes.h"
 
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
@@ -178,6 +180,8 @@ MaterialNodeLibrary::MaterialNodeLibrary(const core::MaterialShaderRegistry& sha
     }
     MaterialValueNodes::Register(builder);
     MaterialMathNodes::Register(builder);
+    MaterialVectorNodes::Register(builder);
+    MaterialCurveNodes::Register(builder);
     m_impl->m_schema.Freeze();
 }
 

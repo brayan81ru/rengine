@@ -7,6 +7,7 @@
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/NodeGraph/NodeMetadata.h>
 #include <RealityCore/NodeGraph/NodeType.h>
+#include <RealityCore/Reflection/PropertyMetadata.h>
 
 #include <doctest/doctest.h>
 
@@ -271,4 +272,36 @@ TEST_CASE("The edits of a material graph keep nodes and lists together")
     CHECK(source.m_textures.size() == 1);
     CHECK(MaterialGraphEdits::SetShaderBase(source, "Core_PBR"));
     CHECK_FALSE(MaterialGraphEdits::SetShaderBase(source, "Nothing"));
+}
+
+TEST_CASE("The new material nodes keep constants that are not exact binary fractions, and have their limits")
+{
+    const Fixture fixture;
+    MaterialGraphSource source(fixture.m_library.GetSchema());
+    MaterialGraphEdits::MakeDefault(source, "Core_PBR");
+    const core::NodeId fresnel = fixture.Add(source, "Input.Fresnel");
+    const core::NodeId saturation = fixture.Add(source, "Color.Saturation");
+    source.m_content.m_graph.SetInputValue(fresnel, 0, 0.1f);
+    source.m_content.m_graph.SetInputValue(saturation, 0, glm::vec3(0.6f, 0.2f, 0.1f));
+    Fixture::Connect(source, fresnel, "Result", core::NodeId{1}, "roughness");
+    Fixture::Connect(source, saturation, "Color", core::NodeId{1}, "emission");
+
+    std::vector<std::string> errors;
+    const std::string text = MaterialGraphFile::Write(source);
+    const auto read = MaterialGraphFile::Read(text, fixture.m_library, errors);
+    CAPTURE(errors);
+    REQUIRE(read);
+    CHECK(MaterialGraphFile::Write(*read) == text);
+
+    for (const char* const name : {"Input.Fresnel", "Color.Saturation", "Color.Contrast", "Color.Blend.Multiply",
+                                   "Texture.NormalStrength"})
+    {
+        CAPTURE(name);
+        const core::NodeType* const type = fixture.m_library.GetSchema().FindNodeType(name);
+        REQUIRE(type != nullptr);
+        CHECK(std::any_of(type->m_inputs.begin(), type->m_inputs.end(), [](const core::PinDesc& pin) {
+            return pin.m_metadata.contains(core::PropertyMetadata::kMin) &&
+                   pin.m_metadata.contains(core::PropertyMetadata::kMax);
+        }));
+    }
 }

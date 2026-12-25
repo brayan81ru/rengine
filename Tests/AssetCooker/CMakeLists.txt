@@ -96,13 +96,17 @@ foreach(mode IN ITEMS Opaque Masked Blend)
     string(TOLOWER ${mode} blend_mode)
     configure_file("${graph_data}/PbrCopy.rmatgraph.in" "${graph_sources}/Materials/PbrCopy${mode}.rmatgraph" @ONLY)
 endforeach()
-configure_file("${graph_data}/Glow.rmatgraph" "${graph_sources}/Materials/Glow.rmatgraph" COPYONLY)
+set(plain_graphs)
+foreach(graph IN ITEMS Glow Expected CurveProbe LimitsProbe)
+    configure_file("${graph_data}/${graph}.rmatgraph" "${graph_sources}/Materials/${graph}.rmatgraph" COPYONLY)
+    list(APPEND plain_graphs "${graph_data}/${graph}.rmatgraph")
+endforeach()
 file(GLOB_RECURSE graph_includes CONFIGURE_DEPENDS "${REALITY_SHADER_SOURCE_DIR}/*.hlsli")
 add_custom_command(
     OUTPUT "${cooked_graphs}/Assets.rmanifest"
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_graphs}"
     COMMAND AssetCookerCli --source "${graph_sources}" --output "${cooked_graphs}"
-    DEPENDS AssetCookerCli ${graph_includes} "${graph_data}/PbrCopy.rmatgraph.in" "${graph_data}/Glow.rmatgraph"
+    DEPENDS AssetCookerCli ${graph_includes} "${graph_data}/PbrCopy.rmatgraph.in" ${plain_graphs}
     COMMENT "Cooking the material graphs of the tests"
     VERBATIM
 )

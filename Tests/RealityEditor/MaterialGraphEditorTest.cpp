@@ -4,6 +4,7 @@
 #include <RealityAssetMeta/MaterialGraph/MaterialGraphEdits.h>
 #include <RealityAssetMeta/MaterialGraph/MaterialGraphSource.h>
 #include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
+#include <RealityCore/CurveParams/ParameterCurve.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/NodeGraph/NodeType.h>
@@ -328,4 +329,42 @@ TEST_CASE("Material graph editor: auto layout does not overlap, is one step and 
     REQUIRE(document->GetHistory().Undo());
     REQUIRE(document->GetHistory().Undo());
     CHECK(document->GetText() == before);
+}
+
+TEST_CASE("Material graph editor: a curve and a limited input of the new nodes are edited, compiled, undone and redone")
+{
+    GraphProject graph;
+    const auto document = graph.Open();
+    const core::NodeId sample = AddNode(*document, "Curve.Sample.Float");
+    const core::NodeId saturation = AddNode(*document, "Color.Saturation");
+    Connect(*document, sample, "Value", core::NodeId{1}, "roughness");
+    Connect(*document, saturation, "Color", core::NodeId{1}, "emission");
+    REQUIRE(document->GetCompiled());
+    const std::string before = document->GetCompiled()->m_shader.m_shader;
+    const std::string initial = document->GetText();
+
+    NodePropertySource& properties = document->GetNodeProperties();
+    const PropertyHandle curve(properties, {PropertyObject{sample.m_value}},
+                               {"Curve.Sample.Float", "Property.Curve"});
+    PropertyValue value = curve.Read().m_value;
+    REQUIRE(value.Get<core::ParameterCurve<float>>() != nullptr);
+    CHECK(value.Get<core::ParameterCurve<float>>()->SetKeys({{0.0f, 0.2f}, {1.0f, 0.9f}}));
+    CHECK(document->GetSession().SetOnce(curve, value) == PropertyWriteResult::Success);
+    REQUIRE(document->GetCompiled());
+    CHECK(document->GetCompiled()->m_shader.m_shader != before);
+    CHECK(document->GetCompiled()->m_hlsl.find("Texels[") != std::string::npos);
+
+    const PropertyDescription limits = properties.Describe({"Color.Saturation", "Input.Saturation"});
+    REQUIRE(limits);
+    CHECK(limits.m_metadata->contains(core::PropertyMetadata::kMin));
+    CHECK(limits.m_metadata->contains(core::PropertyMetadata::kMax));
+
+    const GraphShaderJob::Result result = graph.Compile(*document);
+    CHECK(result.m_shader);
+    const std::string edited = document->GetText();
+    REQUIRE(document->GetHistory().Undo());
+    CHECK(document->GetText() == initial);
+    REQUIRE(document->GetHistory().Redo());
+    CHECK(document->GetText() == edited);
+    CHECK(graph.Open()->GetText() != edited); // Nothing was saved.
 }

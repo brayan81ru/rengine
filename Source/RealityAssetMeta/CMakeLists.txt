@@ -17,6 +17,7 @@ add_library(RealityAssetMeta STATIC
     Private/JsonText.cpp
     Private/Material/MaterialResolver.cpp
     Private/MaterialGraph/HlslLanguage.cpp
+    Private/MaterialGraph/MaterialCurveNodes.cpp
     Private/MaterialGraph/MaterialGraphCompiler.cpp
     Private/MaterialGraph/MaterialGraphEdits.cpp
     Private/MaterialGraph/MaterialGraphFile.cpp
@@ -25,6 +26,7 @@ add_library(RealityAssetMeta STATIC
     Private/MaterialGraph/MaterialNodeBuilder.cpp
     Private/MaterialGraph/MaterialNodeLibrary.cpp
     Private/MaterialGraph/MaterialValueNodes.cpp
+    Private/MaterialGraph/MaterialVectorNodes.cpp
     Private/Material/MaterialSourceFile.cpp
     Private/Material/MaterialWriter.cpp
     Private/ReflectedValue.cpp

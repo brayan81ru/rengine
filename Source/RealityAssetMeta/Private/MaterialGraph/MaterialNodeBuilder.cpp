@@ -98,6 +98,18 @@ core::NodePropertyDesc MaterialNodeBuilder::MakeProperty(std::string name, core:
     return property;
 }
 
+void MaterialNodeBuilder::SetRange(core::PinDesc& pin, double low, double high)
+{
+    pin.m_metadata.insert_or_assign(std::string(core::PropertyMetadata::kMin), low);
+    pin.m_metadata.insert_or_assign(std::string(core::PropertyMetadata::kMax), high);
+}
+
+void MaterialNodeBuilder::SetSoftRange(core::PinDesc& pin, double low, double high)
+{
+    pin.m_metadata.insert_or_assign(std::string(core::PropertyMetadata::kSoftMin), low);
+    pin.m_metadata.insert_or_assign(std::string(core::PropertyMetadata::kSoftMax), high);
+}
+
 core::GraphValue MaterialNodeBuilder::MakeValue(int count, float value)
 {
     switch (count)

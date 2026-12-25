@@ -24,12 +24,14 @@ struct Input
     std::string_view m_tooltip{};
 };
 
+constexpr std::string_view kHermite = "MaterialGraphHermite";
+
 struct Operation
 {
     std::string_view m_name{};
     std::string_view m_displayName{};
     std::string_view m_tooltip{};
-    std::string_view m_code{}; // $0, $1 and $2 are the inputs.
+    std::string_view m_code{}; // $0 to $9 are the inputs.
     std::vector<Input> m_inputs{};
 };
 
@@ -50,6 +52,16 @@ std::string Substitute(std::string_view code, const std::vector<std::string>& in
         }
     }
     return result;
+}
+
+// The curve of smoothstep over a factor: the intrinsic gives 0/0 when both limits are equal.
+void AddHermitePrelude(core::NodeEmitContext& context, std::string_view type)
+{
+    std::string hlslType(type);
+    hlslType[0] = 'f';
+    const std::string text = hlslType + " " + std::string(kHermite) + "(" + hlslType +
+                             " t)\n{\n    t = saturate(t);\n    return t * t * (3.0 - 2.0 * t);\n}\n";
+    context.AddPrelude("Hermite." + hlslType, text);
 }
 
 // A divisor near zero is moved away from it: an infinity or a NaN in the G-buffer spreads through the post process.
@@ -80,6 +92,41 @@ void MaterialMathNodes::Register(MaterialNodeBuilder& builder)
         Operation{"Saturate", "Saturate", "Clamps to [0, 1].", "saturate($0)", {{"A", 0.0f, "Value."}}},
         Operation{"Power", "Power", "Base raised to Exponent. The base is clamped to a positive value.",
                   "pow(max($0, 1e-6), $1)", {{"Base", 1.0f, "Base."}, {"Exponent", 2.0f, "Exponent."}}},
+        Operation{"Min", "Min", "The smaller of A and B.", "min($0, $1)",
+                  {{"A", 0.0f, "First value."}, {"B", 1.0f, "Second value."}}},
+        Operation{"Max", "Max", "The larger of A and B.", "max($0, $1)",
+                  {{"A", 0.0f, "First value."}, {"B", 0.0f, "Second value."}}},
+        Operation{"Clamp", "Clamp", "A limited to [Min, Max]. Max wins when Min is greater.", "min(max($0, $1), $2)",
+                  {{"A", 0.0f, "Value."}, {"Min", 0.0f, "Lower limit."}, {"Max", 1.0f, "Upper limit."}}},
+        Operation{"Remap", "Remap", "Maps [In Min, In Max] onto [Out Min, Out Max], without limiting.",
+                  "$3 + ($0 - $1) * MaterialGraphDivide($4 - $3, $2 - $1)",
+                  {{"A", 0.0f, "Value."},
+                   {"InMin", 0.0f, "Input value that gives Out Min."},
+                   {"InMax", 1.0f, "Input value that gives Out Max."},
+                   {"OutMin", 0.0f, "Result at In Min."},
+                   {"OutMax", 1.0f, "Result at In Max."}}},
+        Operation{"Modulo", "Modulo", "Remainder of A / B with the sign of B. A B near zero is moved away from it.",
+                  "$0 - $1 * floor(MaterialGraphDivide($0, $1))",
+                  {{"A", 0.0f, "Dividend."}, {"B", 1.0f, "Divisor."}}},
+        Operation{"Step", "Step", "1 where A is at least Edge, else 0.", "step($1, $0)",
+                  {{"A", 0.0f, "Value."}, {"Edge", 0.5f, "Where the result changes."}}},
+        Operation{"Smoothstep", "Smoothstep", "Smooth transition from 0 at Min to 1 at Max.",
+                  "MaterialGraphHermite(MaterialGraphDivide($0 - $1, $2 - $1))",
+                  {{"A", 0.0f, "Value."}, {"Min", 0.0f, "Where it gives 0."}, {"Max", 1.0f, "Where it gives 1."}}},
+        Operation{"Abs", "Absolute", "A without its sign.", "abs($0)", {{"A", 0.0f, "Value."}}},
+        Operation{"Sign", "Sign", "-1, 0 or 1, as the sign of A.", "sign($0) * 1.0", {{"A", 0.0f, "Value."}}},
+        Operation{"Floor", "Floor", "Rounds down.", "floor($0)", {{"A", 0.0f, "Value."}}},
+        Operation{"Ceil", "Ceil", "Rounds up.", "ceil($0)", {{"A", 0.0f, "Value."}}},
+        Operation{"Round", "Round", "Rounds to the nearest integer.", "round($0)", {{"A", 0.0f, "Value."}}},
+        Operation{"Fraction", "Fraction", "A - floor(A).", "frac($0)", {{"A", 0.0f, "Value."}}},
+        Operation{"SquareRoot", "Square Root", "Square root. Negative values give 0.", "sqrt(max($0, 0.0))",
+                  {{"A", 1.0f, "Value."}}},
+        Operation{"Exp", "Exponential", "e raised to A, with A limited to 88 to stay finite.", "exp(min($0, 88.0))",
+                  {{"A", 0.0f, "Exponent."}}},
+        Operation{"Log", "Logarithm", "Natural logarithm. The value is clamped to a positive one.",
+                  "log(max($0, 1e-6))", {{"A", 1.0f, "Value."}}},
+        Operation{"Sine", "Sine", "Sine of A, in radians.", "sin($0)", {{"A", 0.0f, "Angle in radians."}}},
+        Operation{"Cosine", "Cosine", "Cosine of A, in radians.", "cos($0)", {{"A", 0.0f, "Angle in radians."}}},
     };
 
     for (const Operation& operation : operations)
@@ -96,6 +143,11 @@ void MaterialMathNodes::Register(MaterialNodeBuilder& builder)
                 node.m_inputs.push_back(MaterialNodeBuilder::MakeInput(
                     std::string(input.m_name), type, MaterialNodeBuilder::MakeValue(count, input.m_default),
                     input.m_tooltip));
+                if (input.m_name == "T")
+                {
+                    // A slider for the usual range; values outside of it extrapolate and can be typed.
+                    MaterialNodeBuilder::SetSoftRange(node.m_inputs.back(), 0.0, 1.0);
+                }
             }
             node.m_outputs.push_back(MaterialNodeBuilder::MakeOutput("Result", type, "Result."));
 
@@ -107,9 +159,13 @@ void MaterialMathNodes::Register(MaterialNodeBuilder& builder)
                             {
                                 inputs.push_back(context.GetInput(i));
                             }
-                            if (code.starts_with(kDivide))
+                            if (code.find(kDivide) != std::string_view::npos)
                             {
                                 AddDividePrelude(context, type);
+                            }
+                            if (code.find(kHermite) != std::string_view::npos)
+                            {
+                                AddHermitePrelude(context, type);
                             }
                             context.SetOutput(0, Substitute(code, inputs));
                             return true;

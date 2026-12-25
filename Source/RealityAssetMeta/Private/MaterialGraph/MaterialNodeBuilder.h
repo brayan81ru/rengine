@@ -40,6 +40,10 @@ public:
                                     std::string_view displayName = {});
     static core::NodePropertyDesc MakeProperty(std::string name, core::GraphValue value, std::string_view tooltip);
 
+    // The limits of the constant of an input. A soft range only bounds the slider.
+    static void SetRange(core::PinDesc& pin, double low, double high);
+    static void SetSoftRange(core::PinDesc& pin, double low, double high);
+
     // A number of count components, all equal to value.
     static core::GraphValue MakeValue(int count, float value);
 
