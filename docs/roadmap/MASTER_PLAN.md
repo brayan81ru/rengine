@@ -1491,7 +1491,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 
 **Orden desde el 2026-12-25 (petición del autor: que el editor cubra todo lo que el motor ya hace, con editores de materiales, texturas y mallas y con previsualizaciones):**
 1. Primer lote, con headers escritos: E.19a y E.19h; E.19b y E.19c; E.19d; E.19e; E.19f; E.19g. E.26f puede ir en paralelo.
-2. Miniaturas y cobertura: E.22a, E.23, E.30a, E.30b, E.30c.
+2. Miniaturas y cobertura, con headers escritos: E.22a, E.23a, E.23b, E.30b, E.30c, E.30a. Los tres últimos no dependen entre sí ni de E.23a y E.23b.
 3. Grafo: E.20a, E.20b, E.20c, E.20d, 8.3a, 8.3b, E.21, 8.3c. E.20a y 8.3a no dependen entre sí.
 4. Después: E.15, E.18, E.29f, E.22b (con 9.7) y E.24 (con 17.4).
 
@@ -1769,7 +1769,7 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 - Archivos principales: `RealityEngine/Serialization, RealityEditor/Prefabs`
 - Aceptación: revertir una propiedad elimina su override; aplicar actualiza las demás instancias; todo tiene undo. **Cierra H3.**
 
-El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/architecture/asset-editors.md`, que lista también los cambios en headers que ya existen. Los headers nuevos de E.19a a E.19g y de E.26f están escritos; quien los implementa los añade a CMake.
+El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23b y de E.30a a E.30c en `docs/architecture/asset-editors.md`, que lista también los cambios en headers que ya existen. Los headers nuevos de E.19a a E.19g y de E.26f están escritos; quien los implementa los añade a CMake.
 
 ### Ticket E.19a — Fuentes de material compartidos y metadatos de parámetros
 - Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta, RealityCore, AssetCooker
@@ -1889,32 +1889,44 @@ El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 - Archivos principales: `RealityEditor/Viewport`
 - Aceptación: cuatro vistas no multiplican la memoria de mallas y texturas; un viewport oculto no se dibuja.
 
-### Ticket E.23 — Miniaturas y navegador de assets
-- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEditor
-- Depende de: E.19d, E.22a | Spec: §3 (R3.19)
-- Alcance: miniaturas de materiales, mallas, texturas y fuentes con `PreviewStage`, en el navegador y en `AssetPicker`; cola, caché en disco y en memoria; en el navegador, tarjetas como las del editor anterior, historial de carpetas, orden y filtros por tipo.
-- Archivos principales: `RealityEditor/Preview, RealityEditor/Assets`
+El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en headers que ya existen están en `docs/architecture/asset-editors.md`.
+
+### Ticket E.23a — Vista fuera de pantalla con lectura
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityEngine
+- Depende de: E.22a | Spec: §3, §7 (R3.19, R7.14)
+- Alcance: `OffscreenViewProxy` en `FrameProxy`, `OffscreenView` en `FrameRenderer`, `OffscreenImageExchange`; `SceneExtractor::ExtractView`; `ImGuiImages::Create` y `Release`.
+- Archivos principales: `RealityEngine/Application, RealityEngine/RenderBridge, RealityEngine/ImGui`
+- Aceptación: la imagen es la de una vista normal del mismo mundo; la escena no cambia en ningún píxel ni en sus tiempos de GPU mientras hay una petición; sin peticiones no existe la segunda vista ni se compila nada; cero errores de validación.
+
+### Ticket E.23b — Miniaturas en el navegador y en los campos de asset
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.19d, E.23a | Spec: §3 (R3.19)
+- Alcance: `AssetThumbnails` con `ThumbnailStage` (materiales, mallas, texturas 2D y fuentes), cola, caché en memoria y en disco (`.rthumb`), en las tarjetas, la lista y `AssetPicker`. El historial de carpetas, el orden y los filtros del navegador ya están hechos (E.16).
+- Archivos principales: `RealityEditor/Thumbnails, RealityEditor/Assets`
 - Aceptación: presupuesto por frame configurable; una miniatura se actualiza al cambiar su asset o una dependencia, y mientras tanto se ve la anterior; memoria y disco limitados; la segunda apertura no dibuja ninguna.
 
 ### Ticket E.30a — Panel de calidad
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`CVarRange` en las CVars `r.*`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityRenderer, RealityRHI, RealityRenderCore
 - Depende de: E.25e, 9.6, 10.3 | Spec: §1 (R1.21)
 - Alcance: ajustes de render del proyecto agrupados (sombras del Sol y locales, ray tracing, tonemap, LOD y meshlets, anisotropía) con metadatos, y perfil de escalabilidad, sobre `ProjectPropertySource`. Una capacidad que el equipo no tiene se muestra desactivada con su motivo; lo que pide reiniciar lo dice.
 - Archivos principales: `RealityEditor/Project`
+- Nota: ninguna CVar `r.*` declara hoy sus límites. Las 17 que fija el perfil se muestran sin poder editarse, porque el perfil gana a la capa del proyecto. Pendiente de decisión del autor: editar los valores de cada perfil por proyecto. «Al momento» significa al pulsar Apply, como en el resto del panel Project; si el autor quiere verlo antes de aplicar, es otro cambio.
 - Aceptación: cada CVar `r.*` de una feature implementada tiene grupo, ayuda y límites, comprobado por un test; un cambio se ve al momento y Player lo respeta.
 
 ### Ticket E.30b — Luces y materiales en la escena
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityCore
 - Depende de: E.16, E.19b | Spec: §3 (R3.21)
 - Alcance: presets de luz (`LightPresets`) y temperatura de color en el inspector y en el menú de crear; nombres de los huecos en `MeshComponent`; soltar un material sobre un objeto del viewport, en el hueco que hay bajo el cursor.
 - Archivos principales: `RealityEditor/Inspector, RealityEditor/Viewport`
+- Nota: la temperatura no se guarda en la escena: se escribe el color y se estima de él.
 - Aceptación: un preset da los mismos valores que en Sandbox; soltar un material es un paso de undo y cambia solo ese hueco.
 
 ### Ticket E.30c — Panel de rendimiento
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`Device::QueryMemory`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityRHI
 - Depende de: E.12 | Spec: §3 (R3.19)
-- Alcance: tiempos de CPU y de GPU por pase con historial, memoria de GPU si el dispositivo la da, y objetos y triángulos dibujados, con los datos que el renderer ya publica.
-- Archivos principales: `RealityEditor/Profiler`
+- Alcance: tiempos de CPU por hilo y de GPU por pase con historial, memoria de GPU si el dispositivo la da, y objetos y triángulos dibujados, con los datos que el renderer ya publica.
+- Archivos principales: `RealityEditor/Profiler, RealityRHI/Device`
+- Nota: el motor no mide la CPU por pase, y la GPU la mide por grupo de pases unidos; el panel puede dejar de unirlos. La memoria de GPU no se consulta hoy: falta `VK_EXT_memory_budget`, opcional.
 - Aceptación: los tiempos coinciden con los de `GetGpuTimings`; cerrado no cuesta nada.
 
 ### Ticket E.24 — Datos de scripts C#
@@ -2041,7 +2053,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R1.18 | Cero dependencias circulares entre módulos CMake | 0.1, 0.3 |
 | R1.19 | CVars tipadas (bool, int, float, string) | 1.5, 1.9, 1.11 |
 | R1.20 | CVars: persistencia .ini | 1.6, 1.9, 1.11 |
-| R1.21 | CVars: callbacks en tiempo real | 1.5 |
+| R1.21 | CVars: callbacks en tiempo real | 1.5, E.30a |
 | R1.22 | CVars: perfiles Low/Medium/High/Epic/Cinematic | 1.6, 1.9, 1.11, 21.1 |
 | R1.23 | Consola interactiva en runtime | 6.9 |
 | R2.1 | RealityCore: allocators propios | 1.2 |
@@ -2074,7 +2086,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
 | R3.17 | Core Gizmos (líneas, círculos, arcos, cajas, esferas, flechas) | 6.6 |
 | R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
-| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.19c, E.19d, E.19f, E.19g, E.23, E.25a, E.25b, E.25c, E.25d, E.25e, E.29f, E.30c |
+| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.19c, E.19d, E.19f, E.19g, E.23a, E.23b, E.25a, E.25b, E.25c, E.25d, E.25e, E.29f, E.30c |
 | R3.20 | Editor: modelo de datos común (componentes del motor y de scripts), undo y selección múltiple | E.9, E.11a, E.24 |
 | R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19e, E.20d, E.26e, E.30b |
 | R4.1 | CoreCLR embebido multiplataforma | 17.1 |
@@ -2148,7 +2160,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R7.11 | PCF | 9.6, 9.5 |
 | R7.12 | PCSS | 9.6, 9.5 |
 | R7.13 | Cámara física (f-stop, obturación, ISO, focal, sensor) | 5.3, 12.4, 12.11 |
-| R7.14 | Múltiples viewports | 9.7, E.22a, E.22b |
+| R7.14 | Múltiples viewports | 9.7, E.22a, E.22b, E.23a |
 | R7.15 | Camera Stacking por StackDepth | 9.7 |
 | R7.16 | LayerMask por cámara | 9.7, 11.1 |
 | R7.17 | Reflection probes esféricas | 9.8 |

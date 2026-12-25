@@ -1,8 +1,8 @@
 # Editores de assets, previsualización y grafos
 
-Tickets E.19a a E.23, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
+Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19h, E.22a y E.26f implementados.
+Estado: E.19a a E.19h, E.22a y E.26f implementados. E.23a, E.23b, E.30a, E.30b y E.30c tienen sus headers nuevos escritos, sin implementar.
 
 ## Principios
 
@@ -25,8 +25,8 @@ Rutas de `C:\dev\ReallityEngineC++\engine\src\Reallity`.
 | `NodeGraphEditor*`, `NodeGraphLayout*` | E.20a a E.20c | Sobre `core::NodeGraph`, sin conocer materiales |
 | `MaterialNodeLibrary*`, `MaterialGraphCompiler*` | 8.3a | Solo los nodos con soporte; genera la función de superficie |
 | `CurveField`, `GradientField` | E.20d | Sobre `ParameterCurve` y `ColorGradient` |
-| `ThumbnailQueue`, `ThumbnailRenderer`, `ThumbnailCache` | E.23 | Igual idea: una por frame, imagen vieja hasta la nueva, LRU |
-| `ContentBrowserWidgets`, `AssetSort` | E.23 | Tarjetas, historial de carpetas, filtros y orden |
+| `ThumbnailQueue`, `ThumbnailRenderer`, `ThumbnailCache` | `OffscreenView`, `AssetThumbnails`, `ThumbnailStage` | Igual idea: de una en una, imagen vieja hasta la nueva, LRU. Se añade la caché en disco |
+| `ContentBrowserWidgets`, `AssetSort` | `AssetCardDrawing`, `AssetBrowserPanel` | Tarjetas, historial de carpetas, filtros y orden ya están; falta la imagen de la tarjeta (E.23b) |
 
 No se traen, porque el motor no los tiene: sRGB manual, invertir el canal verde o la imagen y el umbral de cobertura de alfa. El uso de una textura lo decide el shader que la usa.
 
@@ -77,7 +77,7 @@ Los hace el ticket indicado.
 - `AssetBrowserActions::m_openAsset`. `AssetInspector` pasa a usar `AssetSettingsView`. `EditorApplication` incluye los documentos en `ConfirmSettings`.
 - `sys.Editor.Preview.Sky` es por defecto `Engine/Sky/DefaultSky.dds`, el cielo del motor (E.19h, `Content/README.md`), que tiene todo proyecto.
 
-## Miniaturas (E.22a y E.23)
+## Miniaturas (E.22a, E.23a y E.23b)
 
 Piden dibujar otra vista en el mismo frame. E.22a (hecho) separa en `SceneRenderer` los recursos de los assets del estado de cada vista:
 
@@ -89,7 +89,75 @@ Piden dibujar otra vista en el mismo frame. E.22a (hecho) separa en `SceneRender
 - `ApplyAssets`, una vez por frame y en cualquiera de ellas, con los assets de todas.
 - Cada vista tiene sus mapas de sombras. Quien deje de usar una un rato la destruye: volver a crearla no compila nada.
 
-E.23 dibuja con `PreviewStage` como mucho una miniatura por frame, la lee de la GPU y la guarda en `Library/Editor/Thumbnails`, con clave por hash de contenido, el de sus dependencias y la versión del escenario.
+```
+AssetThumbnails::Get (tarjetas visibles) -> memoria | disco | cola
+  ThumbnailStage -> SceneSession::ExtractOffscreen -> FrameProxy::m_offscreen
+  Render Thread: OffscreenView -> TextureReadback -> OffscreenImageExchange
+  AssetThumbnails -> ImGuiImages::Create, ThumbnailDiskCache::Write
+```
+
+- **De una en una.** Una petición se repite en cada frame hasta que llega su imagen. Se copia cuando los assets están en la GPU, no quedan pipelines pendientes y han pasado `r.OffscreenView.SettleFrames`.
+- **Coste.** La segunda vista solo existe mientras hay peticiones: un juego no la crea. Mientras existe tiene mapas de sombras de tamaño completo.
+- **Clave.** `ThumbnailKey`: contenido cocinado del asset y de todas sus dependencias (`CookedHashes`), tamaño, CVars del escenario y versión. Un cambio de `r.*` no invalida nada.
+- **Formato `.rthumb`.** `ThumbnailFileHeader` y píxeles RGBA8 sin comprimir (256 KiB), porque no hay descodificador de PNG en el motor. Es caché local, limitada por `sys.Editor.Thumbnails.DiskMB`.
+- **Sin guardar.** Con cambios de material sin guardar no se dibuja ninguna: los borradores sustituyen al material en todos los mundos. Se ven las que ya había.
+- **Sin miniatura.** Escenas, prefabs, cubos, arrays y texturas 3D siguen con su icono.
+
+### Cambios en headers que ya existen
+
+**E.23a, `RealityEngine`**
+- `FrameProxy::m_offscreen` (`OffscreenViewProxy`), también en `Clear`.
+- `FrameRenderer`: es dueño de `OffscreenView`; `Create` recibe el `OffscreenImageExchange`; llama a su `BeginFrame` y, en `Draw`, a su `Draw` antes de construir el grafo del frame. No en `DrawWarmup`.
+- `ApplicationHost::GetOffscreenImages()`.
+- `SceneExtractor::ExtractView(world, extent, proxy) -> LoadProgress`: después de `Extract` en el mismo frame. No llama a `RenderAssets::Update` (es una vez por frame) y deja `proxy.assets` vacío. El progreso es solo el de ese mundo y no entra en `GetLoadProgress`, para que ni la pantalla de carga ni `--screenshot` lo esperen.
+- `LoadProgress::m_failed`.
+- `ImGuiImages::Create(ancho, alto, píxeles)` y `Release(id)`. Los ids son del rango bajo, los de `ImGuiTextureUpdate`, así que `ImGuiRenderer` no cambia: el contador pasa de `ImGuiSession` a `ImGuiImages` y `EndFrame` añade sus altas y bajas a `ImGuiProxy::textures`.
+- `SceneRenderer::AddTexturePreviewPass`: aclarar que «no en el mismo grafo que AddPasses» es de una misma vista.
+
+**E.23b, `RealityEditor` y `Apps/Editor`**
+- `AssetCatalogEntry::m_cookedHash`, que `AssetCatalogScanner` rellena en su worker con `CookedHashes` (0: sin cocinar).
+- `SceneSession::ExtractOffscreen(world, camera, extent, proxy) -> LoadProgress`, sobre `ExtractView`.
+- `AssetCardDrawing::Card` gana la imagen y su aspecto. `AssetBrowserPanel` y `AssetPicker` reciben un `AssetThumbnails*`, que puede ser nulo.
+- `EditorApplication` crea `AssetThumbnails` antes de los paneles, llama a `Extract` tras extraer la escena o el documento y espera a `IsBusy` con `--screenshot`.
+
+## Calidad del proyecto (E.30a)
+
+Una sección «Rendering» en `ProjectSettingsPanel` (`RenderSettingsSection`), con los grupos de `RenderSettingGroups`. Sale de tablas: un ticket del renderer que añade una CVar la apunta en un grupo o en la lista de internas, y un test falla si falta.
+
+El perfil de escalabilidad está en una capa más fuerte que el proyecto, así que las 17 CVars de sombras que fija `Config/Scalability.ini` se muestran con el valor del perfil y no se editan. Lo que sí elige el proyecto es el perfil inicial, en la capa Project. Editar los valores de cada perfil desde el editor queda **pendiente de decisión del autor**: haría falta un documento de `ProjectSettings/Scalability.ini` y que `ScalabilityController` lo recargase.
+
+Cambios en lo que ya existe:
+- `core::CVarRange` en las definiciones de las CVars `r.*` que se muestran. Hoy no lo usa ninguna. La tabla privada `kRanges` de `ProjectPropertySource.cpp` desaparece.
+- `ProjectSettingsPanelDesc::caps` (`const rhi::DeviceCaps*`, puede ser nulo).
+
+Como todo ese panel, un cambio se usa al aplicar.
+
+## Luces y materiales en la escena (E.30b)
+
+- `LightPresetList` da nombre a los presets; los valores siguen en `engine::LightPresets`. `LightInspector` añade preset y temperatura a los tres tipos de luz.
+- La temperatura no se guarda: se escribe el color y se estima al revés. Guardarla sería un cambio de formato de escena sin efecto en la imagen.
+- `MeshComponentInspector` muestra una fila por hueco, con su nombre.
+- `MaterialDrop` espera a su propio `ScenePicker` y escribe solo el hueco del triángulo que hay bajo el cursor.
+
+Cambios en lo que ya existe:
+- `core::ColorTemperature::EstimateKelvin(color) -> std::optional<float>`: vacío si el color no es el de una lámpara.
+- `engine::RenderMeshInfo::slotNames`, en paralelo a `materials`.
+- `MeshRaycaster::HitTriangles` devuelve `std::optional<MeshHit>`; `PickHit::m_materialSlot`.
+- `SceneOperations::SetMaterial(entity, slot, material)` y `CreateLight(LightPresetItem, parent)`, cada una un paso de undo.
+- `StandardInspectors::Register` registra los dos inspectores; el menú «Create» tiene un submenú por tipo de luz.
+- `EditorApplication::DropOnViewport` acepta también `AssetType::Material`.
+
+## Rendimiento (E.30c)
+
+`ProfilerPanel` muestra lo que el motor ya mide. `GpuTimingRequest` enciende `r.RDG.GpuTimings` solo mientras el panel se ve, en la capa Runtime.
+
+- Los tiempos de GPU son por grupo de pases: el RDG une los compatibles. «Each Pass» desactiva `r.RDG.MergePasses` para verlos sueltos, con un frame algo más lento.
+- No hay tiempo de CPU por pase, solo por hilo. Medirlo sería un ticket del RDG.
+
+Cambios en lo que ya existe:
+- `rhi::Device::QueryMemory() -> std::optional<GpuMemoryStats>`, con `VK_EXT_memory_budget` como extensión opcional en `DeviceConfig::Build`. **No existe hoy ninguna consulta de memoria de GPU.** Es un complemento de `VkPhysicalDeviceMemoryProperties2`; MoltenVK la ofrece con Metal 2.0. Sin ella, vacío.
+- `FrameStats::graphNumber` y `timedGraphNumber`, de `FrameRenderer::GetGraphNumber` y `GetTimedGraphNumber`, para no contar dos veces un grafo.
+- `ApplicationFrame::m_gameMilliseconds`: el Game Thread en el frame anterior, sin la espera al Render Thread.
 
 ## Grafo de materiales
 
@@ -109,10 +177,12 @@ Nodos de la primera versión: los que se calculan con lo que el shader base da a
 | Nombres de los huecos en `MeshComponent`; soltar un material sobre un objeto | No | E.30b |
 | Tiempos de GPU por pase | Existen en el renderer, sin panel | E.30c |
 | Prefabs, modo Play | No | E.18, E.15 |
-| Fuentes: ver sus glifos | Solo ajustes | E.23 |
+| Fuentes: ver sus glifos | Solo ajustes | E.23b |
 
 ## Tests
 
 Sin GPU: ida y vuelta de `MaterialSourceFile`; los `.rmat` iguales byte a byte antes y después de mover el código; undo de cada propiedad, cambio de shader y de padre, ciclos; `PreviewStage`; pestañas y cierre con cambios; operaciones de archivo con fallo a medias.
 
 Con GPU, un caso por cosa: borrador igual píxel a píxel que el cocinado; alternar escena y previsualización no deja historia (misma imagen que un arranque limpio); cada canal y mip de una textura conocida; `RealityEditor.Parity` igual.
+
+Del segundo lote, sin GPU: `CookedHashes` cambia con una dependencia indirecta; `.rthumb` de ida y vuelta, truncado y dañado; límite de disco; toda CVar `r.*` en un grupo o entre las internas; presets iguales a `LightPresets`; ida y vuelta de la temperatura; hueco bajo el rayo; editar, deshacer y rehacer; un grafo medido se cuenta una vez. Con GPU: la imagen de `OffscreenView` igual a la de una vista normal, y la escena igual píxel a píxel con y sin petición.
