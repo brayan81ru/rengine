@@ -239,7 +239,7 @@ void DrawAnnotations(const Canvas& canvas, const core::AnnotatedGraph& content, 
 
 void DrawNode(const Canvas& canvas, const INodeGraphDocument& document, const GraphGeometry& geometry,
               const core::GraphNode& node, const GraphRect& rect, bool isSelected, const GraphNodeNote* note,
-              const std::optional<GraphPinRef>& hoveredPin, const std::optional<GraphPinRef>& wire)
+              const std::optional<GraphPinRef>& hoveredPin, const std::optional<GraphPinRef>& wire, bool hasFields)
 {
     const core::NodeGraph& graph = document.GetContent().m_graph;
     const core::NodeType& type = *node.m_type;
@@ -333,7 +333,7 @@ void DrawNode(const Canvas& canvas, const INodeGraphDocument& document, const Gr
             }
             AddText(canvas, {center.x + radius + 6.0f * zoom, y}, font, labelColor, label, width);
             // The constant of an input that nothing feeds.
-            if (!isConnected && type.m_outputs.size() <= i)
+            if (!hasFields && !isConnected && type.m_outputs.size() <= i)
             {
                 char value[64];
                 Summarize(node.m_inputValues[i], value, sizeof(value));
@@ -358,6 +358,10 @@ void DrawNode(const Canvas& canvas, const INodeGraphDocument& document, const Gr
         const float y = rowMin.y + (rowMax.y - rowMin.y - font) * 0.5f;
         AddText(canvas, {min.x + padding, y}, font * 0.9f, Color(palette.textMuted), type.m_properties[i].m_name,
                 (max.x - min.x) * 0.35f);
+        if (hasFields)
+        {
+            continue;
+        }
         const core::GraphValue& value = node.m_properties[i];
         const auto isColor = type.m_properties[i].m_metadata.find(core::PropertyMetadata::kColor);
         float right = max.x - padding;
@@ -387,7 +391,7 @@ void DrawNode(const Canvas& canvas, const INodeGraphDocument& document, const Gr
 void NodeGraphPainter::Draw(const INodeGraphDocument& document, const GraphGeometry& geometry,
                             const GraphViewTransform& view, const GraphSelection& selection,
                             const NodeGraphInteraction& interaction, std::span<const GraphNodeNote> notes,
-                            const glm::vec2& mouse, bool isHovered)
+                            const glm::vec2& mouse, bool isHovered, core::NodeId fieldsNode)
 {
     const editorui::EditorTheme& theme = editorui::EditorTheme::Get();
     const Canvas canvas{*ImGui::GetWindowDrawList(), view, theme.GetPalette(), view.GetZoom(), theme.GetScale()};
@@ -425,7 +429,7 @@ void NodeGraphPainter::Draw(const INodeGraphDocument& document, const GraphGeome
         const auto found = std::ranges::find(notes, shown.m_node, &GraphNodeNote::m_node);
         const GraphNodeNote* const note = found == notes.end() ? nullptr : &*found;
         DrawNode(canvas, document, geometry, *node, shown.m_rect, selection.Contains(shown.m_node), note, hoveredPin,
-                 wireStart);
+                 wireStart, shown.m_node == fieldsNode);
         if (note != nullptr && isHovered && shown.m_rect.Contains(point))
         {
             hoveredNote = note;

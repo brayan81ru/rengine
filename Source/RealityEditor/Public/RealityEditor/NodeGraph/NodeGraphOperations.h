@@ -55,6 +55,9 @@ public:
 
     static bool Disconnect(INodeGraphDocument& document, const GraphPinRef& pin); // Everything of the pin.
 
+    // Everything of every pin of the nodes. Returns how many connections were removed.
+    static std::size_t DisconnectNodes(INodeGraphDocument& document, std::span<const core::NodeId> nodes);
+
     // Another type of the same core::NodeMetadata::kFamily: "Add" from Float to Float3. The node keeps its place, and the
     // connections and constants whose pin has the same name and still fits. It is a node with another id, which is returned.
     static core::NodeId ChangeVariant(INodeGraphDocument& document, core::NodeId node, const core::NodeType& type);

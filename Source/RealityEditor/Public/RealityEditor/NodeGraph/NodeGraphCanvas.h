@@ -10,11 +10,14 @@
 #include <RealityEditor/NodeGraph/NodeAddMenu.h>
 #include <RealityEditor/NodeGraph/NodeGraphInteraction.h>
 #include <RealityEditor/Viewport/ViewportLayout.h>
+#include <RealityEditor/Properties/PropertyValue.h>
 
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace reality::editor
 {
@@ -27,7 +30,8 @@ struct InspectorContext;
 // The canvas where a graph is seen and edited, with its bar: frame, arrange, group, focus. It serves any graph: material now;
 // scripts, particles and state machines later. As NodeGraphEditor of the previous editor of the author (C) Brayan Rivas.
 //
-// Nodes out of the view are not drawn. Under a zoom of 0.72 a node has no fields nor small text.
+// Nodes out of the view are not drawn. Under a zoom of 0.72 a node has no fields nor small text. The active node has fields
+// for its values, with the drawers of the inspector; the others show a summary.
 //
 // The keys, only with the focus: Home frames all, F the selection, Tab opens the menu, Delete, Ctrl+C, X, V, D, A and G.
 // Ctrl+Z and Ctrl+Y are of the application, which sends them to the document.
@@ -70,6 +74,22 @@ public:
     void Cancel(); // The tab is no longer drawn: closes what was being dragged.
 
 private:
+    // A curve or a gradient of a node that is not the active one: read again only when it changes.
+    struct Preview
+    {
+        core::NodeId m_node{};
+        std::uint32_t m_property = 0;
+        std::vector<std::uint8_t> m_archive{};
+        PropertyValue m_value{};
+    };
+
+    void DrawFields(const Frame& frame, core::NodeId node, const GraphRect& area);
+    void DrawPreviews(core::NodeId active);
+    void DrawContextMenu();
+    void RemoveSelection();
+    void CopySelection();
+    void DuplicateSelection();
+
     INodeGraphDocument& m_document;
     NodePropertySource& m_properties;
     GraphFragment& m_clipboard;
@@ -81,6 +101,7 @@ private:
     GraphMinimap m_minimap;
     NodeGraphInteraction::MenuRequest m_menu; // The one that is open.
     std::function<void(const glm::vec2&)> m_dropTarget;
+    std::vector<Preview> m_previews;
     std::string m_status;
     float m_statusSeconds = 0.0f;
     core::NodeId m_reveal{};

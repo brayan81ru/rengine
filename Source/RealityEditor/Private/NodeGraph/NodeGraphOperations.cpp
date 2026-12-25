@@ -358,6 +358,30 @@ bool NodeGraphOperations::Disconnect(INodeGraphDocument& document, const GraphPi
     return true;
 }
 
+std::size_t NodeGraphOperations::DisconnectNodes(INodeGraphDocument& document, std::span<const core::NodeId> nodes)
+{
+    std::vector<core::GraphConnection> found;
+    for (const core::GraphConnection& connection : document.GetContent().m_graph.GetConnections())
+    {
+        if (std::ranges::find(nodes, connection.m_fromNode) != nodes.end()
+            || std::ranges::find(nodes, connection.m_toNode) != nodes.end())
+        {
+            found.push_back(connection);
+        }
+    }
+    if (found.empty())
+    {
+        return 0;
+    }
+    core::AnnotatedGraph& content = document.BeginEdit("Disconnect");
+    for (const core::GraphConnection& connection : found)
+    {
+        static_cast<void>(content.m_graph.Disconnect(connection));
+    }
+    document.CommitEdit();
+    return found.size();
+}
+
 core::NodeId NodeGraphOperations::ChangeVariant(INodeGraphDocument& document, core::NodeId node,
                                                 const core::NodeType& type)
 {

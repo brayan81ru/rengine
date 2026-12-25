@@ -20,8 +20,10 @@ add_library(RealityEditorUI STATIC
     Private/Widgets/ComboField.cpp
     Private/Widgets/ComponentSection.cpp
     Private/Widgets/ContextMenu.cpp
+    Private/Widgets/CurveField.cpp
     Private/Widgets/EditTracker.cpp
     Private/Widgets/FieldDrawing.cpp
+    Private/Widgets/GradientField.cpp
     Private/Widgets/HelpText.cpp
     Private/Widgets/IconButton.cpp
     Private/Widgets/MenuItem.cpp
@@ -103,7 +105,9 @@ target_sources(RealityEditorUI
         Public/RealityEditorUI/Widgets/ColorField.h
         Public/RealityEditorUI/Widgets/ComboField.h
         Public/RealityEditorUI/Widgets/ContextMenu.h
+        Public/RealityEditorUI/Widgets/CurveField.h
         Public/RealityEditorUI/Widgets/EditResult.h
+        Public/RealityEditorUI/Widgets/GradientField.h
         Public/RealityEditorUI/Widgets/HelpText.h
         Public/RealityEditorUI/Widgets/IconButton.h
         Public/RealityEditorUI/Widgets/MenuItem.h

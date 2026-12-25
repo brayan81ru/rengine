@@ -1,6 +1,6 @@
 # Grafo de materiales
 
-Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a, 8.3b1, 8.3b2, E.20a y E.21a. Del resto, solo los headers. El botón Focus y la disposición automática quedan para E.20c. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
+Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a, 8.3b1, 8.3b2, E.20a, E.20b, E.20d y E.21a. Del resto, solo los headers. El botón Focus y la disposición automática quedan para E.20c. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
 
 ## Decisiones
 

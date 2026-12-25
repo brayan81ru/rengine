@@ -11,6 +11,8 @@
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEditor/Assets/AssetAuthoring.h>
 #include <RealityEditor/MaterialGraph/GraphShaderJob.h>
+#include <RealityEditor/NodeGraph/GraphFragment.h>
+#include <RealityEditor/NodeGraph/NodeGraphOperations.h>
 #include <RealityEditor/MaterialGraph/MaterialGraphDocument.h>
 #include <RealityEditor/Properties/PropertyAddress.h>
 #include <RealityEditor/Properties/PropertyHandle.h>
@@ -183,4 +185,29 @@ TEST_CASE("Material graph editor: an error tells its node")
     CHECK_FALSE(result.m_shader);
     REQUIRE_FALSE(result.m_diagnostics.empty());
     CHECK(result.m_diagnostics.front().m_node == sample);
+}
+
+TEST_CASE("Material graph editor: nodes pasted in another graph bring what they read, not the output")
+{
+    GraphProject graph;
+    const auto source = graph.Open();
+    const auto target = graph.Open();
+    const core::NodeId color = AddNode(*source, "Parameter.Float3");
+    const core::NodeId multiply = AddNode(*source, "Math.Multiply.Float3");
+    Connect(*source, color, "Value", multiply, "A");
+    Connect(*source, multiply, "Result", core::NodeId{1}, "baseColor");
+
+    const std::vector<core::NodeId> nodes{core::NodeId{1}, color, multiply};
+    const GraphFragment fragment = NodeGraphOperations::Copy(*source, nodes);
+    CHECK(fragment.m_nodes.size() == 2); // Not the output.
+    CHECK(fragment.m_connections.size() == 1);
+    const std::string before = target->GetText();
+    const std::size_t listed = target->GetSource().m_parameters.size();
+    REQUIRE(NodeGraphOperations::Paste(*target, fragment, {0.0f, 400.0f}).size() == 2);
+    REQUIRE(target->GetSource().m_parameters.size() == listed + 1);
+    CHECK(target->GetSource().m_parameters.back().m_desc.m_name == source->GetSubtitle(color));
+    CHECK(target->GetSource().m_parameters.back().m_desc.m_type == core::MaterialParameterType::Float3);
+    CHECK(target->GetCompiled());
+    REQUIRE(target->GetHistory().Undo());
+    CHECK(target->GetText() == before);
 }

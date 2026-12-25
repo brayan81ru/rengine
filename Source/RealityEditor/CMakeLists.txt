@@ -116,6 +116,8 @@ add_library(RealityEditor STATIC
     Private/Inspector/MetadataReader.cpp
     Private/Inspector/PropertyTree.cpp
     Private/Inspector/RotationDrawer.cpp
+    Private/Inspector/CurveDrawer.cpp
+    Private/Inspector/GradientDrawer.cpp
     Private/Inspector/StandardInspectors.cpp
     Private/Inspector/TagComponentInspector.cpp
     Private/Inspector/ValueDrawer.cpp
@@ -333,6 +335,8 @@ target_sources(RealityEditor
         Public/RealityEditor/Inspector/MeshComponentInspector.h
         Public/RealityEditor/Inspector/PropertyTree.h
         Public/RealityEditor/Inspector/RotationDrawer.h
+        Public/RealityEditor/Inspector/CurveDrawer.h
+        Public/RealityEditor/Inspector/GradientDrawer.h
         Public/RealityEditor/Inspector/StandardInspectors.h
         Public/RealityEditor/Picking/MeshRaycaster.h
         Public/RealityEditor/Picking/PickHit.h

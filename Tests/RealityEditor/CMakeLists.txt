@@ -12,6 +12,7 @@ reality_add_test(RealityEditor
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
     GizmoTest.cpp
+    GraphFieldsTest.cpp
     ProfilerTest.cpp
     ProjectTest.cpp
     PropertyModelTest.cpp

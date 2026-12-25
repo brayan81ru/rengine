@@ -14,6 +14,8 @@ struct NodePropertyDesc
     std::string m_name{}; // Stored in files. Unique in the node.
     GraphValue m_defaultValue{}; // It also fixes the value type of the property.
     Metadata m_metadata{}; // For tools, with the keys of PropertyMetadata.
+    // Of a GraphObject: the reflected name of what it holds, such as "CurveFloat". Empty: tools cannot edit it.
+    std::string m_objectType{};
 };
 
 } // namespace reality::core

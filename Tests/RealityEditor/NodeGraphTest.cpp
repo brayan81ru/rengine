@@ -199,3 +199,39 @@ TEST_CASE("Node canvas: the geometry and the interaction of 500 nodes")
     MESSAGE("500 nodes, geometry and interaction of one frame: " << time.count() / kFrames << " ms");
     CHECK(canvas.geometry.GetNodes().size() == 500);
 }
+
+TEST_CASE("Node canvas: a wire dropped on the canvas, paste, variants and disconnecting are one step each")
+{
+    Canvas canvas;
+    const core::NodeId constant = canvas.Add("Const.Float", {100.0f, 100.0f});
+    const core::NodeGraph& graph = canvas.document.m_content.m_graph;
+
+    // The menu of the dropped wire only has what takes a number, and connects it.
+    const NodeGraphInteraction::Output dropped = canvas.Drag(canvas.Pin(constant, true), {700.0f, 500.0f});
+    REQUIRE(dropped.m_menu);
+    REQUIRE(dropped.m_menu->m_pin);
+    const auto offered = NodeSearch::Find(canvas.document, "", dropped.m_menu->m_pin);
+    CHECK_FALSE(offered.empty());
+    for (const core::NodeType* const type : offered)
+    {
+        CHECK_FALSE(type->m_inputs.empty());
+    }
+    std::size_t steps = canvas.document.m_undo.size();
+    const core::NodeId sum = NodeGraphOperations::AddNode(
+        canvas.document, *TestGraphSchema::Get().FindNodeType("Add.Float"), {700.0f, 500.0f}, dropped.m_menu->m_pin);
+    CHECK(graph.GetIncoming(sum, 0).size() == 1);
+    CHECK(canvas.document.m_undo.size() == ++steps);
+
+    const std::vector<core::NodeId> both{constant, sum};
+    const std::vector<core::NodeId> pasted =
+        NodeGraphOperations::Paste(canvas.document, NodeGraphOperations::Copy(canvas.document, both), {0.0f, 700.0f});
+    REQUIRE(pasted.size() == 2);
+    CHECK(graph.GetConnections().size() == 2);
+    CHECK(canvas.document.m_undo.size() == ++steps);
+
+    CHECK(NodeGraphOperations::DisconnectNodes(canvas.document, both) == 1);
+    CHECK(graph.GetConnections().size() == 1);
+    CHECK(canvas.document.m_undo.size() == ++steps);
+    CHECK(NodeGraphOperations::DisconnectNodes(canvas.document, both) == 0);
+    CHECK(canvas.document.m_undo.size() == steps);
+}

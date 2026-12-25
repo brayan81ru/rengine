@@ -66,8 +66,10 @@ struct EditorOptions
         glm::dvec2 position{0.0};
         bool isRight = false;
         bool isDouble = false;
+        bool isDown = false; // Presses and keeps the button, to drag: the next "up" releases it.
+        bool isUp = false; // Moves there with the button held, and releases it.
     };
-    // --click <x,y[,right|double];...>: clicks the window in that order, to see in a screenshot what they open.
+    // --click <x,y[,right|double|down|up];...>: clicks the window in that order, to see in a screenshot what they open.
     std::vector<Click> clicks{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };

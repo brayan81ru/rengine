@@ -1878,11 +1878,12 @@ El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/materia
 - Hecho: lienzo, selección, mover, conectar, borrar, añadir con búsqueda y propiedades del nodo, con tests en `Tests/RealityEditor/NodeGraphTest.cpp` (500 nodos: 0,54 ms de geometría e interacción por frame en Debug; el dibujado no está medido). Ya hay, sin dar por cerrados sus tickets, soltar cable en vacío, copiar y pegar, rectángulo de selección, menús y cambio de variante (E.20b), y grupos y minimapa (E.20c). Linux y macOS pendientes de CI.
 
 ### Ticket E.20b — Editor de nodos: edición completa
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.20a | Spec: §3 (R3.13)
 - Alcance: soltar un cable en el vacío, copiar, cortar, pegar y duplicar entre pestañas, selección por rectángulo, menús de nodo, pin y cable, cambiar la variante de un nodo y campos sobre el nodo activo.
 - Archivos principales: `RealityEditor/NodeGraph`
 - Aceptación: soltar un cable en el vacío ofrece solo nodos compatibles y lo conecta; pegar conserva las conexiones internas y no copia la salida; cambiar de variante conserva las conexiones que encajan; cada operación es un paso de undo.
+- Hecho: soltar cable, copiar, cortar, pegar y duplicar entre pestañas (un nodo pegado crea el parámetro o la textura que nombra, sin su valor), menús de nodo, pin y cable como los del editor anterior, cambio de variante y campos sobre el nodo activo, con tests en `Tests/RealityEditor/NodeGraphTest.cpp`, `GraphFieldsTest.cpp` y `MaterialGraphEditorTest.cpp`, y capturas. Linux y macOS pendientes de CI.
 
 ### Ticket E.20c — Editor de nodos: organización
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
@@ -1892,11 +1893,12 @@ El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/materia
 - Aceptación: el auto layout no solapa nodos y es un solo paso de undo; mover un grupo mueve sus nodos; nada de esto cambia el HLSL.
 
 ### Ticket E.20d — Campos de curva y de gradiente
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor
 - Depende de: E.11b | Spec: §3 (R3.21)
 - Alcance: editores de `core::ParameterCurve` y `core::ColorGradient` para el inspector común, portados de `CurveField` y `GradientField`.
 - Archivos principales: `RealityEditorUI/Widgets, RealityEditor/Inspector`
 - Aceptación: lo dibujado coincide con la evaluación de Core; arrastrar una clave es un paso de undo.
+- Hecho: `CurveField`, `GradientField`, sus drawers y `NodePropertyDesc::m_objectType`, con tests en `Tests/RealityEditor/GraphFieldsTest.cpp` y capturas en la galería de widgets. Ningún nodo ni componente usa aún curvas (8.3d). Linux y macOS pendientes de CI.
 
 El Ticket E.21 se divide en E.21a y E.21b.
 

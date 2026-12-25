@@ -2,6 +2,7 @@
 
 #include "GalleryMetrics.h"
 
+#include <RealityCore/CurveParams/ColorGradient.h>
 #include <RealityEditorUI/Dialogs/DialogManager.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/EditorSkin.h>
@@ -15,6 +16,8 @@
 #include <RealityEditorUI/Widgets/ColorField.h>
 #include <RealityEditorUI/Widgets/ComboField.h>
 #include <RealityEditorUI/Widgets/ContextMenu.h>
+#include <RealityEditorUI/Widgets/CurveField.h>
+#include <RealityEditorUI/Widgets/GradientField.h>
 #include <RealityEditorUI/Widgets/HelpText.h>
 #include <RealityEditorUI/Widgets/IconButton.h>
 #include <RealityEditorUI/Widgets/MenuItem.h>
@@ -175,9 +178,12 @@ struct WidgetGallery::Impl
     bool isToggled = true;
     bool isChecked = true;
     float pane = 0.0f;
+    core::ParameterCurve<glm::vec3> curve{};
+    core::ColorGradient gradient{};
 
     template <class Cell>
     void Row(const char* name, Cell&& draw, int variants = 4);
+    void Curves();
     void Fields();
     void Buttons(DialogManager& dialogs, ToastManager& toasts);
     void Containers();
@@ -209,6 +215,29 @@ void WidgetGallery::Impl::Row(const char* name, Cell&& draw, int variants)
         ImGui::PopID();
     }
     ImGui::PopID();
+}
+
+void WidgetGallery::Impl::Curves()
+{
+    if (curve.GetKeys().empty())
+    {
+        using Mode = core::CurveInterpolation;
+        static_cast<void>(curve.SetKeys({{0.0f, glm::vec3(0.0f, 1.0f, 0.5f), {}, {}, Mode::Cubic},
+                                         {0.5f, glm::vec3(1.0f, 0.4f, 0.5f), {}, {}, Mode::Linear},
+                                         {1.0f, glm::vec3(0.2f, 0.0f, 0.9f)}}));
+        static_cast<void>(gradient.m_color.SetKeys(
+            {{0.0f, glm::vec3(1.0f, 0.05f, 0.0f)}, {0.5f, glm::vec3(1.0f, 0.8f, 0.0f)}, {1.0f, glm::vec3(0.0f, 0.1f, 1.0f)}}));
+        static_cast<void>(gradient.m_opacity.SetKeys({{0.0f, 1.0f}, {1.0f, 0.2f}}));
+    }
+    Heading("Curves and gradients");
+    if (ImGui::BeginTable("##Curves", 2, ImGuiTableFlags_BordersInnerV))
+    {
+        ImGui::TableNextColumn();
+        static_cast<void>(CurveField::Draw("##Curve", curve));
+        ImGui::TableNextColumn();
+        static_cast<void>(GradientField::Draw("##Gradient", gradient));
+        ImGui::EndTable();
+    }
 }
 
 void WidgetGallery::Impl::Fields()
@@ -498,6 +527,7 @@ void WidgetGallery::Draw(DialogManager& dialogs, ToastManager& toasts)
     if (ImGui::Begin("Widget Gallery", &m_isOpen,
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse))
     {
+        m_impl->Curves();
         m_impl->Fields();
         if (ImGui::BeginTable("##Rest", 2, ImGuiTableFlags_BordersInnerV))
         {

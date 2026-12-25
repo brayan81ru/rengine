@@ -5,6 +5,8 @@
 #include "ValueDrawer.h"
 
 #include <RealityCore/Reflection/PropertyMetadata.h>
+#include <RealityEditor/Inspector/CurveDrawer.h>
+#include <RealityEditor/Inspector/GradientDrawer.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
 #include <RealityEditor/Inspector/LightInspector.h>
 #include <RealityEditor/Inspector/MeshComponentInspector.h>
@@ -27,6 +29,11 @@ void StandardInspectors::Register(InspectorRegistry& registry)
     {
         registry.AddDrawerForType(type, std::make_unique<ValueDrawer>());
     }
+    for (const char* const type : {"CurveFloat", "CurveVec2", "CurveVec3", "CurveVec4"})
+    {
+        registry.AddDrawerForType(type, std::make_unique<CurveDrawer>());
+    }
+    registry.AddDrawerForType("ColorGradient", std::make_unique<GradientDrawer>());
     registry.AddDrawerForKey(RenderChoiceDrawer::kKey, std::make_unique<RenderChoiceDrawer>());
     registry.AddDrawerForType("DQuat", std::make_unique<RotationDrawer>());
     // The array of tags must stay sorted and without repetitions.

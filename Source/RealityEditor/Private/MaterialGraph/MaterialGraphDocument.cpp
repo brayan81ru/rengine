@@ -7,6 +7,7 @@
 #include <RealityAssetMeta/MaterialGraph/MaterialGraphEdits.h>
 #include <RealityAssetMeta/MaterialGraph/MaterialGraphFile.h>
 #include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
+#include <RealityCore/CurveParams/CurveParamTypes.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/NodeGraph/NodeType.h>
 #include <RealityCore/Reflection/EnumBuilder.h>
@@ -53,6 +54,7 @@ MaterialGraphDocument::MaterialGraphDocument(AssetCatalogEntry entry, const Asse
     core::EnumBuilder<core::MaterialFilter>(m_types, "MaterialFilter")
         .Value("Linear", core::MaterialFilter::Linear)
         .Value("Nearest", core::MaterialFilter::Nearest);
+    core::CurveParamTypes::Register(m_types); // For the curves and gradients of nodes.
     m_types.Freeze();
 }
 
@@ -87,7 +89,7 @@ void MaterialGraphDocument::CommitEdit()
     {
         return;
     }
-    NameNodes();
+    NameNodes(*m_before);
     MaterialGraphSource before = std::move(*m_before);
     m_before.reset();
     m_isStale = true;
@@ -123,7 +125,7 @@ bool MaterialGraphDocument::Edit(std::string label, const std::function<bool(Mat
 
 // A node that reads a list and names nothing gets an entry of its own. A parameter that only one node reads follows the
 // type of that node, as after a change of variant.
-void MaterialGraphDocument::NameNodes()
+void MaterialGraphDocument::NameNodes(const MaterialGraphSource& before)
 {
     core::NodeGraph& graph = m_source.m_content.m_graph;
     std::vector<core::NodeId> nodes;
@@ -143,16 +145,25 @@ void MaterialGraphDocument::NameNodes()
         const std::string name = std::get<std::string>(node.m_properties[property]);
         const std::string_view variant = std::string_view(node.m_type->m_name)
                                              .substr(node.m_type->m_name.find('.') + 1);
+        // A new node, such as one pasted from another graph, gets the entry that it names.
+        const bool isNew = before.m_content.m_graph.FindNode(id) == nullptr;
+        const bool isListed = isParameter
+            ? std::ranges::any_of(m_source.m_parameters,
+                                  [&name](const auto& entry) { return entry.m_desc.m_name == name; })
+            : std::ranges::any_of(m_source.m_textures,
+                                  [&name](const auto& entry) { return entry.m_source.m_name == name; });
+        const bool isMissing = name.empty() || (isNew && !isListed);
         if (isParameter)
         {
             const auto type = variant == MaterialNodeLibrary::kFloat2 ? core::MaterialParameterType::Float2
                 : variant == MaterialNodeLibrary::kFloat3             ? core::MaterialParameterType::Float3
                 : variant == MaterialNodeLibrary::kFloat4             ? core::MaterialParameterType::Float4
                                                                       : core::MaterialParameterType::Float;
-            if (name.empty())
+            if (isMissing)
             {
                 assetmeta::MaterialGraphParameter parameter;
-                parameter.m_desc.m_name = assetmeta::MaterialGraphEdits::MakeUniqueName(m_source, "Parameter");
+                parameter.m_desc.m_name =
+                    name.empty() ? assetmeta::MaterialGraphEdits::MakeUniqueName(m_source, "Parameter") : name;
                 parameter.m_desc.m_type = type;
                 if (type == core::MaterialParameterType::Float4)
                 {
@@ -181,13 +192,14 @@ void MaterialGraphDocument::NameNodes()
                 }
             }
         }
-        else if (name.empty())
+        else if (isMissing)
         {
             assetmeta::MaterialGraphTexture texture;
             texture.m_usage = variant == "Normal" ? core::MaterialTextureUsage::Normal
                 : variant == "Data"               ? core::MaterialTextureUsage::Data
                                                   : core::MaterialTextureUsage::Color;
-            texture.m_source.m_name = assetmeta::MaterialGraphEdits::MakeUniqueName(m_source, "Texture");
+            texture.m_source.m_name =
+                name.empty() ? assetmeta::MaterialGraphEdits::MakeUniqueName(m_source, "Texture") : name;
             m_source.m_textures.push_back(texture);
             graph.SetProperty(id, property, texture.m_source.m_name);
         }

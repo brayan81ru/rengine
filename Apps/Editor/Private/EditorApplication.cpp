@@ -714,7 +714,14 @@ void EditorApplication::ClickFromOptions()
     const int button = click.isRight ? ImGuiMouseButton_Right : ImGuiMouseButton_Left;
     ImGuiIO& io = ImGui::GetIO();
     io.AddMousePosEvent(static_cast<float>(click.position.x), static_cast<float>(click.position.y));
-    if (step == 2 || (click.isDouble && step == 4))
+    if (click.isDown || click.isUp)
+    {
+        if (step == (click.isDown ? 2u : 6u))
+        {
+            io.AddMouseButtonEvent(button, click.isDown);
+        }
+    }
+    else if (step == 2 || (click.isDouble && step == 4))
     {
         io.AddMouseButtonEvent(button, true);
     }

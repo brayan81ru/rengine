@@ -96,7 +96,7 @@ private:
                           const assetmeta::MaterialNodeLibrary& library, const core::MaterialShaderRegistry& shaders);
 
     void Compile(); // If it is stale.
-    void NameNodes(); // A new node that reads a parameter or a texture gets one.
+    void NameNodes(const assetmeta::MaterialGraphSource& before); // A new node that reads a parameter or a texture gets one.
 
     AssetCatalogEntry m_entry;
     const AssetCatalog& m_catalog;

@@ -1,10 +1,13 @@
 #include <RealityEditor/NodeGraph/NodePropertySource.h>
 
+#include <RealityCore/CurveParams/ColorGradient.h>
 #include <RealityCore/Math/Glm.h>
 #include <RealityCore/NodeGraph/AnnotatedGraph.h>
 #include <RealityCore/NodeGraph/NodeGraphSchema.h>
 #include <RealityCore/NodeGraph/NodeType.h>
+#include <RealityCore/Reflection/TypeInfo.h>
 #include <RealityCore/Reflection/TypeRegistry.h>
+#include <RealityCore/Serialization/ArchiveSerializer.h>
 #include <RealityEditor/Properties/PropertyAddress.h>
 
 #include <cstdint>
@@ -127,6 +130,89 @@ core::GraphValue Merge(const core::GraphValue& current, const PropertyValue& nex
         current);
 }
 
+// The objects that have drawers: curves and gradients. visit is called with a null pointer of the type.
+template <class Visit>
+bool VisitObjectType(std::string_view name, Visit&& visit)
+{
+    const auto is = [&]<class T>(const char* expected, const T* none) {
+        if (name != expected)
+        {
+            return false;
+        }
+        visit(none);
+        return true;
+    };
+    return is("CurveFloat", static_cast<const core::ParameterCurve<float>*>(nullptr))
+        || is("CurveVec2", static_cast<const core::ParameterCurve<glm::vec2>*>(nullptr))
+        || is("CurveVec3", static_cast<const core::ParameterCurve<glm::vec3>*>(nullptr))
+        || is("CurveVec4", static_cast<const core::ParameterCurve<glm::vec4>*>(nullptr))
+        || is("ColorGradient", static_cast<const core::ColorGradient*>(nullptr));
+}
+
+// Null: the field is not an object, or tools cannot edit it.
+const std::string* ObjectTypeOf(const Field& field) noexcept
+{
+    if (field.m_isInput)
+    {
+        return nullptr;
+    }
+    const core::NodePropertyDesc& property = field.m_type->m_properties[field.m_index];
+    return std::holds_alternative<core::GraphObject>(property.m_defaultValue) && !property.m_objectType.empty()
+        ? &property.m_objectType
+        : nullptr;
+}
+
+const core::TypeInfo* TypeOfField(const core::TypeRegistry& types, const Field& field) noexcept
+{
+    const std::string* const object = ObjectTypeOf(field);
+    return object != nullptr ? types.FindByName(*object) : TypeOf(types, DefaultOf(field));
+}
+
+// An empty archive, as in a new node, is a new object.
+PropertyValue MakeObject(const core::TypeRegistry& types, std::string_view name, const core::GraphValue& value)
+{
+    PropertyValue result;
+    const core::GraphObject* const object = std::get_if<core::GraphObject>(&value);
+    VisitObjectType(name, [&]<class T>(const T*) {
+        const core::TypeInfo* const type = types.Find<T>();
+        if (type == nullptr || object == nullptr)
+        {
+            return;
+        }
+        auto owner = std::make_shared<T>();
+        if (!object->m_archive.empty()
+            && object->Load(core::ArchiveSerializer(types), *owner) != core::ArchiveReadResult::Success)
+        {
+            *owner = T{};
+        }
+        void* const pointer = owner.get();
+        result = {type, std::move(owner), pointer};
+    });
+    return result;
+}
+
+PropertyValue MakeField(const core::TypeRegistry& types, const Field& field, const core::GraphValue& value)
+{
+    const std::string* const object = ObjectTypeOf(field);
+    return object != nullptr ? MakeObject(types, *object, value) : Make(types, value);
+}
+
+std::optional<core::GraphValue> StoreObject(const core::TypeRegistry& types, std::string_view name,
+                                            const PropertyValue& value)
+{
+    std::optional<core::GraphValue> result;
+    VisitObjectType(name, [&]<class T>(const T*) {
+        if (const T* const held = value.Get<T>())
+        {
+            if (auto object = core::GraphObject::Store(core::ArchiveSerializer(types), *held))
+            {
+                result = std::move(*object);
+            }
+        }
+    });
+    return result;
+}
+
 } // namespace
 
 std::vector<PropertyAddress> NodePropertySource::GetProperties(core::NodeId node) const
@@ -165,7 +251,7 @@ PropertyDescription NodePropertySource::Describe(const PropertyAddress& address)
     {
         return {};
     }
-    const core::TypeInfo* const type = TypeOf(m_types, DefaultOf(*field));
+    const core::TypeInfo* const type = TypeOfField(m_types, *field);
     if (type == nullptr)
     {
         return {};
@@ -187,14 +273,14 @@ PropertyValue NodePropertySource::Read(PropertyObject object, const PropertyAddr
     {
         return {};
     }
-    return Make(m_types,
-                field->m_isInput ? node->m_inputValues[field->m_index] : node->m_properties[field->m_index]);
+    return MakeField(m_types, *field,
+                     field->m_isInput ? node->m_inputValues[field->m_index] : node->m_properties[field->m_index]);
 }
 
 PropertyValue NodePropertySource::ReadDefault(const PropertyAddress& address) const
 {
     const auto field = FindField(m_graph.m_graph.GetSchema(), address);
-    return field ? Make(m_types, DefaultOf(*field)) : PropertyValue{};
+    return field ? MakeField(m_types, *field, DefaultOf(*field)) : PropertyValue{};
 }
 
 PropertyWriteResult NodePropertySource::Write(PropertyObject object, const PropertyAddress& address,
@@ -211,13 +297,25 @@ PropertyWriteResult NodePropertySource::Write(PropertyObject object, const Prope
     {
         return PropertyWriteResult::ReadOnly;
     }
-    if (value.m_type != TypeOf(m_types, DefaultOf(*field)))
+    if (value.m_type == nullptr || value.m_type != TypeOfField(m_types, *field))
     {
         return PropertyWriteResult::Rejected;
     }
-    const core::GraphValue next = Merge(
-        field->m_isInput ? node->m_inputValues[field->m_index] : node->m_properties[field->m_index], value,
-        components);
+    core::GraphValue next;
+    if (const std::string* const objectType = ObjectTypeOf(*field))
+    {
+        auto stored = StoreObject(m_types, *objectType, value);
+        if (!stored)
+        {
+            return PropertyWriteResult::Rejected;
+        }
+        next = std::move(*stored);
+    }
+    else
+    {
+        next = Merge(field->m_isInput ? node->m_inputValues[field->m_index] : node->m_properties[field->m_index], value,
+                     components);
+    }
     const core::GraphEditResult result = field->m_isInput ? m_graph.m_graph.SetInputValue(id, field->m_index, next)
                                                           : m_graph.m_graph.SetProperty(id, field->m_index, next);
     return result == core::GraphEditResult::Success ? PropertyWriteResult::Success : PropertyWriteResult::Rejected;

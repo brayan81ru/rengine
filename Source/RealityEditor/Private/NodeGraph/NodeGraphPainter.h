@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Math/Glm.h>
+#include <RealityCore/NodeGraph/NodeId.h>
 
 #include <RealityEditor/NodeGraph/GraphNodeNote.h>
 
@@ -27,7 +28,8 @@ public:
 
     static void Draw(const INodeGraphDocument& document, const GraphGeometry& geometry, const GraphViewTransform& view,
                      const GraphSelection& selection, const NodeGraphInteraction& interaction,
-                     std::span<const GraphNodeNote> notes, const glm::vec2& mouse, bool isHovered);
+                     std::span<const GraphNodeNote> notes, const glm::vec2& mouse, bool isHovered,
+                     core::NodeId fieldsNode = {}); // Its values are not written: the canvas puts fields there.
 };
 
 } // namespace reality::editor

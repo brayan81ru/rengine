@@ -187,7 +187,9 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
                     const std::string_view word = text.substr(kind + 1);
                     click.isRight = word == "right";
                     click.isDouble = word == "double";
-                    text = click.isRight || click.isDouble ? text.substr(0, kind) : text;
+                    click.isDown = word == "down";
+                    click.isUp = word == "up";
+                    text = click.isRight || click.isDouble || click.isDown || click.isUp ? text.substr(0, kind) : text;
                 }
                 const std::size_t comma = text.find(',');
                 const auto x = core::CVarText::Parse(core::CVarType::Float, text.substr(0, comma));
@@ -196,7 +198,7 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
                     : core::CVarText::Parse(core::CVarType::Float, text.substr(comma + 1));
                 if (!x || !y)
                 {
-                    return "--click needs x,y[,right|double];...";
+                    return "--click needs x,y[,right|double|down|up];...";
                 }
                 click.position = glm::dvec2(std::get<float>(*x), std::get<float>(*y));
                 result.clicks.push_back(click);
