@@ -1,6 +1,6 @@
 # Grafo de materiales
 
-Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Headers escritos; ninguno implementado. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
+Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a. Del resto, solo los headers. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
 
 ## Decisiones
 
@@ -78,6 +78,7 @@ Nombre de tipo: `<Familia>.<Variante>`. Variantes de número: Float, Float2, Flo
 | | Texture | `NormalStrength`, `NormalBlend`, `UnpackORM` |
 | | Curve | `Curve.Sample`, `Gradient.Sample` |
 
+- Un color necesita su alfa sin el nodo `Split` del lote 2: las variantes de cuatro componentes de `Constant` y `Parameter`, `Constant.Color` e `Input.VertexColor` tienen además una salida por canal (`R`, `G`, `B`, `A`).
 - `Divide`, `Power`, `Normalize`, `SquareRoot` y `Log` protegen sus casos sin definir: un NaN en el G-Buffer se extiende por el post.
 - `NormalBlend`: Reoriented Normal Mapping (Barré-Brisebois y Hill, «Blending in Detail», 2012).
 - Conversiones: las de `HlslLanguage`.

@@ -1,5 +1,7 @@
 #include <JsonText.h>
 
+#include <RealityCore/NodeGraph/CodeNumber.h>
+
 #include <rapidjson/error/en.h>
 
 #include <algorithm>
@@ -73,6 +75,18 @@ void JsonText::Key(Writer& writer, std::string_view name)
 void JsonText::String(Writer& writer, std::string_view text)
 {
     writer.String(text.data(), static_cast<rapidjson::SizeType>(text.size()));
+}
+
+void JsonText::Number(Writer& writer, float value)
+{
+    std::string text = core::CodeNumber::Format(value);
+    rapidjson::Document read;
+    read.Parse<rapidjson::kParseFullPrecisionFlag>(text.data(), text.size());
+    if (read.HasParseError() || static_cast<float>(read.GetDouble()) != value)
+    {
+        text = core::CodeNumber::Format(static_cast<double>(value));
+    }
+    writer.RawValue(text.data(), text.size(), rapidjson::kNumberType);
 }
 
 void JsonText::Configure(Writer& writer)

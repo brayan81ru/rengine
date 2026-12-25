@@ -22,6 +22,7 @@ constexpr std::array kExtensions{
     Extension{".hdr", AssetImporterKind::Texture},      Extension{".exr", AssetImporterKind::Texture},
     Extension{".ttf", AssetImporterKind::Font},         Extension{".otf", AssetImporterKind::Font},
     Extension{".rmaterial", AssetImporterKind::Material}, Extension{".rmatinst", AssetImporterKind::Material},
+    Extension{".rmatgraph", AssetImporterKind::Material},
     Extension{".rscene", AssetImporterKind::Scene},     Extension{".rprefab", AssetImporterKind::Prefab},
 };
 

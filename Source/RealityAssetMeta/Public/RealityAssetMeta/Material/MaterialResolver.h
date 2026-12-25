@@ -13,6 +13,7 @@
 namespace reality::core
 {
 class MaterialShaderRegistry;
+struct MaterialShaderDesc;
 }
 
 namespace reality::assetmeta
@@ -46,6 +47,12 @@ public:
     // Empty, with every reason added to errors, if something does not match.
     static std::optional<MaterialDescription> Resolve(const MaterialSource& source, const std::optional<Parent>& parent,
                                                       const core::MaterialShaderRegistry& shaders,
+                                                      const FindTexture& findTexture, std::vector<std::string>& errors);
+
+    // The same with the description of a shader that is not in the registry, as that of a graph. source.m_shader is not
+    // read. Whether the base of the shader can blend is not checked: it is for the caller (MaterialGraphCompiler does).
+    static std::optional<MaterialDescription> Resolve(const MaterialSource& source, const std::optional<Parent>& parent,
+                                                      const core::MaterialShaderDesc& shader,
                                                       const FindTexture& findTexture, std::vector<std::string>& errors);
 };
 

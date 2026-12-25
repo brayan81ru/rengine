@@ -648,10 +648,11 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. Un grafo es un master, y sus variantes son instancias. Como en Unity Shader Graph, el grafo no escribe shaders completos: solo genera la función de superficie (color base, normal, rugosidad, metálico, oclusión, emisivo, opacidad) que se compila dentro del shader base elegido. Vértices, pases, G-Buffer e iluminación son del shader base y el grafo no puede cambiarlos. Diseño, nodos de cada lote y cambios en headers existentes en `docs/architecture/material-graph.md`. Los headers nuevos de 8.3a a 8.3d, E.20a a E.20d, E.21a y E.21b están escritos, sin compilar; quien los implementa los añade a CMake.
 
 ### Ticket 8.3a — Formato y compilador del Material Graph
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityAssetMeta
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityAssetMeta
 - Depende de: 8.2, 6.2, E.19a | Spec: §3, §6, §10 (R3.13, R6.1, R10.22)
 - Alcance: metadatos de propiedades y pines, grupos y comentarios junto a `core::NodeGraph`; `.rmatgraph` de texto; biblioteca con los nodos del lote 1; `ICodeLanguage` de HLSL; generador de la función de superficie y `MaterialGraphEdits`. Sin DXC, para que el editor también lo use.
 - Archivos principales: `RealityCore/NodeGraph`, `RealityAssetMeta/MaterialGraph`, `docs/formats/rmatgraph.md`
+- Hecho: compilador, `.rmatgraph`, nodos del lote 1 y `MaterialGraphEdits`, con tests en `Tests/RealityAssetMeta/MaterialGraphTest.cpp`. El HLSL de un grafo de prueba compila con DXC y pasa `spirv-val` en sus tres puntos de entrada (comprobado a mano; el test de todos los nodos es de 8.3b1). Linux y macOS pendientes de CI.
 - Aceptación: sin GPU: el mismo grafo da el mismo texto, también con los nodos movidos o agrupados; la ida y vuelta conserva el grafo; una salida que falta o repetida, un nombre desconocido o una textura sin conectar dan un error con el id de su nodo; un ciclo, un tipo incompatible o un archivo dañado se rechazan al leer; todos los nodos tienen emisor y metadatos.
 
 ### Ticket 8.3b1 — Cocinar un Material Graph

@@ -34,6 +34,9 @@ public:
     static void Key(Writer& writer, std::string_view name);
     static void String(Writer& writer, std::string_view text);
 
+    // The shortest text of the float that gives it back when it is read through a double.
+    static void Number(Writer& writer, float value);
+
     // Four spaces and LF.
     static void Configure(Writer& writer);
     static std::string Take(const rapidjson::StringBuffer& buffer);

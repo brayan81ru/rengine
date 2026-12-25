@@ -16,6 +16,15 @@ add_library(RealityAssetMeta STATIC
     Private/CookSettingsResolver.cpp
     Private/JsonText.cpp
     Private/Material/MaterialResolver.cpp
+    Private/MaterialGraph/HlslLanguage.cpp
+    Private/MaterialGraph/MaterialGraphCompiler.cpp
+    Private/MaterialGraph/MaterialGraphEdits.cpp
+    Private/MaterialGraph/MaterialGraphFile.cpp
+    Private/MaterialGraph/MaterialGraphNames.cpp
+    Private/MaterialGraph/MaterialMathNodes.cpp
+    Private/MaterialGraph/MaterialNodeBuilder.cpp
+    Private/MaterialGraph/MaterialNodeLibrary.cpp
+    Private/MaterialGraph/MaterialValueNodes.cpp
     Private/Material/MaterialSourceFile.cpp
     Private/Material/MaterialWriter.cpp
     Private/ReflectedValue.cpp

@@ -13,7 +13,7 @@ enum class AssetImporterKind : std::uint8_t
     Model, // .glb, .obj. ModelImportSettings and ModelCookSettings.
     Texture, // Images. TextureCookSettings.
     Font, // .ttf, .otf. FontCookSettings.
-    Material, // .rmaterial, .rmatinst. Only identity: the file already is its settings.
+    Material, // .rmaterial, .rmatinst, .rmatgraph. Only identity: the file already is its settings.
     Scene, // .rscene. Only identity.
     Prefab, // .rprefab. Only identity.
 };

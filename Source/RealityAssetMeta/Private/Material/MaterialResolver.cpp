@@ -58,20 +58,37 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
                                                              const FindTexture& findTexture,
                                                              std::vector<std::string>& errors)
 {
+    const std::string& shaderName = parent && parent->m_description != nullptr ? parent->m_description->m_shader
+                                                                               : source.m_shader;
+    const core::MaterialShaderDesc* const shader = shaders.FindShader(shaderName);
+    if (shader == nullptr)
+    {
+        errors.push_back("there is no material shader \"" + shaderName + "\"");
+        return std::nullopt;
+    }
+
+    const bool cannotBlend = !source.m_isInstance && source.m_blendMode == core::MaterialBlendMode::Blend &&
+                             !shaders.FindShaderBase(shader->m_shaderBase)->m_canBlend;
+    if (cannotBlend)
+    {
+        errors.push_back("the shader " + shader->m_name + " cannot blend");
+    }
+    std::optional<MaterialDescription> description = Resolve(source, parent, *shader, findTexture, errors);
+    return cannotBlend ? std::nullopt : description;
+}
+
+std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSource& source,
+                                                             const std::optional<Parent>& parent,
+                                                             const core::MaterialShaderDesc& shader,
+                                                             const FindTexture& findTexture,
+                                                             std::vector<std::string>& errors)
+{
     REALITY_ASSERT_MSG(source.m_isInstance == parent.has_value(), "an instance, and only it, has a parent");
     const MaterialDescription* const base = parent ? parent->m_description : nullptr;
     REALITY_ASSERT_MSG(!parent || base != nullptr, "the parent has no description");
     if (source.m_isInstance != (base != nullptr))
     {
         errors.push_back("an instance, and only an instance, needs its parent");
-        return std::nullopt;
-    }
-
-    const std::string& shaderName = base != nullptr ? base->m_shader : source.m_shader;
-    const core::MaterialShaderDesc* const shader = shaders.FindShader(shaderName);
-    if (shader == nullptr)
-    {
-        errors.push_back("there is no material shader \"" + shaderName + "\"");
         return std::nullopt;
     }
     const std::size_t previous = errors.size();
@@ -94,18 +111,18 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
 
     for (const MaterialSourceParameter& parameter : source.m_parameters)
     {
-        const core::MaterialParameterDesc* const desc = Find(shader->m_parameters, parameter.m_name);
+        const core::MaterialParameterDesc* const desc = Find(shader.m_parameters, parameter.m_name);
         if (desc == nullptr)
         {
-            errors.push_back(Find(shader->m_textures, parameter.m_name) != nullptr
+            errors.push_back(Find(shader.m_textures, parameter.m_name) != nullptr
                                  ? "\"" + parameter.m_name + "\" is a texture: it goes in \"textures\""
-                                 : Unknown(*shader, "parameter", parameter.m_name, shader->m_parameters));
+                                 : Unknown(shader, "parameter", parameter.m_name, shader.m_parameters));
             continue;
         }
         const auto count = static_cast<std::size_t>(desc->m_type);
         if (parameter.m_count != count)
         {
-            errors.push_back("the parameter \"" + parameter.m_name + "\" of " + shader->m_name + " is " +
+            errors.push_back("the parameter \"" + parameter.m_name + "\" of " + shader.m_name + " is " +
                              (count == 1 ? std::string("a number")
                                          : "an array of " + std::to_string(count) + " numbers") +
                              ", not " + std::to_string(parameter.m_count));
@@ -117,10 +134,10 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
 
     for (const MaterialSourceTexture& texture : source.m_textures)
     {
-        const core::MaterialTextureDesc* const desc = Find(shader->m_textures, texture.m_name);
+        const core::MaterialTextureDesc* const desc = Find(shader.m_textures, texture.m_name);
         if (desc == nullptr)
         {
-            errors.push_back(Unknown(*shader, "texture", texture.m_name, shader->m_textures));
+            errors.push_back(Unknown(shader, "texture", texture.m_name, shader.m_textures));
             continue;
         }
         const std::optional<core::AssetId> id = findTexture(texture.m_path, desc->m_usage);
@@ -136,10 +153,10 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
 
     for (const MaterialSourceOption& option : source.m_options)
     {
-        const core::MaterialOptionDesc* const desc = Find(shader->m_options, option.m_name);
+        const core::MaterialOptionDesc* const desc = Find(shader.m_options, option.m_name);
         if (desc == nullptr)
         {
-            errors.push_back(Unknown(*shader, "option", option.m_name, shader->m_options));
+            errors.push_back(Unknown(shader, "option", option.m_name, shader.m_options));
         }
         else if (option.m_value >= desc->m_valueCount)
         {
@@ -153,11 +170,6 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
     }
 
     const core::MaterialBlendMode blendMode = base != nullptr ? base->m_blendMode : source.m_blendMode;
-    if (base == nullptr && blendMode == core::MaterialBlendMode::Blend &&
-        !shaders.FindShaderBase(shader->m_shaderBase)->m_canBlend)
-    {
-        errors.push_back("the shader " + shader->m_name + " cannot blend");
-    }
     if (source.m_alphaCutoff && blendMode != core::MaterialBlendMode::Masked)
     {
         errors.push_back(base == nullptr ? "\"alphaCutoff\" is only for the blend mode \"masked\""
@@ -169,7 +181,7 @@ std::optional<MaterialDescription> MaterialResolver::Resolve(const MaterialSourc
     }
 
     MaterialDescription description;
-    description.m_shader = shaderName;
+    description.m_shader = shader.m_name;
     description.m_blendMode = blendMode;
     description.m_twoSided = base != nullptr ? base->m_twoSided : source.m_twoSided;
     description.m_alphaCutoff = source.m_alphaCutoff.value_or(base != nullptr ? base->m_alphaCutoff

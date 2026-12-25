@@ -80,6 +80,7 @@ add_library(RealityCore STATIC
     Private/Memory/PoolAllocator.cpp
     Private/Memory/StackAllocator.cpp
     Private/NodeGraph/CodeNumber.cpp
+    Private/NodeGraph/GraphAnnotations.cpp
     Private/NodeGraph/GraphCodeSession.cpp
     Private/NodeGraph/GraphConnectionRules.cpp
     Private/NodeGraph/GraphProgram.cpp
@@ -256,7 +257,11 @@ target_sources(RealityCore
         Public/RealityCore/Math/ColorTemperature.h
         Public/RealityCore/Math/ColorText.h
         Public/RealityCore/Math/Exposure.h
+        Public/RealityCore/NodeGraph/AnnotatedGraph.h
         Public/RealityCore/NodeGraph/CodeNumber.h
+        Public/RealityCore/NodeGraph/GraphAnnotations.h
+        Public/RealityCore/NodeGraph/GraphComment.h
+        Public/RealityCore/NodeGraph/GraphGroup.h
         Public/RealityCore/NodeGraph/ConnectionData.h
         Public/RealityCore/NodeGraph/GeneratedCode.h
         Public/RealityCore/NodeGraph/GeneratedLine.h
@@ -285,6 +290,7 @@ target_sources(RealityCore
         Public/RealityCore/NodeGraph/NodeGraphSchema.h
         Public/RealityCore/NodeGraph/NodeGraphSerializer.h
         Public/RealityCore/NodeGraph/NodeId.h
+        Public/RealityCore/NodeGraph/NodeMetadata.h
         Public/RealityCore/NodeGraph/NodeImplementationRegistry.h
         Public/RealityCore/NodeGraph/NodePropertyDesc.h
         Public/RealityCore/NodeGraph/NodeType.h

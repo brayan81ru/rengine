@@ -1,6 +1,6 @@
 #include <RealityAssetMeta/Material/MaterialSourceFile.h>
 
-#include <RealityCore/NodeGraph/CodeNumber.h>
+#include "JsonText.h"
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
@@ -336,19 +336,6 @@ void Text(Writer& writer, std::string_view value)
     writer.String(value.data(), static_cast<rapidjson::SizeType>(value.size()));
 }
 
-// The shortest text of the float, unless reading it through a double would change it.
-void Number(Writer& writer, float value)
-{
-    std::string text = core::CodeNumber::Format(value);
-    rapidjson::Document read;
-    read.Parse<rapidjson::kParseFullPrecisionFlag>(text.data(), text.size());
-    if (read.HasParseError() || static_cast<float>(read.GetDouble()) != value)
-    {
-        text = core::CodeNumber::Format(static_cast<double>(value));
-    }
-    writer.RawValue(text.data(), text.size(), rapidjson::kNumberType);
-}
-
 void Texture(Writer& writer, const MaterialSourceTexture& texture)
 {
     const MaterialSourceTexture defaults;
@@ -468,7 +455,7 @@ std::string MaterialSourceFile::Write(const MaterialSource& source)
     if (source.m_alphaCutoff)
     {
         writer.Key("alphaCutoff");
-        Number(writer, *source.m_alphaCutoff);
+        JsonText::Number(writer, *source.m_alphaCutoff);
     }
     if (!source.m_isInstance && source.m_twoSided)
     {
@@ -495,13 +482,13 @@ std::string MaterialSourceFile::Write(const MaterialSource& source)
             writer.Key(parameter.m_name.data(), static_cast<rapidjson::SizeType>(parameter.m_name.size()));
             if (parameter.m_count == 1)
             {
-                Number(writer, parameter.m_value[0]);
+                JsonText::Number(writer, parameter.m_value[0]);
                 continue;
             }
             writer.StartArray();
             for (std::uint32_t i = 0; i < parameter.m_count && i < parameter.m_value.size(); ++i)
             {
-                Number(writer, parameter.m_value[i]);
+                JsonText::Number(writer, parameter.m_value[i]);
             }
             writer.EndArray();
         }

@@ -37,7 +37,7 @@ struct NodeType
     // connections that name its pins, but not add nor remove nodes. The data is untrusted. Null if not needed.
     void (*m_upgrade)(NodeGraphData& graph, std::size_t nodeIndex, std::uint32_t storedVersion) = nullptr;
 
-    Metadata m_metadata; // For tools: "Category", "Tooltip".
+    Metadata m_metadata; // For tools, with the keys of NodeMetadata.
 
     // Whether some pin is PinKind::Flow. Such a node runs when control reaches it; any other one, a value node, runs
     // when its outputs are needed. Computed by NodeGraphSchema::AddNodeType.
