@@ -1,0 +1,23 @@
+#pragma once
+
+#include <RealityEditor/Project/ProjectTemplate.h>
+#include <RealityEditor/Project/RecentProjects.h>
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace reality::editor
+{
+
+// See ProjectHub.
+struct ProjectHubDesc
+{
+    RecentProjects m_recent{};
+    std::vector<RecentProject> m_samples{}; // Shown apart. They cannot be removed.
+    std::vector<ProjectTemplate> m_templates{};
+    std::filesystem::path m_newProjectParent{}; // Where a new project goes by default.
+    std::string m_engineVersion{};
+};
+
+} // namespace reality::editor

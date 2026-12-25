@@ -126,7 +126,7 @@ Códigos de salida: 0 correcto, 1 fallo (incluidos errores de validación), 77 s
 | 19 | Partículas, terreno, agua y vegetación | 10 | 6, 7, 8, 9, 11, 12, 13, 15 |
 | 20 | Paquetes, datos y streaming | 7 | 1, 2, 4, 6, 16, 17, 18, 19 |
 | 21 | Integración y cierre | 4 | 2, 14, 19, 20 |
-| E | Editor (en paralelo desde la Fase 7) | 38 | 6; los últimos tickets, también 8, 9, 17 y 20 |
+| E | Editor (en paralelo desde la Fase 7) | 44 | 6; los últimos tickets, también 8, 9, 17 y 20 |
 
 Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de otro posterior. La Fase E no sigue el orden numérico: avanza junto a las demás y cada ticket espera a los que indica.
 
@@ -1461,7 +1461,9 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 
 Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se reproduce y la lista de recursos están en `docs/roadmap/EDITOR_PROPOSAL.md`. El editor antiguo (`C:\dev\ReallityEngineC++`, del autor) se porta por piezas.
 
-**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.26a a E.26f) y H4 «Autoría» (E.19 a E.25). E.27 y E.28 son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+**Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
+
+**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
 
@@ -1672,6 +1674,50 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Aceptación: importar glTF y PNG sin cerrar el editor; cambiar `MaxDimension` de una textura y aplicar recocina solo esa textura y se ve en el viewport; cambiar de perfil muestra sus assets; un fallo del cooker no afecta al editor ni sustituye el asset válido; el editor no enlaza Assimp, DXC ni `stb`.
 - Nota: verificado solo en Windows: importar un `.glb` y un PNG, recocinar una sola textura y un import fallido, con capturas; los diálogos nativos, soltar archivos, "Apply", cambiar de perfil (no hay ninguno en el proyecto) y la pregunta al salir, sin probar a mano. glTF es `.glb`: un `.gltf` con archivos sueltos se rechaza. Sin diálogo nativo en Linux ni macOS (se pide la ruta). El cooker no informa de su avance: la barra es indeterminada. Al recargar, los objetos desaparecen unos frames. Contratos ampliados: `WindowEventType::FilesDropped` y `Window::TakeDroppedFiles` (RHI), `PlatformFileDialog` (Core), `RenderAssets::Reset`, `SceneExtractor::SetLoader` y `SceneSession::ReloadAssets`.
 
+El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aquí por exigencia del autor: ya no depende de 20.5. Diseño, carpetas, migración y tests en `docs/architecture/projects.md`.
+
+### Ticket E.25a — Proyecto: formato, rutas y cooker
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityEngine, AssetCooker
+- Depende de: E.17 | Spec: §3 (R3.19)
+- Alcance: `Project.rproject`, `ProjectLayout`, `GameContentLocator` con sus opciones, `LayerFile` y `sys.Project.StartupScene`; el cooker acepta `--project` y `--library`, que dan fuentes, salida, índice, caché y `ProjectSettings/Assets.rcook` a cada destino. `--source` y `--output` se conservan para lo que no es un proyecto. Actualiza `docs/formats/rmeta.md`.
+- Archivos principales: `RealityCore/Project, RealityEngine/Project, RealityEngine/Transform, Tools/AssetCooker/Project`
+- Aceptación: tests sin GPU: round trip de `Project.rproject` que conserva comentarios y claves desconocidas; una versión más nueva o un nombre no válido se rechazan con su motivo; `GameContentLocator` da un proyecto y un juego desplegado; cocinar con `--project` da los mismos bytes que con `--source` y `--output`; dos perfiles y una plataforma no comparten carpeta de salida; un perfil de `ProjectSettings/Assets.rcook` se aplica; con `--library` fuera del proyecto no se escribe nada en él. El runtime sigue sin enlazar RapidJSON.
+
+### Ticket E.25b — Sandbox como proyecto de ejemplo
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: Build, Apps, Tests
+- Depende de: E.25a | Spec: §3 (R3.19)
+- Alcance: `Projects/Sandbox` con los assets de Sandbox, las primitivas del editor, `Scenes/Showcase.rscene` y `Config/Engine.ini`, movidos con `git mv` y sus `.rmeta` sin tocar; función de CMake `reality_cook_project`; Sandbox lee `Game/` junto al ejecutable y acepta `--project`. El editor sigue igual por ahora: `AssetSources.txt` y la carpeta cocinada apuntan al proyecto. Corrige las rutas de tests, scripts, `NOTICES.md` y documentos.
+- Archivos principales: `Projects/Sandbox, cmake/RealityProject.cmake, Apps/Sandbox, Apps/Editor/CMakeLists.txt, Tests`
+- Aceptación: los assets cocinados son idénticos byte a byte a los de antes, más la escena; `Projects.Ids` (nuevo, sin GPU) falla si desaparece una ruta cocinada; `Showcase.rscene` y las escenas guardadas cargan; las capturas de Sandbox y del editor son iguales; compilar no escribe en `Projects/`; los assets se cocinan una vez por preset; `Sandbox.Smoke`, `Editor.Smoke`, los tests de GPU y `Benchmark` en Shipping funcionan con los mismos comandos; CI en verde en Linux y macOS, también con `REALITY_BUILD_COOKER=OFF` en local.
+
+### Ticket E.25c — Abrir un proyecto en el editor
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
+- Depende de: E.25b, E.13 | Spec: §3 (R3.19)
+- Alcance: `--project` y `--library`; `EditorProject` con bloqueo, estado del usuario, capas y tags; `Engine.ini` del proyecto, escena inicial y última escena, espacio de cocinado en `Library/Editor` y recuperación en `UserSettings/`. Sustituye a `AssetSources.txt`, `--assets`, `--sources`, `sys.Editor.ProjectName`, `sys.Editor.StartupScene` y `sys.Editor.Cook.Profile`. Los nombres de capas y tags llegan al inspector.
+- Archivos principales: `RealityEditor/Project, RealityCore/Platform, Apps/Editor`
+- Aceptación: abre `Projects/Sandbox` y un proyecto de otra carpeta sin recompilar; borrar `Library/` y abrir lo cocina de nuevo; un segundo editor sobre el mismo proyecto se rechaza con su motivo, y tras un cierre brusco se puede abrir; `Editor.Smoke` usa `--project`, no escribe en él y funciona con el proyecto abierto; la escena inicial se abre aunque su fuente se haya movido con su `.rmeta`; el perfil y la última escena se recuerdan por proyecto.
+
+### Ticket E.25d — Project Hub y plantillas
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
+- Depende de: E.25c | Spec: §3 (R3.19)
+- Alcance: sin `--project`, el editor abre el Hub con el aspecto del editor antiguo: recientes con búsqueda, ejemplos, abrir y crear. Plantillas `Templates/Empty` y `Templates/Scene3D` (cámara, Sol, cielo, suelo y primitivas). New Project y Open Project en File. Elegir un proyecto inicia otro proceso del editor (`PlatformProcess::StartDetached`).
+- Archivos principales: `RealityEditor/Project, Apps/Editor, Templates`
+- Aceptación: crear un proyecto, cerrarlo y reabrirlo desde recientes; un nombre o una carpeta no válidos se explican antes de crear; un fallo a medias no deja nada; un proyecto que ya no está se muestra y se puede quitar; `Projects.Template.<nombre>` (sin GPU) cocina cada plantilla sin avisos y encuentra su escena inicial; cambiar de proyecto pregunta por los cambios sin guardar y aplica las CVars de solo arranque del nuevo.
+
+### Ticket E.25e — Ajustes de proyecto y perfiles de despliegue
+- Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore
+- Depende de: E.25c, E.26e | Spec: §3 (R3.19, R3.21)
+- Alcance: panel Project con nombre, escena inicial, capas, tags y CVars de la capa Project, y panel Deploy para crear y editar los perfiles y los ajustes por tipo de `Assets.rcook`, con el inspector común, undo, aplicar y revertir.
+- Archivos principales: `RealityEditor/Project, RealityEditor/Properties`
+- Aceptación: cambiar la escena inicial, una capa y una CVar escribe solo sus archivos y conserva los comentarios; una CVar que otra capa sustituye lo indica, y una de solo arranque avisa de reiniciar; crear un perfil con `MaxDimension`, elegirlo y ver la textura con ese tamaño; renombrar o borrar un perfil dice cuántos assets tienen ajustes suyos; deshacer restaura; un archivo cambiado en disco no se sobrescribe.
+
+### Ticket E.25f — El pueblo como escena del proyecto
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: Apps
+- Depende de: E.25b, E.8, E.10 | Spec: §3 (R3.8)
+- Alcance: `VillageBuilder` pasa a generar `Scenes/Village.rscene`, que carga el benchmark y se abre en el editor. El recorrido y el movimiento siguen en código y encuentran a sus entidades por tag. Si la escena pasa de 5 MB, se genera al compilar en lugar de guardarse en Git.
+- Archivos principales: `Apps/Sandbox/Private/Reference, Projects/Sandbox/Assets/Scenes`
+- Aceptación: generarla dos veces da los mismos bytes; los fotogramas de referencia del benchmark son iguales a los de antes y su tiempo no cambia fuera del ruido; se abre en el editor.
+
 ### Ticket E.26f — Mover y renombrar assets
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.17 | Spec: §10 (R10.18, R10.22)
@@ -1728,29 +1774,29 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Archivos principales: `RealityScripting/Schema, RealityEngine/Scripting, RealityEditor/Properties`
 - Aceptación: un campo público de C# aparece con rango y ayuda; el hot-reload conserva los valores por nombre; quitar y reponer un campo no pierde su dato; sin el ensamblado, los datos se conservan.
 
-### Ticket E.25 — Proyecto y Project Hub
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
-- Depende de: E.13, E.17, 20.5 | Spec: §3 (R3.19)
-- Alcance: archivo de proyecto, recientes, crear y abrir, ajustes de proyecto con el inspector común y paneles Project y Deploy. Incluye crear y editar los perfiles de despliegue y los ajustes de cocinado por tipo de `Assets.rcook`, con el mismo inspector que E.26e.
-- Archivos principales: `RealityEditor/Project, Apps/Editor`
-- Aceptación: crear un proyecto, reabrirlo y empaquetarlo; cambiar de proyecto sin recrear el dispositivo gráfico. **Cierra H4.**
-
 El Ticket E.26 (identidad permanente) se amplió a los metadatos de assets y se dividió en E.26a a E.26f, que están arriba, entre E.15 y E.18, en su orden de ejecución.
 
 ### Ticket E.27 — Player: el juego desplegado
 - Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
-- Depende de: E.13
-- Alcance: `Apps/Player`, el ejecutable del juego, como el Player de Unity: abre la escena inicial del proyecto con los assets cocinados, usa la cámara de la escena y se construye en Shipping sin ningún módulo del editor. El bucle de aplicación y render, hoy repetido en Sandbox y Editor, pasa a un anfitrión común que comparten Player y el modo Play (E.15), para que lo que se ve al probar sea lo que se despliega.
+- Depende de: E.13, E.25a
+- Alcance: `Apps/Player`, el ejecutable del juego, como el Player de Unity: abre la escena inicial (`sys.Project.StartupScene`) del juego que hay en `Game/` o, fuera de Shipping, la de `--project` (`GameContentLocator`), con los assets cocinados, usa la cámara de la escena y se construye en Shipping sin ningún módulo del editor. El bucle de aplicación y render, hoy repetido en Sandbox y Editor, pasa a un anfitrión común que comparten Player y el modo Play (E.15), para que lo que se ve al probar sea lo que se despliega.
 - Archivos principales: `Apps/Player`, `RealityEngine/Application`
 - WYSIWYG (exigencia del autor): el editor muestra el mismo resultado visual que el juego. Editor y Player comparten el camino de render (extracción, `SceneRenderer`, ajustes del proyecto y de la escena, exposición y postproceso); cada uno decide cómo lo gestiona. Lo propio del editor (gizmos, iconos, selección) se dibuja encima y no altera la imagen de la escena.
 - Aceptación: con la misma escena, cámara y resolución, la imagen del viewport del editor sin sus ayudas y la de Player coinciden píxel a píxel dentro de la tolerancia del ruido temporal, comprobado por un test; Player compila en Shipping y no enlaza `RealityEditor`, `RealityEditorUI`, `RealityAssetMeta`, Assimp ni DXC; arranca con solo los assets cocinados, sin perfiles ni metadatos.
 
-### Ticket E.28 — Exportar el juego
+### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
-- Depende de: E.27, E.25, E.26d, 20.3
-- Alcance: desde el panel Deploy, elegir un perfil de despliegue, cocinar con `--profile` en una carpeta limpia, empaquetar en `.pak` y copiar el Player de la plataforma del perfil a una carpeta de salida. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
-- Archivos principales: `RealityEditor/Project`, `Tools/AssetCooker/Pak`
-- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test recorre la carpeta y el índice de cada `.pak` y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño.
+- Depende de: E.27, E.25e, E.26d
+- Alcance: `AssetCooker --project --profile --export` (`ProjectExporter`), el mismo comando para el panel Deploy y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma y escribe `Game/` en `Builds/<perfil>`, con los assets cocinados sueltos. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
+- Archivos principales: `Tools/AssetCooker/Project`, `RealityEditor/Project`
+- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial falla y lo dice; un fallo deja la exportación anterior como estaba.
+
+### Ticket E.28b — Exportar en .pak
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
+- Depende de: E.28a, 20.3
+- Alcance: la exportación empaqueta los assets en `.pak` y `GameContentLocator` los encuentra; las opciones de 20.2 se editan en el panel Deploy.
+- Archivos principales: `Tools/AssetCooker/Project`, `Tools/AssetCooker/Pak`, `RealityCore/Project`
+- Aceptación: el juego exportado se ve igual que con assets sueltos; el test de E.28a recorre también el índice de cada `.pak`; un `.pak` de otra plataforma se rechaza.
 
 Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20.
 
@@ -1811,7 +1857,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
 | R3.17 | Core Gizmos (líneas, círculos, arcos, cajas, esferas, flechas) | 6.6 |
 | R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
-| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.23, E.25 |
+| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.23, E.25a, E.25b, E.25c, E.25d, E.25e |
 | R3.20 | Editor: modelo de datos común (componentes del motor y de scripts), undo y selección múltiple | E.9, E.11a, E.24 |
 | R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19, E.26e |
 | R4.1 | CoreCLR embebido multiplataforma | 17.1 |
