@@ -21,10 +21,11 @@ class ThreadPool;
 
 namespace reality::editor
 {
+class ConsolePanel;
+class CVarPanel;
 class EditorImGuiCustomization;
 class EditorLayoutFile;
 class EditorShell;
-class LogPanel;
 class SceneListPanel;
 class SceneSession;
 class SceneViewport;
@@ -130,7 +131,8 @@ private:
     std::unique_ptr<core::InputSystem> m_input;
     std::unique_ptr<editor::SceneSession> m_scene; // Null without cooked assets.
     // Before the shell, which draws them.
-    std::unique_ptr<editor::LogPanel> m_log;
+    std::unique_ptr<editor::ConsolePanel> m_console;
+    std::unique_ptr<editor::CVarPanel> m_cvarPanel;
     std::unique_ptr<editor::SceneListPanel> m_sceneList;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;

@@ -1533,11 +1533,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: el splash va centrado dentro de la ventana normal (sin bordes y maximizar requiere cambios en RealityRHI); su progreso es por etapas (abrir escena y preparar la vista).
 
 ### Ticket E.6 — Consola y CVars acopladas
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.5b, 6.9 | Spec: §1 (R1.23)
 - Alcance: vista de `Console` con filtros y autocompletado, y panel de CVars con búsqueda, categorías, capa activa y restablecer. El panel lee `CVarRegistry` directamente; E.9 lo pasa al modelo de propiedades común.
 - Archivos principales: `RealityEditor/Console`
 - Aceptación: cambiar una CVar se ve en el viewport; las de solo arranque aparecen bloqueadas y lo explican; la lógica de `Console` no se duplica. **Cierra H1** (con E.5c).
+- Nota: el autocompletado es por prefijo (el de `engine::Console`), sin sugerencias de valores; los cambios del panel no se guardan (capa Runtime). Ratón y teclado sin probar a mano.
 
 ### Ticket E.7 — Metadatos de editor
 - Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityCore, RealityEngine

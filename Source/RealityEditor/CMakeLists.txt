@@ -1,7 +1,10 @@
 add_library(RealityEditor STATIC
     Private/EditorLogCategories.cpp
     Private/Application/EditorCommandLine.cpp
-    Private/Panels/LogPanel.cpp
+    Private/Console/ConsoleInput.cpp
+    Private/Console/ConsolePanel.cpp
+    Private/Console/CVarList.cpp
+    Private/Console/CVarPanel.cpp
     Private/Panels/SceneListPanel.cpp
     Private/Panels/PlaceholderPanel.cpp
     Private/Application/EditorMenus.cpp
@@ -27,7 +30,10 @@ target_sources(RealityEditor
     PUBLIC FILE_SET HEADERS
     BASE_DIRS Public
     FILES
-        Public/RealityEditor/Panels/LogPanel.h
+        Public/RealityEditor/Console/ConsolePanel.h
+        Public/RealityEditor/Console/CVarList.h
+        Public/RealityEditor/Console/CVarPanel.h
+        Public/RealityEditor/Console/CVarRow.h
         Public/RealityEditor/Panels/SceneListPanel.h
         Public/RealityEditor/Panels/PlaceholderPanel.h
         Public/RealityEditor/Application/EditorMenus.h

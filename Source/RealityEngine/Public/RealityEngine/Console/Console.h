@@ -45,6 +45,9 @@ public:
     // text. Valid until the next call.
     std::string_view Complete(std::string_view textBeforeCursor);
 
+    // Empties the output, as "clear" does, without going to the history.
+    void ClearOutput() noexcept { m_output.Clear(); }
+
     // To add those of the application.
     ConsoleCommands& GetCommands() noexcept { return m_commands; }
 

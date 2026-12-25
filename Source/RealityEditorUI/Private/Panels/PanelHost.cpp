@@ -308,10 +308,15 @@ void PanelHost::Draw(const ImVec2& position, const ImVec2& size)
         }
         const PanelDesc& panel = impl.panels[i];
         const std::string& name = impl.states[i].windowName;
+        // A window that was not drawn yet has no tab to bring to the front: the request waits for the next frame.
         if (impl.focusRequest == panel.id)
         {
-            ImGui::SetNextWindowFocus();
-            impl.focusRequest.clear();
+            const ImGuiWindow* const window = ImGui::FindWindowByName(name.c_str());
+            if (window != nullptr && window->WasActive)
+            {
+                ImGui::SetNextWindowFocus();
+                impl.focusRequest.clear();
+            }
         }
         bool isOpen = true;
         // Only the tabs close: a region does not have a second button that closes all of them.

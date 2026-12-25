@@ -51,7 +51,7 @@ ConsoleOutput::ConsoleOutput(std::size_t maxLines)
     REALITY_ASSERT(maxLines >= 1);
 }
 
-void ConsoleOutput::Add(core::LogLevel level, std::string_view text)
+void ConsoleOutput::Add(core::LogLevel level, std::string_view text, std::chrono::system_clock::time_point time)
 {
     // A final line break does not add an empty line.
     if (text.ends_with('\n'))
@@ -66,7 +66,7 @@ void ConsoleOutput::Add(core::LogLevel level, std::string_view text)
         {
             line.remove_suffix(1);
         }
-        m_lines.push_back({level, Sanitize(line)});
+        m_lines.push_back({level, Sanitize(line), time});
         ++m_addedCount;
         if (m_lines.size() > m_maxLines)
         {

@@ -17,7 +17,8 @@
 #include <RealityEditor/Application/EditorLayoutFile.h>
 #include <RealityEditor/Application/EditorMenus.h>
 #include <RealityEditor/Application/EditorShell.h>
-#include <RealityEditor/Panels/LogPanel.h>
+#include <RealityEditor/Console/CVarPanel.h>
+#include <RealityEditor/Console/ConsolePanel.h>
 #include <RealityEditor/Panels/PlaceholderPanel.h>
 #include <RealityEditor/Panels/SceneListPanel.h>
 #include <RealityEditor/Scene/SceneSession.h>
@@ -131,8 +132,9 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
         return false;
     }
     m_input = std::make_unique<core::InputSystem>(m_imgui->GetInputSource());
-    // First, so that the log panel has what the scene says.
-    m_log = std::make_unique<editor::LogPanel>(m_registry);
+    // First, so that the console has what the scene says.
+    m_console = std::make_unique<editor::ConsolePanel>(m_registry);
+    m_cvarPanel = std::make_unique<editor::CVarPanel>(m_registry);
     m_scene = editor::SceneSession::Create(
         m_options.assets.empty() ? paths.GetAssetDirectory() : m_options.assets, *m_workers);
     m_shell = std::make_unique<editor::EditorShell>();
@@ -250,7 +252,8 @@ void EditorApplication::AddPanels()
         placeholder("Build and deployment are not implemented yet."));
     add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0,
         placeholder("The content browser is not implemented yet."));
-    add("console", "Console", Icon::Console, PanelRegion::Bottom, 10, [this] { m_log->Draw(); });
+    add("console", "Console", Icon::Console, PanelRegion::Bottom, 10, [this] { m_console->Draw(); });
+    add("cvars", "CVars", Icon::Sliders, PanelRegion::RightBottom, 40, [this] { m_cvarPanel->Draw(); });
 }
 
 void EditorApplication::AddStatusItems()
@@ -266,6 +269,7 @@ void EditorApplication::AddStatusItems()
         if (editorui::Button("Console"))
         {
             m_shell->GetPanels().Focus("console");
+            m_console->FocusInput();
         }
         ImGui::PopStyleVar();
     });
@@ -432,7 +436,7 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
 
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
-    m_log->Update();
+    m_console->Update();
     m_shell->BeginFrame();
 
     UpdateScene();

@@ -26,7 +26,7 @@ void ConsoleLogSink::Write(const core::LogRecord& record)
     text += record.m_message;
 
     const std::lock_guard lock(m_mutex);
-    m_pending.push_back({record.m_level, std::move(text)});
+    m_pending.push_back({record.m_level, std::move(text), record.m_time});
     if (m_pending.size() > m_maxPending)
     {
         m_pending.pop_front();
@@ -35,19 +35,22 @@ void ConsoleLogSink::Write(const core::LogRecord& record)
 
 void ConsoleLogSink::Drain(ConsoleOutput& output)
 {
-    std::deque<ConsoleLine> lines;
     {
+        // Nothing to do in most frames, and even an empty deque may allocate.
         const std::lock_guard lock(m_mutex);
-        // Nothing to do in most frames, and an empty deque may allocate.
         if (m_pending.empty())
         {
             return;
         }
+    }
+    std::deque<ConsoleLine> lines;
+    {
+        const std::lock_guard lock(m_mutex);
         lines.swap(m_pending);
     }
     for (const ConsoleLine& line : lines)
     {
-        output.Add(line.level, line.text);
+        output.Add(line.level, line.text, line.time);
     }
 }
 

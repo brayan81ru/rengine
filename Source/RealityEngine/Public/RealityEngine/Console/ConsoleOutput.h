@@ -3,6 +3,7 @@
 #include <RealityCore/Log/LogLevel.h>
 #include <RealityEngine/Console/ConsoleLine.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -22,7 +23,8 @@ public:
     explicit ConsoleOutput(std::size_t maxLines);
 
     // One line for each one of text, which may have several. What is not valid UTF-8 is replaced by U+FFFD.
-    void Add(core::LogLevel level, std::string_view text);
+    void Add(core::LogLevel level, std::string_view text,
+             std::chrono::system_clock::time_point time = std::chrono::system_clock::now());
 
     void Clear() noexcept { m_lines.clear(); }
 

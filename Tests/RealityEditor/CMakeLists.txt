@@ -1,4 +1,5 @@
 reality_add_test(RealityEditor
+    ConsolePanelTest.cpp
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
     # Shared with the RealityCore tests.
@@ -11,6 +12,7 @@ reality_add_test(RealityEditor
 target_include_directories(RealityEditorTests PRIVATE
     "${PROJECT_SOURCE_DIR}/Tests/RealityCore"
     "${PROJECT_SOURCE_DIR}/Tests/RealityEngine"
+    "${PROJECT_SOURCE_DIR}/Tests/RealityEditorUI"
 )
 find_package(imgui CONFIG REQUIRED)
 target_link_libraries(RealityEditorTests PRIVATE imgui::imgui)
