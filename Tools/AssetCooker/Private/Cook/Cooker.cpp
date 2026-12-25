@@ -3,6 +3,7 @@
 #include <Cache/CookCache.h>
 #include <Cook/FontCooker.h>
 #include <Cook/ModelCooker.h>
+#include <Cook/PipelineProgramCollector.h>
 #include <Cook/SceneFileCooker.h>
 #include <Cook/SourceCatalog.h>
 #include <Cook/SourceScanner.h>
@@ -11,6 +12,7 @@
 #include <Material/MaterialWriter.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
+#include <Output/PipelineSetWriter.h>
 #include <Texture/TextureEncoder.h>
 #include <Texture/TextureLibrary.h>
 
@@ -18,6 +20,7 @@
 #include <RealityAssetMeta/AssetIndexFile.h>
 
 #include <RealityCore/Formats/ManifestFormat.h>
+#include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
@@ -347,6 +350,28 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
+    PipelineProgramCollector pipelines(*shaders, report);
+    for (const CookedAsset& asset : assets)
+    {
+        if (asset.type == core::AssetType::Material)
+        {
+            pipelines.AddMaterial(asset.path, asset.bytes);
+        }
+    }
+    if (!request.pipelineListFile.empty())
+    {
+        pipelines.AddList(request.pipelineListFile);
+    }
+    if (!request.shaderDirectory.empty())
+    {
+        pipelines.CheckShaders(request.shaderDirectory);
+    }
+    report.SetContext({});
+    const std::vector<core::MaterialProgramRef> programs = pipelines.GetPrograms();
+    if (programs.size() > core::PipelineSetFormat::kMaxPrograms)
+    {
+        report.AddError("there are too many material programs: " + std::to_string(programs.size()));
+    }
     if (report.HasErrors())
     {
         return false;
@@ -359,6 +384,16 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         {
             return false;
         }
+    }
+    // Without programs there is no file, and the one of a previous run would not be true.
+    const std::string pipelineSet(core::PipelineSetFormat::kFileName);
+    if (programs.empty())
+    {
+        std::filesystem::remove(request.outputDirectory / pipelineSet, error);
+    }
+    else if (!WriteAsset(request.outputDirectory, pipelineSet, PipelineSetWriter::Write(programs), report))
+    {
+        return false;
     }
     if (!WriteAsset(request.outputDirectory, std::string(core::ManifestFormat::kFileName), manifest, report))
     {

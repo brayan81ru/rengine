@@ -47,7 +47,7 @@ TEST_CASE("The command line tool cooks a directory, and twice the same bytes")
         INFO(result.output);
         CHECK(result.exitCode == 0);
     }
-    CHECK(first.ReadOutput().size() == 4);
+    CHECK(first.ReadOutput().size() == 5);
     CHECK(first.ReadOutput() == second.ReadOutput());
 }
 

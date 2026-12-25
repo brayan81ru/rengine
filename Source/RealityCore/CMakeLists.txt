@@ -29,6 +29,7 @@ add_library(RealityCore STATIC
     Private/Assets/MaterialView.cpp
     Private/Assets/MeshClusterReader.cpp
     Private/Assets/MeshView.cpp
+    Private/Assets/PipelineSetView.cpp
     Private/Assets/SceneFileView.cpp
     Private/Assets/TextureView.cpp
     Private/Config/ConfigSession.cpp
@@ -65,6 +66,7 @@ add_library(RealityCore STATIC
     Private/Material/CoreMaterialShaders.cpp
     Private/Material/MaterialLayout.cpp
     Private/Material/MaterialParameterCode.cpp
+    Private/Material/MaterialProgramList.cpp
     Private/Material/MaterialShaderRegistry.cpp
     Private/Math/Aabb.cpp
     Private/Math/ColorTemperature.cpp
@@ -157,6 +159,7 @@ target_sources(RealityCore
         Public/RealityCore/Assets/MeshClusterStreams.h
         Public/RealityCore/Assets/MeshLodStreams.h
         Public/RealityCore/Assets/MeshView.h
+        Public/RealityCore/Assets/PipelineSetView.h
         Public/RealityCore/Assets/SceneFileView.h
         Public/RealityCore/Assets/TextureSubresource.h
         Public/RealityCore/Assets/TextureView.h
@@ -228,6 +231,9 @@ target_sources(RealityCore
         Public/RealityCore/Formats/MeshVertexColor.h
         Public/RealityCore/Formats/MeshVertexPosition.h
         Public/RealityCore/Formats/MeshVertexTexCoord.h
+        Public/RealityCore/Formats/PipelineSetFormat.h
+        Public/RealityCore/Formats/PipelineSetProgram.h
+        Public/RealityCore/Formats/PipelineSetSection.h
         Public/RealityCore/Formats/SceneFormat.h
         Public/RealityCore/Formats/SceneSection.h
         Public/RealityCore/Input/CursorShape.h
@@ -237,6 +243,8 @@ target_sources(RealityCore
         Public/RealityCore/Material/MaterialOptionDesc.h
         Public/RealityCore/Material/MaterialParameterCode.h
         Public/RealityCore/Material/MaterialParameterDesc.h
+        Public/RealityCore/Material/MaterialProgramList.h
+        Public/RealityCore/Material/MaterialProgramRef.h
         Public/RealityCore/Material/MaterialShaderDesc.h
         Public/RealityCore/Material/MaterialShaderRegistry.h
         Public/RealityCore/Material/MaterialTextureDesc.h

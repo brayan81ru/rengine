@@ -18,6 +18,7 @@ struct PipelineSetFormat
     static constexpr std::uint32_t kMagic = 0x53505052; // "RPPS"
     static constexpr std::uint16_t kVersion = 1;
     static constexpr std::string_view kFileName = "Pipelines.rpipelines"; // At the root of the cooked assets.
+    static constexpr std::uint32_t kMaxPrograms = 16384; // The reader rejects more, and the cooker does not write them.
 };
 
 } // namespace reality::core

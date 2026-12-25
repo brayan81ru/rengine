@@ -61,6 +61,7 @@ TEST_CASE("The cooked bytes are those of every platform")
         {"Grid.rmesh", 0xD089FFAA54B30CA2ull},
         {"Grid/Mo_ss.rmat", 0xA287B59C0ADBD61Full},
         {"Grid/Stone.rmat", 0xC631F55A5A930D91ull},
+        {"Pipelines.rpipelines", 0x8C48EB954AAF95E2ull},
         {"Props/Cube.rmesh", 0x9AA1094245798BBEull},
         {"Props/Cube/Glass.rmat", 0xA9AD8C9E4A7223B9ull},
         {"Props/Cube/Red.rmat", 0x926A2D8897F7E0D5ull},

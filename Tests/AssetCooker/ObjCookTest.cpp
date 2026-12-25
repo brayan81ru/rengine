@@ -83,7 +83,7 @@ TEST_CASE("The OBJ cube cooks into a mesh with two materials")
     CHECK(fixture.GetWarnings().find("does not exist") != std::string::npos);
 
     const auto output = fixture.ReadOutput();
-    REQUIRE(output.size() == 4);
+    REQUIRE(output.size() == 5); // The mesh, its materials, the manifest and the pipeline set.
     const AssetFile mesh = Open(output.at("Cube.rmesh"));
     CheckRules(mesh);
     CheckWinding(mesh, 0);
@@ -150,7 +150,7 @@ TEST_CASE("The manifest lists every cooked file with its hash and dependencies")
     const auto entries = manifest.Read<ManifestEntry>(static_cast<std::uint32_t>(ManifestSection::Entries));
     const auto dependencies = manifest.Read<AssetId>(static_cast<std::uint32_t>(ManifestSection::Dependencies));
     const auto strings = manifest.Read<char>(static_cast<std::uint32_t>(ManifestSection::Strings));
-    REQUIRE(entries.size() == output.size() - 1);
+    REQUIRE(entries.size() == output.size() - 2); // Without the manifest and the pipeline set.
 
     std::uint32_t firstDependency = 0;
     AssetId previous;

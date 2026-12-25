@@ -13,10 +13,11 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 | `.rfont` | Fuente MSDF | [rfont.md](rfont.md) |
 | `.rscene`, `.rprefab` | Escena y prefab | [rscene.md](rscene.md) |
 | `Assets.rmanifest` | Lista de todos los assets cocinados | Este |
+| `Pipelines.rpipelines` | Programas de material del juego, fuera del manifiesto | [rpipelines.md](rpipelines.md) |
 
 ## Contenedor
 
-`.rmesh`, `.rmat`, `.rfont`, `.rscene`, `.rprefab` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
+`.rmesh`, `.rmat`, `.rfont`, `.rscene`, `.rprefab`, `.rpipelines` y el manifiesto comparten estructura. DDS es un formato estándar y no la usa.
 
 ```
 0     AssetFileHeader                 32 bytes

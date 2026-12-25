@@ -84,6 +84,7 @@ std::string ProjectCookRequest::Apply(const core::ProjectLayout& project, CookRe
     request.cacheDirectory = project.GetCookCacheDirectory();
     request.indexFile = project.GetCookIndexFile(target);
     request.policyFile = project.GetCookPolicyFile();
+    request.pipelineListFile = project.GetPipelineListFile();
     return {};
 }
 

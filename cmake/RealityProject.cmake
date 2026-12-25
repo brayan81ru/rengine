@@ -11,7 +11,7 @@ else()
 endif()
 
 # reality_cook_project(<name> <folder>): the target <name>Cook cooks the project of the folder for this platform, once
-# for every application that uses it. It runs again when a source, Project.rproject, Assets.rcook, the list of them or
+# for every application that uses it. It runs again when a source, Project.rproject, Assets.rcook, Pipelines.txt, the list of them or
 # the cooker changes. Its global properties REALITY_PROJECT_<name>_COOKED and _INDEX say where. Without the cooker
 # (REALITY_BUILD_COOKER=OFF) there is no target.
 function(reality_cook_project name folder)
@@ -23,7 +23,8 @@ function(reality_cook_project name folder)
     set(index "${library}/Index/Platform-${REALITY_HOST_PLATFORM}.json")
     set(manifest "${cooked}/Assets.rmanifest")
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${folder}/Assets/*")
-    file(GLOB policy CONFIGURE_DEPENDS "${folder}/ProjectSettings/Assets.rcook")
+    file(GLOB policy CONFIGURE_DEPENDS "${folder}/ProjectSettings/Assets.rcook"
+        "${folder}/ProjectSettings/Pipelines.txt")
     list(APPEND sources "${folder}/Project.rproject" ${policy})
     # Only rewritten when the list changes, so that removing a source cooks again too.
     set(source_list "${PROJECT_BINARY_DIR}/Projects/${name}/Sources.txt")

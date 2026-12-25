@@ -23,6 +23,9 @@ struct CookRequest
     std::filesystem::path cacheDirectory{}; // Empty: no cache.
     std::filesystem::path indexFile{}; // Empty: no index. Out of the output directory.
     std::filesystem::path policyFile{}; // Empty: the Assets.rcook at the root of the source directory.
+    std::filesystem::path pipelineListFile{}; // ProjectSettings/Pipelines.txt. Empty: none.
+    // Compiled shaders, to warn of the programs that have none. Empty: they are not checked.
+    std::filesystem::path shaderDirectory{};
     bool createMetadata = false; // Nothing is cooked and there is no output.
     bool showHelp = false;
 };

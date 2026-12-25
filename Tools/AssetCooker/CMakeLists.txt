@@ -70,6 +70,7 @@ add_library(AssetCooker STATIC
     Private/Font/MsdfGenerator.cpp
     Private/Cook/MaterialTextureResolver.cpp
     Private/Cook/ModelCooker.cpp
+    Private/Cook/PipelineProgramCollector.cpp
     Private/Cook/SceneFileCooker.cpp
     Private/Cook/SourceScanner.cpp
     Private/Cook/StandaloneMaterialCooker.cpp
@@ -103,6 +104,7 @@ add_library(AssetCooker STATIC
     Private/Output/AssetPathRegistry.cpp
     Private/Output/LogicalPath.cpp
     Private/Output/ManifestWriter.cpp
+    Private/Output/PipelineSetWriter.cpp
     Private/Output/StringTable.cpp
     Private/Project/ProjectCookRequest.cpp
     Private/Texture/Bc1Encoder.cpp

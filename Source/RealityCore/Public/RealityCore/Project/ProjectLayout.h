@@ -12,7 +12,8 @@ namespace reality::core
 //
 //   Project.rproject
 //   Assets/            sources with their .rmeta; also the scenes. The logical paths are relative to it.
-//   ProjectSettings/   Engine.ini, Scalability.ini (optional), Layers.ini, Tags.txt and Assets.rcook
+//   ProjectSettings/   Engine.ini, Scalability.ini (optional), Layers.ini, Tags.txt, Pipelines.txt (optional)
+//                      and Assets.rcook
 //   Library/           regenerable, never in version control: cooked assets, indices and the cache of the cooker
 //   UserSettings/      of this user, never in version control: last scene, recovery copies
 //   Builds/            exported games, never in version control
@@ -40,6 +41,7 @@ public:
     std::filesystem::path GetLayersFile() const; // See engine::LayerFile.
     std::filesystem::path GetTagsFile() const; // See engine::TagNames::Read.
     std::filesystem::path GetCookPolicyFile() const; // See assetmeta::CookPolicyFile.
+    std::filesystem::path GetPipelineListFile() const; // See MaterialProgramList.
 
     // The folder that a cook is for: the common settings of a platform ("windows", "linux", "macos") or those of a deployment
     // profile. Two different targets never share it, also where the file system ignores the case.

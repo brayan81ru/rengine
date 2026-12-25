@@ -8,9 +8,12 @@
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Config/CVarCommandLine.h>
 #include <RealityCore/Platform/PlatformCommandLine.h>
+#include <RealityCore/Platform/PlatformPaths.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace
@@ -33,7 +36,7 @@ int main()
         return kExitBadArguments;
     }
     std::string error;
-    const auto request = cooker::CookCommandLine::Parse(*arguments, error);
+    auto request = cooker::CookCommandLine::Parse(*arguments, error);
     if (!request)
     {
         std::fprintf(stderr, "AssetCooker: %s\n%s\n", error.c_str(), cooker::CookCommandLine::Usage());
@@ -48,6 +51,16 @@ int main()
     {
         std::fputs("AssetCooker: malformed --cvar option\n", stderr);
         return kExitBadArguments;
+    }
+
+    // The cooker next to an editor or a player checks against their shaders.
+    if (const auto executable = core::PlatformPaths::ExecutablePath(); executable && request->shaderDirectory.empty())
+    {
+        std::error_code status;
+        if (std::filesystem::is_directory(executable->parent_path() / "Shaders", status))
+        {
+            request->shaderDirectory = executable->parent_path() / "Shaders";
+        }
     }
 
     cooker::CookReport report;

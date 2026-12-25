@@ -12,8 +12,8 @@ namespace reality::core
 // PipelineSetProgram for its form in a file.
 struct MaterialProgramRef
 {
-    std::string m_shader; // MaterialShaderDesc::m_name.
-    std::map<std::string, std::uint32_t> m_options; // By MaterialOptionDesc::m_name. A missing one has its default.
+    std::string m_shader{}; // MaterialShaderDesc::m_name.
+    std::map<std::string, std::uint32_t> m_options{}; // By MaterialOptionDesc::m_name. A missing one has its default.
 
     bool operator==(const MaterialProgramRef&) const = default;
 

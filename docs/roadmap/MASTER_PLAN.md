@@ -1820,11 +1820,12 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Nota: verificado en Windows (Debug, RX 7900). Sin caché de la aplicación ni del driver, el arranque del renderer pasa de 5,6 s a 1,1 s (191 pipelines en serie frente a 133 en 15 workers); con caché, 3 ms de espera. `r.Pipelines.HideUnready` oculta lo pendiente en lugar de dibujarlo en gris. La pantalla se configura con `r.StartupScreen.*` y admite fondo y logotipo; mostrarla en la ventana es de E.29e: hasta entonces `FrameRenderer::Create` espera sin ella. Con `Precompile`, `PipelineStartup` debe esperar también a los `InUse`. Linux y macOS quedan para la CI.
 
 ### Ticket E.29d — Lista de pipelines del proyecto
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker
+- Estado: Hecho | Agente: `asset-cooker-qa-eng` | Módulo: RealityCore, AssetCooker
 - Depende de: E.25a, E.26d, 8.2b | Spec: §5, §10 (R5.12, R10.22)
 - Alcance: `Pipelines.rpipelines` (`PipelineSetFormat`, `PipelineSetView` y su escritor en el cooker), `MaterialProgramList` y `ProjectSettings/Pipelines.txt` en `ProjectLayout`. Puede hacerse en paralelo a E.29a a E.29c. Documenta el formato en `docs/formats`.
 - Archivos principales: `RealityCore/Formats, RealityCore/Assets, RealityCore/Material, Tools/AssetCooker/Output`
 - Aceptación: tests sin GPU: dos cocinados dan los mismos bytes; mil materiales con las mismas opciones dan un programa; un `.rmat` nuevo con otra opción lo añade también cuando el resto viene de la caché; un programa de `Pipelines.txt` aparece una vez; un shader sin registrar o sin su SPIR-V avisa con su nombre; un archivo dañado se rechaza; round trip del texto con un error que dice su línea.
+- Nota: verificado en Windows (Debug); Linux y macOS quedan para la CI. El cooker gana `--shaders` (por defecto `Shaders/` junto a su ejecutable; la cocina del build no los comprueba) y `PipelineSetFormat::kMaxPrograms`. Que la exportación falle por un shader sin registrar o sin SPIR-V es de E.28a, que además copia el archivo. Formato en `docs/formats/rpipelines.md`.
 
 ### Ticket E.29e — Player y editor sin tirones
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor, Apps

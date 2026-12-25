@@ -89,6 +89,11 @@ fs::path ProjectLayout::GetCookPolicyFile() const
     return GetSettingsDirectory() / "Assets.rcook";
 }
 
+fs::path ProjectLayout::GetPipelineListFile() const
+{
+    return GetSettingsDirectory() / "Pipelines.txt";
+}
+
 std::string ProjectLayout::GetPlatformTarget(std::string_view platform)
 {
     return "Platform-" + std::string(platform);

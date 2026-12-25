@@ -24,7 +24,7 @@ public:
     ProjectCookRequest() = delete;
 
     // Fills the source, output, cache and index directories, and the file of the policy, which in a project is
-    // ProjectSettings/Assets.rcook instead of the one of the root of the sources. For --import and --create-metadata, which
+    // ProjectSettings/Assets.rcook instead of the one of the root of the sources, and the list of pipelines. For --import and --create-metadata, which
     // take no target, only the source. Empty, or what is wrong, such as a directory that was also given by hand.
     [[nodiscard]] static std::string Apply(const core::ProjectLayout& project, CookRequest& request);
 };

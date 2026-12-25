@@ -104,7 +104,8 @@ std::map<std::string, std::vector<std::string>> Dependencies(const Output& outpu
             dependencies.push_back(target->first);
         }
     }
-    CHECK(result.size() == output.size() - 1);
+    // Neither the manifest nor the pipeline set, which is only there with materials.
+    CHECK(result.size() == output.size() - 1 - output.count("Pipelines.rpipelines"));
     return result;
 }
 

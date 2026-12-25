@@ -21,6 +21,7 @@ reality_add_test(AssetCooker
     MaterialSourceTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
+    PipelineSetCookTest.cpp
     ProjectCookTest.cpp
     SceneCookTest.cpp
     ShaderCookerTest.cpp
