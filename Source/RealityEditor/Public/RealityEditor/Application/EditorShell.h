@@ -37,7 +37,7 @@ class EditorShell
 public:
     struct FrameEnd
     {
-        ImVec2 toastOrigin; // Top left corner of the scene.
+        ImVec2 toastOrigin{}; // Top left corner of the scene.
         bool isNavigating = false; // See ShortcutContext.
         bool isViewportFocused = false; // Then the focused panel is kViewportPanel.
     };

@@ -23,14 +23,14 @@ class GizmoGeometry
 public:
     struct Axis
     {
-        ImVec2 end;
+        ImVec2 end{};
         bool isVisible = false; // Not while it almost points to the camera.
     };
 
     // Only the points that look to the camera; where one was cut, isStart begins another piece.
     struct RingPoint
     {
-        ImVec2 position;
+        ImVec2 position{};
         bool isStart = false;
     };
 

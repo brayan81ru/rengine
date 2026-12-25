@@ -41,9 +41,9 @@ public:
 private:
     struct Target
     {
-        engine::SceneEntityId entity;
-        core::WorldTransform startLocal;
-        core::WorldTransform parentWorld; // The identity without parent.
+        engine::SceneEntityId entity{};
+        core::WorldTransform startLocal{};
+        core::WorldTransform parentWorld{}; // The identity without parent.
         glm::dvec3 pivot{0.0};
     };
 

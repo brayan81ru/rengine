@@ -47,14 +47,14 @@ public:
 private:
     struct Entry
     {
-        std::string command; // Empty: a separator, unless there is draw.
+        std::string command{}; // Empty: a separator, unless there is draw.
         std::function<void()> draw;
     };
 
     struct Menu
     {
-        std::string name;
-        std::vector<Entry> entries;
+        std::string name{};
+        std::vector<Entry> entries{};
     };
 
     Menu& GetMenu(std::string_view name);

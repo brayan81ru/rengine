@@ -30,8 +30,8 @@ public:
 
     struct ScreenIcon
     {
-        engine::SceneEntityId entity;
-        ImVec2 center;
+        engine::SceneEntityId entity{};
+        ImVec2 center{};
     };
 
     // Of the last Update, so that a rectangle can select them too.

@@ -18,8 +18,8 @@ struct NumericFieldDesc
 
     // With both, the field also has a slider that goes from one to the other, inside [minimum, maximum]; the number still
     // accepts the rest. Dear ImGui limits a slider to half the range of T (asserted).
-    std::optional<T> softMinimum;
-    std::optional<T> softMaximum;
+    std::optional<T> softMinimum{};
+    std::optional<T> softMaximum{};
 
     float step = 0.0f; // For each pixel of a drag. 0: 0.01 for float and double, 1 for the integers.
     const char* format = nullptr; // Of printf, for T. nullptr: "%.3f", or the one of the integers.

@@ -79,10 +79,10 @@ public:
 private:
     struct Step
     {
-        std::string label;
-        std::vector<std::unique_ptr<IEditCommand>> commands;
-        SelectionState before;
-        SelectionState after;
+        std::string label{};
+        std::vector<std::unique_ptr<IEditCommand>> commands{};
+        SelectionState before{};
+        SelectionState after{};
         std::uint64_t stateId = 0; // Of the document after it. Never repeated.
     };
 

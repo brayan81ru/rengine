@@ -26,21 +26,21 @@ class DialogManager
 public:
     struct ConfirmDesc
     {
-        std::string title;
-        std::string message;
+        std::string title{};
+        std::string message{};
         std::string confirmLabel = "OK";
         bool isDestructive = false; // The button has the style of ButtonStyle::Danger.
     };
 
     struct PromptDesc
     {
-        std::string title;
-        std::string label;
-        std::string value; // The initial one.
+        std::string title{};
+        std::string label{};
+        std::string value{}; // The initial one.
         std::string confirmLabel = "OK";
         // The reason why a text is not valid, shown under it, or empty if it is. Called in every frame. Without one,
         // everything except an empty text is valid.
-        std::function<std::string(const std::string& value)> validate;
+        std::function<std::string(const std::string& value)> validate{};
     };
 
     DialogManager();

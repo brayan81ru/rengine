@@ -31,8 +31,8 @@ class SceneRecovery
 public:
     struct Copy
     {
-        std::filesystem::path file; // The copy.
-        std::filesystem::path original; // Empty if the scene had no file.
+        std::filesystem::path file{}; // The copy.
+        std::filesystem::path original{}; // Empty if the scene had no file.
     };
 
     // directory: exists. Empty: it does nothing.

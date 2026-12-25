@@ -16,7 +16,7 @@ namespace reality::editor
 struct PropertyValue
 {
     const core::TypeInfo* m_type = nullptr; // Null: no value.
-    std::shared_ptr<void> m_owner;
+    std::shared_ptr<void> m_owner{};
     void* m_value = nullptr; // Inside of m_owner.
 
     explicit operator bool() const noexcept { return m_type != nullptr; }

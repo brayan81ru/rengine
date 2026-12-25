@@ -38,8 +38,8 @@ public:
 private:
     struct Entry
     {
-        std::string name;
-        core::Metadata metadata;
+        std::string name{};
+        core::Metadata metadata{};
     };
 
     core::CVarRegistry& m_cvars;

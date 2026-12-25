@@ -34,16 +34,16 @@ public:
 private:
     struct Place
     {
-        engine::SceneEntityId parent;
-        engine::SceneEntityId next;
-        core::WorldTransform local; // To put back the same bits.
+        engine::SceneEntityId parent{};
+        engine::SceneEntityId next{};
+        core::WorldTransform local{}; // To put back the same bits.
     };
 
     struct Change
     {
-        engine::SceneEntityId entity;
-        Place before;
-        Place after;
+        engine::SceneEntityId entity{};
+        Place before{};
+        Place after{};
     };
 
     MoveEntitiesCommand(IEditedScene& scene, std::vector<Change> changes);

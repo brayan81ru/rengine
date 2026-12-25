@@ -18,9 +18,9 @@ class PropertyCommand final : public IEditCommand
 public:
     struct Change
     {
-        PropertyObject object;
-        std::vector<std::byte> before; // Of core::ArchiveSerializer, the whole value.
-        std::vector<std::byte> after;
+        PropertyObject object{};
+        std::vector<std::byte> before{}; // Of core::ArchiveSerializer, the whole value.
+        std::vector<std::byte> after{};
     };
 
     // source: must outlive it.

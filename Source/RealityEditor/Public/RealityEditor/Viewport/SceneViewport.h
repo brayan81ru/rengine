@@ -56,9 +56,9 @@ class SceneViewport
 public:
     struct Frame
     {
-        std::string_view title; // Of the tab.
+        std::string_view title{}; // Of the tab.
         bool isModified = false; // A mark in the tab (Ticket E.13).
-        std::string_view message; // Over the image, centered: loading, or why there is no scene. Usually empty.
+        std::string_view message{}; // Over the image, centered: loading, or why there is no scene. Usually empty.
         float seconds = 0.0f;
         // For the statistics over the image (sys.Editor.Viewport.ShowStatistics and .ShowProfiler).
         float frameSeconds = 0.0f; // Smoothed.

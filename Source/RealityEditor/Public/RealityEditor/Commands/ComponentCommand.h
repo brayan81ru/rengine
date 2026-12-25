@@ -35,9 +35,9 @@ public:
 private:
     struct Change
     {
-        engine::SceneEntityId entity;
-        std::vector<std::byte> before; // Archive of the component. Empty: it did not have it.
-        std::vector<std::byte> after;
+        engine::SceneEntityId entity{};
+        std::vector<std::byte> before{}; // Archive of the component. Empty: it did not have it.
+        std::vector<std::byte> after{};
     };
 
     ComponentCommand(IEditedScene& scene, std::string_view type, std::vector<Change> changes);

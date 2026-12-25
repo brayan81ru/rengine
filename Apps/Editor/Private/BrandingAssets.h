@@ -61,8 +61,8 @@ public:
 private:
     struct Entry
     {
-        core::AssetHandle<core::TextureView> handle;
-        Image image;
+        core::AssetHandle<core::TextureView> handle{};
+        Image image{};
     };
 
     BrandingAssets() noexcept;

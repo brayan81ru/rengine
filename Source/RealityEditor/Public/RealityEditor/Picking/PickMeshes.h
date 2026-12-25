@@ -39,7 +39,7 @@ public:
 private:
     struct Entry
     {
-        core::AssetHandle<core::MeshView> handle;
+        core::AssetHandle<core::MeshView> handle{};
         std::uint64_t lastUse = 0;
     };
 
