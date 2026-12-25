@@ -30,6 +30,8 @@ TEST_CASE("Commands: a key press executes one command, with exactly its modifier
     CommandRegistry commands;
     int saved = 0;
     commands.Add({.id = "save", .shortcut = ImGuiMod_Ctrl | ImGuiKey_S, .execute = [&saved] { ++saved; }});
+    // On macOS Dear ImGui turns Ctrl into Cmd when a key is added; the test presses Ctrl on every platform.
+    ImGui::GetIO().ConfigMacOSXBehaviors = false;
     const auto press = [&](bool isShiftDown) {
         ImGuiIO& io = ImGui::GetIO();
         io.AddKeyEvent(ImGuiMod_Ctrl, true);
