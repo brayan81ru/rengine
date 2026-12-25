@@ -98,7 +98,7 @@ void EditorApplication::CreateDocuments()
                               // A graph and a material written by hand are both materials: the source says which.
                               if (entry.m_file.extension() != assetmeta::MaterialGraphFile::kExtension)
                               {
-                                  return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
+                                  return editor::MaterialEditor::Open(*m_documentContext, entry, errors, &*m_materialNodes);
                               }
                               editor::GraphShaderJobDesc job = m_graphShaderJob;
                               job.m_shaders = m_materialShaders.get();

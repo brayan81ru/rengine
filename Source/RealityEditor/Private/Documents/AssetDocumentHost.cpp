@@ -370,6 +370,15 @@ void AssetDocumentHost::Draw(const editorui::PanelHost& panels, float seconds, b
     const float minimum = std::min(kMinDetails * scale, content.size.x * 0.5f);
     const float maximum = std::max(content.size.x - kMinPreview * scale, minimum);
     float width = std::clamp(static_cast<float>(CVarDetailsWidth.Get()) * scale, minimum, maximum);
+    if (document->IsFocused())
+    {
+        document->Draw({.m_rect = content,
+                        .m_seconds = seconds,
+                        .m_isResizing = panels.IsResizing(),
+                        .m_isInputBlocked = isInputBlocked});
+        ImGui::End();
+        return;
+    }
     ImGui::SetCursorScreenPos(ImVec2(content.position.x + content.size.x - width - thickness, content.position.y));
     const editorui::EditResult resized = editorui::Splitter("##DetailsSplitter", editorui::SplitterAxis::Vertical,
                                                            editorui::SplitterSide::After, width, minimum, maximum,

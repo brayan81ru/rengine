@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,8 @@ public:
     struct Inheritance
     {
         const core::MaterialShaderDesc* m_shader = nullptr; // Null: unknown, and there are no parameters.
+        // Of a material graph, whose shader is not in the registry: what m_shader points to.
+        std::shared_ptr<const core::MaterialShaderDesc> m_graphShader{};
         assetmeta::MaterialDescription m_parent{}; // Of an instance, with the values of its whole chain.
         std::string m_parentName{}; // For GetOrigin.
     };

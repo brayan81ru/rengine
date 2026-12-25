@@ -150,10 +150,12 @@ add_library(RealityEditor STATIC
     Private/Assets/MaterialTextureReferences.cpp
     Private/MaterialGraph/GraphShaderJob.cpp
     Private/MaterialGraph/MaterialGraphBlackboard.cpp
+    Private/MaterialGraph/MaterialGraphCodeView.cpp
     Private/MaterialGraph/MaterialGraphDocument.cpp
     Private/MaterialGraph/MaterialGraphEditor.cpp
     Private/MaterialGraph/MaterialGraphPropertySource.cpp
     Private/NodeGraph/GraphGeometry.cpp
+    Private/NodeGraph/GraphAutoLayout.cpp
     Private/NodeGraph/GraphMinimap.cpp
     Private/NodeGraph/GraphSelection.cpp
     Private/NodeGraph/GraphViewTransform.cpp

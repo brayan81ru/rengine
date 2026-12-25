@@ -4,6 +4,7 @@
 #include <RealityCore/Math/Glm.h>
 #include <RealityCore/NodeGraph/NodeId.h>
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -29,6 +30,10 @@ public:
 
     // Of a parameter or a texture, and of the nodes that read it. false if to is not valid or is taken.
     static bool Rename(MaterialGraphSource& source, std::string_view from, std::string_view to);
+
+    // To another place of its list, parameters or textures; beyond the end it goes last. The order is what the editor and
+    // the instances show, and does not change the shader. false if there is none or it already is there.
+    static bool Move(MaterialGraphSource& source, std::string_view name, std::size_t index);
 
     // Together with the nodes that read it.
     static bool Remove(MaterialGraphSource& source, std::string_view name);

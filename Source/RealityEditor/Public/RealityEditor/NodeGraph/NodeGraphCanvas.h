@@ -68,6 +68,10 @@ public:
     // the canvas knows nothing of assets. Empty: nothing can be dropped.
     void SetDropTarget(std::function<void(const glm::vec2& position)> target) { m_dropTarget = std::move(target); }
 
+    // Called inside of the menu of one node, to add the items of the owner, such as turning a constant into a parameter.
+    void SetNodeMenu(std::function<void(core::NodeId node)> menu) { m_nodeMenu = std::move(menu); }
+    void Select(core::NodeId node) { m_selection.SetNodes({node}); }
+
     // The canvas takes the place of the whole tab, without the preview and the details. The owner of the tab obeys it.
     bool IsFocusMode() const noexcept { return m_isFocusMode; }
 
@@ -101,6 +105,9 @@ private:
     GraphMinimap m_minimap;
     NodeGraphInteraction::MenuRequest m_menu; // The one that is open.
     std::function<void(const glm::vec2&)> m_dropTarget;
+    std::function<void(core::NodeId)> m_nodeMenu;
+    std::string m_annotationText; // The name of a group or the text of a comment while its menu edits it.
+    std::uint32_t m_textId = 0; // Of that group or comment. Zero: none.
     std::vector<Preview> m_previews;
     std::string m_status;
     float m_statusSeconds = 0.0f;

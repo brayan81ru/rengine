@@ -3,10 +3,13 @@
 #include <RealityCore/NodeGraph/AnnotatedGraph.h>
 #include <RealityCore/NodeGraph/NodeId.h>
 
+#include <any>
+#include <span>
 #include <string>
 
 namespace reality::core
 {
+struct GraphNode;
 struct NodeType;
 }
 
@@ -43,6 +46,15 @@ public:
 
     // A short text under the title of a node that says what it is about, such as the parameter that it reads. May be empty.
     virtual std::string GetSubtitle(core::NodeId node) const = 0;
+
+    // What nodes name in the document and is not in them, such as the default value of a parameter: it travels with them
+    // through the clipboard. PasteData is called inside of the step of the paste, and ignores what it does not know.
+    virtual std::any CopyData(std::span<const core::GraphNode> nodes) const
+    {
+        static_cast<void>(nodes);
+        return {};
+    }
+    virtual void PasteData(const std::any& data) { static_cast<void>(data); }
 
 protected:
     INodeGraphDocument() = default;

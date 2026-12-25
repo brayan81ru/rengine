@@ -10,6 +10,8 @@
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEditor/Assets/AssetAuthoring.h>
+#include <RealityEditor/Material/MaterialDocument.h>
+#include <RealityEditor/NodeGraph/GraphGeometry.h>
 #include <RealityEditor/MaterialGraph/GraphShaderJob.h>
 #include <RealityEditor/NodeGraph/GraphFragment.h>
 #include <RealityEditor/NodeGraph/NodeGraphOperations.h>
@@ -194,6 +196,7 @@ TEST_CASE("Material graph editor: nodes pasted in another graph bring what they 
     const auto target = graph.Open();
     const core::NodeId color = AddNode(*source, "Parameter.Float3");
     const core::NodeId multiply = AddNode(*source, "Math.Multiply.Float3");
+    Set(*source, "Parameters", source->GetSubtitle(color), glm::vec3(0.25f, 0.5f, 0.75f));
     Connect(*source, color, "Value", multiply, "A");
     Connect(*source, multiply, "Result", core::NodeId{1}, "baseColor");
 
@@ -207,7 +210,122 @@ TEST_CASE("Material graph editor: nodes pasted in another graph bring what they 
     REQUIRE(target->GetSource().m_parameters.size() == listed + 1);
     CHECK(target->GetSource().m_parameters.back().m_desc.m_name == source->GetSubtitle(color));
     CHECK(target->GetSource().m_parameters.back().m_desc.m_type == core::MaterialParameterType::Float3);
+    CHECK(target->GetSource().m_parameters.back().m_desc.m_defaultValue[2] == 0.75f);
     CHECK(target->GetCompiled());
     REQUIRE(target->GetHistory().Undo());
     CHECK(target->GetText() == before);
+}
+
+TEST_CASE("Material graph editor: the metadata, order and limits of a parameter are edited with undo and reach an instance")
+{
+    GraphProject graph;
+    const auto document = graph.Open();
+    const core::NodeId constant = AddNode(*document, "Constant.Float");
+    Connect(*document, constant, "Value", core::NodeId{1}, "roughness");
+    const std::string initial = document->GetText();
+    REQUIRE(document->Edit("Convert to Parameter", [&](MaterialGraphSource& source) {
+        return !MaterialGraphEdits::Promote(source, constant, "Wear").empty();
+    }));
+    REQUIRE(document->Edit("Reorder", [](MaterialGraphSource& source) {
+        return MaterialGraphEdits::Move(source, "Wear", 0);
+    }));
+
+    Set(*document, "Parameters", "Wear.DisplayName", std::string("Amount of Wear"));
+    Set(*document, "Parameters", "Wear.Tooltip", std::string("How worn it is."));
+    Set(*document, "Parameters", "Wear.Category", std::string("Surface"));
+    Set(*document, "Parameters", "Wear.Unit", std::string("mm"));
+    Set(*document, "Parameters", "Wear.HasRange", true);
+    Set(*document, "Parameters", "Wear.Max", 4.0f);
+    Set(*document, "Parameters", "Wear.Min", -1.0f);
+    const std::string edited = document->GetText();
+    // Taking the limits away is undone with those that there were.
+    Set(*document, "Parameters", "Wear.HasRange", false);
+    CHECK(document->GetProperties().GetFields("Wear").size() == 6);
+    REQUIRE(document->GetHistory().Undo());
+    CHECK(document->GetText() == edited);
+    while (document->GetHistory().Undo())
+    {
+    }
+    while (document->GetHistory().Redo())
+    {
+    }
+    REQUIRE(document->GetHistory().Undo());
+    CHECK(document->GetText() == edited);
+
+    // An instance shows them, in the order of the graph, and changes the value without code.
+    std::string error;
+    REQUIRE(document->Save(error));
+    graph.project.Write("Materials/Worn.rmatinst", R"({ "parent": "Materials/Graph.rmat" })");
+    graph.project.Cook();
+    graph.catalog.Refresh();
+    graph.catalog.Wait();
+    std::vector<std::string> errors;
+    const auto instance = MaterialDocument::Open(FindAsset(graph.catalog, "Materials/Worn.rmat"), graph.catalog,
+                                                 graph.shaders, errors, &*graph.library);
+    REQUIRE(instance != nullptr);
+    MaterialPropertySource& properties = instance->GetProperties();
+    const std::vector<PropertyAddress> parameters = properties.GetParameters();
+    REQUIRE(parameters.size() == 2);
+    CHECK(parameters.front().m_path == "Wear");
+    const PropertyDescription description = properties.Describe(parameters.front());
+    REQUIRE(description);
+    const core::Metadata& metadata = *description.m_metadata;
+    CHECK(std::get<std::string>(metadata.find(core::PropertyMetadata::kDisplayName)->second) == "Amount of Wear");
+    CHECK(std::get<std::string>(metadata.find(core::PropertyMetadata::kTooltip)->second) == "How worn it is.");
+    CHECK(std::get<double>(metadata.find(core::PropertyMetadata::kMax)->second) == 4.0);
+
+    const PropertyHandle wear(properties, {PropertyObject{}}, {"Parameters", "Wear"});
+    instance->GetSession().Finish();
+    properties.SetOverridden({}, wear.GetAddress(), true);
+    PropertyValue value = properties.Read({}, wear.GetAddress());
+    REQUIRE(value.Get<float>() != nullptr);
+    *value.Get<float>() = 2.0f;
+    CHECK(instance->GetSession().SetOnce(wear, value) == PropertyWriteResult::Success);
+    CHECK(instance->GetDescription());
+    CHECK(instance->GetErrors().empty());
+    CHECK(instance->Save(error));
+    graph.project.Cook();
+}
+
+TEST_CASE("Material graph editor: auto layout does not overlap, is one step and keeps the code")
+{
+    GraphProject graph;
+    const auto document = graph.Open();
+    const core::NodeId a = AddNode(*document, "Constant.Float3");
+    const core::NodeId b = AddNode(*document, "Constant.Float3");
+    const core::NodeId sum = AddNode(*document, "Math.Add.Float3");
+    AddNode(*document, "Texture.Sample");
+    Connect(*document, a, "Value", sum, "A");
+    Connect(*document, b, "Value", sum, "B");
+    Connect(*document, sum, "Result", core::NodeId{1}, "emission");
+    REQUIRE(NodeGraphOperations::Group(*document, "Sum", std::vector{a, b, sum}) != 0);
+    CHECK(NodeGraphOperations::AddComment(*document, {0.0f, -200.0f}) != 0);
+    const std::string before = document->GetText();
+    const auto compiled = document->GetCompiled();
+
+    REQUIRE(NodeGraphOperations::Arrange(*document));
+    GraphGeometry geometry;
+    geometry.Build(document->GetContent(), {});
+    for (const GraphGeometry::Node& one : geometry.GetNodes())
+    {
+        for (const GraphGeometry::Node& other : geometry.GetNodes())
+        {
+            CHECK((one.m_node == other.m_node || !one.m_rect.Intersects(other.m_rect)));
+        }
+    }
+    CHECK_FALSE(NodeGraphOperations::Arrange(*document)); // Already there.
+    REQUIRE(document->GetCompiled().has_value() == compiled.has_value());
+    if (compiled)
+    {
+        CHECK(document->GetCompiled()->m_hlsl == compiled->m_hlsl);
+    }
+    REQUIRE(document->GetHistory().Undo());
+    CHECK(document->GetText() == before);
+
+    CHECK(NodeGraphOperations::SetGroupName(*document, 1, "Total"));
+    CHECK(NodeGraphOperations::SetCommentText(*document, 1, "Two\nlines"));
+    CHECK(document->GetContent().m_annotations.m_comments.front().m_text == "Two\nlines");
+    REQUIRE(document->GetHistory().Undo());
+    REQUIRE(document->GetHistory().Undo());
+    CHECK(document->GetText() == before);
 }

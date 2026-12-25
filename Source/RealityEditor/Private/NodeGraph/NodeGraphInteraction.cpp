@@ -180,6 +180,19 @@ NodeGraphInteraction::Output NodeGraphInteraction::Update(const GraphCanvasInput
     const core::NodeId node = geometry.HitNode(point);
     if (input.m_isLeftDoubleClicked && !pin && !node)
     {
+        // On a comment or the title of a group, to write on it.
+        if (const std::uint32_t comment = geometry.HitComment(point))
+        {
+            selection.SetComment(comment);
+            output.m_menu = MenuRequest{MenuKind::Comment, point, std::nullopt};
+            return output;
+        }
+        if (const std::uint32_t group = geometry.HitGroupTitle(point))
+        {
+            selection.SetGroup(group);
+            output.m_menu = MenuRequest{MenuKind::Group, point, std::nullopt};
+            return output;
+        }
         output.m_menu = MenuRequest{MenuKind::AddNode, point, std::nullopt};
         return output;
     }

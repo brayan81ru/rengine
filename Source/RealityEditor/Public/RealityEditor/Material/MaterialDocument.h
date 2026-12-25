@@ -19,6 +19,12 @@
 namespace reality::core
 {
 class MaterialShaderRegistry;
+struct MaterialShaderDesc;
+}
+
+namespace reality::assetmeta
+{
+class MaterialNodeLibrary;
 }
 
 namespace reality::editor
@@ -39,7 +45,8 @@ public:
     // model, is refused with what to do: import its materials.
     static std::unique_ptr<MaterialDocument> Open(const AssetCatalogEntry& entry, const AssetCatalog& catalog,
                                                   const core::MaterialShaderRegistry& shaders,
-                                                  std::vector<std::string>& errors);
+                                                  std::vector<std::string>& errors,
+                                                  const assetmeta::MaterialNodeLibrary* nodes = nullptr);
 
     MaterialDocument(const MaterialDocument&) = delete;
     MaterialDocument& operator=(const MaterialDocument&) = delete;
@@ -74,7 +81,9 @@ public:
     void RefreshInheritance();
 
 private:
-    MaterialDocument(AssetCatalogEntry entry, const AssetCatalog& catalog, const core::MaterialShaderRegistry& shaders);
+    std::shared_ptr<const core::MaterialShaderDesc> FindGraphShader(const AssetCatalogEntry& entry);
+    MaterialDocument(AssetCatalogEntry entry, const AssetCatalog& catalog, const core::MaterialShaderRegistry& shaders,
+                     const assetmeta::MaterialNodeLibrary* nodes);
 
     AssetCatalogEntry m_entry;
     const AssetCatalog& m_catalog;
@@ -97,6 +106,9 @@ private:
     std::string m_parentError;
     std::map<std::uint64_t, std::string> m_texturePaths; // The source path of each texture id that was resolved.
     std::map<std::string, bool> m_isSrgb; // Of the cooked textures that were looked at.
+    const assetmeta::MaterialNodeLibrary* m_nodes = nullptr; // Null: the parameters of a graph are not known.
+    // By the path and the text of each graph. Kept, so that no description takes the address of an older one.
+    std::map<std::string, std::shared_ptr<const core::MaterialShaderDesc>> m_graphShaders;
 };
 
 } // namespace reality::editor

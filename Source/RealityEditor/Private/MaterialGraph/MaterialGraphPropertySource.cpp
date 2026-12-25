@@ -31,6 +31,10 @@ enum class Field
     DisplayName,
     Tooltip,
     Category,
+    Unit,
+    HasRange,
+    Min,
+    Max,
     AddressU,
     AddressV,
     Filter,
@@ -52,7 +56,11 @@ Address Split(std::string_view path) noexcept
         return {path};
     }
     const std::string_view suffix = path.substr(dot + 1);
-    constexpr std::array<std::pair<std::string_view, Field>, 7> kFields{{{"DisplayName", Field::DisplayName},
+    constexpr std::array<std::pair<std::string_view, Field>, 11> kFields{{{"Unit", Field::Unit},
+                                                                         {"HasRange", Field::HasRange},
+                                                                         {"Min", Field::Min},
+                                                                         {"Max", Field::Max},
+                                                                         {"DisplayName", Field::DisplayName},
                                                                          {"Tooltip", Field::Tooltip},
                                                                          {"Category", Field::Category},
                                                                          {"AddressU", Field::AddressU},
@@ -73,6 +81,7 @@ std::string_view KeyOf(Field field) noexcept
 {
     return field == Field::DisplayName ? PropertyMetadata::kDisplayName
         : field == Field::Tooltip      ? PropertyMetadata::kTooltip
+        : field == Field::Unit         ? PropertyMetadata::kUnit
                                        : PropertyMetadata::kCategory;
 }
 
@@ -100,6 +109,10 @@ struct Fixed
     core::Metadata displayName = Named("Display Name", "The name that an instance shows.");
     core::Metadata tooltip = Named("Tooltip", "The help that an instance shows.");
     core::Metadata category = Named("Category", "The group of an instance where it is.");
+    core::Metadata unit = Named("Unit", "Written after the value, such as m or cd.");
+    core::Metadata hasRange = Named("Limited", "The value has a minimum and a maximum.");
+    core::Metadata min = Named("Min", "The lowest value that an instance takes.");
+    core::Metadata max = Named("Max", "The highest value that an instance takes.");
     core::Metadata addressU = Named("Address U", "What is sampled outside of [0, 1] horizontally.");
     core::Metadata addressV = Named("Address V", "What is sampled outside of [0, 1] vertically.");
     core::Metadata filter = Named("Filter", "How texels are interpolated.");
@@ -153,6 +166,19 @@ std::string TextOf(const core::Metadata& metadata, std::string_view key)
     return text != nullptr ? *text : std::string();
 }
 
+// A color has no limits of its own.
+bool CanLimit(const assetmeta::MaterialGraphParameter& parameter) noexcept
+{
+    return !parameter.m_desc.m_metadata.contains(PropertyMetadata::kColor);
+}
+
+float LimitOf(const core::Metadata& metadata, std::string_view key) noexcept
+{
+    const auto found = metadata.find(key);
+    const double* const number = found == metadata.end() ? nullptr : std::get_if<double>(&found->second);
+    return number != nullptr ? static_cast<float>(*number) : 0.0f;
+}
+
 } // namespace
 
 MaterialGraphPropertySource::MaterialGraphPropertySource(const core::TypeRegistry& types,
@@ -183,6 +209,19 @@ std::vector<PropertyAddress> MaterialGraphPropertySource::GetFields(std::string_
     for (const char* const suffix : {".DisplayName", ".Tooltip", ".Category"})
     {
         result.push_back({component, std::string(name) + suffix});
+    }
+    if (const assetmeta::MaterialGraphParameter* const parameter = FindParameter(m_source, name))
+    {
+        result.push_back({component, std::string(name) + ".Unit"});
+        if (CanLimit(*parameter))
+        {
+            result.push_back({component, std::string(name) + ".HasRange"});
+            if (parameter->m_desc.m_metadata.contains(PropertyMetadata::kMin))
+            {
+                result.push_back({component, std::string(name) + ".Min"});
+                result.push_back({component, std::string(name) + ".Max"});
+            }
+        }
     }
     return result;
 }
@@ -224,6 +263,21 @@ PropertyDescription MaterialGraphPropertySource::Describe(const PropertyAddress&
     case Field::DisplayName: return {m_types.Find<std::string>(), &fixed.displayName, "DisplayName"};
     case Field::Tooltip: return {m_types.Find<std::string>(), &fixed.tooltip, "Tooltip"};
     case Field::Category: return {m_types.Find<std::string>(), &fixed.category, "Category"};
+    case Field::Unit:
+        return parameter ? PropertyDescription{m_types.Find<std::string>(), &fixed.unit, "Unit"}
+                         : PropertyDescription{};
+    case Field::HasRange:
+        return parameter && CanLimit(*parameter)
+            ? PropertyDescription{m_types.Find<bool>(), &fixed.hasRange, "HasRange"}
+            : PropertyDescription{};
+    case Field::Min:
+    case Field::Max:
+        if (parameter == nullptr || !parameter->m_desc.m_metadata.contains(PropertyMetadata::kMin))
+        {
+            return {};
+        }
+        return split.m_field == Field::Min ? PropertyDescription{m_types.Find<float>(), &fixed.min, "Min"}
+                                           : PropertyDescription{m_types.Find<float>(), &fixed.max, "Max"};
     case Field::AddressU:
         return texture ? PropertyDescription{m_types.Find<core::MaterialAddressMode>(), &fixed.addressU, "AddressU"}
                        : PropertyDescription{};
@@ -281,6 +335,16 @@ PropertyValue MaterialGraphPropertySource::Read(PropertyObject, const PropertyAd
     if (address.m_component == kParameters)
     {
         const assetmeta::MaterialGraphParameter& parameter = *FindParameter(m_source, split.m_name);
+        if (split.m_field == Field::HasRange)
+        {
+            return Make(m_types, parameter.m_desc.m_metadata.contains(PropertyMetadata::kMin));
+        }
+        if (split.m_field == Field::Min || split.m_field == Field::Max)
+        {
+            return Make(m_types, LimitOf(parameter.m_desc.m_metadata, split.m_field == Field::Min
+                                                                           ? PropertyMetadata::kMin
+                                                                           : PropertyMetadata::kMax));
+        }
         if (split.m_field != Field::Value)
         {
             return Make(m_types, TextOf(parameter.m_desc.m_metadata, KeyOf(split.m_field)));
@@ -370,6 +434,58 @@ PropertyWriteResult MaterialGraphPropertySource::Write(PropertyObject, const Pro
     if (address.m_component == kParameters)
     {
         assetmeta::MaterialGraphParameter& parameter = *FindParameter(m_source, split.m_name);
+        core::Metadata& metadata = parameter.m_desc.m_metadata;
+        if (split.m_field == Field::HasRange)
+        {
+            const std::string name(split.m_name);
+            if (!*value.Get<bool>())
+            {
+                if (metadata.contains(PropertyMetadata::kMin))
+                {
+                    m_ranges[name] = {LimitOf(metadata, PropertyMetadata::kMin), LimitOf(metadata, PropertyMetadata::kMax)};
+                    metadata.erase(std::string(PropertyMetadata::kMin));
+                    metadata.erase(std::string(PropertyMetadata::kMax));
+                }
+            }
+            else if (!metadata.contains(PropertyMetadata::kMin))
+            {
+                // Those that it had, as after an undo; else [0, 1] widened to the value of now.
+                std::pair<float, float> range{0.0f, 1.0f};
+                for (std::uint32_t i = 0; i < static_cast<std::uint32_t>(parameter.m_desc.m_type); ++i)
+                {
+                    range.first = std::min(range.first, parameter.m_desc.m_defaultValue[i]);
+                    range.second = std::max(range.second, parameter.m_desc.m_defaultValue[i]);
+                }
+                if (const auto kept = m_ranges.find(name); kept != m_ranges.end())
+                {
+                    range = kept->second;
+                }
+                metadata.insert_or_assign(std::string(PropertyMetadata::kMin), static_cast<double>(range.first));
+                metadata.insert_or_assign(std::string(PropertyMetadata::kMax), static_cast<double>(range.second));
+            }
+            return PropertyWriteResult::Success;
+        }
+        if (split.m_field == Field::Min || split.m_field == Field::Max)
+        {
+            // The value of the material stays inside.
+            const bool isMin = split.m_field == Field::Min;
+            const float limit = *value.Get<float>();
+            if (!std::isfinite(limit))
+            {
+                return PropertyWriteResult::Rejected;
+            }
+            for (std::uint32_t i = 0; i < static_cast<std::uint32_t>(parameter.m_desc.m_type); ++i)
+            {
+                const float current = parameter.m_desc.m_defaultValue[i];
+                if (isMin ? limit > current : limit < current)
+                {
+                    return PropertyWriteResult::Rejected;
+                }
+            }
+            metadata.insert_or_assign(std::string(isMin ? PropertyMetadata::kMin : PropertyMetadata::kMax),
+                                      static_cast<double>(limit + 0.0f));
+            return PropertyWriteResult::Success;
+        }
         if (split.m_field != Field::Value)
         {
             setText(parameter.m_desc.m_metadata);

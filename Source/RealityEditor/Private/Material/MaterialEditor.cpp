@@ -154,9 +154,10 @@ void DrawShader(const core::MaterialShaderRegistry& shaders, MaterialDocument& d
 } // namespace
 
 std::unique_ptr<IAssetDocument> MaterialEditor::Open(AssetDocumentContext& context, const AssetCatalogEntry& entry,
-                                                     std::vector<std::string>& errors)
+                                                     std::vector<std::string>& errors,
+                                                     const assetmeta::MaterialNodeLibrary* nodes)
 {
-    auto document = MaterialDocument::Open(entry, context.m_catalog, context.m_shaders, errors);
+    auto document = MaterialDocument::Open(entry, context.m_catalog, context.m_shaders, errors, nodes);
     if (!document)
     {
         return nullptr;

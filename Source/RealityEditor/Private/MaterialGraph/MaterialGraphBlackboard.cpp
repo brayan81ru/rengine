@@ -58,8 +58,10 @@ const char* TypeName(core::MaterialParameterType type) noexcept
 void MaterialGraphBlackboard::Draw(MaterialGraphDocument& document, const InspectorContext& context)
 {
     std::string removed;
+    std::string moved;
+    std::size_t movedTo = 0;
     // One row of the list; what is open shows its name and its fields.
-    const auto row = [&](const std::string& name, const char* kind) {
+    const auto row = [&](const std::string& name, const char* kind, std::size_t index) {
         ImGui::PushID(name.c_str());
         char label[192];
         std::snprintf(label, sizeof(label), "%s  (%s)", name.c_str(), kind);
@@ -73,6 +75,16 @@ void MaterialGraphBlackboard::Draw(MaterialGraphDocument& document, const Inspec
             ImGui::SetDragDropPayload(kPayload, name.c_str(), name.size() + 1);
             ImGui::Text("Add a node that reads %s", name.c_str());
             ImGui::EndDragDropSource();
+        }
+        // Dropped on another entry of its list, it takes its place.
+        if (ImGui::BeginDragDropTarget())
+        {
+            if (const ImGuiPayload* const payload = ImGui::AcceptDragDropPayload(kPayload))
+            {
+                moved = static_cast<const char*>(payload->Data);
+                movedTo = index;
+            }
+            ImGui::EndDragDropTarget();
         }
         if (m_open == name)
         {
@@ -91,6 +103,19 @@ void MaterialGraphBlackboard::Draw(MaterialGraphDocument& document, const Inspec
             if (editorui::Button("Remove"))
             {
                 removed = name;
+            }
+            ImGui::BeginDisabled(index == 0);
+            if (editorui::Button("Move Up"))
+            {
+                moved = name;
+                movedTo = index - 1;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (editorui::Button("Move Down"))
+            {
+                moved = name;
+                movedTo = index + 1;
             }
             if (m_renaming == name && (result.finished || result.cancelled))
             {
@@ -136,9 +161,9 @@ void MaterialGraphBlackboard::Draw(MaterialGraphDocument& document, const Inspec
         {
             names.emplace_back(parameter.m_desc.m_name, TypeName(parameter.m_desc.m_type));
         }
-        for (const auto& [name, kind] : names)
+        for (std::size_t i = 0; i < names.size(); ++i)
         {
-            row(name, kind);
+            row(names[i].first, names[i].second, i);
         }
     }
     if (editorui::SectionHeader("Textures", editorui::Icon::Texture))
@@ -174,10 +199,16 @@ void MaterialGraphBlackboard::Draw(MaterialGraphDocument& document, const Inspec
                                : texture.m_usage == core::MaterialTextureUsage::Data     ? "Data"
                                                                                          : "Color");
         }
-        for (const auto& [name, kind] : names)
+        for (std::size_t i = 0; i < names.size(); ++i)
         {
-            row(name, kind);
+            row(names[i].first, names[i].second, i);
         }
+    }
+    if (!moved.empty())
+    {
+        static_cast<void>(document.Edit("Reorder", [&moved, movedTo](MaterialGraphSource& source) {
+            return MaterialGraphEdits::Move(source, moved, movedTo);
+        }));
     }
     if (!removed.empty())
     {

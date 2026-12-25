@@ -8,6 +8,11 @@
 #include <string>
 #include <vector>
 
+namespace reality::assetmeta
+{
+class MaterialNodeLibrary;
+}
+
 namespace reality::editor
 {
 
@@ -29,7 +34,8 @@ class MaterialEditor final : public IAssetDocument
 public:
     // The Factory of AssetDocumentHost for core::AssetType::Material.
     static std::unique_ptr<IAssetDocument> Open(AssetDocumentContext& context, const AssetCatalogEntry& entry,
-                                                std::vector<std::string>& errors);
+                                                std::vector<std::string>& errors,
+                                                const assetmeta::MaterialNodeLibrary* nodes = nullptr);
     ~MaterialEditor() override;
 
     core::AssetId GetAsset() const noexcept override { return m_asset; }

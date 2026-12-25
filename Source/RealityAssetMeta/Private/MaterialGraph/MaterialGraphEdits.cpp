@@ -185,6 +185,34 @@ bool MaterialGraphEdits::Rename(MaterialGraphSource& source, std::string_view fr
     return true;
 }
 
+bool MaterialGraphEdits::Move(MaterialGraphSource& source, std::string_view name, std::size_t index)
+{
+    const auto move = [index](auto& list, const auto& isWanted) {
+        const auto found = std::find_if(list.begin(), list.end(), isWanted);
+        if (found == list.end())
+        {
+            return false;
+        }
+        const auto target = list.begin() + static_cast<std::ptrdiff_t>(std::min(index, list.size() - 1));
+        if (target == found)
+        {
+            return false;
+        }
+        if (target < found)
+        {
+            std::rotate(target, found, found + 1);
+        }
+        else
+        {
+            std::rotate(found, found + 1, target + 1);
+        }
+        return true;
+    };
+    return HasParameter(source, name)
+        ? move(source.m_parameters, [name](const auto& entry) { return entry.m_desc.m_name == name; })
+        : move(source.m_textures, [name](const auto& entry) { return entry.m_source.m_name == name; });
+}
+
 bool MaterialGraphEdits::Remove(MaterialGraphSource& source, std::string_view name)
 {
     const bool isParameter = HasParameter(source, name);

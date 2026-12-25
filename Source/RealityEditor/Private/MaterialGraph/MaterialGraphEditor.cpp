@@ -23,6 +23,7 @@
 #include <RealityEditor/Documents/AssetDocumentContext.h>
 #include <RealityEditor/Inspector/InspectorContext.h>
 #include <RealityEditor/Inspector/PropertyTree.h>
+#include <RealityEditor/MaterialGraph/MaterialGraphCodeView.h>
 #include <RealityEditor/MaterialGraph/MaterialGraphDocument.h>
 #include <RealityEditor/Material/MaterialLivePreview.h>
 #include <RealityEditor/NodeGraph/GraphFragment.h>
@@ -97,6 +98,27 @@ MaterialGraphEditor::MaterialGraphEditor(AssetDocumentContext& context, const As
     , m_viewport(context.m_images, context.m_input)
 {
     m_canvas.SetDropTarget([this](const glm::vec2& position) { AcceptDrop(position); });
+    m_canvas.SetNodeMenu([this](core::NodeId node) {
+        const core::GraphNode* const found = m_document->GetContent().m_graph.FindNode(node);
+        if (found == nullptr || !found->m_type->m_name.starts_with("Constant.")
+            || !ImGui::MenuItem("Convert to Parameter"))
+        {
+            return;
+        }
+        std::string name;
+        static_cast<void>(m_document->Edit("Convert to Parameter", [node, &name](MaterialGraphSource& source) {
+            name = MaterialGraphEdits::Promote(source, node, "Parameter");
+            return !name.empty();
+        }));
+        for (const core::GraphNode& added : m_document->GetContent().m_graph.GetNodes())
+        {
+            if (!name.empty() && MaterialNodeLibrary::IsParameter(*added.m_type)
+                && m_document->GetSubtitle(added.m_id) == name)
+            {
+                m_canvas.Select(added.m_id);
+            }
+        }
+    });
     m_stage.ShowMaterial(m_asset);
     m_viewport.FrameAsset(m_stage.GetBounds());
 }
@@ -257,14 +279,19 @@ void MaterialGraphEditor::Draw(const AssetDocumentArea& area)
     const InspectorContext inspector{.registry = m_context.m_inspectors,
                                      .session = m_document->GetSession(),
                                      .assets = &m_context.m_picker};
+    const bool hasPreview = m_isPreviewVisible && !m_canvas.IsFocusMode();
     m_canvas.Draw({.area = area.m_rect,
                    .notes = m_notes,
                    .inspector = &inspector,
                    .isInputBlocked = area.m_isInputBlocked,
-                   .coveredWidth = m_isPreviewVisible
+                   .coveredWidth = hasPreview
                        ? (m_previewWidth > 0.0f ? m_previewWidth : 300.0f * scale)
                        : 0.0f});
 
+    if (m_canvas.IsFocusMode())
+    {
+        return;
+    }
     // The preview, over the top left corner of the canvas.
     const float margin = 8.0f * scale;
     const float bar = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x;
@@ -519,6 +546,28 @@ void MaterialGraphEditor::DrawDetails()
         DrawMaterialDetails(context);
     }
     m_blackboard.Draw(*m_document, context);
+    if (editorui::SectionHeader("Code", editorui::Icon::Code, false))
+    {
+        DrawCode();
+    }
+}
+
+void MaterialGraphEditor::DrawCode()
+{
+    const auto& compiled = m_document->GetCompiled();
+    if (!compiled)
+    {
+        editorui::MutedText("The graph has errors: there is no code.");
+        return;
+    }
+    if (editorui::Button("Copy Code"))
+    {
+        ImGui::SetClipboardText(compiled->m_hlsl.c_str());
+    }
+    if (const core::NodeId clicked = MaterialGraphCodeView::Draw(*compiled, m_canvas.GetSelection().GetActive()))
+    {
+        m_canvas.Reveal(clicked);
+    }
 }
 
 void MaterialGraphEditor::AcceptDrop(const glm::vec2& position)
@@ -593,7 +642,7 @@ void MaterialGraphEditor::AcceptDrop(const glm::vec2& position)
 
 PreviewFrame MaterialGraphEditor::GetPreviewFrame() const
 {
-    return m_isPreviewVisible ? m_viewport.MakeFrame(m_stage, m_asset.m_value) : PreviewFrame{};
+    return m_isPreviewVisible && !m_canvas.IsFocusMode() ? m_viewport.MakeFrame(m_stage, m_asset.m_value) : PreviewFrame{};
 }
 
 void MaterialGraphEditor::OnAssetsChanged()

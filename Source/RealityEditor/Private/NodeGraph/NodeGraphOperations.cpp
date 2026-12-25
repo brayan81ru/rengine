@@ -5,6 +5,7 @@
 #include <RealityCore/NodeGraph/NodeMetadata.h>
 #include <RealityCore/NodeGraph/NodeType.h>
 #include <RealityCore/NodeGraph/PinType.h>
+#include <RealityEditor/NodeGraph/GraphAutoLayout.h>
 #include <RealityEditor/NodeGraph/INodeGraphDocument.h>
 
 #include <algorithm>
@@ -431,6 +432,7 @@ GraphFragment NodeGraphOperations::Copy(const INodeGraphDocument& document, std:
     {
         fragment.m_origin = glm::vec2(0.0f);
     }
+    fragment.m_data = document.CopyData(fragment.m_nodes);
     return fragment;
 }
 
@@ -443,6 +445,7 @@ std::vector<core::NodeId> NodeGraphOperations::Paste(INodeGraphDocument& documen
         return added;
     }
     core::NodeGraph& graph = document.BeginEdit("Paste").m_graph;
+    document.PasteData(fragment.m_data);
     std::map<std::uint32_t, core::NodeId> ids;
     for (const core::GraphNode& node : fragment.m_nodes)
     {
@@ -515,6 +518,80 @@ std::uint32_t NodeGraphOperations::AddComment(INodeGraphDocument& document, cons
     comments.push_back(comment);
     document.CommitEdit();
     return comment.m_id;
+}
+
+bool NodeGraphOperations::SetGroupName(INodeGraphDocument& document, std::uint32_t group, std::string name)
+{
+    const auto& groups = document.GetContent().m_annotations.m_groups;
+    const auto found = std::ranges::find(groups, group, &core::GraphGroup::m_id);
+    if (found == groups.end() || found->m_name == name)
+    {
+        return false;
+    }
+    for (core::GraphGroup& g : document.BeginEdit("Rename Group").m_annotations.m_groups)
+    {
+        if (g.m_id == group)
+        {
+            g.m_name = std::move(name);
+        }
+    }
+    document.CommitEdit();
+    return true;
+}
+
+bool NodeGraphOperations::SetCommentText(INodeGraphDocument& document, std::uint32_t comment, std::string text)
+{
+    const auto& comments = document.GetContent().m_annotations.m_comments;
+    const auto found = std::ranges::find(comments, comment, &core::GraphComment::m_id);
+    if (found == comments.end() || found->m_text == text)
+    {
+        return false;
+    }
+    // The box grows with its text, from the size that a new one has.
+    std::size_t lines = 1;
+    std::size_t longest = 0;
+    std::size_t length = 0;
+    for (const char c : text)
+    {
+        lines += c == '\n' ? 1 : 0;
+        length = c == '\n' ? 0 : length + 1;
+        longest = std::max(longest, length);
+    }
+    const core::GraphComment standard;
+    const glm::vec2 size = glm::max(
+        standard.m_size, glm::vec2(8.0f * static_cast<float>(longest) + 16.0f, 18.0f * static_cast<float>(lines) + 16.0f));
+    for (core::GraphComment& c : document.BeginEdit("Edit Comment").m_annotations.m_comments)
+    {
+        if (c.m_id == comment)
+        {
+            c.m_text = std::move(text);
+            c.m_size = size;
+        }
+    }
+    document.CommitEdit();
+    return true;
+}
+
+bool NodeGraphOperations::Arrange(INodeGraphDocument& document)
+{
+    const auto positions = [](const core::AnnotatedGraph& content) {
+        std::vector<glm::vec2> result;
+        for (const core::GraphNode& node : content.m_graph.GetNodes())
+        {
+            result.push_back(node.m_position);
+        }
+        return result;
+    };
+    const std::vector<glm::vec2> before = positions(document.GetContent());
+    core::AnnotatedGraph& content = document.BeginEdit("Auto Layout");
+    GraphAutoLayout::Apply(content, {});
+    if (positions(content) == before)
+    {
+        document.CancelEdit();
+        return false;
+    }
+    document.CommitEdit();
+    return true;
 }
 
 bool NodeGraphOperations::RemoveComment(INodeGraphDocument& document, std::uint32_t comment)

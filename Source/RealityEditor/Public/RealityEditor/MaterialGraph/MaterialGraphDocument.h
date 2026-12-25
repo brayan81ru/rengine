@@ -64,6 +64,8 @@ public:
     bool IsEditing() const noexcept override { return m_before.has_value(); }
     bool IsUnique(const core::NodeType& type) const noexcept override; // The output nodes.
     std::string GetSubtitle(core::NodeId node) const override; // The parameter or the texture that it reads.
+    std::any CopyData(std::span<const core::GraphNode> nodes) const override; // Those entries, with their values.
+    void PasteData(const std::any& data) override;
 
     // One step of undo with a change of assetmeta::MaterialGraphEdits. If edit returns false nothing changes.
     bool Edit(std::string label, const std::function<bool(assetmeta::MaterialGraphSource& source)>& edit);

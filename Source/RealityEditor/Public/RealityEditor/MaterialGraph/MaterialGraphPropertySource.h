@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <vector>
 
@@ -52,6 +53,7 @@ private:
     assetmeta::MaterialGraphSource& m_source;
     FindPath m_findPath;
     mutable std::map<std::uint64_t, std::string> m_paths; // Of the textures that were read, as in MaterialPropertySource.
+    std::map<std::string, std::pair<float, float>> m_ranges; // Removed limits of parameters, for undo.
 };
 
 } // namespace reality::editor

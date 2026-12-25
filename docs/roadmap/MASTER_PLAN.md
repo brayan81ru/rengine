@@ -1887,11 +1887,12 @@ El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/materia
 - Hecho: soltar cable, copiar, cortar, pegar y duplicar entre pestañas (un nodo pegado crea el parámetro o la textura que nombra, sin su valor), menús de nodo, pin y cable como los del editor anterior, cambio de variante y campos sobre el nodo activo, con tests en `Tests/RealityEditor/NodeGraphTest.cpp`, `GraphFieldsTest.cpp` y `MaterialGraphEditorTest.cpp`, y capturas. Linux y macOS pendientes de CI.
 
 ### Ticket E.20c — Editor de nodos: organización
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.20b | Spec: §3 (R3.13)
 - Alcance: grupos, comentarios, minimapa, auto layout y modo Focus.
 - Archivos principales: `RealityEditor/NodeGraph`
 - Aceptación: el auto layout no solapa nodos y es un solo paso de undo; mover un grupo mueve sus nodos; nada de esto cambia el HLSL.
+- Hecho: auto layout (`GraphAutoLayout`, un paso de undo), modo Focus (oculta la previsualización y los detalles de la pestaña), botón y edición de comentarios y nombre de grupos (menú o doble clic); grupos y minimapa ya existían. Tests en `MaterialGraphEditorTest.cpp` y capturas en Windows. Linux y macOS pendientes de CI.
 
 ### Ticket E.20d — Campos de curva y de gradiente
 - Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor
@@ -1912,11 +1913,12 @@ El Ticket E.21 se divide en E.21a y E.21b.
 - Hecho: crear, abrir en pestaña con sus detalles, editar nodos, parámetros y texturas, errores en su nodo, previsualización, guardar y asignar a una malla, comprobado con capturas; tests en `Tests/RealityEditor/MaterialGraphEditorTest.cpp`. Sin comprobar a ojo que guardar y cocinar no parpadea ni vuelve a ejecutar DXC (comparten `Library/ShaderCache`). Linux y macOS pendientes de CI.
 
 ### Ticket E.21b — Editor de Material Graph: instancias y autoría
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.21a, E.20b | Spec: §6, §10 (R6.1, R10.22)
 - Alcance: instancias de un grafo en `MaterialEditor`; metadatos de los parámetros (nombre, ayuda, categoría, unidad y límites), reordenarlos y arrastrarlos al lienzo; convertir una constante en parámetro; soltar imágenes en el lienzo con `AssetDrag`; elección del shader base; código generado.
 - Archivos principales: `RealityEditor/MaterialGraph, RealityEditor/Material`
 - Aceptación: un parámetro público aparece en la instancia con su nombre, ayuda y rango, y cambiarlo no compila; soltar una imagen crea sus nodos conectados y el destino se ve durante el arrastre; renombrar un parámetro actualiza sus nodos en un paso de undo; un clic en una línea del código selecciona su nodo.
+- Hecho: instancias de un grafo en `MaterialEditor` (metadatos y orden del grafo), unidad y límites de parámetros, reordenar (botones o arrastrando en la lista), arrastrar al lienzo, «Convert to Parameter», elección de base, vista de código con clic a nodo, y pegar conserva valores e imagen. Soltar imágenes ya existía y no se ha probado de nuevo con ratón, como tampoco el arrastre de parámetros ni el clic en una línea del código. Tests en `MaterialGraphEditorTest.cpp` y capturas en Windows. Linux y macOS pendientes de CI.
 
 El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 

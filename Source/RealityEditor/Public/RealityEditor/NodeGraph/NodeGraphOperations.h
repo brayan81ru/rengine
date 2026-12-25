@@ -73,6 +73,11 @@ public:
     static bool Ungroup(INodeGraphDocument& document, std::uint32_t group); // The nodes stay.
     static std::uint32_t AddComment(INodeGraphDocument& document, const glm::vec2& position);
     static bool RemoveComment(INodeGraphDocument& document, std::uint32_t comment);
+    static bool SetGroupName(INodeGraphDocument& document, std::uint32_t group, std::string name);
+    static bool SetCommentText(INodeGraphDocument& document, std::uint32_t comment, std::string text);
+
+    // GraphAutoLayout as one step. false: the nodes already were there.
+    static bool Arrange(INodeGraphDocument& document);
 };
 
 } // namespace reality::editor

@@ -22,6 +22,17 @@
 
 namespace reality::editor
 {
+namespace
+{
+
+// What the copied nodes read.
+struct FragmentData
+{
+    std::vector<assetmeta::MaterialGraphParameter> m_parameters{};
+    std::vector<assetmeta::MaterialGraphTexture> m_textures{};
+};
+
+} // namespace
 
 using assetmeta::MaterialGraphCompiler;
 using assetmeta::MaterialGraphDiagnostic;
@@ -209,6 +220,66 @@ void MaterialGraphDocument::NameNodes(const MaterialGraphSource& before)
 bool MaterialGraphDocument::IsUnique(const core::NodeType& type) const noexcept
 {
     return MaterialNodeLibrary::GetShaderBase(type).has_value();
+}
+
+std::any MaterialGraphDocument::CopyData(std::span<const core::GraphNode> nodes) const
+{
+    FragmentData data;
+    for (const core::GraphNode& node : nodes)
+    {
+        const bool isParameter = MaterialNodeLibrary::IsParameter(*node.m_type);
+        if (!isParameter && !MaterialNodeLibrary::IsTexture(*node.m_type))
+        {
+            continue;
+        }
+        const std::string& name = std::get<std::string>(
+            node.m_properties[*node.m_type->FindProperty(MaterialNodeLibrary::kNameProperty)]);
+        for (const assetmeta::MaterialGraphParameter& parameter : m_source.m_parameters)
+        {
+            if (isParameter && parameter.m_desc.m_name == name)
+            {
+                data.m_parameters.push_back(parameter);
+            }
+        }
+        for (const assetmeta::MaterialGraphTexture& texture : m_source.m_textures)
+        {
+            if (!isParameter && texture.m_source.m_name == name)
+            {
+                data.m_textures.push_back(texture);
+            }
+        }
+    }
+    return data;
+}
+
+// Only what is not here: an entry of the same name is the one that the pasted nodes read.
+void MaterialGraphDocument::PasteData(const std::any& data)
+{
+    const FragmentData* const copied = std::any_cast<FragmentData>(&data);
+    if (copied == nullptr)
+    {
+        return;
+    }
+    const auto isTaken = [this](const std::string& name) {
+        return std::ranges::any_of(m_source.m_parameters,
+                                   [&name](const auto& entry) { return entry.m_desc.m_name == name; })
+            || std::ranges::any_of(m_source.m_textures,
+                                   [&name](const auto& entry) { return entry.m_source.m_name == name; });
+    };
+    for (const assetmeta::MaterialGraphParameter& parameter : copied->m_parameters)
+    {
+        if (!isTaken(parameter.m_desc.m_name))
+        {
+            m_source.m_parameters.push_back(parameter);
+        }
+    }
+    for (const assetmeta::MaterialGraphTexture& texture : copied->m_textures)
+    {
+        if (!isTaken(texture.m_source.m_name))
+        {
+            m_source.m_textures.push_back(texture);
+        }
+    }
 }
 
 std::string MaterialGraphDocument::GetSubtitle(core::NodeId node) const

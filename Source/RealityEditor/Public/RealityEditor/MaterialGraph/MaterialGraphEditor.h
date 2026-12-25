@@ -55,6 +55,7 @@ public:
     core::AssetId GetAsset() const noexcept override { return m_asset; }
     void Draw(const AssetDocumentArea& area) override;
     void DrawDetails() override;
+    bool IsFocused() const noexcept override { return m_canvas.IsFocusMode(); }
     PreviewFrame GetPreviewFrame() const override;
     void OnAssetsChanged() override;
     bool HasDrafts() const noexcept override;
@@ -79,6 +80,7 @@ private:
     void DrawNodeDetails(const InspectorContext& context);
     void DrawMaterialDetails(const InspectorContext& context);
     void DrawErrors();
+    void DrawCode();
 
     AssetDocumentContext& m_context;
     core::AssetId m_asset;

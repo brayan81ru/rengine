@@ -5,6 +5,9 @@
 #include <RealityAssetMeta/Material/MaterialResolver.h>
 #include <RealityAssetMeta/Material/MaterialSourceFile.h>
 #include <RealityAssetMeta/Material/MaterialWriter.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphCompiler.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphFile.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
 #include <RealityCore/Assets/MaterialView.h>
 #include <RealityCore/Assets/TextureView.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
@@ -73,7 +76,12 @@ struct LoadedParent
     MaterialDescription resolved{}; // As MaterialResolver takes it.
     MaterialDescription values{}; // With those of the whole chain.
     std::string name{};
+    std::shared_ptr<const core::MaterialShaderDesc> graphShader{}; // Of the graph at the top of the chain.
 };
+
+// The description of the shader of a graph, with its parameters and textures in the order of the graph, which is the one
+// that its instances show. nullptr: it cannot be read or has errors.
+using GraphShader = std::function<std::shared_ptr<const core::MaterialShaderDesc>(const AssetCatalogEntry& entry)>;
 
 template <class T>
 void Overlay(std::vector<T>& base, const std::vector<T>& over)
@@ -94,7 +102,8 @@ void Overlay(std::vector<T>& base, const std::vector<T>& over)
 
 std::optional<LoadedParent> LoadParent(const AssetCatalog& catalog, const core::MaterialShaderRegistry& shaders,
                                        const MaterialResolver::FindTexture& findTexture, std::string_view path,
-                                       std::set<std::string>& visited, std::string& error)
+                                       const GraphShader& graphShader, std::set<std::string>& visited,
+                                       std::string& error)
 {
     const AssetCatalogEntry* const entry = MaterialTextureReferences::FindEntry(catalog, core::AssetType::Material, path, ".rmat");
     if (entry == nullptr)
@@ -125,6 +134,15 @@ std::optional<LoadedParent> LoadParent(const AssetCatalog& catalog, const core::
         }
         parent.resolved = assetmeta::MaterialWriter::Read(view);
         parent.values = parent.resolved;
+        if (entry->m_file.extension() == assetmeta::MaterialGraphFile::kExtension)
+        {
+            parent.graphShader = graphShader(*entry);
+            if (!parent.graphShader)
+            {
+                error = "the parent \"" + std::string(path) + "\" has errors in its graph";
+                return std::nullopt;
+            }
+        }
         return parent;
     }
     const auto source = ReadSource(entry->m_file, error);
@@ -136,7 +154,7 @@ std::optional<LoadedParent> LoadParent(const AssetCatalog& catalog, const core::
     std::optional<MaterialResolver::Parent> base;
     if (source->m_isInstance)
     {
-        above = LoadParent(catalog, shaders, findTexture, source->m_parent, visited, error);
+        above = LoadParent(catalog, shaders, findTexture, source->m_parent, graphShader, visited, error);
         if (!above)
         {
             return std::nullopt;
@@ -144,7 +162,13 @@ std::optional<LoadedParent> LoadParent(const AssetCatalog& catalog, const core::
         base = MaterialResolver::Parent{above->id, &above->resolved};
     }
     std::vector<std::string> errors;
-    auto resolved = MaterialResolver::Resolve(*source, base, shaders, findTexture, errors);
+    if (above)
+    {
+        parent.graphShader = above->graphShader;
+    }
+    auto resolved = parent.graphShader
+        ? MaterialResolver::Resolve(*source, base, *parent.graphShader, findTexture, errors)
+        : MaterialResolver::Resolve(*source, base, shaders, findTexture, errors);
     if (!resolved)
     {
         error = "the parent \"" + std::string(path) + "\" is not valid: " + Join(errors);
@@ -178,6 +202,16 @@ void Sort(MaterialSource& source, const core::MaterialShaderDesc& shader)
     Sort(source.m_parameters, shader.m_parameters);
     Sort(source.m_textures, shader.m_textures);
     Sort(source.m_options, shader.m_options);
+}
+
+// In the order of the lists of a graph.
+template <class T, class Entry, class NameOf>
+void Sort(std::vector<T>& list, const std::vector<Entry>& order, const NameOf& nameOf)
+{
+    std::ranges::stable_sort(list, {}, [&](const T& item) {
+        return std::ranges::find_if(order, [&](const Entry& entry) { return nameOf(entry) == item.m_name; })
+            - order.begin();
+    });
 }
 
 // What is written: without the overrides of no texture, nor a cutoff that nothing uses.
@@ -245,13 +279,15 @@ private:
 } // namespace
 
 MaterialDocument::MaterialDocument(AssetCatalogEntry entry, const AssetCatalog& catalog,
-                                   const core::MaterialShaderRegistry& shaders)
+                                   const core::MaterialShaderRegistry& shaders,
+                                   const assetmeta::MaterialNodeLibrary* nodes)
     : m_entry(std::move(entry))
     , m_catalog(catalog)
     , m_shaders(shaders)
     , m_file(m_entry.m_file)
     , m_properties(m_types, m_source, m_inheritance,
                    [this](core::AssetId id) { return MaterialTextureReferences::FindPath(m_catalog, m_texturePaths, id); })
+    , m_nodes(nodes)
 {
     core::TypeBuilder<core::AssetId>(m_types, "AssetId").Property<&core::AssetId::m_value>("Value");
     core::EnumBuilder<core::MaterialBlendMode>(m_types, "MaterialBlendMode")
@@ -270,7 +306,8 @@ MaterialDocument::MaterialDocument(AssetCatalogEntry entry, const AssetCatalog& 
 
 std::unique_ptr<MaterialDocument> MaterialDocument::Open(const AssetCatalogEntry& entry, const AssetCatalog& catalog,
                                                          const core::MaterialShaderRegistry& shaders,
-                                                         std::vector<std::string>& errors)
+                                                         std::vector<std::string>& errors,
+                                                         const assetmeta::MaterialNodeLibrary* nodes)
 {
     if (!IsSource(entry.m_file))
     {
@@ -285,7 +322,7 @@ std::unique_ptr<MaterialDocument> MaterialDocument::Open(const AssetCatalogEntry
                            "edit the files that it writes.");
         return nullptr;
     }
-    std::unique_ptr<MaterialDocument> document(new MaterialDocument(entry, catalog, shaders));
+    std::unique_ptr<MaterialDocument> document(new MaterialDocument(entry, catalog, shaders, nodes));
     std::string error;
     if (!document->Reload(error))
     {
@@ -293,6 +330,39 @@ std::unique_ptr<MaterialDocument> MaterialDocument::Open(const AssetCatalogEntry
         return nullptr;
     }
     return document;
+}
+
+std::shared_ptr<const core::MaterialShaderDesc> MaterialDocument::FindGraphShader(const AssetCatalogEntry& entry)
+{
+    std::string error;
+    SettingsTextFile file(entry.m_file);
+    if (m_nodes == nullptr || !file.Read(error))
+    {
+        return nullptr;
+    }
+    std::string key = entry.m_cookedPath + '\n' + file.GetText();
+    if (const auto found = m_graphShaders.find(key); found != m_graphShaders.end())
+    {
+        return found->second;
+    }
+    std::vector<std::string> errors;
+    const auto graph = assetmeta::MaterialGraphFile::Read(file.GetText(), *m_nodes, errors);
+    std::vector<assetmeta::MaterialGraphDiagnostic> diagnostics;
+    auto compiled = graph ? assetmeta::MaterialGraphCompiler::Compile(*graph, entry.m_cookedPath, *m_nodes, m_shaders,
+                                                                      diagnostics)
+                          : std::nullopt;
+    if (!compiled)
+    {
+        return nullptr;
+    }
+    // The compiled one is sorted by name; only the block of the material cares.
+    auto shader = std::make_shared<core::MaterialShaderDesc>(std::move(compiled->m_shader));
+    Sort(shader->m_parameters, graph->m_parameters,
+         [](const assetmeta::MaterialGraphParameter& p) -> const std::string& { return p.m_desc.m_name; });
+    Sort(shader->m_textures, graph->m_textures,
+         [](const assetmeta::MaterialGraphTexture& t) -> const std::string& { return t.m_source.m_name; });
+    m_graphShaders.emplace(std::move(key), shader);
+    return shader;
 }
 
 void MaterialDocument::RefreshInheritance()
@@ -315,7 +385,9 @@ void MaterialDocument::RefreshInheritance()
             return id;
         };
         std::set<std::string> visited{m_entry.m_cookedPath};
-        auto parent = LoadParent(m_catalog, m_shaders, findTexture, m_source.m_parent, visited, m_parentError);
+        const GraphShader graphShader = [this](const AssetCatalogEntry& entry) { return FindGraphShader(entry); };
+        auto parent =
+            LoadParent(m_catalog, m_shaders, findTexture, m_source.m_parent, graphShader, visited, m_parentError);
         if (!parent)
         {
             return;
@@ -324,7 +396,9 @@ void MaterialDocument::RefreshInheritance()
         m_parentDescription = std::move(parent->resolved);
         m_inheritance.m_parent = std::move(parent->values);
         m_inheritance.m_parentName = std::move(parent->name);
-        m_inheritance.m_shader = m_shaders.FindShader(m_inheritance.m_parent.m_shader);
+        m_inheritance.m_graphShader = std::move(parent->graphShader);
+        m_inheritance.m_shader = m_inheritance.m_graphShader ? m_inheritance.m_graphShader.get()
+                                                             : m_shaders.FindShader(m_inheritance.m_parent.m_shader);
     }
     else
     {
@@ -367,8 +441,10 @@ const std::optional<MaterialDescription>& MaterialDocument::GetDescription()
         }
         return id;
     };
-    m_description =
-        MaterialResolver::Resolve(Effective(m_source, blendMode), parent, m_shaders, findTexture, m_errors);
+    m_description = m_inheritance.m_graphShader
+        ? MaterialResolver::Resolve(Effective(m_source, blendMode), parent, *m_inheritance.m_graphShader, findTexture,
+                                    m_errors)
+        : MaterialResolver::Resolve(Effective(m_source, blendMode), parent, m_shaders, findTexture, m_errors);
     return m_description;
 }
 
@@ -411,14 +487,17 @@ bool MaterialDocument::SetParent(core::AssetId parent)
     const auto findTexture = [this](std::string_view path, core::MaterialTextureUsage usage) {
         return MaterialTextureReferences::FindId(m_catalog, path, usage, m_isSrgb);
     };
-    const auto loaded = LoadParent(m_catalog, m_shaders, findTexture, entry->m_cookedPath, visited, error);
+    const GraphShader graphShader = [this](const AssetCatalogEntry& found) { return FindGraphShader(found); };
+    const auto loaded =
+        LoadParent(m_catalog, m_shaders, findTexture, entry->m_cookedPath, graphShader, visited, error);
     if (!loaded)
     {
         return false;
     }
     MaterialSource before = m_source;
     m_source.m_parent = entry->m_cookedPath;
-    if (const core::MaterialShaderDesc* const desc = m_shaders.FindShader(loaded->values.m_shader))
+    if (const core::MaterialShaderDesc* const desc =
+            loaded->graphShader ? loaded->graphShader.get() : m_shaders.FindShader(loaded->values.m_shader))
     {
         Keep(m_source, *desc);
     }

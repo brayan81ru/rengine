@@ -28,6 +28,9 @@ public:
     // The content of the details panel of its tab, beside the preview. Only of the active document, after Draw.
     virtual void DrawDetails() = 0;
 
+    // Draw takes the whole tab, without the details, such as the focus mode of a graph.
+    virtual bool IsFocused() const noexcept { return false; }
+
     // Of the last Draw.
     virtual PreviewFrame GetPreviewFrame() const = 0;
 

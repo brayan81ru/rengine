@@ -27,10 +27,12 @@
 #include <RealityEditorUI/Widgets/Button.h>
 #include <RealityEditorUI/Widgets/CurveField.h>
 #include <RealityEditorUI/Widgets/GradientField.h>
+#include <RealityEditorUI/Widgets/TextField.h>
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -283,6 +285,13 @@ void NodeGraphCanvas::DrawContextMenu()
     using Kind = NodeGraphInteraction::MenuKind;
     if (!ImGui::BeginPopup(kContextPopup))
     {
+        // A click outside closes the menu without the field knowing it: what was written is kept.
+        if (const std::uint32_t id = std::exchange(m_textId, 0u); id != 0)
+        {
+            static_cast<void>(m_menu.m_kind == Kind::Group
+                                  ? NodeGraphOperations::SetGroupName(m_document, id, m_annotationText)
+                                  : NodeGraphOperations::SetCommentText(m_document, id, m_annotationText));
+        }
         return;
     }
     const core::NodeGraph& graph = m_document.GetContent().m_graph;
@@ -357,6 +366,10 @@ void NodeGraphCanvas::DrawContextMenu()
                 m_view.Frame(*rect, editorui::EditorTheme::Get().GetScale());
             }
         }
+        if (nodes.size() == 1 && m_nodeMenu)
+        {
+            m_nodeMenu(active);
+        }
         if (ImGui::MenuItem("Group", "Ctrl+G"))
         {
             static_cast<void>(NodeGraphOperations::Group(m_document, "Group", nodes));
@@ -430,15 +443,47 @@ void NodeGraphCanvas::DrawContextMenu()
     }
     else if (m_menu.m_kind == Kind::Group && m_selection.GetGroup() != 0)
     {
+        const std::uint32_t group = m_selection.GetGroup();
+        const auto& groups = m_document.GetContent().m_annotations.m_groups;
+        const auto found = std::ranges::find(groups, group, &core::GraphGroup::m_id);
+        if (m_textId != group && found != groups.end())
+        {
+            m_textId = group;
+            m_annotationText = found->m_name;
+        }
+        ImGui::TextDisabled("Group");
+        ImGui::SetNextItemWidth(220.0f * editorui::EditorTheme::Get().GetScale());
+        if (editorui::TextField("##GroupName", m_annotationText, "Name").finished)
+        {
+            static_cast<void>(NodeGraphOperations::SetGroupName(m_document, group, m_annotationText));
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Ungroup", "Del"))
         {
+            m_textId = 0;
             RemoveSelection();
         }
     }
     else if (m_menu.m_kind == Kind::Comment && m_selection.GetComment() != 0)
     {
+        const std::uint32_t comment = m_selection.GetComment();
+        const auto& comments = m_document.GetContent().m_annotations.m_comments;
+        const auto found = std::ranges::find(comments, comment, &core::GraphComment::m_id);
+        if (m_textId != comment && found != comments.end())
+        {
+            m_textId = comment;
+            m_annotationText = found->m_text;
+        }
+        ImGui::TextDisabled("Comment");
+        ImGui::SetNextItemWidth(260.0f * editorui::EditorTheme::Get().GetScale());
+        if (editorui::TextAreaField("##CommentText", m_annotationText).finished)
+        {
+            static_cast<void>(NodeGraphOperations::SetCommentText(m_document, comment, m_annotationText));
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Delete Comment", "Del"))
         {
+            m_textId = 0;
             RemoveSelection();
         }
     }
@@ -486,6 +531,24 @@ void NodeGraphCanvas::Draw(const Frame& frame)
         static_cast<void>(NodeGraphOperations::Group(m_document, "Group", Selected(m_selection)));
     }
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (editorui::Button("Comment"))
+    {
+        const glm::vec2 center = m_view.GetVisible().GetCenter() - core::GraphComment{}.m_size * 0.5f;
+        m_selection.SetComment(NodeGraphOperations::AddComment(m_document, center));
+    }
+    ImGui::SameLine();
+    if (editorui::Button("Auto Layout") && NodeGraphOperations::Arrange(m_document))
+    {
+        m_isFrameAllWanted = true;
+    }
+    ImGui::SameLine();
+    if (editorui::Button(m_isFocusMode ? "Exit Focus" : "Focus",
+                         m_isFocusMode ? editorui::ButtonStyle::Primary : editorui::ButtonStyle::Normal))
+    {
+        m_isFocusMode = !m_isFocusMode;
+        m_isFrameAllWanted = true;
+    }
     ImGui::SameLine();
     if (m_statusSeconds > 0.0f)
     {
