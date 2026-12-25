@@ -1819,11 +1819,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23 en `docs/arch
 - Hecho: verificado en Windows: `MaterialEditorTest` (metadatos, editar/deshacer/rehacer de master e instancia, guardar y cocinar con el mismo `.rmat` byte a byte, material no válido, parámetros frente a borrador), `MaterialDraftGpuTest` (con validación de sincronización y sin errores: borrador, guardado y cocinado dan la misma imagen, 0 píxeles distintos; cubre el cambio en GPU de E.19b) y capturas del editor. Los materiales de dentro de un modelo se rechazan con la indicación de importarlos. Cerrar la pestaña justo tras guardar, antes de que llegue el cocinado, enseña en la escena el anterior hasta entonces. La escena en vivo y el ratón no se han probado a mano. Linux y macOS pendientes de CI.
 
 ### Ticket E.19f — Editor de mallas
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.19d, 8.2b | Spec: §3 (R3.19)
 - Alcance: vista previa con LOD forzado y vistas de depuración; vértices, triángulos y error por LOD, meshlets y tamaño; huecos de material con nombre, editables si son `External`; ajustes de LOD y meshlets de su `.rmeta`.
 - Archivos principales: `RealityEditor/Mesh`
 - Aceptación: los números coinciden con el `.rmesh`; reasignar un hueco se ve al momento y tras cocinar; cambiar los LOD y aplicar actualiza la malla y sus datos sin reabrirla.
+- Hecho: verificado en Windows: `MeshEditorTest` (metadatos, editar/deshacer/rehacer y cocinado de los LOD; extraer materiales con `CookQueue` y reasignar un hueco con un paso de undo y tras cocinar; datos frente al `.rmesh`) y capturas del editor sin errores de validación. Sustituye a `AssetPreviewDocument`. Antes de guardar, elegir "None" en un hueco sigue mostrando el material cocinado. El ratón, el LOD forzado, las vistas de depuración y el botón de extraer en la interfaz no se han probado a mano. Linux y macOS pendientes de CI.
 
 ### Ticket E.19g — Editor de texturas
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

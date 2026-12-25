@@ -40,6 +40,10 @@ public:
     // Cooks the sources again. Nothing if a job that has not started will do it.
     void Cook();
 
+    // model: a path inside of the sources. Its materials become assets of their own (AssetCooker --import) and its .rmeta
+    // names them; then cooks. Like an import, the project only changes if everything succeeds.
+    void ExtractMaterials(std::string model);
+
     // Of the next jobs; empty: the platform of the editor. A change cooks again.
     void SetProfile(const std::string& profile);
     const std::string& GetProfile() const noexcept { return m_profile; }
@@ -57,6 +61,7 @@ private:
     {
         std::vector<std::filesystem::path> m_files{}; // Empty: only cooks.
         std::string m_folder{};
+        std::string m_model{}; // Not empty: extracts its materials.
     };
     struct Running;
 

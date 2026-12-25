@@ -42,7 +42,9 @@ add_library(RealityEditor STATIC
     Private/Material/MaterialPropertySource.cpp
     Private/Documents/SettingsActionBar.cpp
     Private/Documents/AssetDocumentHost.cpp
-    Private/Documents/AssetPreviewDocument.cpp
+    Private/Mesh/MeshEditor.cpp
+    Private/Mesh/MeshFacts.cpp
+    Private/Mesh/MeshMaterialSlots.cpp
     Private/Preview/PreviewStage.cpp
     Private/Preview/PreviewViewport.cpp
     Private/Project/ProjectPropertySource.cpp
@@ -199,12 +201,14 @@ target_sources(RealityEditor
         Public/RealityEditor/Documents/AssetDocumentArea.h
         Public/RealityEditor/Documents/AssetDocumentContext.h
         Public/RealityEditor/Documents/AssetDocumentHost.h
-        Public/RealityEditor/Documents/AssetPreviewDocument.h
         Public/RealityEditor/Documents/IAssetDocument.h
         Public/RealityEditor/Material/MaterialDocument.h
         Public/RealityEditor/Material/MaterialEditor.h
         Public/RealityEditor/Material/MaterialLivePreview.h
         Public/RealityEditor/Material/MaterialPropertySource.h
+        Public/RealityEditor/Mesh/MeshEditor.h
+        Public/RealityEditor/Mesh/MeshFacts.h
+        Public/RealityEditor/Mesh/MeshMaterialSlots.h
         Public/RealityEditor/Preview/PreviewFrame.h
         Public/RealityEditor/Preview/PreviewSettings.h
         Public/RealityEditor/Preview/PreviewShape.h

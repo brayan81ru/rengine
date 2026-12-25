@@ -5,6 +5,7 @@ reality_add_test(RealityEditor
     AssetSettingsTest.cpp
     ConsolePanelTest.cpp
     MaterialEditorTest.cpp
+    MeshEditorTest.cpp
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
     GizmoTest.cpp

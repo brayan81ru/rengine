@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityEditor/Preview/PreviewShape.h>
+#include <RealityRenderer/Renderer/SceneDebugView.h>
 
 #include <cstdint>
 #include <optional>
@@ -23,6 +24,7 @@ struct PreviewSettings
     bool m_isSunVisible = true;
     bool m_isGroundVisible = true;
     std::optional<std::int32_t> m_forcedLod{}; // Only of a mesh. Empty: the one of the distance, as in the game.
+    std::optional<renderer::SceneDebugView> m_debugView{}; // Only of a mesh. Empty: r.Debug.View.
 
     friend bool operator==(const PreviewSettings&, const PreviewSettings&) = default;
 };

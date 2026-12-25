@@ -46,6 +46,7 @@ public:
         bool isResizing = false; // PanelHost::IsResizing.
         bool isInputBlocked = false; // A dialog is open.
         std::string_view message{}; // Loading, an error. Usually empty.
+        int lodCount = 0; // Of the mesh, for the level that may be forced. 0: not known.
     };
 
     // Also moves the camera, and gives the optics of the stage to it.

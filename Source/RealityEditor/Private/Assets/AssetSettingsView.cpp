@@ -66,7 +66,7 @@ void DrawSettings(const InspectorRegistry& registry, AssetPicker* picker, AssetM
         return;
     }
     InspectorContext context{.registry = registry, .session = document.GetSession(), .filter = search, .assets = picker};
-    if (hasImport && ImGui::CollapsingHeader("Import", ImGuiTreeNodeFlags_DefaultOpen))
+    if (hasImport && hidden != "Import" && ImGui::CollapsingHeader("Import", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ImGui::PushID("Import");
         DrawWithout(context, PropertyHandle(source, objects, {"Import", {}}), hidden);
@@ -126,7 +126,8 @@ void AssetSettingsView::Draw(AssetMetaDocument& document)
     ImGui::SetNextItemWidth(-FLT_MIN);
     editorui::SearchField("##AssetSettingSearch", m_search, "Search settings...");
     ImGui::Separator();
-    if (ImGui::BeginChild("##AssetSettings"))
+    if (ImGui::BeginChild("##AssetSettings", ImVec2(0.0f, 0.0f),
+                          m_isAutoHeight ? ImGuiChildFlags_AutoResizeY : ImGuiChildFlags_None))
     {
         DrawSettings(m_registry, m_picker, document, m_search, m_hidden, m_wantedLayer);
     }

@@ -12,10 +12,10 @@
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Documents/AssetDocumentContext.h>
 #include <RealityEditor/Documents/AssetDocumentHost.h>
-#include <RealityEditor/Documents/AssetPreviewDocument.h>
 #include <RealityEditor/Documents/SceneDocument.h>
 #include <RealityEditor/Import/CookQueue.h>
 #include <RealityEditor/Material/MaterialEditor.h>
+#include <RealityEditor/Mesh/MeshEditor.h>
 #include <RealityEditor/Preview/PreviewFrame.h>
 #include <RealityEditor/Scene/SceneSession.h>
 #include <RealityEditor/Viewport/SceneViewport.h>
@@ -51,6 +51,9 @@ void EditorApplication::CreateDocuments()
         .m_dialogs = m_shell->GetDialogs(),
         .m_toasts = m_shell->GetToasts(),
         .m_cook = m_cook ? std::function<void()>([this] { m_cook->Cook(); }) : std::function<void()>(),
+        .m_extractMaterials = m_cook
+            ? std::function<void(const std::string&)>([this](const std::string& model) { m_cook->ExtractMaterials(model); })
+            : std::function<void(const std::string&)>(),
         .m_reveal =
             [this](const std::string& path) {
                 m_assetBrowser->Select({path});
@@ -68,14 +71,14 @@ void EditorApplication::CreateDocuments()
                 }
             }});
     m_documents = std::make_unique<editor::AssetDocumentHost>(*m_documentContext);
-    // The editors of meshes and textures register here (Tickets E.19f and E.19g).
+    // The editor of textures registers here (Ticket E.19g).
     m_documents->Register(core::AssetType::Material,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
                               return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
                           });
     m_documents->Register(core::AssetType::Mesh,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
-                              return editor::AssetPreviewDocument::Open(*m_documentContext, entry, errors);
+                              return editor::MeshEditor::Open(*m_documentContext, entry, errors);
                           });
     AddDocumentCommands();
 }

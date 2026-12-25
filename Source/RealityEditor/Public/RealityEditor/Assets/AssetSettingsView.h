@@ -33,7 +33,11 @@ public:
     // The tab to show next, as a PropertyAddress::m_component: "Platform/macos". Empty: the one that there is.
     void SetLayer(std::string layer) { m_wantedLayer = std::move(layer); }
 
-    void Hide(std::string_view path) { m_hidden = path; } // A PropertyPath of the import settings, such as "Materials".
+    // A PropertyPath of the import settings, such as "Materials", or "Import" for the whole of them.
+    void Hide(std::string_view path) { m_hidden = path; }
+
+    // As tall as its rows, inside of something else that scrolls, instead of filling what is left with a scroll of its own.
+    void SetAutoHeight() noexcept { m_isAutoHeight = true; }
 
 private:
     const InspectorRegistry& m_registry;
@@ -41,6 +45,7 @@ private:
     std::string m_search;
     std::string m_wantedLayer;
     std::string m_hidden;
+    bool m_isAutoHeight = false;
 };
 
 } // namespace reality::editor

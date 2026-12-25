@@ -44,6 +44,8 @@ struct AssetDocumentContext
     editorui::ToastManager& m_toasts;
 
     std::function<void()> m_cook{}; // Cooks what has been saved. Empty: there is no cooker.
+    // Writes the materials of a model of the project (its path in it) as assets, and cooks. Empty: there is no cooker.
+    std::function<void(const std::string& model)> m_extractMaterials{};
     std::function<void(const std::string& path)> m_reveal{}; // Selects an asset in the browser.
     std::function<void(const std::string& path)> m_open{}; // Opens the document of another asset.
 };

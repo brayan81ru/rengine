@@ -1,7 +1,9 @@
 #pragma once
 
+#include <RealityAssetMeta/ModelImportSettings.h>
 #include <RealityCore/Assets/AssetHandle.h>
 #include <RealityCore/Assets/MeshView.h>
+#include <RealityCore/Reflection/TypeRegistry.h>
 #include <RealityEditor/Assets/AssetSettingsView.h>
 #include <RealityEditor/Documents/IAssetDocument.h>
 #include <RealityEditor/Mesh/MeshFacts.h>
@@ -54,20 +56,27 @@ public:
     void EndFrame() override;
 
 private:
-    MeshEditor(AssetDocumentContext& context, const AssetCatalogEntry& entry, std::unique_ptr<AssetMetaDocument> settings);
+    MeshEditor(AssetDocumentContext& context, const AssetCatalogEntry& entry);
 
+    void LoadSettings(std::vector<std::string>& errors); // Null m_settings without a source of its own.
+    void ReadLoaded();
+    void SyncMaterials(); // Gives the preview the materials that are chosen.
     void DrawFacts();
     void DrawSlots();
 
     AssetDocumentContext& m_context;
     core::AssetId m_asset;
     std::string m_name;
+    core::TypeRegistry m_types; // Before the document of the settings, which uses it.
     std::unique_ptr<AssetMetaDocument> m_settings; // Null: without source.
     AssetSettingsView m_settingsView;
     core::AssetHandle<core::MeshView> m_loading; // Until m_facts are read.
     std::optional<MeshFacts> m_facts;
+    assetmeta::ModelImportSettings m_shown{}; // Those of the materials that the preview has.
     PreviewStage m_stage;
     PreviewViewport m_viewport;
+    bool m_isShownStale = true;
+    bool m_isFramed = false;
 };
 
 } // namespace reality::editor

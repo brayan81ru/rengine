@@ -1,6 +1,10 @@
 #include <RealityEditor/Preview/PreviewViewport.h>
 
 #include <RealityEditor/Preview/PreviewStage.h>
+
+#include "../Viewport/DebugViewNames.h"
+
+#include <RealityCore/Formats/MeshFormat.h>
 #include <RealityEditor/Viewport/EditorCameraController.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
 #include <RealityEngine/ImGui/ImGuiImages.h>
@@ -26,7 +30,7 @@ constexpr const char* kShapes[] = {"Sphere", "Cube", "Plane", "Capsule"};
 static_assert(std::size(kShapes) == static_cast<std::size_t>(PreviewShape::Count));
 
 // The controls of the PreviewSettings.
-void DrawRow(PreviewStage& stage)
+void DrawRow(PreviewStage& stage, int lodCount)
 {
     const float scale = editorui::EditorTheme::Get().GetScale();
     PreviewSettings settings = stage.GetSettings();
@@ -47,8 +51,24 @@ void DrawRow(PreviewStage& stage)
     {
         int lod = settings.m_forcedLod.value_or(-1);
         ImGui::SetNextItemWidth(100.0f * scale);
-        ImGui::SliderInt("##Lod", &lod, -1, 7, lod < 0 ? "Auto LOD" : "LOD %d");
+        const int last = (lodCount > 0 ? lodCount : static_cast<int>(core::MeshFormat::kMaxLodCount)) - 1;
+        lod = std::min(lod, last);
+        ImGui::SliderInt("##Lod", &lod, -1, last, lod < 0 ? "Auto LOD" : "LOD %d");
         settings.m_forcedLod = lod < 0 ? std::nullopt : std::optional<std::int32_t>(lod);
+        ImGui::SameLine();
+        const auto view = static_cast<std::size_t>(settings.m_debugView.value_or(renderer::SceneDebugView::None));
+        ImGui::SetNextItemWidth(140.0f * scale);
+        if (ImGui::BeginCombo("##View", kDebugViewNames[view], ImGuiComboFlags_HeightLarge))
+        {
+            for (std::size_t i = 0; i < kDebugViewNames.size(); ++i)
+            {
+                if (ImGui::Selectable(kDebugViewNames[i], i == view))
+                {
+                    settings.m_debugView = static_cast<renderer::SceneDebugView>(i);
+                }
+            }
+            ImGui::EndCombo();
+        }
     }
     ImGui::SameLine();
     ImGui::Checkbox("Sun", &settings.m_isSunVisible);
@@ -87,7 +107,7 @@ void PreviewViewport::Draw(PreviewStage& stage, const Frame& frame)
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav))
     {
         ImGui::SetCursorScreenPos(ImVec2(frame.area.position.x + margin, frame.area.position.y + margin * 0.5f));
-        DrawRow(stage);
+        DrawRow(stage, frame.lodCount);
     }
     ImGui::EndChild();
 
@@ -166,6 +186,7 @@ PreviewFrame PreviewViewport::MakeFrame(const PreviewStage& stage, std::uint64_t
     result.m_camera = &m_camera;
     result.m_view.key = key;
     result.m_view.forcedLod = stage.GetSettings().m_forcedLod;
+    result.m_view.debugView = stage.GetSettings().m_debugView;
     return result;
 }
 

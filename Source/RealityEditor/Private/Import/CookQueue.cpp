@@ -6,6 +6,7 @@
 #include <RealityEditor/Import/ImportPlanner.h>
 
 #include <atomic>
+#include <span>
 #include <exception>
 #include <string_view>
 #include <system_error>
@@ -71,6 +72,24 @@ bool RunCooker(const CookQueueDesc& desc, const std::vector<std::string>& argume
     return false;
 }
 
+// Writes the .rmeta of a model of the staging folder in the root that has the model.
+std::string CopyMeta(const fs::path& staging, std::span<const fs::path> roots, const std::string& model)
+{
+    const auto source = core::Paths::FromUtf8(model);
+    const auto meta = core::Paths::FromUtf8(model + ".rmeta");
+    std::error_code error;
+    for (auto root = roots.rbegin(); source && meta && root != roots.rend(); ++root)
+    {
+        if (!fs::exists(*root / *source, error))
+        {
+            continue;
+        }
+        fs::copy_file(staging / *meta, *root / *meta, fs::copy_options::overwrite_existing, error);
+        return error ? "Cannot write " + model + ".rmeta: " + error.message() : std::string();
+    }
+    return model + " is not in the project";
+}
+
 } // namespace
 
 struct CookQueue::Running
@@ -105,7 +124,7 @@ void CookQueue::Import(std::vector<fs::path> files, std::string folder)
 {
     if (!files.empty())
     {
-        m_pending.push_back({std::move(files), std::move(folder)});
+        m_pending.push_back({std::move(files), std::move(folder), {}});
     }
 }
 
@@ -114,6 +133,14 @@ void CookQueue::Cook()
     if (m_pending.empty())
     {
         m_pending.push_back({});
+    }
+}
+
+void CookQueue::ExtractMaterials(std::string model)
+{
+    if (!model.empty())
+    {
+        m_pending.push_back({{}, {}, std::move(model)});
     }
 }
 
@@ -175,6 +202,12 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
         }
         result.m_assets = std::move(plan.m_assets);
     }
+    if (!job.m_model.empty()
+        && (!RunCooker(desc, {"--source", Utf8(staging), "--import", job.m_model}, result)
+            || !RunCooker(desc, {"--source", Utf8(staging), "--create-metadata"}, result)))
+    {
+        return result;
+    }
     // The cooker takes the policy from the root of the sources: that of a project is copied there for the cook.
     const fs::path policy = staging / "Assets.rcook";
     std::error_code missing;
@@ -202,7 +235,15 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
     {
         fs::remove(policy, missing); // Not a file of an import.
     }
-    if (result.m_isImport)
+    if (!job.m_model.empty())
+    {
+        // Its .rmeta is not a new file: it is written next to the model. Before the new ones, which then leave it.
+        if (std::string reason = CopyMeta(staging, roots, job.m_model); !reason.empty())
+        {
+            return fail(std::move(reason));
+        }
+    }
+    if (result.m_isImport || !job.m_model.empty())
     {
         if (std::string reason = CookWorkspace::CopyNewFiles(staging, roots); !reason.empty())
         {
@@ -231,7 +272,8 @@ std::optional<CookResult> CookQueue::Update(bool mayStart)
     {
         Job job = std::move(m_pending.front());
         m_pending.pop_front();
-        m_title = job.m_files.empty() ? "Cooking assets"
+        m_title = !job.m_model.empty() ? "Extracting the materials of " + job.m_model
+            : job.m_files.empty() ? "Cooking assets"
             : job.m_files.size() == 1 ? "Importing " + Utf8(job.m_files.front().filename())
                                       : "Importing " + std::to_string(job.m_files.size()) + " items";
         m_started = std::chrono::steady_clock::now();

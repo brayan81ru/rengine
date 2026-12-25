@@ -403,4 +403,9 @@ engine::SceneExtractor& SceneSession::GetExtractor() noexcept
     return m_impl->assets->GetExtractor();
 }
 
+core::AssetLoader& SceneSession::GetLoader() noexcept
+{
+    return m_impl->assets->GetLoader();
+}
+
 } // namespace reality::editor

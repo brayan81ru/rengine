@@ -13,6 +13,7 @@
 
 namespace reality::core
 {
+class AssetLoader;
 class ThreadPool;
 }
 
@@ -119,6 +120,9 @@ public:
 
     // To give it drafts of materials.
     engine::SceneExtractor& GetExtractor() noexcept;
+
+    // Of the assets that are drawn, to read one. Valid until ReloadAssets.
+    core::AssetLoader& GetLoader() noexcept;
 
 private:
     struct Impl;

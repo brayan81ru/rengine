@@ -1,5 +1,7 @@
 #include <RealityEditor/Viewport/ViewportToolbar.h>
 
+#include "DebugViewNames.h"
+
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/CVar/ICVar.h>
 #include <RealityEditorUI/Widgets/Button.h>
@@ -24,15 +26,6 @@ namespace
 
 constexpr std::string_view kDebugView = "r.Debug.View";
 constexpr std::string_view kSpeed = "sys.Editor.Camera.Speed";
-
-// By the value of renderer::SceneDebugView.
-constexpr std::array kViewNames{
-    "Rendered",      "Base Color",       "World Normal",      "Roughness",        "Metallic",
-    "Reflectance",   "Occlusion",        "Emissive",          "Depth",            "Shadow Cascades",
-    "Shadow Texels", "Shadow Penumbra",  "Shadow Visibility", "Local Texels",     "Local Penumbra",
-    "Local Visibility", "Local Count",   "Shadow Atlas",      "Ray Base Color",   "Ray Depth Error",
-    "Ray Motion",
-};
 
 } // namespace
 
@@ -113,10 +106,10 @@ void ViewportToolbar::DrawDebugView()
     {
         return;
     }
-    const bool isKnown = *current >= 0 && static_cast<std::size_t>(*current) < kViewNames.size();
+    const bool isKnown = *current >= 0 && static_cast<std::size_t>(*current) < kDebugViewNames.size();
     char label[64];
     std::snprintf(label, sizeof(label), "%s###ViewMode",
-                  isKnown ? kViewNames[static_cast<std::size_t>(*current)] : "?");
+                  isKnown ? kDebugViewNames[static_cast<std::size_t>(*current)] : "?");
     if (editorui::Button(label))
     {
         ImGui::OpenPopup("##ViewModes");
@@ -124,9 +117,9 @@ void ViewportToolbar::DrawDebugView()
     ImGui::SetItemTooltip("View mode");
     if (ImGui::BeginPopup("##ViewModes"))
     {
-        for (std::size_t i = 0; i < kViewNames.size(); ++i)
+        for (std::size_t i = 0; i < kDebugViewNames.size(); ++i)
         {
-            if (ImGui::Selectable(kViewNames[i], static_cast<std::int32_t>(i) == *current))
+            if (ImGui::Selectable(kDebugViewNames[i], static_cast<std::int32_t>(i) == *current))
             {
                 m_cvars.Set(kDebugView, core::CVarValue{static_cast<std::int32_t>(i)}, core::CVarLayer::Runtime);
             }
