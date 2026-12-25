@@ -32,16 +32,18 @@ core::CVar<bool> CVarConeCulling("r.Meshlets.ConeCulling", true,
                                  "Does not draw the clusters whose triangles are all seen from behind.");
 core::CVar<std::int32_t> CVarMaxNodes("r.Meshlets.MaxNodes", 131072,
                                       "Nodes of the hierarchies of clusters in each step of their traversal. Those that "
-                                      "do not fit are not drawn.");
+                                      "do not fit are not drawn.", core::CVarFlags::None, {.m_min = 64});
 core::CVar<std::int32_t> CVarMaxCandidates("r.Meshlets.MaxCandidates", 524288,
                                            "Clusters to test in each pass of the culling. Those that do not fit are not "
-                                           "drawn.");
+                                           "drawn.", core::CVarFlags::None, {.m_min = 64});
 core::CVar<std::int32_t> CVarMaxVisible("r.Meshlets.MaxVisible", 131072,
                                         "Clusters to draw in each pass of the culling, at most 262144. Those that do "
-                                        "not fit are not drawn.");
+                                        "not fit are not drawn.",
+                                        core::CVarFlags::None, {.m_min = 64, .m_max = 262144});
 core::CVar<std::int32_t> CVarMaxTriangles("r.Meshlets.MaxTriangles", 4194304,
                                           "Triangles of clusters to draw in each pass of the culling without mesh "
-                                          "shaders, 12 bytes each one. Those that do not fit are not drawn.");
+                                          "shaders, 12 bytes each one. Those that do not fit are not drawn.",
+                                          core::CVarFlags::None, {.m_min = 64, .m_max = 11184810});
 
 std::uint32_t GetCapacity(const core::CVar<std::int32_t>& variable, std::uint32_t max)
 {

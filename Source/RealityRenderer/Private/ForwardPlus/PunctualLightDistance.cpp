@@ -14,13 +14,14 @@ constexpr PunctualLightDistance kDefaults;
 
 core::CVar<float> CVarMaxDistance("r.Lights.MaxDistance", kDefaults.maxDistance,
                                   "Meters from the camera at which every point and spot light ends, besides the limit of "
-                                  "each one. 0: no limit.");
+                                  "each one. 0: no limit.", core::CVarFlags::None, {.m_min = 0, .m_unit = "m"});
 core::CVar<float> CVarMaxShadowDistance("r.Shadows.Local.MaxDistance", kDefaults.maxShadowDistance,
                                         "Meters from the camera at which the shadow of every point and spot light ends, "
-                                        "besides the limit of each one. 0: no limit.");
+                                        "besides the limit of each one. 0: no limit.",
+                                        core::CVarFlags::None, {.m_min = 0, .m_unit = "m"});
 core::CVar<float> CVarFade("r.Lights.DistanceFade", kDefaults.fade,
                            "Fraction of the distance of a light, and of the one of its shadow, in which they fade, from "
-                           "0.01 to 1.");
+                           "0.01 to 1.", core::CVarFlags::None, {.m_min = 0.01, .m_max = 1});
 
 // The lowest of two limits, where 0, negative and NaN are none.
 float GetLimit(float a, float b) noexcept

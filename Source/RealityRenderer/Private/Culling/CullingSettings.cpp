@@ -23,7 +23,8 @@ core::CVar<std::int32_t> CVarMeshLod("r.Mesh.Lod", -1,
                                      "Negative: the one that r.Mesh.MaxErrorPixels gives.");
 core::CVar<float> CVarMaxErrorPixels("r.Mesh.MaxErrorPixels", 1.0f,
                                      "Error on the screen, in pixels, that a mesh may have because of its level of "
-                                     "detail, from 0.1 to 100. Smaller is more detailed.");
+                                     "detail, from 0.1 to 100. Smaller is more detailed.",
+                                     core::CVarFlags::None, {.m_min = 0.1, .m_max = 100, .m_unit = "px"});
 
 } // namespace
 

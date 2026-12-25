@@ -24,10 +24,12 @@ namespace
 {
 
 core::CVar<std::int32_t> CVarRetainedFrames("r.RenderAssets.RetainedFrames", 300,
-                                            "Frames without use after which an asset is released.");
+                                            "Frames without use after which an asset is released.",
+                                            core::CVarFlags::None, {.m_min = 1, .m_unit = "frames"});
 core::CVar<std::int32_t> CVarUploadBudget(
     "r.Loading.UploadBudgetMB", 32,
-    "MiB of textures and meshes that a frame gives to the GPU; at least one asset. The rest waits for the next frames.");
+    "MiB of textures and meshes that a frame gives to the GPU; at least one asset. The rest waits for the next frames.",
+    core::CVarFlags::None, {.m_min = 0, .m_unit = "MiB"});
 
 // What the copy of a texture costs.
 std::uint64_t GetByteSize(const core::TextureView& view) noexcept

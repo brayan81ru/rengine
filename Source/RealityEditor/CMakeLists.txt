@@ -67,6 +67,11 @@ add_library(RealityEditor STATIC
     Private/Project/ProjectPropertySource.cpp
     Private/Project/ProjectSettingsDocument.cpp
     Private/Project/ProjectSettingsPanel.cpp
+    Private/Project/RenderCapabilities.cpp
+    Private/Project/RenderChoiceDrawer.cpp
+    Private/Project/RenderSettingGroups.cpp
+    Private/Project/RenderSettingLookup.cpp
+    Private/Project/RenderSettingsSection.cpp
     Private/Project/SettingsTextFile.cpp
     Private/Project/StartupCVars.cpp
     Private/Commands/ComponentCommand.cpp
@@ -265,6 +270,13 @@ target_sources(RealityEditor
         Public/RealityEditor/Project/ProjectSettingsDocument.h
         Public/RealityEditor/Project/ProjectSettingsPanel.h
         Public/RealityEditor/Project/ProjectSettingsPanelDesc.h
+        Public/RealityEditor/Project/RenderCapabilities.h
+        Public/RealityEditor/Project/RenderChoice.h
+        Public/RealityEditor/Project/RenderNeed.h
+        Public/RealityEditor/Project/RenderSetting.h
+        Public/RealityEditor/Project/RenderSettingGroup.h
+        Public/RealityEditor/Project/RenderSettingGroups.h
+        Public/RealityEditor/Project/RenderSettingsSection.h
         Public/RealityEditor/Project/SettingsTextFile.h
         Public/RealityEditor/Project/StartupCVars.h
         Public/RealityEditor/Commands/EntitiesCommand.h

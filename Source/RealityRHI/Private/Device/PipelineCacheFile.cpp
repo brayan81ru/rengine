@@ -34,7 +34,8 @@ core::CVar<bool> CVarEnabled("r.PipelineCache.Enabled", true,
                              core::CVarFlags::StartupOnly);
 
 core::CVar<std::int32_t> CVarMaxMegabytes("r.PipelineCache.MaxMegabytes", 512,
-                                           "A larger pipeline cache file is discarded and compiled again.");
+                                           "A larger pipeline cache file is discarded and compiled again.",
+                                          core::CVarFlags::None, {.m_min = 0, .m_unit = "MB"});
 
 core::CVar<std::int32_t> CVarSimulatedDriver("r.PipelineCache.SimulatedDriverVersion", 0,
                                              "If not 0, the version of the driver for the pipeline cache file.",

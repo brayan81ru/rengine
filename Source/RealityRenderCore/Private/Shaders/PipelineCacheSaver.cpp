@@ -19,7 +19,7 @@ namespace
 
 core::CVar<std::int32_t> CVarSaveInterval("r.PipelineCache.SaveInterval", 30,
                                           "Seconds between two saves of the pipeline cache while running. 0: only when "
-                                          "starting and closing.");
+                                          "starting and closing.", core::CVarFlags::None, {.m_min = 0, .m_unit = "s"});
 
 } // namespace
 

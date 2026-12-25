@@ -37,13 +37,16 @@ namespace
 // Defined here because it is of the pipelines; whoever starts the game is who reads it.
 core::CVar<std::int32_t> CVarCreationMode("r.Pipelines.CreationMode",
                                           static_cast<std::int32_t>(PipelineCreationMode::Precompile),
-                                          "0: compiled before the game starts. 1: in background while it runs.");
+                                          "0: compiled before the game starts. 1: in background while it runs.",
+                                          core::CVarFlags::None, {.m_min = 0, .m_max = 1});
 
 core::CVar<std::int32_t> CVarLoadingWorkers("r.Pipelines.LoadingWorkers", 0,
-                                            "Workers that create pipelines at once while loading. 0: all but one.");
+                                            "Workers that create pipelines at once while loading. 0: all but one.",
+                                            core::CVarFlags::None, {.m_min = 0});
 
 core::CVar<std::int32_t> CVarPlayingWorkers("r.Pipelines.PlayingWorkers", 0,
-                                            "Workers that create pipelines at once while playing. 0: a quarter.");
+                                            "Workers that create pipelines at once while playing. 0: a quarter.",
+                                            core::CVarFlags::None, {.m_min = 0});
 
 // automatic: what 0 means. At least one, and never more than there are.
 std::uint32_t WorkerLimit(std::int32_t value, std::uint32_t automatic, std::uint32_t workers)

@@ -1,5 +1,8 @@
 #include <RealityEditor/Project/ProjectPropertySource.h>
 
+#include "RenderChoiceDrawer.h"
+#include "RenderSettingLookup.h"
+
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/CVar/CVarText.h>
 #include <RealityCore/CVar/ICVar.h>
@@ -7,6 +10,7 @@
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityEditor/Console/CVarList.h>
 #include <RealityEditor/Project/ProjectSettingsData.h>
+#include <RealityEditor/Project/RenderSetting.h>
 #include <RealityEditor/Properties/PropertyAddress.h>
 
 #include <charconv>
@@ -61,24 +65,6 @@ std::optional<std::size_t> FindLayer(std::string_view component) noexcept
     return error == std::errc() && parsed == end && layer < engine::LayerMask::kLayerCount ? std::optional(layer)
                                                                                             : std::nullopt;
 }
-
-// What a CVar does not say about its numbers. Those of the compilation of shaders, which have their own group.
-struct NumberRange
-{
-    std::string_view name{};
-    double min = 0.0;
-    std::optional<double> max{};
-    std::string_view unit{};
-};
-
-constexpr NumberRange kRanges[] = {
-    {"r.Pipelines.CreationMode", 0.0, 1.0},
-    {"r.Pipelines.ScreenDelay", 0.0, {}, "s"},
-    {"r.Pipelines.LoadingWorkers", 0.0},
-    {"r.Pipelines.PlayingWorkers", 0.0},
-    {"r.PipelineCache.SaveInterval", 0.0, {}, "s"},
-    {"r.PipelineCache.MaxMegabytes", 0.0, {}, "MB"},
-};
 
 // Empty: not the address of a CVar.
 std::string_view CVarName(std::string_view component) noexcept
@@ -147,20 +133,13 @@ PropertyDescription ProjectPropertySource::Describe(const PropertyAddress& addre
                 help += "\nNeeds a restart of the editor.";
             }
             set(PropertyMetadata::kTooltip, std::move(help));
-            for (const NumberRange& range : kRanges)
+            // Those of the settings of rendering have their own name, and a combo if they have choices.
+            if (const RenderSetting* const setting = RenderSettingLookup::Find(cvarName))
             {
-                if (range.name != cvarName)
+                set(PropertyMetadata::kDisplayName, std::string(setting->m_label));
+                if (!setting->m_choices.empty())
                 {
-                    continue;
-                }
-                set(PropertyMetadata::kMin, range.min);
-                if (range.max)
-                {
-                    set(PropertyMetadata::kMax, *range.max);
-                }
-                if (!range.unit.empty())
-                {
-                    set(PropertyMetadata::kUnit, std::string(range.unit));
+                    set(RenderChoiceDrawer::kKey, true);
                 }
             }
         }

@@ -20,7 +20,8 @@ namespace
 constexpr std::int32_t kMaxAnisotropy = 16;
 
 core::CVar<std::int32_t> CVarMaxAnisotropy("r.Textures.MaxAnisotropy", kMaxAnisotropy,
-                                           "Upper limit of the anisotropy of any sampler, 1 (off) to 16.");
+                                           "Upper limit of the anisotropy of any sampler, 1 (off) to 16.",
+                                           core::CVarFlags::None, {.m_min = 1, .m_max = 16});
 
 bool IsSame(const nvrhi::SamplerDesc& a, const nvrhi::SamplerDesc& b) noexcept
 {

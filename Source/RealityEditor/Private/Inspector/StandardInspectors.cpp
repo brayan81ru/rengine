@@ -1,5 +1,6 @@
 #include <RealityEditor/Inspector/StandardInspectors.h>
 
+#include "../Project/RenderChoiceDrawer.h"
 #include "TagComponentInspector.h"
 #include "ValueDrawer.h"
 
@@ -26,6 +27,7 @@ void StandardInspectors::Register(InspectorRegistry& registry)
     {
         registry.AddDrawerForType(type, std::make_unique<ValueDrawer>());
     }
+    registry.AddDrawerForKey(RenderChoiceDrawer::kKey, std::make_unique<RenderChoiceDrawer>());
     registry.AddDrawerForType("DQuat", std::make_unique<RotationDrawer>());
     // The array of tags must stay sorted and without repetitions.
     registry.AddInspector("TagComponent", std::make_unique<TagComponentInspector>());

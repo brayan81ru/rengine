@@ -23,41 +23,54 @@ constexpr std::int32_t ToInt(std::uint32_t value) noexcept
 core::CVar<bool> CVarEnabled("r.Shadows.Local.Enabled", kDefaults.isEnabled,
                              "Draws the shadows of the point and spot lights.");
 core::CVar<std::int32_t> CVarMaxLights("r.Shadows.Local.MaxLights", ToInt(kDefaults.maxLights),
-                                       "Point and spot lights in the view with a shadow, from 0 to 256.");
+                                       "Point and spot lights in the view with a shadow, from 0 to 256.",
+                                       core::CVarFlags::None, {.m_min = 0, .m_max = 256});
 core::CVar<std::int32_t> CVarAtlasSize("r.Shadows.Local.AtlasSize", ToInt(kDefaults.atlasSize),
-                                       "Texels of the side of a page of the atlas: 2048, 4096 or 8192.");
+                                       "Texels of the side of a page of the atlas: 2048, 4096 or 8192.",
+                                       core::CVarFlags::None, {.m_min = 2048, .m_max = 8192, .m_unit = "texels"});
 core::CVar<std::int32_t> CVarAtlasPages("r.Shadows.Local.AtlasPages", ToInt(kDefaults.atlasPages),
-                                        "Pages of the atlas, from 1 to 4.");
+                                        "Pages of the atlas, from 1 to 4.",
+                                        core::CVarFlags::None, {.m_min = 1, .m_max = 4});
 core::CVar<std::int32_t> CVarMaxResolution("r.Shadows.Local.MaxResolution", ToInt(kDefaults.maxSide),
-                                           "Texels of the side of the largest shadow map: 128, 256, 512, 1024 or 2048.");
+                                           "Texels of the side of the largest shadow map: 128, 256, 512, 1024 or 2048.",
+                                           core::CVarFlags::None, {.m_min = 128, .m_max = 2048, .m_unit = "texels"});
 core::CVar<float> CVarResolutionScale("r.Shadows.Local.ResolutionScale", kDefaults.resolutionScale,
-                                      "Texels of a map for each pixel, at half of the range of the light, from 0.25 to 4.");
+                                      "Texels of a map for each pixel, at half of the range of the light, from 0.25 to 4.",
+                                      core::CVarFlags::None, {.m_min = 0.25, .m_max = 4});
 core::CVar<float> CVarHysteresis("r.Shadows.Local.Hysteresis", kDefaults.hysteresis,
                                  "How far a light goes beyond the size where its resolution changes before it does, from 0 "
-                                 "to 0.4.");
+                                 "to 0.4.", core::CVarFlags::None, {.m_min = 0, .m_max = 0.4});
 core::CVar<std::int32_t> CVarBlendFrames("r.Shadows.Local.BlendFrames", ToInt(kDefaults.blendFrames),
-                                         "Frames in which a map replaces the one with the old resolution, from 0 to 120.");
+                                         "Frames in which a map replaces the one with the old resolution, from 0 to 120.",
+                                         core::CVarFlags::None, {.m_min = 0, .m_max = 120, .m_unit = "frames"});
 core::CVar<float> CVarMinPixels("r.Shadows.Local.MinPixels", kDefaults.minPixels,
-                                "Radius on the screen of the range of the smallest light with a shadow, from 0 to 1000.");
+                                "Radius on the screen of the range of the smallest light with a shadow, from 0 to 1000.",
+                                core::CVarFlags::None, {.m_min = 0, .m_max = 1000, .m_unit = "px"});
 core::CVar<std::int32_t> CVarFacesPerFrame("r.Shadows.Local.FacesPerFrame", ToInt(kDefaults.facesPerFrame),
-                                           "Faces of shadow maps that may be drawn in a frame, from 6 to 64.");
+                                           "Faces of shadow maps that may be drawn in a frame, from 6 to 64.",
+                                           core::CVarFlags::None, {.m_min = 6, .m_max = 64});
 core::CVar<std::int32_t> CVarAheadFacesPerFrame("r.Shadows.Local.AheadFacesPerFrame",
                                                 ToInt(kDefaults.aheadFacesPerFrame),
-                                                "Of those, the ones for lights that are not in the view, from 0 to 64.");
+                                                "Of those, the ones for lights that are not in the view, from 0 to 64.",
+                                                core::CVarFlags::None, {.m_min = 0, .m_max = 64});
 core::CVar<float> CVarFaceBlend("r.Shadows.Local.FaceBlend", kDefaults.faceBlend,
                                 "Texels at each side of the edges between the faces of a light where both are mixed, from 0 "
-                                "to 16.");
+                                "to 16.", core::CVarFlags::None, {.m_min = 0, .m_max = 16, .m_unit = "texels"});
 core::CVar<float> CVarNearPlane("r.Shadows.Local.NearPlane", kDefaults.nearPlane,
-                                "Meters from the center of a light in which nothing casts a shadow, from 0.001 to 1.");
+                                "Meters from the center of a light in which nothing casts a shadow, from 0.001 to 1.",
+                                core::CVarFlags::None, {.m_min = 0.001, .m_max = 1, .m_unit = "m"});
 core::CVar<float> CVarMaxErrorTexels("r.Shadows.Local.MaxErrorTexels", kDefaults.maxErrorTexels,
-                                     "Texels of error of the level of detail of a mesh in these maps, from 0.05 to 8.");
+                                     "Texels of error of the level of detail of a mesh in these maps, from 0.05 to 8.",
+                                     core::CVarFlags::None, {.m_min = 0.05, .m_max = 8, .m_unit = "texels"});
 core::CVar<std::int32_t> CVarFilterSamples("r.Shadows.Local.FilterSamples", ToInt(kDefaults.filterSamples),
-                                           "The most samples in the penumbra of one of these lights, from 8 to 64.");
+                                           "The most samples in the penumbra of one of these lights, from 8 to 64.",
+                                           core::CVarFlags::None, {.m_min = 8, .m_max = 64});
 core::CVar<std::int32_t> CVarSearchSamples("r.Shadows.Local.SearchSamples", ToInt(kDefaults.searchSamples),
-                                           "Samples to find what casts the shadow of one of these lights, from 20 to 48.");
+                                           "Samples to find what casts the shadow of one of these lights, from 20 to 48.",
+                                           core::CVarFlags::None, {.m_min = 20, .m_max = 48});
 core::CVar<float> CVarMinContribution("r.Shadows.Local.MinContribution", kDefaults.minContribution,
                                       "Fraction of the light of a pixel under which the shadow of a light is not read, from 0 "
-                                      "to 0.1.");
+                                      "to 0.1.", core::CVarFlags::None, {.m_min = 0, .m_max = 0.1});
 
 // NaN is the minimum.
 float Limit(float value, float low, float high) noexcept

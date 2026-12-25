@@ -99,7 +99,8 @@ core::CVar<std::int32_t> CVarDebugView(
     core::CVarFlags::DevelopmentOnly);
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
-    "How the light becomes a color of the screen: 0 linear, only clamped, 1 Khronos PBR Neutral.");
+    "How the light becomes a color of the screen: 0 linear, only clamped, 1 Khronos PBR Neutral.",
+                                         core::CVarFlags::None, {.m_min = 0, .m_max = 1});
 
 core::CVar<bool> CVarTranslucents("r.ForwardPlus.Translucents", true, "Draws the materials that blend.");
 

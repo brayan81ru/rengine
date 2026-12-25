@@ -453,6 +453,7 @@ void EditorApplication::CreateSettingsPanels()
         .toasts = m_shell->GetToasts(),
         .catalog = m_assetCatalog.get(),
         .picker = m_assetPicker.get(),
+        .caps = &m_host->GetGraphics().GetDevice().GetCaps(),
         .getOpenScene = [this]() -> std::string {
             if (!m_assetCatalog || !m_scene || m_scene->GetFile().empty())
             {

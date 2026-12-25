@@ -16,7 +16,8 @@ namespace
 {
 
 core::CVar<float> CVarScreenDelay("r.Pipelines.ScreenDelay", 0.5f,
-                                  "Seconds of compiling at startup before the progress screen is shown.");
+                                  "Seconds of compiling at startup before the progress screen is shown.",
+                                  core::CVarFlags::None, {.m_min = 0, .m_unit = "s"});
 
 } // namespace
 

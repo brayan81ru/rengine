@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30b, E.30c y E.30d implementados. E.30a tiene sus headers nuevos escritos, sin implementar.
+Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30a, E.30b, E.30c y E.30d implementados.
 
 ## Principios
 

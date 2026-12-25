@@ -1927,12 +1927,13 @@ El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en heade
 - Aceptación: presupuesto por frame configurable; una miniatura se actualiza al cambiar su asset o una dependencia, y mientras tanto se ve la anterior; memoria y disco limitados; la segunda apertura no dibuja ninguna.
 
 ### Ticket E.30a — Panel de calidad
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`CVarRange` en las CVars `r.*`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityRenderer, RealityRHI, RealityRenderCore
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`CVarRange` en las CVars `r.*`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityRenderer, RealityRHI, RealityRenderCore
 - Depende de: E.25e, 9.6, 10.3 | Spec: §1 (R1.21)
 - Alcance: ajustes de render del proyecto agrupados (sombras del Sol y locales, ray tracing, tonemap, LOD y meshlets, anisotropía) con metadatos, y perfil de escalabilidad, sobre `ProjectPropertySource`. Una capacidad que el equipo no tiene se muestra desactivada con su motivo; lo que pide reiniciar lo dice.
 - Archivos principales: `RealityEditor/Project`
 - Nota: ninguna CVar `r.*` declara hoy sus límites. Las 17 que fija el perfil se muestran sin poder editarse, porque el perfil gana a la capa del proyecto. Pendiente de decisión del autor: editar los valores de cada perfil por proyecto. «Al momento» significa al pulsar Apply, como en el resto del panel Project; si el autor quiere verlo antes de aplicar, es otro cambio.
 - Aceptación: cada CVar `r.*` de una feature implementada tiene grupo, ayuda y límites, comprobado por un test; un cambio se ve al momento y Player lo respeta.
+- Hecho: verificado en Windows (Debug) con los casos `RenderSettings` y `Settings` de `RealityEditor` y capturas de la sección «Rendering» del panel Project; `CVarRange` declarado en las CVars `r.*` mostradas y en las de compilación de shaders. No comprobado: Apply a mano en el editor, el juego exportado, los avisos de capacidad en un equipo sin ella; Linux y macOS quedan para la CI. Cambios de contrato: `ProjectSettingsPanelDesc::caps` y `ProjectSettingsPanel::m_rendering`. Editar los valores de cada perfil sigue pendiente de decisión del autor.
 
 ### Ticket E.30b — Luces y materiales en la escena
 - Estado: Hecho | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityCore

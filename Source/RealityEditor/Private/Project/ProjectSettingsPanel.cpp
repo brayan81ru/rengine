@@ -73,6 +73,7 @@ float LinesHeight(float lines) noexcept
 ProjectSettingsPanel::ProjectSettingsPanel(ProjectSettingsPanelDesc desc)
     : m_desc(std::move(desc))
     , m_startup(m_desc.cvars)
+    , m_rendering(m_desc.cvars, m_desc.caps)
 {
     Load();
 }
@@ -117,6 +118,7 @@ void ProjectSettingsPanel::Draw()
         ImGui::BeginDisabled(isReadOnly);
         DrawProject();
         DrawApplication();
+        DrawRendering();
         DrawStartup();
         DrawShaderCompilation();
         DrawTagsAndLayers();
@@ -159,6 +161,18 @@ void ProjectSettingsPanel::DrawApplication()
     PropertyTree::DrawProperty(context, MakeHandle(*m_document, ProjectPropertySource::kCVarPrefix, kVSync));
     editorui::MutedText("Used by the game when it starts.");
     ImGui::PopID();
+}
+
+void ProjectSettingsPanel::DrawRendering()
+{
+    if (!editorui::SectionHeader("Rendering", editorui::Icon::Sliders))
+    {
+        return;
+    }
+    ProjectPropertySource& source = m_document->GetSource();
+    const InspectorContext context{
+        .registry = m_desc.registry, .session = m_document->GetSession(), .overrides = &source};
+    m_rendering.Draw(context, *m_document);
 }
 
 void ProjectSettingsPanel::DrawStartup()

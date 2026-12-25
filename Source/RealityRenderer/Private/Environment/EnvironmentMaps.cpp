@@ -23,9 +23,11 @@ namespace
 
 core::CVar<std::int32_t> CVarSpecularSize(
     "r.Environment.SpecularSize", 256,
-    "Texels per side of the reflections of the sky, rounded down to a power of two, from 16 to 1024.");
+    "Texels per side of the reflections of the sky, rounded down to a power of two, from 16 to 1024.",
+                                          core::CVarFlags::None, {.m_min = 16, .m_max = 1024, .m_unit = "texels"});
 core::CVar<std::int32_t> CVarSampleCount("r.Environment.SampleCount", 1024,
-                                         "Samples for each texel of the reflections of the sky, from 1 to 4096.");
+                                         "Samples for each texel of the reflections of the sky, from 1 to 4096.",
+                                         core::CVarFlags::None, {.m_min = 1, .m_max = 4096});
 
 constexpr std::int32_t kMaxSize = 1024;
 constexpr std::int32_t kMaxSampleCount = 4096;
