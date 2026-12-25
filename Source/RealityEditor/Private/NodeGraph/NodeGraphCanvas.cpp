@@ -176,9 +176,9 @@ void NodeGraphCanvas::DrawFields(const Frame& frame, core::NodeId node, const Gr
 
     // In units of the canvas, with the font that the painter writes the names in.
     const auto labelWidth = [zoom](const core::PinDesc& pin) {
-        const auto found = pin.m_metadata.find(core::NodeMetadata::kDisplayName);
+        const auto label = pin.m_metadata.find(core::NodeMetadata::kDisplayName);
         const std::string* const text =
-            found == pin.m_metadata.end() ? nullptr : std::get_if<std::string>(&found->second);
+            label == pin.m_metadata.end() ? nullptr : std::get_if<std::string>(&label->second);
         return ImGui::CalcTextSize(text != nullptr ? text->c_str() : pin.m_name.c_str()).x / zoom;
     };
 
