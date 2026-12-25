@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace reality::core
@@ -23,8 +22,8 @@ namespace reality::editor
 // Where everything of a graph is, in the units of the canvas, and what is under a point. The drawing, the cursor, the
 // minimap and the automatic layout use the same numbers. It does not use Dear ImGui, so it is tested without a window.
 //
-// A node has a title, a row for each pair of an input and an output, and a row for each property that is shown on it; a
-// curve or a gradient takes three.
+// A node has a title, a row for each pair of an input and an output, and a row for each property that is shown on it: a
+// text is not, because it is in the subtitle of the title; a curve or a gradient takes three.
 //
 // Ownership: NodeGraphCanvas. Threads: the Game Thread.
 class GraphGeometry
@@ -63,6 +62,9 @@ public:
         GraphRect m_title{}; // What selects and moves it.
     };
 
+    // The rows that a property takes on a node: 0 if it is not shown.
+    static std::uint32_t GetPropertySpan(const core::NodeType& type, std::uint32_t property) noexcept;
+
     static glm::vec2 MeasureNode(const core::NodeType& type, const Metrics& metrics) noexcept;
 
     // Linear in the size of the graph. Once per frame, and again after a change.
@@ -74,7 +76,7 @@ public:
     const std::vector<Group>& GetComments() const noexcept { return m_comments; }
     const GraphRect* FindNode(core::NodeId node) const noexcept; // Null: there is none.
     glm::vec2 GetPin(const GraphPinRef& pin) const noexcept; // Its center. It must exist (asserted).
-    GraphRect GetPropertyRow(core::NodeId node, std::uint32_t property) const noexcept; // Same.
+    GraphRect GetPropertyRow(core::NodeId node, std::uint32_t property) const noexcept; // Same. Empty if not shown.
     GraphRect GetInputRow(core::NodeId node, std::uint32_t input) const noexcept; // Same.
     std::optional<GraphRect> GetBounds() const noexcept; // Of the nodes and comments. Empty: there is nothing.
 
@@ -89,7 +91,6 @@ private:
     Metrics m_metrics{};
     std::vector<Node> m_nodes;
     std::vector<const core::NodeType*> m_types; // Of m_nodes. Of the schema, so they do not move.
-    std::unordered_map<std::uint32_t, std::size_t> m_indices; // NodeId::m_value to its index in m_nodes.
     std::vector<Wire> m_wires;
     std::vector<Group> m_groups;
     std::vector<Group> m_comments;

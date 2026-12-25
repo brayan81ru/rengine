@@ -6,7 +6,9 @@ reality_add_test(RealityEditor
     AssetSettingsTest.cpp
     ConsolePanelTest.cpp
     MaterialEditorTest.cpp
+    MaterialGraphEditorTest.cpp
     MeshEditorTest.cpp
+    NodeGraphTest.cpp
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
     GizmoTest.cpp
@@ -28,6 +30,7 @@ reality_add_test(RealityEditor
     ../RealityCore/FakeInputSource.cpp
     ../RealityCore/MemoryLogSink.cpp
     ../RealityCore/ScopedLogSink.cpp
+    ../RealityCore/TestGraphSchema.cpp
 )
 # MaterialProject cooks its sources with the cooker.
 target_compile_definitions(RealityEditorTests PRIVATE

@@ -63,6 +63,33 @@ struct EditorPalette
     ImVec4 selectionFirst{};
     ImVec4 selectionLast{};
     ImVec4 selectionOther{};
+
+    // The node editor, as in the previous editor: its canvas, its nodes, and the colors of the types of pin and of the
+    // categories of node.
+    ImVec4 graphBg{};
+    ImVec4 graphGrid{};
+    ImVec4 graphGridMajor{};
+    ImVec4 graphNodeBg{};
+    ImVec4 graphNodeHeaderText{};
+    ImVec4 graphSelection{};
+    ImVec4 graphMinimapBg{};
+    ImVec4 graphMinimapNode{};
+    ImVec4 graphTypeFloat{};
+    ImVec4 graphTypeInt{};
+    ImVec4 graphTypeBool{};
+    ImVec4 graphTypeVec2{};
+    ImVec4 graphTypeVec3{};
+    ImVec4 graphTypeVec4{};
+    ImVec4 graphTypeTexture{};
+    ImVec4 graphTypeString{};
+    ImVec4 graphCategoryInput{};
+    ImVec4 graphCategoryMath{};
+    ImVec4 graphCategoryTexture{};
+    ImVec4 graphCategoryVector{};
+    ImVec4 graphCategoryArtistic{};
+    ImVec4 graphCategoryUtility{};
+    ImVec4 graphCategoryOutput{};
+    ImVec4 graphCategoryProperty{};
 };
 
 } // namespace reality::editorui

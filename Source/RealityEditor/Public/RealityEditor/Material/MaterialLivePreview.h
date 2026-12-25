@@ -3,6 +3,8 @@
 #include <RealityAssetMeta/Material/MaterialDescription.h>
 #include <RealityCore/Formats/AssetId.h>
 
+#include <RealityCore/Material/GeneratedMaterialShader.h>
+
 #include <optional>
 
 namespace reality::engine
@@ -35,7 +37,8 @@ public:
     MaterialLivePreview& operator=(const MaterialLivePreview&) = delete;
 
     // The same again costs nothing.
-    void Show(const assetmeta::MaterialDescription& material);
+    // shader: of the master of a material graph, whose program goes inside the draft.
+    void Show(const assetmeta::MaterialDescription& material, const core::GeneratedMaterialShader* shader = nullptr);
 
     // Puts into a draft what was only given as values of parameters. Before the files of the material change, so that
     // Stop goes from what is shown to the cooked file without showing older values in between.
@@ -48,6 +51,7 @@ private:
     engine::SceneExtractor& m_extractor;
     core::AssetId m_material;
     std::optional<assetmeta::MaterialDescription> m_shown;
+    std::optional<core::GeneratedMaterialShader> m_shader; // Of m_shown.
 };
 
 } // namespace reality::editor

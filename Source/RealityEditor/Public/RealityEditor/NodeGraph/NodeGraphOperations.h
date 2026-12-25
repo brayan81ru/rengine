@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Math/Glm.h>
+#include <RealityCore/NodeGraph/GraphConnection.h>
 #include <RealityCore/NodeGraph/GraphEditResult.h>
 #include <RealityCore/NodeGraph/NodeId.h>
 #include <RealityEditor/NodeGraph/GraphFragment.h>
@@ -41,7 +42,11 @@ public:
     static std::size_t RemoveNodes(INodeGraphDocument& document, std::span<const core::NodeId> nodes);
 
     // a and b, in any order: an output and an input. An input that already has a connection and only takes one changes it.
-    static core::GraphEditResult Connect(INodeGraphDocument& document, const GraphPinRef& a, const GraphPinRef& b);
+    // replaced: a connection that goes away in the same step, such as the wire that was taken from its input.
+    // A node without other connections takes the variant of its family whose input has the type of what arrives, so a
+    // "Multiply" added from the menu becomes one of colors when a color is connected to it. It then has another id.
+    static core::GraphEditResult Connect(INodeGraphDocument& document, const GraphPinRef& a, const GraphPinRef& b,
+                                         const std::optional<core::GraphConnection>& replaced = std::nullopt);
 
     // What Connect would return, without changing anything, and the same as a sentence for the user: "Float3 does not
     // convert to Texture". Empty: it can be connected.

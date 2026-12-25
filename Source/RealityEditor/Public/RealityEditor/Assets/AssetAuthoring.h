@@ -23,6 +23,9 @@ public:
     static std::string CreateFolder(const AssetCatalogDesc& desc, std::string_view folder, std::string_view name);
     static std::string CreateMaterial(const AssetCatalogDesc& desc, std::string_view folder, std::string_view name);
     // parent: AssetCatalogEntry::m_cookedPath of a material.
+    // A .rmatgraph with what assetmeta::MaterialGraphEdits::MakeDefault gives.
+    static std::string CreateMaterialGraph(const AssetCatalogDesc& desc, std::string_view folder, std::string_view name);
+
     static std::string CreateMaterialInstance(const AssetCatalogDesc& desc, std::string_view folder,
                                               std::string_view name, std::string_view parent);
 };

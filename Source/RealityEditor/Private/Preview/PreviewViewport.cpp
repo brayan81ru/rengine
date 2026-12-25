@@ -31,7 +31,7 @@ constexpr const char* kShapes[] = {"Sphere", "Cube", "Plane", "Capsule"};
 static_assert(std::size(kShapes) == static_cast<std::size_t>(PreviewShape::Count));
 
 // The controls of the PreviewSettings.
-void DrawRow(PreviewStage& stage, int lodCount)
+void DrawRow(PreviewStage& stage, int lodCount, bool isCompact)
 {
     const float scale = editorui::EditorTheme::Get().GetScale();
     PreviewSettings settings = stage.GetSettings();
@@ -73,6 +73,11 @@ void DrawRow(PreviewStage& stage, int lodCount)
     }
     ImGui::SameLine();
     ImGui::Checkbox("Sun", &settings.m_isSunVisible);
+    if (isCompact)
+    {
+        stage.SetSettings(settings);
+        return;
+    }
     ImGui::SameLine();
     ImGui::Checkbox("Ground", &settings.m_isGroundVisible);
     next("Light");
@@ -108,7 +113,7 @@ void PreviewViewport::Draw(PreviewStage& stage, const Frame& frame)
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNav))
     {
         ImGui::SetCursorScreenPos(ImVec2(frame.area.position.x + margin, frame.area.position.y + margin * 0.5f));
-        DrawRow(stage, frame.lodCount);
+        DrawRow(stage, frame.lodCount, frame.isCompact);
     }
     ImGui::EndChild();
 

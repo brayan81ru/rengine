@@ -9,7 +9,9 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Formats/PipelineSetFormat.h>
 #include <RealityCore/Input/InputSystem.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityEditor/NodeGraph/GraphFragment.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Threading/ThreadPool.h>
@@ -693,6 +695,35 @@ void EditorApplication::DrawPlacement(const editor::ViewportProjection& projecti
     }
 }
 
+// One click every kClickFrames of the ones that are drawn before the screenshot.
+void EditorApplication::ClickFromOptions()
+{
+    constexpr std::uint32_t kFirstFrame = 20;
+    constexpr std::uint32_t kClickFrames = 12;
+    if (m_readyFrames < kFirstFrame)
+    {
+        return;
+    }
+    const std::uint32_t index = (m_readyFrames - kFirstFrame) / kClickFrames;
+    if (index >= m_options.clicks.size())
+    {
+        return;
+    }
+    const editor::EditorOptions::Click& click = m_options.clicks[index];
+    const std::uint32_t step = (m_readyFrames - kFirstFrame) % kClickFrames;
+    const int button = click.isRight ? ImGuiMouseButton_Right : ImGuiMouseButton_Left;
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(static_cast<float>(click.position.x), static_cast<float>(click.position.y));
+    if (step == 2 || (click.isDouble && step == 4))
+    {
+        io.AddMouseButtonEvent(button, true);
+    }
+    else if (step == 3 || (click.isDouble && step == 5))
+    {
+        io.AddMouseButtonEvent(button, false);
+    }
+}
+
 void EditorApplication::DragFromOptions()
 {
     if (m_options.drag.empty() || !m_assetCatalog)
@@ -955,6 +986,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         ImGui::GetIO().AddMousePosEvent(static_cast<float>(m_options.dragAt->x), static_cast<float>(m_options.dragAt->y));
         ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
     }
+    ClickFromOptions();
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
     m_console->Update();

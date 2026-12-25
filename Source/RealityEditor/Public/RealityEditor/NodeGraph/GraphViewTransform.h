@@ -27,7 +27,8 @@ public:
     void ZoomAt(const glm::vec2& screen, float steps) noexcept;
 
     // All of the rectangle, centered, with a margin. Never larger than maxZoom.
-    void Frame(const GraphRect& canvas, float maxZoom = 1.0f) noexcept;
+    // coveredWidth: of the left of the area, in screen units, that is left free.
+    void Frame(const GraphRect& canvas, float maxZoom = 1.0f, float coveredWidth = 0.0f) noexcept;
 
     void CenterOn(const glm::vec2& canvas) noexcept; // For the minimap.
 

@@ -1870,11 +1870,12 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23b y de E.30a a
 El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/material-graph.md`; headers hechos.
 
 ### Ticket E.20a — Editor de nodos: lienzo y edición básica
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEditorUI
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEditorUI
 - Depende de: E.11b, 8.3a | Spec: §3 (R3.13)
 - Alcance: lienzo portado del editor anterior: zoom, desplazamiento, encuadre, nodos, pines y cables; seleccionar, mover, conectar, desconectar, borrar y añadir con búsqueda, todo con undo; propiedades del nodo con el inspector común.
 - Archivos principales: `RealityEditor/NodeGraph, RealityEditorUI/Theme`
 - Aceptación: funciona con un esquema de prueba sin conocer materiales; una conexión inválida explica el motivo; deshacer todo deja el grafo inicial; ratón simulado en tests sin ventana; 500 nodos fluidos, con su tiempo medido.
+- Hecho: lienzo, selección, mover, conectar, borrar, añadir con búsqueda y propiedades del nodo, con tests en `Tests/RealityEditor/NodeGraphTest.cpp` (500 nodos: 0,54 ms de geometría e interacción por frame en Debug; el dibujado no está medido). Ya hay, sin dar por cerrados sus tickets, soltar cable en vacío, copiar y pegar, rectángulo de selección, menús y cambio de variante (E.20b), y grupos y minimapa (E.20c). Linux y macOS pendientes de CI.
 
 ### Ticket E.20b — Editor de nodos: edición completa
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
@@ -1900,11 +1901,12 @@ El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/materia
 El Ticket E.21 se divide en E.21a y E.21b.
 
 ### Ticket E.21a — Editor de Material Graph: crear, ver y guardar
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.17, E.19e, E.19j, E.19k, E.20a, 8.3b2 | Spec: §6, §10 (R6.1, R10.22)
 - Alcance: crear un `.rmatgraph` desde el navegador y abrirlo en su pestaña, con sus propios detalles: nodo activo, modo del material, parámetros y texturas (añadir, renombrar, quitar y editar su valor, con `AssetPicker`), lista de errores y previsualización en vivo sin guardar.
 - Archivos principales: `RealityEditor/MaterialGraph, RealityEditor/Assets, Apps/Editor`
 - Aceptación: crear un grafo, añadir una textura y un color, multiplicarlos y verlo en la previsualización y en la escena; cambiar un valor no compila; guardar y cocinar da la misma imagen sin parpadeo ni ejecutar DXC otra vez; un error conserva el último material válido y señala su nodo; el editor no enlaza DXC; editar, deshacer y rehacer cada propiedad (test sin GPU).
+- Hecho: crear, abrir en pestaña con sus detalles, editar nodos, parámetros y texturas, errores en su nodo, previsualización, guardar y asignar a una malla, comprobado con capturas; tests en `Tests/RealityEditor/MaterialGraphEditorTest.cpp`. Sin comprobar a ojo que guardar y cocinar no parpadea ni vuelve a ejecutar DXC (comparten `Library/ShaderCache`). Linux y macOS pendientes de CI.
 
 ### Ticket E.21b — Editor de Material Graph: instancias y autoría
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor

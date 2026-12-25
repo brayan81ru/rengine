@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace reality::editor
 {
@@ -60,6 +61,14 @@ struct EditorOptions
     // to see the feedback in a screenshot.
     std::string drag{};
     std::optional<glm::dvec2> dragAt{};
+    struct Click
+    {
+        glm::dvec2 position{0.0};
+        bool isRight = false;
+        bool isDouble = false;
+    };
+    // --click <x,y[,right|double];...>: clicks the window in that order, to see in a screenshot what they open.
+    std::vector<Click> clicks{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

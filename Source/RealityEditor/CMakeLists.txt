@@ -145,6 +145,23 @@ add_library(RealityEditor STATIC
     Private/Gizmos/GizmoSettings.cpp
     Private/Gizmos/GizmoToolbar.cpp
     Private/Gizmos/TransformGizmo.cpp
+    Private/Assets/MaterialTextureReferences.cpp
+    Private/MaterialGraph/GraphShaderJob.cpp
+    Private/MaterialGraph/MaterialGraphBlackboard.cpp
+    Private/MaterialGraph/MaterialGraphDocument.cpp
+    Private/MaterialGraph/MaterialGraphEditor.cpp
+    Private/MaterialGraph/MaterialGraphPropertySource.cpp
+    Private/NodeGraph/GraphGeometry.cpp
+    Private/NodeGraph/GraphMinimap.cpp
+    Private/NodeGraph/GraphSelection.cpp
+    Private/NodeGraph/GraphViewTransform.cpp
+    Private/NodeGraph/NodeAddMenu.cpp
+    Private/NodeGraph/NodeGraphCanvas.cpp
+    Private/NodeGraph/NodeGraphInteraction.cpp
+    Private/NodeGraph/NodeGraphOperations.cpp
+    Private/NodeGraph/NodeGraphPainter.cpp
+    Private/NodeGraph/NodePropertySource.cpp
+    Private/NodeGraph/NodeSearch.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:
@@ -368,6 +385,28 @@ target_sources(RealityEditor
         Public/RealityEditor/Viewport/ViewportProjection.h
         Public/RealityEditor/Viewport/ViewportRay.h
         Public/RealityEditor/Viewport/ViewportToolFrame.h
+        Public/RealityEditor/MaterialGraph/GraphShaderJob.h
+        Public/RealityEditor/MaterialGraph/GraphShaderJobDesc.h
+        Public/RealityEditor/MaterialGraph/MaterialGraphBlackboard.h
+        Public/RealityEditor/MaterialGraph/MaterialGraphDocument.h
+        Public/RealityEditor/MaterialGraph/MaterialGraphEditor.h
+        Public/RealityEditor/MaterialGraph/MaterialGraphPropertySource.h
+        Public/RealityEditor/NodeGraph/GraphCanvasInput.h
+        Public/RealityEditor/NodeGraph/GraphFragment.h
+        Public/RealityEditor/NodeGraph/GraphGeometry.h
+        Public/RealityEditor/NodeGraph/GraphMinimap.h
+        Public/RealityEditor/NodeGraph/GraphNodeNote.h
+        Public/RealityEditor/NodeGraph/GraphPinRef.h
+        Public/RealityEditor/NodeGraph/GraphRect.h
+        Public/RealityEditor/NodeGraph/GraphSelection.h
+        Public/RealityEditor/NodeGraph/GraphViewTransform.h
+        Public/RealityEditor/NodeGraph/INodeGraphDocument.h
+        Public/RealityEditor/NodeGraph/NodeAddMenu.h
+        Public/RealityEditor/NodeGraph/NodeGraphCanvas.h
+        Public/RealityEditor/NodeGraph/NodeGraphInteraction.h
+        Public/RealityEditor/NodeGraph/NodeGraphOperations.h
+        Public/RealityEditor/NodeGraph/NodePropertySource.h
+        Public/RealityEditor/NodeGraph/NodeSearch.h
 )
 set_target_properties(RealityEditor PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 

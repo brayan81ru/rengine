@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -85,18 +86,25 @@ public:
     bool Save(std::string& error);
     bool Reload(std::string& error); // As MaterialDocument::Reload.
     void OnAssetsChanged() noexcept { m_isStale = true; } // The textures are resolved again.
+    bool HasChangedOnDisk() const { return m_file.HasChangedOnDisk(); }
+    const std::map<std::uint64_t, std::string>& GetTexturePaths() const noexcept { return m_texturePaths; }
+    // As the findTexture of assetmeta::MaterialResolver.
+    std::optional<core::AssetId> FindTexture(std::string_view path, core::MaterialTextureUsage usage);
 
 private:
     MaterialGraphDocument(AssetCatalogEntry entry, const AssetCatalog& catalog,
                           const assetmeta::MaterialNodeLibrary& library, const core::MaterialShaderRegistry& shaders);
 
     void Compile(); // If it is stale.
+    void NameNodes(); // A new node that reads a parameter or a texture gets one.
 
     AssetCatalogEntry m_entry;
     const AssetCatalog& m_catalog;
     const assetmeta::MaterialNodeLibrary& m_library;
     const core::MaterialShaderRegistry& m_shaders;
     core::TypeRegistry m_types; // Before the properties, which use it.
+    std::map<std::uint64_t, std::string> m_texturePaths; // The source path of each texture id that was resolved.
+    std::map<std::string, bool> m_isSrgb; // Of the cooked textures that were looked at.
     SettingsTextFile m_file;
     assetmeta::MaterialGraphSource m_source;
     std::optional<assetmeta::MaterialGraphSource> m_before; // Of the open step.

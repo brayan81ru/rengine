@@ -63,14 +63,18 @@ MaterialLivePreview::~MaterialLivePreview()
     Stop();
 }
 
-void MaterialLivePreview::Show(const MaterialDescription& material)
+void MaterialLivePreview::Show(const MaterialDescription& material, const core::GeneratedMaterialShader* shader)
 {
-    if (m_shown && *m_shown == material)
+    const auto pathOf = [](const core::GeneratedMaterialShader* program) {
+        return program != nullptr ? std::string_view(program->m_desc->m_shader) : std::string_view();
+    };
+    const bool isSameShader = pathOf(shader) == pathOf(m_shader ? &*m_shader : nullptr);
+    if (m_shown && isSameShader && *m_shown == material)
     {
         return;
     }
     engine::MaterialParameters& parameters = m_extractor.GetMaterialParameters();
-    if (m_shown && OnlyValues(*m_shown, material))
+    if (m_shown && isSameShader && OnlyValues(*m_shown, material))
     {
         for (const MaterialDescription::Parameter& value : material.m_parameters)
         {
@@ -83,8 +87,9 @@ void MaterialLivePreview::Show(const MaterialDescription& material)
         m_shown = material;
         return;
     }
-    if (m_extractor.SetMaterialDraft(m_material, assetmeta::MaterialWriter::Write(material)))
+    if (m_extractor.SetMaterialDraft(m_material, assetmeta::MaterialWriter::Write(material, shader)))
     {
+        m_shader = shader != nullptr ? std::optional<core::GeneratedMaterialShader>(*shader) : std::nullopt;
         parameters.Reset(m_material); // The draft has them all.
         m_shown = material;
     }
@@ -92,7 +97,9 @@ void MaterialLivePreview::Show(const MaterialDescription& material)
 
 void MaterialLivePreview::Commit()
 {
-    if (m_shown && m_extractor.SetMaterialDraft(m_material, assetmeta::MaterialWriter::Write(*m_shown)))
+    if (m_shown
+        && m_extractor.SetMaterialDraft(
+            m_material, assetmeta::MaterialWriter::Write(*m_shown, m_shader ? &*m_shader : nullptr)))
     {
         m_extractor.GetMaterialParameters().Reset(m_material);
     }
@@ -105,6 +112,7 @@ void MaterialLivePreview::Stop()
         return;
     }
     m_shown.reset();
+    m_shader.reset();
     m_extractor.ClearMaterialDraft(m_material);
     m_extractor.GetMaterialParameters().Reset(m_material);
 }

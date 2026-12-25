@@ -19,11 +19,11 @@
         {"id": 5, "type": "Texture.Sample", "position": [480.0, 0.0]},
         {"id": 6, "type": "Parameter.Float4", "position": [480.0, -320.0], "properties": {"Name": "GroutColor"}},
         {"id": 7, "type": "Parameter.Float4", "position": [480.0, -160.0], "properties": {"Name": "TileColor"}},
-        {"id": 8, "type": "Math.Lerp.Float3", "position": [780.0, -160.0]},
+        {"id": 8, "type": "Math.Lerp.Float3", "position": [780.0, -200.0]},
         {"id": 9, "type": "Parameter.Float", "position": [480.0, 220.0], "properties": {"Name": "GroutRoughness"}},
         {"id": 10, "type": "Parameter.Float", "position": [480.0, 320.0], "properties": {"Name": "TileRoughness"}},
         {"id": 11, "type": "Math.Lerp.Float", "position": [780.0, 220.0]},
-        {"id": 12, "type": "Math.Saturate.Float", "position": [640.0, 100.0]}
+        {"id": 12, "type": "Math.Saturate.Float", "position": [780.0, 60.0]}
     ],
     "connections": [
         {"from": 2, "output": "Value", "to": 3, "input": "Tiling"},

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RealityEditor/MaterialGraph/GraphShaderJobDesc.h>
+
 #include "EditorExitCode.h"
 
 #include <RealityEditor/Assets/AssetPathChange.h>
@@ -27,8 +29,14 @@ class InputSystem;
 class MaterialShaderRegistry;
 }
 
+namespace reality::assetmeta
+{
+class MaterialNodeLibrary;
+}
+
 namespace reality::editor
 {
+struct GraphFragment;
 class AssetBrowserPanel;
 class AssetCatalog;
 class AssetDocumentHost;
@@ -168,7 +176,8 @@ private:
     void DropOnViewport();
     bool DrawMaterialTarget(const editor::ViewportProjection& projection, const editor::ViewportRay& ray);
     static void DrawPlacement(const editor::ViewportProjection& projection, const glm::dvec3& position);
-    void DragFromOptions(); // A mesh dragged from the browser.
+    void DragFromOptions();
+    void ClickFromOptions(); // A mesh dragged from the browser.
     // EditorImport.cpp: the queue of the cooker and what happens with its results.
     void CreateImportTools();
     void ImportWithDialog(bool isFolder);
@@ -255,6 +264,9 @@ private:
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     // With m_assetBrowser. In this order: the documents use the context, and it the registry.
     std::unique_ptr<core::MaterialShaderRegistry> m_materialShaders;
+    std::unique_ptr<assetmeta::MaterialNodeLibrary> m_materialNodes; // After the shaders, before the documents.
+    std::unique_ptr<editor::GraphFragment> m_graphClipboard; // Copied nodes go from one tab to another.
+    editor::GraphShaderJobDesc m_graphShaderJob{}; // Without the shaders nor the timeout.
     std::unique_ptr<editor::AssetDocumentContext> m_documentContext;
     std::unique_ptr<editor::AssetDocumentHost> m_documents;
     std::unique_ptr<engine::World> m_emptyWorld; // For a preview without one.

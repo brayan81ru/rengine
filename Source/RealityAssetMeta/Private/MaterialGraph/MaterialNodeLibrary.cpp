@@ -87,7 +87,7 @@ void AddPinTypes(core::NodeGraphSchema& schema)
     }
 }
 
-// "baseColor" gives "Base Color".
+// "baseColor" gives "Base Color", and "Core_PBR" gives "Core PBR".
 std::string Spaced(std::string_view name)
 {
     std::string result;
@@ -99,7 +99,12 @@ std::string Spaced(std::string_view name)
             result += static_cast<char>(c - 'a' + 'A');
             continue;
         }
-        if (isUpper && !result.empty())
+        if (c == '_')
+        {
+            result += ' ';
+            continue;
+        }
+        if (isUpper && !result.empty() && result.back() >= 'a' && result.back() <= 'z')
         {
             result += ' ';
         }

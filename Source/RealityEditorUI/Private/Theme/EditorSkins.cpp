@@ -59,6 +59,30 @@ EditorPalette DarkPalette() noexcept
         .selectionFirst = Rgba(235, 80, 255),
         .selectionLast = Rgba(255, 160, 0), // As r.Outline.Color, that of a single entity.
         .selectionOther = Rgba(40, 200, 255),
+        .graphBg = Rgba(23, 24, 27),
+        .graphGrid = Rgba(38, 40, 44),
+        .graphGridMajor = Rgba(51, 54, 59),
+        .graphNodeBg = Rgba(49, 51, 56),
+        .graphNodeHeaderText = Rgba(246, 247, 249),
+        .graphSelection = Rgba(96, 166, 235),
+        .graphMinimapBg = Rgba(15, 16, 18, 220),
+        .graphMinimapNode = Rgba(112, 120, 132),
+        .graphTypeFloat = Rgba(196, 202, 212),
+        .graphTypeInt = Rgba(112, 190, 244),
+        .graphTypeBool = Rgba(236, 166, 92),
+        .graphTypeVec2 = Rgba(118, 208, 138),
+        .graphTypeVec3 = Rgba(232, 214, 104),
+        .graphTypeVec4 = Rgba(232, 139, 194),
+        .graphTypeTexture = Rgba(236, 134, 96),
+        .graphTypeString = Rgba(176, 150, 236),
+        .graphCategoryInput = Rgba(52, 104, 160),
+        .graphCategoryMath = Rgba(88, 92, 142),
+        .graphCategoryTexture = Rgba(150, 80, 48),
+        .graphCategoryVector = Rgba(44, 112, 80),
+        .graphCategoryArtistic = Rgba(136, 76, 128),
+        .graphCategoryUtility = Rgba(88, 93, 102),
+        .graphCategoryOutput = Rgba(158, 56, 56),
+        .graphCategoryProperty = Rgba(36, 108, 114),
     };
 }
 
@@ -89,6 +113,10 @@ EditorPalette HighContrastPalette() noexcept
     palette.overlayText = Rgba(250, 252, 255);
     palette.groupHeaderBg = Rgba(18, 22, 29);
     palette.groupHeaderHovered = Rgba(28, 34, 43);
+    palette.graphBg = Rgba(0, 0, 0);
+    palette.graphGrid = Rgba(24, 30, 40);
+    palette.graphGridMajor = Rgba(44, 54, 70);
+    palette.graphNodeBg = Rgba(14, 18, 24);
     return palette;
 }
 

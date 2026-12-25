@@ -47,6 +47,7 @@ public:
         bool isInputBlocked = false; // A dialog is open.
         std::string_view message{}; // Loading, an error. Usually empty.
         int lodCount = 0; // Of the mesh, for the level that may be forced. 0: not known.
+        bool isCompact = false; // A small preview: only the shape and the Sun in the row.
     };
 
     // Also moves the camera, and gives the optics of the stage to it.

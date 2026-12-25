@@ -85,7 +85,7 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             && name != "--select" && name != "--gizmo" && name != "--gizmo-space"
             && name != "--select-asset" && name != "--asset-layer" && name != "--open-asset"
             && name != "--asset-action"
-            && name != "--import" && name != "--add" && name != "--drag" && name != "--drag-at")
+            && name != "--import" && name != "--add" && name != "--drag" && name != "--drag-at" && name != "--click")
         {
             return "Unknown option: " + arguments[i];
         }
@@ -172,6 +172,35 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         else if (name == "--drag")
         {
             result.drag = value;
+        }
+        else if (name == "--click")
+        {
+            std::string_view rest = value;
+            while (!rest.empty())
+            {
+                const std::size_t end = rest.find(';');
+                std::string_view text = rest.substr(0, end);
+                rest.remove_prefix(end == std::string_view::npos ? rest.size() : end + 1);
+                EditorOptions::Click click;
+                if (const std::size_t kind = text.rfind(','); kind != std::string_view::npos)
+                {
+                    const std::string_view word = text.substr(kind + 1);
+                    click.isRight = word == "right";
+                    click.isDouble = word == "double";
+                    text = click.isRight || click.isDouble ? text.substr(0, kind) : text;
+                }
+                const std::size_t comma = text.find(',');
+                const auto x = core::CVarText::Parse(core::CVarType::Float, text.substr(0, comma));
+                const auto y = comma == std::string_view::npos
+                    ? std::nullopt
+                    : core::CVarText::Parse(core::CVarType::Float, text.substr(comma + 1));
+                if (!x || !y)
+                {
+                    return "--click needs x,y[,right|double];...";
+                }
+                click.position = glm::dvec2(std::get<float>(*x), std::get<float>(*y));
+                result.clicks.push_back(click);
+            }
         }
         else if (name == "--drag-at")
         {

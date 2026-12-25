@@ -4,6 +4,9 @@
 #include "EditorLog.h"
 #include "SplashScreen.h"
 
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphFile.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
+#include <RealityCore/CVar/CVar.h>
 #include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
@@ -16,6 +19,8 @@
 #include <RealityEditor/Documents/SceneDocument.h>
 #include <RealityEditor/Import/CookQueue.h>
 #include <RealityEditor/Material/MaterialEditor.h>
+#include <RealityEditor/MaterialGraph/MaterialGraphEditor.h>
+#include <RealityEditor/NodeGraph/GraphFragment.h>
 #include <RealityEditor/Mesh/MeshEditor.h>
 #include <RealityEditor/Preview/PreviewFrame.h>
 #include <RealityEditor/Scene/SceneSession.h>
@@ -35,6 +40,14 @@
 
 namespace reality::editorapp
 {
+namespace
+{
+
+core::CVar<std::int32_t> CVarCompileTimeout("sys.Editor.MaterialGraph.CompileTimeout", 120,
+                                            "Seconds that compiling the preview of a material graph may take.",
+                                            core::CVarFlags::None, {.m_min = 1.0, .m_unit = "s"});
+
+} // namespace
 
 void EditorApplication::CreateDocuments()
 {
@@ -42,6 +55,7 @@ void EditorApplication::CreateDocuments()
     m_materialShaders = std::make_unique<core::MaterialShaderRegistry>();
     core::CoreMaterialShaders::Register(*m_materialShaders);
     m_materialShaders->Freeze();
+    m_materialNodes = std::make_unique<assetmeta::MaterialNodeLibrary>(*m_materialShaders);
     m_documentContext = std::make_unique<editor::AssetDocumentContext>(editor::AssetDocumentContext{
         .m_catalog = *m_assetCatalog,
         .m_picker = *m_assetPicker,
@@ -73,6 +87,7 @@ void EditorApplication::CreateDocuments()
                     }
                 }
             }});
+    m_graphClipboard = std::make_unique<editor::GraphFragment>();
     m_documents = std::make_unique<editor::AssetDocumentHost>(*m_documentContext);
     m_documents->Register(core::AssetType::Texture,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
@@ -80,7 +95,16 @@ void EditorApplication::CreateDocuments()
                           });
     m_documents->Register(core::AssetType::Material,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {
-                              return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
+                              // A graph and a material written by hand are both materials: the source says which.
+                              if (entry.m_file.extension() != assetmeta::MaterialGraphFile::kExtension)
+                              {
+                                  return editor::MaterialEditor::Open(*m_documentContext, entry, errors);
+                              }
+                              editor::GraphShaderJobDesc job = m_graphShaderJob;
+                              job.m_shaders = m_materialShaders.get();
+                              job.m_timeout = std::chrono::seconds(std::max(CVarCompileTimeout.Get(), 1));
+                              return editor::MaterialGraphEditor::Open(*m_documentContext, entry, *m_materialNodes,
+                                                                       *m_graphClipboard, std::move(job), errors);
                           });
     m_documents->Register(core::AssetType::Mesh,
                           [this](const editor::AssetCatalogEntry& entry, std::vector<std::string>& errors) {

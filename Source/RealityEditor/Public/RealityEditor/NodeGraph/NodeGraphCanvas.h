@@ -49,6 +49,7 @@ public:
         std::span<const GraphNodeNote> notes{};
         const InspectorContext* inspector = nullptr; // Not null: for the fields of the nodes.
         bool isInputBlocked = false; // A dialog is open.
+        float coveredWidth = 0.0f; // Of the left of area, under something of the owner: framing stays out of it.
     };
 
     void Draw(const Frame& frame);

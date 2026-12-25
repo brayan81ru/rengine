@@ -83,6 +83,10 @@ void EditorApplication::PrepareAssets(const EditorPaths& paths)
     queue.m_roots = {{layout.GetAssetDirectory(), {}}};
     queue.m_platform = REALITY_EDITOR_PLATFORM;
     queue.m_policyFile = layout.GetCookPolicyFile();
+    queue.m_shaderCache = layout.GetLibraryDirectory() / "ShaderCache";
+    m_graphShaderJob.m_cooker = queue.m_cooker;
+    m_graphShaderJob.m_workDirectory = layout.GetLibraryDirectory() / "MaterialGraph";
+    m_graphShaderJob.m_cacheDirectory = queue.m_shaderCache;
     queue.m_timeout = std::chrono::seconds(std::max(CVarCookTimeout.Get(), 1));
     queue.m_maxImportBytes = static_cast<std::uintmax_t>(std::max(CVarImportMaxSize.Get(), 1)) * 1024u * 1024u;
 

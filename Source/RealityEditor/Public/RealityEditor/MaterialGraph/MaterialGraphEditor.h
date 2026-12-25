@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityAssetMeta/Material/MaterialDescription.h>
 #include <RealityAssetMeta/MaterialGraph/MaterialGraphDiagnostic.h>
 #include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityEditor/Documents/IAssetDocument.h>
@@ -29,6 +30,7 @@ class MaterialLivePreview;
 struct AssetCatalogEntry;
 struct AssetDocumentContext;
 struct GraphFragment;
+struct InspectorContext;
 
 // The tab of a .rmatgraph: the canvas, with the preview over its top left corner, which can be resized and hidden; and in the
 // details, the values of the selected node, the parameters (MaterialGraphBlackboard), the shader base and the state of the
@@ -71,6 +73,12 @@ private:
 
     void Sync(float seconds); // Asks for the shader and gives the preview what has to be drawn.
     void AcceptDrop(const glm::vec2& position); // An image of the browser, or a row of the blackboard.
+    void ShowResult(); // What m_live draws now.
+    std::optional<assetmeta::MaterialDescription> Describe(); // The graph with m_shader.
+    bool IsCooked(); // The cooked file is what is shown.
+    void DrawNodeDetails(const InspectorContext& context);
+    void DrawMaterialDetails(const InspectorContext& context);
+    void DrawErrors();
 
     AssetDocumentContext& m_context;
     core::AssetId m_asset;
@@ -87,7 +95,16 @@ private:
     std::string m_requestedCode; // Same, of the last request.
     std::vector<assetmeta::MaterialGraphDiagnostic> m_shaderDiagnostics; // Of the last run.
     std::vector<GraphNodeNote> m_notes; // Of this frame.
+    std::string m_waitingCode; // Of the graph, while the delay runs.
+    std::uint64_t m_request = 0; // Of the last one to m_job.
+    std::uint64_t m_shaderVersion = 0; // Of m_shader.
+    std::uint64_t m_shownState = 0; // UndoHistory::GetStateId of what m_live has.
+    std::uint64_t m_shownVersion = 0; // m_shaderVersion of the same.
     float m_secondsUntilCompile = 0.0f;
+    float m_previewWidth = 0.0f; // Zero: the default size.
+    float m_previewHeight = 0.0f;
+    bool m_isShown = false; // m_shownState and m_shownVersion are of m_live.
+    bool m_isPreviewVisible = true;
     bool m_isWaitingForCook = false; // As in MaterialEditor.
 };
 

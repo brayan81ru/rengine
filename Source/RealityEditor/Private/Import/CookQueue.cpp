@@ -221,6 +221,10 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
                                        Utf8(desc.m_workDirectory / "Cache"), "--index", Utf8(next.m_indexFile),
                                        profile.empty() ? "--platform" : "--profile",
                                        profile.empty() ? desc.m_platform : profile};
+    if (!desc.m_shaderCache.empty())
+    {
+        arguments.insert(arguments.end(), {"--shader-cache", Utf8(desc.m_shaderCache)});
+    }
     // The content that the engine gives every project, next to its cooker.
     const fs::path content = desc.m_cooker.parent_path() / "Content";
     if (fs::is_directory(content, missing))

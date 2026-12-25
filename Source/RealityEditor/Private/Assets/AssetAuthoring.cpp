@@ -2,7 +2,13 @@
 
 #include <RealityAssetMeta/AssetMetaFile.h>
 #include <RealityAssetMeta/AssetMetaTypes.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphEdits.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphFile.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialGraphSource.h>
+#include <RealityAssetMeta/MaterialGraph/MaterialNodeLibrary.h>
 #include <RealityCore/Assets/AssetPath.h>
+#include <RealityCore/Material/CoreMaterialShaders.h>
+#include <RealityCore/Material/MaterialShaderRegistry.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Reflection/TypeRegistry.h>
@@ -102,6 +108,19 @@ std::string AssetAuthoring::CreateMaterial(const AssetCatalogDesc& desc, std::st
                       "{\n    \"shader\": \"Core_PBR\",\n    \"parameters\": {\n"
                       "        \"BaseColorFactor\": [0.8, 0.8, 0.8, 1.0],\n        \"MetallicFactor\": 0.0,\n"
                       "        \"RoughnessFactor\": 0.5\n    }\n}\n");
+}
+
+std::string AssetAuthoring::CreateMaterialGraph(const AssetCatalogDesc& desc, std::string_view folder,
+                                                std::string_view name)
+{
+    core::MaterialShaderRegistry shaders;
+    core::CoreMaterialShaders::Register(shaders);
+    shaders.Freeze();
+    const assetmeta::MaterialNodeLibrary library(shaders);
+    assetmeta::MaterialGraphSource source(library.GetSchema());
+    assetmeta::MaterialGraphEdits::MakeDefault(source, "Core_PBR");
+    return WriteAsset(desc, folder, name, assetmeta::MaterialGraphFile::kExtension,
+                      assetmeta::MaterialGraphFile::Write(source));
 }
 
 std::string AssetAuthoring::CreateMaterialInstance(const AssetCatalogDesc& desc, std::string_view folder,

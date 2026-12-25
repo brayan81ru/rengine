@@ -526,6 +526,10 @@ void AssetBrowserPanel::DrawCreateMenu()
     {
         Ask("Create Material", "NewMaterial", {});
     }
+    if (editorui::MenuItem("Create Material Graph...", Icon::Material))
+    {
+        Ask("Create Material Graph", "NewMaterialGraph", {});
+    }
     ImGui::Separator();
     if (editorui::MenuItem("Refresh", Icon::Refresh))
     {
@@ -541,6 +545,7 @@ void AssetBrowserPanel::Ask(const char* title, const char* initial, std::string 
         [this, kind, parent = std::move(parent), folder = m_query.m_folder](const std::string& name) {
             const AssetCatalogDesc& desc = m_catalog.GetDesc();
             const std::string error = kind == "Create Folder" ? AssetAuthoring::CreateFolder(desc, folder, name)
+                : kind == "Create Material Graph" ? AssetAuthoring::CreateMaterialGraph(desc, folder, name)
                 : parent.empty() ? AssetAuthoring::CreateMaterial(desc, folder, name)
                                  : AssetAuthoring::CreateMaterialInstance(desc, folder, name, parent);
             if (!error.empty())
