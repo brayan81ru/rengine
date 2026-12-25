@@ -645,28 +645,49 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Hecho: `AssetCooker --source <dir> --import <modelo>` (`ModelAssetImporter`, formato en `docs/formats/rimport.md`). Tests en `Tests/AssetCooker/ImportTest.cpp`: el cocinado tras importar da las mismas texturas byte a byte y los mismos materiales salvo las rutas; no comparado en GPU. Linux y macOS pendientes de CI.
 - Aceptación: importar un GLB con texturas embebidas deja materiales y texturas organizados y la malla se ve igual; editar un material y reimportar conserva la edición; reasignar un hueco se refleja al cocinar.
 
-El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3c. Como en Unity Shader Graph, el grafo no escribe shaders completos: solo genera la función de superficie (color base, normal, rugosidad, metálico, oclusión, emisivo, opacidad) que se compila dentro del shader base elegido. Vértices, pases, G-Buffer e iluminación son del shader base y el grafo no puede cambiarlos. Diseño en `docs/architecture/asset-editors.md`.
+El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. Un grafo es un master, y sus variantes son instancias. Como en Unity Shader Graph, el grafo no escribe shaders completos: solo genera la función de superficie (color base, normal, rugosidad, metálico, oclusión, emisivo, opacidad) que se compila dentro del shader base elegido. Vértices, pases, G-Buffer e iluminación son del shader base y el grafo no puede cambiarlos. Diseño, nodos de cada lote y cambios en headers existentes en `docs/architecture/material-graph.md`. Los headers nuevos de 8.3a a 8.3d, E.20a a E.20d, E.21a y E.21b están escritos, sin compilar; quien los implementa los añade a CMake.
 
 ### Ticket 8.3a — Formato y compilador del Material Graph
-- Estado: Pendiente | Agente: `reality-architect` (headers), `asset-cooker-qa-eng` | Módulo: RealityAssetMeta
-- Depende de: 8.2, 6.2, 6.4, E.19a | Spec: §6, §10 (R6.1, R10.22)
-- Alcance: `.rmatgraph` de texto (grafo, shader base y propiedades públicas con sus metadatos), esquema y biblioteca de nodos de material, `ICodeLanguage` de HLSL y generador de la función de superficie, con nodo de muestreo de curvas y gradientes. Sin DXC, para que el editor también lo use. Solo nodos que el shader base soporta.
-- Archivos principales: `RealityAssetMeta/MaterialGraph`, `docs/formats/rmatgraph.md`
-- Aceptación: el mismo grafo da el mismo texto; un round trip conserva el grafo; un ciclo, un tipo incompatible o una entrada que falta dan un error con el id de su nodo; un archivo dañado se rechaza.
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: RealityCore, RealityAssetMeta
+- Depende de: 8.2, 6.2, E.19a | Spec: §3, §6, §10 (R3.13, R6.1, R10.22)
+- Alcance: metadatos de propiedades y pines, grupos y comentarios junto a `core::NodeGraph`; `.rmatgraph` de texto; biblioteca con los nodos del lote 1; `ICodeLanguage` de HLSL; generador de la función de superficie y `MaterialGraphEdits`. Sin DXC, para que el editor también lo use.
+- Archivos principales: `RealityCore/NodeGraph`, `RealityAssetMeta/MaterialGraph`, `docs/formats/rmatgraph.md`
+- Aceptación: sin GPU: el mismo grafo da el mismo texto, también con los nodos movidos o agrupados; la ida y vuelta conserva el grafo; una salida que falta o repetida, un nombre desconocido o una textura sin conectar dan un error con el id de su nodo; un ciclo, un tipo incompatible o un archivo dañado se rechazan al leer; todos los nodos tienen emisor y metadatos.
 
-### Ticket 8.3b — Shaders generados por un grafo
-- Estado: Pendiente | Agente: `reality-architect` (headers), `graphics-shader-eng` (renderer), `asset-cooker-qa-eng` (cooker) | Módulo: AssetCooker, RealityCore, RealityRenderer, RealityEngine
-- Depende de: 8.3a, E.19b | Spec: §6, §10 (R6.1, R10.22)
-- Alcance: el cooker compila con DXC la función generada dentro del shader base, para todos los pases y permutaciones que usa, y escribe un asset con el SPIR-V y su `MaterialShaderDesc`. El renderer lo carga y lo sustituye en ejecución, aunque el registro ya esté congelado, incluida la evaluación en rayos.
-- Archivos principales: `Tools/AssetCooker/Material`, `RealityCore/Material`, `RealityRenderer/Material`
-- Aceptación: un grafo equivalente a `Core_PBR` se ve igual que él, también en sombras y RT; cambiar el grafo se ve sin reiniciar; un error de DXC se traduce al nodo; el runtime no enlaza DXC.
+### Ticket 8.3b1 — Cocinar un Material Graph
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityCore, RealityAssetMeta
+- Depende de: 8.3a, E.26d | Spec: §6, §10 (R6.1, R10.22)
+- Alcance: el cooker compila con DXC la función generada dentro de su shader base y escribe el SPIR-V y su descripción dentro del `.rmat` (secciones 7 a 10); caché de shaders, `--compile-graph` para la previsualización, errores de DXC con su nodo, e instancias (`.rmatinst`) de un grafo.
+- Archivos principales: `Tools/AssetCooker/Material`, `Tools/AssetCooker/Cook`, `RealityCore/Formats`, `RealityCore/Material`
+- Aceptación: todos los nodos compilan sin avisos y pasan `spirv-val`; un error de DXC da su nodo; con caché y sin ella, los mismos bytes; el segundo cocinado no ejecuta DXC, y cambiar un include sí; un `.rmat` con cualquier sección dañada se rechaza; los `.rmat` de Sandbox no cambian. Se anota lo que tarda un grafo pequeño.
+
+### Ticket 8.3b2 — Shaders generados en ejecución
+- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityRenderCore, RealityRenderer, RealityEngine
+- Depende de: 8.3b1, E.19b | Spec: §5, §6 (R5.13, R6.1)
+- Alcance: `GeneratedShaderSource`; el renderer lee el shader del `.rmat` con el registro congelado, y al recargarlo dibuja el anterior hasta que los pipelines del nuevo están. Un `.rmatgraph` de ejemplo en `Projects/Sandbox`.
+- Archivos principales: `RealityRenderCore/Shaders`, `RealityRenderer/Material`, `RealityEngine/Application`
+- Aceptación: con GPU y sin errores de validación: un grafo equivalente a `Core_PBR` da su misma imagen, también Masked, en sombras y RT; sustituirlo por otro se ve sin reiniciar y ningún frame enseña el material de respaldo; las imágenes de referencia no cambian; el runtime no enlaza DXC.
 
 ### Ticket 8.3c — Shaders generados en el juego exportado
-- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityEngine
-- Depende de: 8.3b, E.28a | Spec: §5, §10 (R5.12, R10.22)
-- Alcance: los programas de los grafos en `Pipelines.rpipelines` y en la exportación.
-- Archivos principales: `Tools/AssetCooker/Project`
-- Aceptación: un juego exportado con un material de grafo se ve como en el editor, sin fuentes `.rmatgraph` ni HLSL en su carpeta y con `banned == 0`.
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` (cooker y exportación), `graphics-shader-eng` (precarga) | Módulo: AssetCooker, RealityEngine, RealityRenderer
+- Depende de: 8.3b2, E.28a | Spec: §5, §10 (R5.12, R10.22)
+- Alcance: los programas de los grafos en `Pipelines.rpipelines`, `GeneratedShaderLoader`, su precarga al arrancar y la exportación.
+- Archivos principales: `Tools/AssetCooker/Project`, `RealityEngine/RenderBridge`
+- Aceptación: un juego exportado en Shipping con un material de grafo se ve como en el editor, sin fuentes `.rmatgraph` ni HLSL en su carpeta y con `banned == 0`.
+
+### Ticket 8.3d — Biblioteca completa de nodos de material
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityAssetMeta
+- Depende de: 8.3b1, 6.4, E.20d | Spec: §3, §6 (R3.14, R6.1)
+- Alcance: los nodos del lote 2 de `docs/architecture/material-graph.md`, con curvas y gradientes.
+- Archivos principales: `RealityAssetMeta/MaterialGraph`
+- Aceptación: todas las variantes compilan con DXC sin avisos; las divisiones, potencias, normalizaciones y logaritmos no dan NaN en sus casos límite; el valor de una curva en el shader coincide con `CurveLut::Sample`; cada nodo tiene categoría, ayuda y límites.
+
+### Ticket 8.3e — Liberar programas generados
+- Estado: Pendiente | Agente: `reality-architect` (cambios de headers), `graphics-shader-eng`, `rhi-render-core-eng` | Módulo: RealityRenderer, RealityRenderCore
+- Depende de: 8.3b2, E.21a | Spec: §5, §6 (R5.13, R6.1)
+- Alcance: destruir el shader y los pipelines de un programa generado que ya no usa ningún master, y reutilizar su número.
+- Archivos principales: `RealityRenderer/Material`, `RealityRenderCore/Shaders`
+- Aceptación: 200 cambios de código seguidos no aumentan el número de programas ni de pipelines; sin errores de validación; la imagen no cambia.
 
 ### Ticket 8.4 — Modos de transparencia
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
@@ -1332,7 +1353,7 @@ El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3c. 
 
 ### Ticket 19.1 — Grafo y simulación GPU de partículas
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
-- Depende de: 8.3b, 6.4, 11.2 | Spec: §9, §10 (R9.1, R9.4, R10.23)
+- Depende de: 8.3b2, 6.4, 11.2 | Spec: §9, §10 (R9.1, R9.4, R10.23)
 - Alcance: .rparticle, emisores, módulos y simulación en compute.
 - Archivos principales: `RealityRenderer/Particles`
 - Aceptación: 1M partículas; parámetros por curvas.
@@ -1492,7 +1513,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 **Orden desde el 2026-12-25 (petición del autor: que el editor cubra todo lo que el motor ya hace, con editores de materiales, texturas y mallas y con previsualizaciones):**
 1. Primer lote, con headers escritos: E.19a y E.19h; E.19b y E.19c; E.19d; E.19e; E.19f; E.19g. E.26f puede ir en paralelo.
 2. Miniaturas y cobertura, con headers escritos: E.22a, E.23a, E.23b, E.30b, E.30c, E.30a. Los tres últimos no dependen entre sí ni de E.23a y E.23b.
-3. Grafo: E.20a, E.20b, E.20c, E.20d, 8.3a, 8.3b, E.21, 8.3c. E.20a y 8.3a no dependen entre sí.
+3. Grafo, con headers escritos: 8.3a, 8.3b1, 8.3b2, E.20a, E.21a (aquí ya se crea un material con nodos de principio a fin); después E.20b, E.20d, 8.3d, E.21b, 8.3c, E.20c, 8.3e. E.20a puede ir en paralelo a 8.3b1 y 8.3b2.
 4. Después: E.15, E.18, E.29f, E.22b (con 9.7) y E.24 (con 17.4).
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.19c, E.22a, E.22b) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
@@ -1843,28 +1864,28 @@ El Ticket E.19 se divide en E.19a a E.19g. Diseño de E.19a a E.23b y de E.30a a
 - Aceptación: 1:1 muestra un texel por píxel; HDR se ve con exposición; cambiar formato o tamaño máximo y aplicar se ve sin reabrir; una textura de dentro de un modelo se ve, pero no se edita.
 - Hecho: verificado en Windows: `TextureEditorTest` (metadatos, deshacer/rehacer y cocinado con otro tamaño máximo) y capturas del editor sin errores de validación con el cielo del motor (solo lectura), `Environment/Sky.hdr` y `Props/Checker.png`; el editor no copiaba `Shaders/Preview`. `SceneExtractor::UseTexture` carga la textura que se muestra. No probados a mano: ratón (zoom, desplazamiento), 1:1, exposición, canales, mosaico, lista de usos, textura de dentro de un modelo y el cambio en caliente tras guardar. Cubos, arrays y 3D no se previsualizan. Linux y macOS pendientes de CI.
 
-El Ticket E.20 se divide en E.20a a E.20d. `reality-architect` escribe antes los headers de cada uno.
+El Ticket E.20 se divide en E.20a a E.20d. Diseño en `docs/architecture/material-graph.md`; headers hechos.
 
-### Ticket E.20a — Editor de nodos: datos y lienzo
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore
-- Depende de: E.11b, 6.2 | Spec: §3 (R3.13)
-- Alcance: metadatos de propiedades, grupos y comentarios en `core::NodeGraph`; lienzo con zoom, desplazamiento, nodos, pines y curvas, portado del editor anterior.
-- Archivos principales: `RealityEditor/NodeGraph, RealityCore/NodeGraph`
-- Aceptación: funciona con un esquema de prueba sin conocer materiales; 500 nodos fluidos, con su tiempo medido; grupos y comentarios no cambian el resultado del grafo.
+### Ticket E.20a — Editor de nodos: lienzo y edición básica
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEditorUI
+- Depende de: E.11b, 8.3a | Spec: §3 (R3.13)
+- Alcance: lienzo portado del editor anterior: zoom, desplazamiento, encuadre, nodos, pines y cables; seleccionar, mover, conectar, desconectar, borrar y añadir con búsqueda, todo con undo; propiedades del nodo con el inspector común.
+- Archivos principales: `RealityEditor/NodeGraph, RealityEditorUI/Theme`
+- Aceptación: funciona con un esquema de prueba sin conocer materiales; una conexión inválida explica el motivo; deshacer todo deja el grafo inicial; ratón simulado en tests sin ventana; 500 nodos fluidos, con su tiempo medido.
 
-### Ticket E.20b — Editor de nodos: edición
+### Ticket E.20b — Editor de nodos: edición completa
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.20a | Spec: §3 (R3.13)
-- Alcance: conectar, menú de añadir con búsqueda, selección, mover, borrar, copiar y pegar, valores en los pines y propiedades en el inspector común, todo con undo.
+- Alcance: soltar un cable en el vacío, copiar, cortar, pegar y duplicar entre pestañas, selección por rectángulo, menús de nodo, pin y cable, cambiar la variante de un nodo y campos sobre el nodo activo.
 - Archivos principales: `RealityEditor/NodeGraph`
-- Aceptación: una conexión inválida explica el motivo; soltar un cable en el vacío ofrece solo nodos compatibles; deshacer todo deja el grafo inicial.
+- Aceptación: soltar un cable en el vacío ofrece solo nodos compatibles y lo conecta; pegar conserva las conexiones internas y no copia la salida; cambiar de variante conserva las conexiones que encajan; cada operación es un paso de undo.
 
 ### Ticket E.20c — Editor de nodos: organización
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.20b | Spec: §3 (R3.13)
-- Alcance: grupos, comentarios, minimapa, auto layout, encuadre, modo sin paneles y lista de propiedades públicas (blackboard).
+- Alcance: grupos, comentarios, minimapa, auto layout y modo Focus.
 - Archivos principales: `RealityEditor/NodeGraph`
-- Aceptación: el auto layout no solapa nodos y es un solo paso de undo; mover un grupo mueve sus nodos.
+- Aceptación: el auto layout no solapa nodos y es un solo paso de undo; mover un grupo mueve sus nodos; nada de esto cambia el HLSL.
 
 ### Ticket E.20d — Campos de curva y de gradiente
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditorUI, RealityEditor
@@ -1873,12 +1894,21 @@ El Ticket E.20 se divide en E.20a a E.20d. `reality-architect` escribe antes los
 - Archivos principales: `RealityEditorUI/Widgets, RealityEditor/Inspector`
 - Aceptación: lo dibujado coincide con la evaluación de Core; arrastrar una clave es un paso de undo.
 
-### Ticket E.21 — Editor de Material Graph
+El Ticket E.21 se divide en E.21a y E.21b.
+
+### Ticket E.21a — Editor de Material Graph: crear, ver y guardar
+- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.17, E.19e, E.19j, E.19k, E.20a, 8.3b2 | Spec: §6, §10 (R6.1, R10.22)
+- Alcance: crear un `.rmatgraph` desde el navegador y abrirlo en su pestaña, con sus propios detalles: nodo activo, modo del material, parámetros y texturas (añadir, renombrar, quitar y editar su valor, con `AssetPicker`), lista de errores y previsualización en vivo sin guardar.
+- Archivos principales: `RealityEditor/MaterialGraph, RealityEditor/Assets, Apps/Editor`
+- Aceptación: crear un grafo, añadir una textura y un color, multiplicarlos y verlo en la previsualización y en la escena; cambiar un valor no compila; guardar y cocinar da la misma imagen sin parpadeo ni ejecutar DXC otra vez; un error conserva el último material válido y señala su nodo; el editor no enlaza DXC; editar, deshacer y rehacer cada propiedad (test sin GPU).
+
+### Ticket E.21b — Editor de Material Graph: instancias y autoría
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
-- Depende de: E.17, E.19e, E.20c, E.20d, 8.3b | Spec: §6, §10 (R6.1, R10.22)
-- Alcance: documento de `.rmatgraph` con el editor de nodos y la vista previa, elección del shader base, propiedades públicas, código generado y errores del cooker sobre su nodo; crear un grafo y un material sobre él desde el navegador.
-- Archivos principales: `RealityEditor/MaterialGraph`
-- Aceptación: el editor no genera shaders completos: guarda el `.rmatgraph` y lo compila el cooker; un error conserva el último material válido y señala el nodo; una propiedad pública aparece en el editor de materiales con su rango.
+- Depende de: E.21a, E.20b | Spec: §6, §10 (R6.1, R10.22)
+- Alcance: instancias de un grafo en `MaterialEditor`; metadatos de los parámetros (nombre, ayuda, categoría, unidad y límites), reordenarlos y arrastrarlos al lienzo; convertir una constante en parámetro; soltar imágenes en el lienzo con `AssetDrag`; elección del shader base; código generado.
+- Archivos principales: `RealityEditor/MaterialGraph, RealityEditor/Material`
+- Aceptación: un parámetro público aparece en la instancia con su nombre, ayuda y rango, y cambiarlo no compila; soltar una imagen crea sus nodos conectados y el destino se ve durante el arrastre; renombrar un parámetro actualiza sus nodos en un paso de undo; un clic en una línea del código selecciona su nodo.
 
 El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 
@@ -2111,7 +2141,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R3.10 | TransformComponent: jerarquía padre-hijo | 5.2 |
 | R3.11 | Layers (máscaras) y Tags múltiples | 5.2 |
 | R3.12 | Movilidad Static/Stationary/Movable | 5.2 |
-| R3.13 | Core Node Graph System con pines tipados, reutilizable | 6.1, 6.2, 18.5, E.20a, E.20b, E.20c |
+| R3.13 | Core Node Graph System con pines tipados, reutilizable | 6.1, 6.2, 8.3a, 18.5, E.20a, E.20b, E.20c |
 | R3.14 | Core Curves Parameter System (float, vector, gradiente) | 6.4 |
 | R3.15 | Core Curves Calculation (Bezier, Hermite, Catmull-Rom, splines) | 6.3 |
 | R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
@@ -2153,7 +2183,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R5.20 | Ray Reconstruction | 14.1, 14.5 |
 | R5.21 | Reducción de latencia: NVIDIA Reflex | 14.7 |
 | R5.22 | Reducción de latencia: AMD Anti-Lag | 14.6 |
-| R6.1 | Jerarquía Shader Base, Material Graph, Master, Instance | 8.1, 8.2, 8.3a, 8.3b, E.19a, E.19e, E.21 |
+| R6.1 | Jerarquía Shader Base, Material Graph, Master, Instance | 8.1, 8.2, 8.3a, 8.3b1, 8.3b2, 8.3d, 8.3e, E.19a, E.19e, E.21a, E.21b |
 | R6.2 | Parámetros de instancia en buffers bindless | 2.7, 8.2, E.19b, E.19e |
 | R6.3 | Modo Opaque | 8.4 |
 | R6.4 | Modo Alpha Blending | 7.6, 8.4 |
@@ -2281,7 +2311,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R10.19 | Formato .rprefab | 6.10, 20.5 |
 | R10.20 | Texturas DDS con mipmaps, BC1-BC7 y BC6H | 4.1, 4.3, 4.6 |
 | R10.21 | LUT .cube / .dds | 12.7 |
-| R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3a, 8.3b, 8.3c, 20.5, E.19a, E.21, E.26a, E.26b, E.26f |
+| R10.22 | Formatos .rmat y .rmatgraph | 4.1, 8.3a, 8.3b1, 8.3c, 20.5, E.19a, E.21a, E.21b, E.26a, E.26b, E.26f |
 | R10.23 | Formato .rparticle | 19.1, 20.5 |
 | R10.24 | Formato .rmesh con LOD y meshlets | 4.1, 4.2, 7.4 |
 | R10.25 | Formato .rskel con sockets y colisionadores | 16.1, 16.2 |
@@ -2309,5 +2339,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | Alcance muy grande | Cada fase termina en un estado ejecutable |
 | Cambios de API en SDKs externos | Versiones fijadas y verificación en documentación oficial |
 | El editor y el renderer se estorban | Pista paralela por hitos; worktree propio; E.4, E.19c, E.22a y E.22b entre tickets de renderer |
+| Cada edición de un grafo crea shaders y pipelines | Retardo, caché por código y liberación en 8.3e |
+| Un grafo Masked libre no tiene huecos en sombras y reflejos RT | Aviso en el nodo; el patrón factor · vértice · textura sí los tiene |
 | Un bloqueo de la GPU o del driver pierde trabajo sin guardar | Copia de recuperación (E.13), cooker en otro proceso (E.17) y validación en Debug |
 | Renombrar un tipo reflejado invalida los archivos que lo contienen | No renombrar tipos; decidir si se añaden alias de nombre antes del Ticket 6.10 |

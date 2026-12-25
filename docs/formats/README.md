@@ -7,6 +7,7 @@ Salida del AssetCooker y entrada del runtime. Los layouts exactos están en `Sou
 | `.rmesh` | Malla con LODs | [rmesh.md](rmesh.md) |
 | `.rmat` | Material | [rmat.md](rmat.md) |
 | `.rmaterial`, `.rmatinst` | Fuentes de texto de un material, no son salida del cooker | [rmaterial.md](rmaterial.md) |
+| `.rmatgraph` | Fuente de texto de un material hecho con nodos, no es salida del cooker (Ticket 8.3a) | [rmatgraph.md](rmatgraph.md) |
 | `.rimport` | Retirado: los huecos están ahora en el `.rmeta` del modelo | [rimport.md](rimport.md) |
 | `.rmeta`, `Assets.rcook` | Identidad y ajustes de cocinado de cada fuente y del proyecto; nunca se despliegan | [rmeta.md](rmeta.md) |
 | `.dds` | Textura | [dds.md](dds.md) |

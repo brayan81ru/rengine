@@ -74,8 +74,20 @@ Los nombres están en `CorePbrMaterial.h`. Significado y valores por defecto de 
 
 La jerarquía de materiales está en [materials.md](../architecture/materials.md). Los números de sección están reservados; el lector actual rechaza estos archivos (`UnsupportedFeature`) hasta que cada ticket los añada.
 
-| Ticket | Sección | Tipo | Cómo encaja |
+**Material Graph (Ticket 8.3b1).** El `.rmat` de un [`.rmatgraph`](rmatgraph.md) lleva dentro su shader. Las cuatro secciones son requeridas, y están todas o ninguna, salvo `ProgramTextures`, que falta si no hay texturas:
+
+| Sección | Tipo | Elemento | Stride |
 |---|---|---|---|
-| 8.3 Material Graph | `Program` y sus texturas | 7 y 8 | Requeridas. Describen el shader generado: base, ruta del SPIR-V y texturas declaradas. `Parameters` tiene entonces todos los parámetros, con sus valores por defecto |
+| `Program` | 7 | `MaterialProgramInfo`, uno solo | 40 |
+| `ProgramTextures` | 8 | `MaterialProgramTexture`, las declaradas, por nombre | 28 |
+| `ProgramEntries` | 9 | `MaterialProgramEntry`, por punto de entrada | 24 |
+| `ProgramCode` | 10 | SPIR-V, palabras de 32 bits | 4 |
+
+- `MaterialInfo::m_shader` es la ruta de asset del propio archivo. Sus instancias copian ese nombre y no llevan programa.
+- `Parameters` tiene todos los parámetros del shader; sus valores son los valores por defecto.
+- No hay `Parent` ni `Options`.
+- `m_codeHash` coincide con el código. `m_interfaceVersion` distinta de `kInterfaceVersion`: `UnsupportedVersion`, hay que recocinar.
+- El SPIR-V va dentro, y no en un archivo aparte, para que el material y su código cambien a la vez: recarga, borradores, dependencias y exportación funcionan como en cualquier material.
+- El punto de entrada `Forward` está si la base tiene `m_canBlend`, sea cual sea el modo del material.
 
 Valores nuevos de enums: `MaterialBlendMode::Dithered = 3` (Ticket 8.4), y los tipos de parámetro nuevos en `MaterialParameterType`.

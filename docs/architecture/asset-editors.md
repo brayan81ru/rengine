@@ -1,6 +1,6 @@
 # Editores de assets, previsualización y grafos
 
-Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
+Tickets E.19a a E.23b, E.26f, E.30a a E.30c de `MASTER_PLAN.md`. El grafo de materiales tiene su documento: `material-graph.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
 Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30a, E.30b, E.30c y E.30d implementados.
 
@@ -184,12 +184,7 @@ Cambios en lo que ya existe:
 
 ## Grafo de materiales
 
-1. **8.3a, compilador.** `.rmatgraph` es texto con un `core::NodeGraph`, el shader base y la lista de propiedades públicas. `RealityAssetMeta` tiene el esquema de nodos y el generador HLSL (`ICodeLanguage`), así que el editor puede enseñar el código y los errores sin DXC. Genera solo la función de superficie.
-2. **8.3b, shaders generados.** El cooker ejecuta DXC sobre el shader base con esa función y escribe el SPIR-V y su descripción como un asset. En la aplicación, `MaterialShaderRegistry` está congelado al arrancar: hace falta poder añadir y sustituir los generados sin reiniciar. Es la parte con más riesgo.
-3. **8.3c, exportación.** Los shaders generados viajan en el juego y entran en `Pipelines.rpipelines`.
-4. **E.21.** El editor guarda y pide cocinar; un error marca su nodo y sigue el último material válido. Un material creado sobre un grafo se edita con `MaterialEditor` como cualquier otro, porque sus parámetros son metadatos.
-
-Nodos de la primera versión: los que se calculan con lo que el shader base da a la función de superficie. Refracción, profundidad de escena o desplazamiento de vértices llegan con los tickets de su feature.
+Diseño completo, contratos, nodos y orden de tickets en [material-graph.md](material-graph.md). Un `.rmatgraph` es un master; su `.rmat` lleva dentro el shader. Sus instancias se editan con `MaterialEditor`, porque sus parámetros tienen metadatos.
 
 ## Lo que el motor hace y el editor no muestra
 

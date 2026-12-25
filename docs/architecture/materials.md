@@ -71,7 +71,7 @@ Los tres llaman a la misma función, y el descarte está escrito una sola vez. P
 - `surface.emission` está en cd/m², sin la exposición.
 - No declara bindings, no descarta y no lee el G-Buffer ni las luces.
 
-Es también todo lo que puede generar un grafo: el nodo de salida tiene una entrada por cada `SurfaceFieldDesc`.
+Es también todo lo que puede generar un grafo: el nodo de salida tiene una entrada por cada `SurfaceFieldDesc`. Los shaders de los grafos no entran en el registro: ver [material-graph.md](material-graph.md).
 
 ## Bloque de un material
 
