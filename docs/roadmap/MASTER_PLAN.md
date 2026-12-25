@@ -1463,7 +1463,7 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 
 **Hitos:** H1 «Ver» (E.1 a E.6), H2 «Editar» (E.7 a E.13), H3 «Producir» (E.14 a E.18, con E.25a a E.25f y E.26a a E.26f) y H4 «Autoría» (E.19 a E.24). E.27, E.29a a E.29f, E.28a y E.28b son el juego desplegado. Al cerrar H2 se revisa el ritmo y si conviene un agente dedicado.
 
-**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.29f, E.28a, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
+**Orden recomendado tras E.17:** E.25a, E.25b, E.25c, E.25d, E.26f, E.27, E.15, E.25e, E.29a, E.29b, E.29c, E.29d, E.29e, E.28a, E.29f, E.18. E.25f puede hacerse en cualquier momento tras E.25b; E.28b espera a 20.3.
 
 **Convivencia con el renderer:** los tickets que tocan `RealityRenderer` o `Shaders/` (E.4, E.22) se hacen entre tickets de renderer. Dos agentes no compilan en el mismo árbol: cada uno en su worktree.
 
@@ -1832,9 +1832,9 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 
 ### Ticket E.29f — Pantalla de arranque personalizable
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
-- Depende de: E.29c, E.25e | Spec: §3 (R3.19)
-- Alcance: el desarrollador integra la pantalla de compilación con su producto: imagen de fondo, logotipo, barra (posición y colores), textos y si muestra el porcentaje, como ajustes del proyecto editables en el panel Project, con vista previa. Las imágenes se cocinan con el juego.
-- Aceptación: cambiar los ajustes cambia la pantalla de Player sin tocar código; sin ajustes se ve la de serie; una imagen que falta no impide arrancar.
+- Depende de: E.29c, E.25e, E.28a | Spec: §3 (R3.19)
+- Alcance: el desarrollador integra la pantalla de compilación con su producto: imagen de fondo, logotipo, barra (posición y colores), textos y si muestra el porcentaje, como ajustes de despliegue editables en el panel Deploy, por perfil y con un valor común, con vista previa. El logotipo, el fondo y las demás imágenes son assets del proyecto, elegidos en el navegador y referenciados por su id: se cocinan y viajan dentro de los paquetes del juego, nunca como archivos sueltos, y Player los carga antes de compilar los pipelines.
+- Aceptación: cambiar los ajustes cambia la pantalla de Player sin tocar código; dos perfiles pueden tener pantallas distintas; el juego exportado incluye esas imágenes aunque ninguna escena las use; sin ajustes se ve la de serie; una imagen que falta no impide arrancar.
 
 ### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
