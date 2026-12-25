@@ -34,3 +34,17 @@ TEST_CASE("ColorTemperature: clamped")
     CHECK(ColorTemperature::ToLinearSrgb(std::numeric_limits<float>::quiet_NaN())
           == ColorTemperature::ToLinearSrgb(ColorTemperature::kMinKelvin));
 }
+
+TEST_CASE("ColorTemperature: estimated back from the color of a lamp, and nothing for another color")
+{
+    for (const float kelvin : {1000.0f, 1900.0f, 2700.0f, 4100.0f, 6500.0f, 12000.0f, 15000.0f})
+    {
+        const auto found = ColorTemperature::EstimateKelvin(ColorTemperature::ToLinearSrgb(kelvin) * 0.5f);
+        REQUIRE(found.has_value());
+        CHECK(*found == doctest::Approx(kelvin).epsilon(0.01));
+    }
+    CHECK(ColorTemperature::EstimateKelvin(glm::vec3(1.0f)).value_or(0.0f) == doctest::Approx(6500.0f).epsilon(0.1));
+    CHECK_FALSE(ColorTemperature::EstimateKelvin({0.0f, 1.0f, 0.0f}).has_value());
+    CHECK_FALSE(ColorTemperature::EstimateKelvin({1.0f, 0.0f, 1.0f}).has_value());
+    CHECK_FALSE(ColorTemperature::EstimateKelvin(glm::vec3(0.0f)).has_value());
+}

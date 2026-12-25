@@ -16,7 +16,11 @@
 #include <RealityEditor/Application/EditorLayoutFile.h>
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
+#include <RealityEditor/Assets/AssetDrag.h>
 #include <RealityEditor/Assets/AssetDragPayload.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
+#include <RealityEngine/RenderBridge/RenderMeshInfo.h>
+#include <RealityEngine/Transform/TransformHierarchy.h>
 #include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Assets/AssetPicker.h>
 #include <RealityEditor/Assets/SceneOpenDialog.h>
@@ -49,6 +53,7 @@
 #include <RealityEditor/Inspector/InspectorRegistry.h>
 #include <RealityEditor/Inspector/StandardInspectors.h>
 #include <RealityEditor/Scene/EntityAppearance.h>
+#include <RealityEditor/Viewport/MaterialDrop.h>
 #include <RealityEditor/Viewport/SceneIconTool.h>
 #include <RealityEditor/Viewport/SelectionTool.h>
 #include <RealityEngine/Scene/World.h>
@@ -82,6 +87,8 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -276,6 +283,10 @@ void EditorApplication::CreateEditingTools()
     m_inspector = std::make_unique<editor::InspectorPanel>(*m_editState, *m_inspectors, m_shell->GetDialogs(),
                                                            &m_project->GetLayers(), &m_project->GetTags());
     m_hierarchy = std::make_unique<editor::HierarchyPanel>(*m_editState, m_shell->GetCommands());
+    m_hierarchy->SetMeshDrop([this](core::AssetId mesh) {
+        const editor::EditorCamera& camera = m_viewport->GetCamera();
+        AddToScene(mesh, camera.GetPosition() + camera.GetForward() * double{CVarDropDistance.Get()});
+    });
     m_icons = std::make_unique<editor::SceneIconTool>(*m_editState);
     m_selectionTool =
         std::make_unique<editor::SelectionTool>(*m_editState, &m_scene->GetPickMeshes(), m_icons.get());
@@ -291,6 +302,7 @@ void EditorApplication::CreateEditingTools()
     {
         m_gizmo->GetSettings().space = editor::GizmoSpace::Local;
     }
+    m_materialDrop = std::make_unique<editor::MaterialDrop>(*m_editState, *m_scene, &m_scene->GetPickMeshes());
     m_viewport->AddTool(*m_gizmo);
     m_viewport->AddTool(*m_icons);
     m_viewport->AddTool(*m_selectionTool);
@@ -549,28 +561,150 @@ void EditorApplication::AddToScene(core::AssetId mesh, const glm::dvec3& positio
 
 void EditorApplication::DropOnViewport()
 {
-    const ImGuiPayload* const dragged = ImGui::GetDragDropPayload();
-    if (dragged == nullptr || !dragged->IsDataType(editor::AssetDragPayload::kName))
+    const editor::AssetDragPayload* const dragged = editor::AssetDrag::Get();
+    if (dragged == nullptr)
     {
         return;
     }
-    const auto asset = *static_cast<const editor::AssetDragPayload*>(dragged->Data);
-    if (asset.m_type != core::AssetType::Mesh
-        || ImGui::AcceptDragDropPayload(editor::AssetDragPayload::kName) == nullptr)
+    const editor::AssetDragPayload asset = *dragged;
+    const editor::AssetCatalogEntry* const entry = m_assetCatalog->Find(asset.m_id);
+    const bool isMaterial = asset.m_type == core::AssetType::Material;
+    if ((asset.m_type != core::AssetType::Mesh && !isMaterial) || !m_materialDrop)
     {
+        editor::AssetDrag::Reject(asset.m_type == core::AssetType::Scene ? "double click a scene to open it"
+                                                                         : "only meshes and materials go in the scene",
+                                  true);
         return;
     }
-    // On the ground under the mouse; without ground there, in front of the camera.
+    if (entry != nullptr && !entry->m_isCooked)
+    {
+        editor::AssetDrag::Reject("it is not cooked yet", true);
+        return;
+    }
     const editor::ViewportProjection projection(m_viewport->GetCamera(), m_viewport->GetContentPosition(),
                                                 m_viewport->GetContentSize());
     const editor::ViewportRay ray = projection.GetRay(ImGui::GetMousePos());
+    if (isMaterial)
+    {
+        if (DrawMaterialTarget(projection, ray))
+        {
+            m_materialDrop->Drop(asset.m_id, ray);
+        }
+        return;
+    }
+    // On the ground under the mouse; without ground there, in front of the camera.
     const double distance = CVarDropDistance.Get();
     double along = ray.m_direction.y < -1e-3 ? -ray.m_origin.y / ray.m_direction.y : distance;
     if (along <= 0.0 || along > distance * 20.0)
     {
         along = distance;
     }
-    AddToScene(asset.m_id, ray.m_origin + ray.m_direction * along);
+    const glm::dvec3 position = ray.m_origin + ray.m_direction * along;
+    DrawPlacement(projection, position);
+    if (editor::AssetDrag::Accept("Place in the scene", true))
+    {
+        AddToScene(asset.m_id, position);
+    }
+}
+
+bool EditorApplication::DrawMaterialTarget(const editor::ViewportProjection& projection, const editor::ViewportRay& ray)
+{
+    const std::optional<editor::PickHit> hit = m_materialDrop->Find(ray);
+    if (!hit)
+    {
+        return editor::AssetDrag::Accept("Reading the mesh under the cursor...", true);
+    }
+    const engine::SceneContext context = m_scene->GetContext();
+    const engine::Entity entity = context.ids.Find(hit->m_entity);
+    const engine::MeshComponent* const mesh = entity == engine::kNullEntity
+        ? nullptr
+        : context.world.GetRegistry().try_get<engine::MeshComponent>(entity);
+    const engine::RenderMeshInfo* const info = mesh != nullptr ? m_scene->FindMesh(mesh->m_mesh) : nullptr;
+    if (info == nullptr)
+    {
+        editor::AssetDrag::Reject("drop it on a mesh", true);
+        return false;
+    }
+    // The box of the mesh that gets it.
+    const core::WorldTransform transform = context.world.GetTransforms().GetWorld(entity);
+    std::array<std::optional<ImVec2>, 8> corners{};
+    for (std::size_t i = 0; i < corners.size(); ++i)
+    {
+        const glm::vec3& low = info->bounds.GetMin();
+        const glm::vec3& high = info->bounds.GetMax();
+        const glm::dvec3 local((i & 1) != 0 ? high.x : low.x, (i & 2) != 0 ? high.y : low.y,
+                               (i & 4) != 0 ? high.z : low.z);
+        corners[i] = projection.ToScreen(transform.m_position + transform.m_rotation * (local * transform.m_scale));
+    }
+    ImDrawList& drawList = *ImGui::GetForegroundDrawList();
+    const ImU32 color = ImGui::GetColorU32(editorui::EditorTheme::Get().GetPalette().accentHovered);
+    for (std::size_t i = 0; i < corners.size(); ++i)
+    {
+        for (const std::size_t bit : {1u, 2u, 4u})
+        {
+            const std::size_t other = i | bit;
+            if (other != i && corners[i] && corners[other])
+            {
+                drawList.AddLine(*corners[i], *corners[other], color, 2.0f);
+            }
+        }
+    }
+    char hint[128];
+    const std::uint32_t slot = hit->m_materialSlot;
+    const std::string name = editor::EntityAppearance::GetName(context.world, entity);
+    if (slot < info->slotNames.size() && !info->slotNames[slot].empty())
+    {
+        std::snprintf(hint, sizeof(hint), "Apply to %s, slot %s", name.c_str(), info->slotNames[slot].c_str());
+    }
+    else
+    {
+        std::snprintf(hint, sizeof(hint), "Apply to %s, slot %u", name.c_str(), slot);
+    }
+    return editor::AssetDrag::Accept(hint, true);
+}
+
+void EditorApplication::DrawPlacement(const editor::ViewportProjection& projection, const glm::dvec3& position)
+{
+    constexpr int kSegments = 32;
+    constexpr double kRadius = 0.5; // Meters.
+    ImDrawList& drawList = *ImGui::GetForegroundDrawList();
+    const ImU32 color = ImGui::GetColorU32(editorui::EditorTheme::Get().GetPalette().accentHovered);
+    std::optional<ImVec2> previous;
+    for (int i = 0; i <= kSegments; ++i)
+    {
+        const double angle = 6.283185307179586 * i / kSegments;
+        const std::optional<ImVec2> next =
+            projection.ToScreen(position + glm::dvec3(std::cos(angle), 0.0, std::sin(angle)) * kRadius);
+        if (previous && next)
+        {
+            drawList.AddLine(*previous, *next, color, 2.0f);
+        }
+        previous = next;
+    }
+    const std::optional<ImVec2> center = projection.ToScreen(position);
+    const std::optional<ImVec2> top = projection.ToScreen(position + glm::dvec3(0.0, kRadius, 0.0));
+    if (center && top)
+    {
+        drawList.AddLine(*center, *top, color, 2.0f);
+        drawList.AddCircleFilled(*center, 3.0f, color);
+    }
+}
+
+void EditorApplication::DragFromOptions()
+{
+    if (m_options.drag.empty() || !m_assetCatalog)
+    {
+        return;
+    }
+    for (const editor::AssetCatalogEntry& entry : m_assetCatalog->GetData().m_entries)
+    {
+        if (entry.m_path == m_options.drag && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceExtern))
+        {
+            const editor::AssetDragPayload payload{entry.m_id, entry.m_type};
+            ImGui::SetDragDropPayload(editor::AssetDragPayload::kName, &payload, sizeof(payload));
+            ImGui::EndDragDropSource();
+        }
+    }
 }
 
 void EditorApplication::SelectFromOptions()
@@ -637,7 +771,8 @@ void EditorApplication::AddPanels()
         m_inspector ? m_inspector->Draw() : editor::PlaceholderPanel::Draw("No scene");
     });
     add("environment", "Environment", Icon::Environment, PanelRegion::RightBottom, 10,
-        placeholder("The settings of the environment are not implemented yet."));
+        placeholder("The sky and its light are the Environment component: select the entity that has it and edit it "
+                    "in the Inspector."));
     add("project", "Project", Icon::Project, PanelRegion::RightBottom, 20, [this] { m_projectSettings->Draw(); });
     add("deploy", "Deploy", Icon::Package, PanelRegion::RightBottom, 30, [this] { m_deploy->Draw(); });
     add("assets", "Assets", Icon::Folder, PanelRegion::Bottom, 0, [this] {
@@ -802,6 +937,11 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     const float seconds = std::min(elapsed, kMaxTimeStep);
     m_frameSeconds += (elapsed - m_frameSeconds) * (m_frameSeconds == 0.0f ? 1.0f : kSmoothing);
 
+    if (m_options.dragAt)
+    {
+        ImGui::GetIO().AddMousePosEvent(static_cast<float>(m_options.dragAt->x), static_cast<float>(m_options.dragAt->y));
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    }
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
     m_console->Update();
@@ -843,6 +983,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     }
     m_drawnDocument = nullptr;
     m_shell->BeginFrame();
+    DragFromOptions();
 
     if (m_assetCatalog)
     {
@@ -921,6 +1062,10 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     {
         editor::CookProgressOverlay::Draw(m_export->GetProgress(), origin, size);
     }
+    if (m_assetCatalog)
+    {
+        editor::AssetDrag::DrawPreview(*m_assetCatalog, m_thumbnails.get());
+    }
     if (m_recovery)
     {
         m_recovery->Update(static_cast<double>(elapsed));
@@ -947,6 +1092,10 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     {
         m_scene->Update();
         UpdateScene();
+        if (m_materialDrop)
+        {
+            m_materialDrop->Update();
+        }
     }
     if (m_drawnDocument != nullptr)
     {

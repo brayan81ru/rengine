@@ -1,5 +1,6 @@
 #include <RealityEditor/Application/EditorMenus.h>
 
+#include <RealityEditor/Application/CreateMenu.h>
 #include <RealityEditor/Application/EditorShell.h>
 
 namespace reality::editor
@@ -75,6 +76,12 @@ void EditorMenus::Add(EditorShell& shell)
                           .shortcut = entry.shortcut,
                           .execute = [] {},
                           .isEnabled = [] { return false; }});
+        }
+        if (const std::optional<EntityTemplate> light = CreateMenu::FindLight(entry.id))
+        {
+            shell.GetMenuBar().AddCustom(entry.menu,
+                                         [&commands, kind = *light] { CreateMenu::DrawLight(commands, kind); });
+            continue;
         }
         shell.GetMenuBar().AddCommand(entry.menu, entry.id);
     }

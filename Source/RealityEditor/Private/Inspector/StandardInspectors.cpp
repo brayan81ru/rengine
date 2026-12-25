@@ -5,7 +5,10 @@
 
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
+#include <RealityEditor/Inspector/LightInspector.h>
+#include <RealityEditor/Inspector/MeshComponentInspector.h>
 #include <RealityEditor/Inspector/RotationDrawer.h>
+#include <RealityEditor/Scene/LightPresetList.h>
 
 #include <memory>
 
@@ -26,6 +29,11 @@ void StandardInspectors::Register(InspectorRegistry& registry)
     registry.AddDrawerForType("DQuat", std::make_unique<RotationDrawer>());
     // The array of tags must stay sorted and without repetitions.
     registry.AddInspector("TagComponent", std::make_unique<TagComponentInspector>());
+    registry.AddInspector("DirectionalLightComponent",
+                          std::make_unique<LightInspector>(LightPresetList::GetDirectional()));
+    registry.AddInspector("PointLightComponent", std::make_unique<LightInspector>(LightPresetList::GetPoint()));
+    registry.AddInspector("SpotLightComponent", std::make_unique<LightInspector>(LightPresetList::GetSpot()));
+    registry.AddInspector("MeshComponent", std::make_unique<MeshComponentInspector>());
 
     registry.SetIcon("CameraComponent", editorui::Icon::Camera);
     registry.SetIcon("DirectionalLightComponent", editorui::Icon::Light);

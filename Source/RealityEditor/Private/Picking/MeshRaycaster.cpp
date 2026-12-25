@@ -82,8 +82,8 @@ std::optional<double> MeshRaycaster::HitBounds(const ViewportRay& ray, const cor
     return enter <= exit ? std::optional<double>(enter) : std::nullopt;
 }
 
-std::optional<double> MeshRaycaster::HitTriangles(const ViewportRay& ray, const core::MeshView& mesh,
-                                                  const core::WorldTransform& transform) noexcept
+std::optional<MeshHit> MeshRaycaster::HitTriangles(const ViewportRay& ray, const core::MeshView& mesh,
+                                                   const core::WorldTransform& transform) noexcept
 {
     const std::optional<LocalRay> local = ToLocal(ray, transform);
     if (!local || mesh.GetLods().empty())
@@ -99,6 +99,7 @@ std::optional<double> MeshRaycaster::HitTriangles(const ViewportRay& ray, const 
         return glm::dvec3(values[0], values[1], values[2]);
     };
     std::optional<double> nearest;
+    std::size_t nearestIndex = 0; // The first one of its triangle.
     const std::size_t count = mesh.GetLods().front().m_indexCount;
     for (std::size_t i = 0; i + 2 < count; i += 3)
     {
@@ -129,9 +130,22 @@ std::optional<double> MeshRaycaster::HitTriangles(const ViewportRay& ray, const 
         if (distance >= 0.0 && (!nearest || distance < *nearest))
         {
             nearest = distance;
+            nearestIndex = i;
         }
     }
-    return nearest;
+    if (!nearest)
+    {
+        return std::nullopt;
+    }
+    MeshHit hit{.m_distance = *nearest};
+    for (const core::MeshSubmesh& submesh : mesh.GetSubmeshes(0))
+    {
+        if (nearestIndex >= submesh.m_firstIndex && nearestIndex - submesh.m_firstIndex < submesh.m_indexCount)
+        {
+            hit.m_materialSlot = submesh.m_materialSlot;
+        }
+    }
+    return hit;
 }
 
 } // namespace reality::editor

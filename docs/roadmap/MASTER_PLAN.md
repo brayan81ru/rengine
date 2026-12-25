@@ -1935,12 +1935,20 @@ El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en heade
 - Aceptación: cada CVar `r.*` de una feature implementada tiene grupo, ayuda y límites, comprobado por un test; un cambio se ve al momento y Player lo respeta.
 
 ### Ticket E.30b — Luces y materiales en la escena
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityCore
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityCore
 - Depende de: E.16, E.19b | Spec: §3 (R3.21)
 - Alcance: presets de luz (`LightPresets`) y temperatura de color en el inspector y en el menú de crear; nombres de los huecos en `MeshComponent`; soltar un material sobre un objeto del viewport, en el hueco que hay bajo el cursor.
 - Archivos principales: `RealityEditor/Inspector, RealityEditor/Viewport`
 - Nota: la temperatura no se guarda en la escena: se escribe el color y se estima de él.
 - Aceptación: un preset da los mismos valores que en Sandbox; soltar un material es un paso de undo y cambia solo ese hueco.
+- Hecho: verificado en Windows (Debug) con los casos de `RealityEditor` y `ColorTemperature`, y capturas del inspector del Sol y de `Crate`; Linux y macOS quedan para la CI. Cambios de contrato: `AssetPicker::Draw` gana `isInherited` y los menús de crear usan `CreateMenu`. El panel Environment no se implementa: el cielo se edita en el Inspector (componente `Environment`, con el campo de asset) y las `r.Environment.*` son de E.30a; su aviso ya lo dice.
+
+### Ticket E.30d — Respuesta visual al arrastrar assets
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.19k, E.30b | Spec: §3 (R3.19)
+- Alcance: `AssetDrag`, por donde pasan todos los destinos: vista junto al cursor (miniatura o icono, nombre, cantidad y qué hará soltar), marca del destino válido y motivo de «no permitido». En campos de asset y huecos, viewport (caja del mesh que recibe el material, anillo donde se coloca un mesh), carpetas del navegador, Scene Explorer (ahora admite meshes) y previsualizaciones de los editores. `--drag` y `--drag-at` lo muestran en una captura.
+- Aceptación: todo arrastre de asset se ve; ningún destino incompatible suelta en silencio.
+- Hecho: capturas en Windows sobre el viewport (material y mesh) y sobre campos compatible e incompatible. Carpetas, Scene Explorer, previsualizaciones y el soltar con el ratón real no se han comprobado a mano.
 
 ### Ticket E.30c — Panel de rendimiento
 - Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` (`Device::QueryMemory`), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine, RealityRHI
@@ -2107,7 +2115,7 @@ Los editores de animación, máquinas de estado, partículas, audio, terreno y c
 | R3.16 | Core Tweening (easing, secuencias, callbacks) | 6.5 |
 | R3.17 | Core Gizmos (líneas, círculos, arcos, cajas, esferas, flechas) | 6.6 |
 | R3.18 | Core Outline Selection (stencil + Jump Flood) | 6.7 |
-| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.19c, E.19d, E.19f, E.19g, E.23a, E.23b, E.25a, E.25b, E.25c, E.25d, E.25e, E.29f, E.30c |
+| R3.19 | Editor con núcleo unificado de widgets y el layout, skin y gráficos del editor anterior | E.2b, E.3a, E.3b, E.4, E.5a, E.5b, E.5c, E.12, E.15, E.16, E.19c, E.19d, E.19f, E.19g, E.23a, E.23b, E.25a, E.25b, E.25c, E.25d, E.25e, E.29f, E.30c, E.30d |
 | R3.20 | Editor: modelo de datos común (componentes del motor y de scripts), undo y selección múltiple | E.9, E.11a, E.24 |
 | R3.21 | Editor: núcleo centralizado de inspectores | E.11b, E.19e, E.20d, E.26e, E.30b |
 | R4.1 | CoreCLR embebido multiplataforma | 17.1 |

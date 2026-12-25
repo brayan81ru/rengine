@@ -53,13 +53,14 @@ std::optional<PickHit> ScenePicker::Poll()
 
     double nearest = std::numeric_limits<double>::max();
     engine::Entity hit = engine::kNullEntity;
+    std::uint32_t slot = 0;
     for (const Candidate& candidate : candidates)
     {
         if (candidate.distance >= nearest)
         {
             break; // The boxes that are left start behind what was hit.
         }
-        std::optional<double> distance = candidate.distance;
+        std::optional<MeshHit> found = MeshHit{.m_distance = candidate.distance};
         if (m_meshes != nullptr)
         {
             const core::AssetHandle<core::MeshView> handle = m_meshes->Request(candidate.mesh);
@@ -69,17 +70,18 @@ std::optional<PickHit> ScenePicker::Poll()
             }
             if (const core::MeshView* const mesh = handle.Get())
             {
-                distance = MeshRaycaster::HitTriangles(*m_ray, *mesh, candidate.transform);
+                found = MeshRaycaster::HitTriangles(*m_ray, *mesh, candidate.transform);
             }
         }
-        if (distance && *distance < nearest)
+        if (found && found->m_distance < nearest)
         {
-            nearest = *distance;
+            nearest = found->m_distance;
+            slot = found->m_materialSlot;
             hit = candidate.entity;
         }
     }
     m_ray.reset();
-    return hit == engine::kNullEntity ? PickHit{} : PickHit{context.ids.GetOrCreate(hit), nearest};
+    return hit == engine::kNullEntity ? PickHit{} : PickHit{context.ids.GetOrCreate(hit), nearest, slot};
 }
 
 } // namespace reality::editor

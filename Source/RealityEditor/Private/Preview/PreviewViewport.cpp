@@ -1,3 +1,4 @@
+#include <RealityEditor/Assets/AssetDrag.h>
 #include <RealityEditor/Preview/PreviewViewport.h>
 
 #include <RealityEditor/Preview/PreviewStage.h>
@@ -130,6 +131,14 @@ void PreviewViewport::Draw(PreviewStage& stage, const Frame& frame)
                                | ImGuiButtonFlags_MouseButtonMiddle);
     const bool isHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && !frame.isResizing;
     ImGui::SetItemKeyOwner(ImGuiMod_Alt); // Alt must not open the menus.
+    if (ImGui::BeginDragDropTarget())
+    {
+        if (AssetDrag::Get() != nullptr)
+        {
+            AssetDrag::Reject("a preview takes no drops: use the fields of its details", true);
+        }
+        ImGui::EndDragDropTarget();
+    }
     if (frame.isInputBlocked)
     {
         m_input.Cancel();

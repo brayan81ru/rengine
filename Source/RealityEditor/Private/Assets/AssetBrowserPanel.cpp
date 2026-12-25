@@ -4,6 +4,7 @@
 #include <RealityEditor/Assets/AssetAuthoring.h>
 #include <RealityEditor/Assets/AssetCardDrawing.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
+#include <RealityEditor/Assets/AssetDrag.h>
 #include <RealityEditor/Assets/AssetDragPayload.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
 #include <RealityEditor/Thumbnails/AssetThumbnails.h>
@@ -39,7 +40,6 @@ core::CVar<bool> CVarSortByType("sys.Editor.Assets.SortByType", false, "Sorted b
 core::CVar<bool> CVarSortDescending("sys.Editor.Assets.SortDescending", false, "Reverse order.");
 
 constexpr float kInset = 8.0f;
-constexpr const char* kFolderPayload = "RE_ASSET_FOLDER";
 constexpr float kMinTile = 64.0f;
 constexpr float kMaxTile = 160.0f;
 
@@ -162,11 +162,10 @@ void AssetBrowserPanel::ShowMenu()
 
 void AssetBrowserPanel::DragFolder(const std::string& path)
 {
-    if (ImGui::BeginDragDropSource())
+    if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip))
     {
         m_dragged = IsSelected(path) ? m_selection : std::vector<std::string>{path};
-        ImGui::SetDragDropPayload(kFolderPayload, nullptr, 0);
-        ImGui::TextUnformatted(path.c_str());
+        ImGui::SetDragDropPayload(AssetDrag::kFolderPayload, path.c_str(), path.size() + 1);
         ImGui::EndDragDropSource();
     }
 }
@@ -177,10 +176,44 @@ void AssetBrowserPanel::DropOnFolder(const std::string& folder)
     {
         return;
     }
-    if (ImGui::AcceptDragDropPayload(AssetDragPayload::kName) != nullptr
-        || ImGui::AcceptDragDropPayload(kFolderPayload) != nullptr)
+    const ImGuiPayload* const dragged = ImGui::GetDragDropPayload();
+    const char* payload = nullptr;
+    if (dragged != nullptr && dragged->IsDataType(AssetDragPayload::kName))
     {
-        m_pending = [this, paths = m_dragged, folder] { m_files.Move(paths, folder); };
+        payload = AssetDragPayload::kName;
+    }
+    else if (dragged != nullptr && dragged->IsDataType(AssetDrag::kFolderPayload))
+    {
+        payload = AssetDrag::kFolderPayload;
+    }
+    if (payload != nullptr)
+    {
+        // What would be left of the move: see AssetBrowserFileActions::Move.
+        bool isInside = false;
+        bool isThere = true;
+        bool canChange = false;
+        for (const std::string& path : m_dragged)
+        {
+            const std::size_t slash = path.rfind('/');
+            const std::string_view parent =
+                slash == std::string::npos ? std::string_view() : std::string_view(path).substr(0, slash);
+            isInside = isInside || folder == path || folder.starts_with(path + "/");
+            isThere = isThere && parent == folder;
+            canChange = canChange || m_files.CanChange(path);
+        }
+        const char* const reason = isInside                                    ? "a folder cannot go inside itself"
+            : isThere                                                          ? "it is already in this folder"
+            : !canChange                                                       ? "this content is read only"
+            : folder == "Engine" || folder.starts_with("Engine/")              ? "the content of the engine is read only"
+                                                                               : nullptr;
+        if (reason != nullptr)
+        {
+            AssetDrag::Reject(reason);
+        }
+        else if (AssetDrag::Accept("Move to this folder", false, payload))
+        {
+            m_pending = [this, paths = m_dragged, folder] { m_files.Move(paths, folder); };
+        }
     }
     ImGui::EndDragDropTarget();
 }
@@ -788,7 +821,7 @@ void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std:
     if (entry != nullptr && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip))
     {
         m_dragged = IsSelected(path) ? m_selection : std::vector<std::string>{path};
-        const AssetDragPayload payload{entry->m_id, entry->m_type};
+        const AssetDragPayload payload{entry->m_id, entry->m_type, static_cast<std::uint32_t>(m_dragged.size())};
         ImGui::SetDragDropPayload(AssetDragPayload::kName, &payload, sizeof(payload));
         ImGui::EndDragDropSource();
     }

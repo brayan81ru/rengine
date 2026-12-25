@@ -56,6 +56,10 @@ struct EditorOptions
     std::string import{};
     // --add <asset path>: adds that mesh to the scene once it is cooked, as the browser does.
     std::string add{};
+    // --drag <asset path> --drag-at <x,y>: as if that asset were dragged from the browser over that point of the window,
+    // to see the feedback in a screenshot.
+    std::string drag{};
+    std::optional<glm::dvec2> dragAt{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

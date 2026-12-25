@@ -58,6 +58,9 @@ class HierarchyPanel;
 class InspectorPanel;
 class InspectorRegistry;
 class SceneEditState;
+class MaterialDrop;
+class ViewportProjection;
+struct ViewportRay;
 class SceneIconTool;
 class SelectionTool;
 class SceneSession;
@@ -161,7 +164,10 @@ private:
     // The editors of settings that there are.
     std::vector<editor::ISettingsEditor*> GetSettingsEditors() const;
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
-    void DropOnViewport(); // A mesh dragged from the browser.
+    void DropOnViewport();
+    bool DrawMaterialTarget(const editor::ViewportProjection& projection, const editor::ViewportRay& ray);
+    static void DrawPlacement(const editor::ViewportProjection& projection, const glm::dvec3& position);
+    void DragFromOptions(); // A mesh dragged from the browser.
     // EditorImport.cpp: the queue of the cooker and what happens with its results.
     void CreateImportTools();
     void ImportWithDialog(bool isFolder);
@@ -231,6 +237,7 @@ private:
     std::unique_ptr<editor::InspectorRegistry> m_inspectors;
     std::unique_ptr<editor::InspectorPanel> m_inspector;
     std::unique_ptr<editor::HierarchyPanel> m_hierarchy;
+    std::unique_ptr<editor::MaterialDrop> m_materialDrop;
     std::unique_ptr<editor::SceneIconTool> m_icons;
     std::unique_ptr<editor::SelectionTool> m_selectionTool;
     std::unique_ptr<editor::TransformGizmo> m_gizmo;

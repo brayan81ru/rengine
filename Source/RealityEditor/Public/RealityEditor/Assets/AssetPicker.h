@@ -49,8 +49,10 @@ public:
     void SetBrowser(Browser browser) { m_browser = std::move(browser); }
 
     // With the id "##Value". type: the ones that can be chosen; Unknown, any. canBeNone: false where the field needs an
-    // asset.
-    editorui::EditResult Draw(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone = true);
+    // asset. isInherited: asset is what is used without a value of its own, such as the material of a mesh: its name is
+    // muted and there is nothing to clear.
+    editorui::EditResult Draw(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone = true,
+                              bool isInherited = false);
 
     // selected: null without one. current: of the field.
     static AssetAssignment CheckAssign(const AssetCatalogEntry* selected, core::AssetType type,
@@ -61,7 +63,7 @@ public:
 
 private:
     bool DrawList(core::AssetId& asset, core::AssetType type, bool canBeNone);
-    bool DrawTools(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone);
+    bool DrawTools(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone, bool isInherited);
     const AssetCatalogEntry* FindSelected(); // What the browser has selected, if it is an asset.
 
     const AssetCatalog& m_catalog;

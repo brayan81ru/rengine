@@ -4,8 +4,14 @@
 #include <RealityEngine/Serialization/SceneEntityId.h>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
+
+namespace reality::core
+{
+struct AssetId;
+}
 
 namespace reality::editorui
 {
@@ -44,7 +50,13 @@ public:
     // The content of its window. sceneName: of the node of the scene.
     void Draw(std::string_view sceneName);
 
+    // A mesh dragged from the browser onto the panel is added to the scene with it.
+    void SetMeshDrop(std::function<void(core::AssetId)> handler) { m_meshDrop = std::move(handler); }
+
 private:
+    void DropAsset(); // Over the last item.
+
+    std::function<void(core::AssetId)> m_meshDrop{};
     SceneEditState& m_state;
     editorui::CommandRegistry& m_commands;
     HierarchyModel m_model;

@@ -30,4 +30,55 @@ glm::vec3 ColorTemperature::ToLinearSrgb(float kelvin) noexcept
     return glm::clamp(linear / largest, glm::vec3(0.0f), glm::vec3(1.0f));
 }
 
+std::optional<float> ColorTemperature::EstimateKelvin(const glm::vec3& color) noexcept
+{
+    const float largest = std::max({color.r, color.g, color.b});
+    if (!std::isfinite(largest) || largest <= 0.0f || std::min({color.r, color.g, color.b}) < 0.0f)
+    {
+        return std::nullopt;
+    }
+    const glm::vec3 target = color / largest;
+    // In mired (1e6 / K), in which the colors of the locus are spaced about evenly: samples, then a ternary search.
+    const auto distance = [&target](float mired) {
+        const glm::vec3 difference = ToLinearSrgb(1.0e6f / mired) - target;
+        return glm::dot(difference, difference);
+    };
+    constexpr float kFirst = 1.0e6f / kMaxKelvin;
+    constexpr float kLast = 1.0e6f / kMinKelvin;
+    constexpr int kSamples = 256;
+    constexpr float kStep = (kLast - kFirst) / static_cast<float>(kSamples);
+    float best = kFirst;
+    for (int i = 1; i <= kSamples; ++i)
+    {
+        const float mired = kFirst + kStep * static_cast<float>(i);
+        if (distance(mired) < distance(best))
+        {
+            best = mired;
+        }
+    }
+    float low = std::max(best - kStep, kFirst);
+    float high = std::min(best + kStep, kLast);
+    for (int i = 0; i < 32; ++i)
+    {
+        const float third = (high - low) / 3.0f;
+        if (distance(low + third) < distance(high - third))
+        {
+            high -= third;
+        }
+        else
+        {
+            low += third;
+        }
+    }
+    const float kelvin = 1.0e6f / ((low + high) * 0.5f);
+    // How far a component may be from the locus: it keeps the white of sRGB, which is slightly off it.
+    constexpr float kTolerance = 0.1f;
+    const glm::vec3 difference = glm::abs(ToLinearSrgb(kelvin) - target);
+    if (std::max({difference.r, difference.g, difference.b}) > kTolerance)
+    {
+        return std::nullopt;
+    }
+    return std::clamp(kelvin, kMinKelvin, kMaxKelvin);
+}
+
 } // namespace reality::core

@@ -93,9 +93,11 @@ struct RenderAssetsState
         info.bounds = core::Aabb(glm::vec3(mesh.m_boundsMin[0], mesh.m_boundsMin[1], mesh.m_boundsMin[2]),
                                  glm::vec3(mesh.m_boundsMax[0], mesh.m_boundsMax[1], mesh.m_boundsMax[2]));
         info.materials.clear();
+        info.slotNames.clear();
         for (const core::MeshMaterialSlot& slot : view.GetMaterialSlots())
         {
             info.materials.push_back(slot.m_material);
+            info.slotNames.emplace_back(view.GetString(slot.m_name));
         }
     }
 };

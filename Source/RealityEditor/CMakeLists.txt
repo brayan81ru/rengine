@@ -100,6 +100,9 @@ add_library(RealityEditor STATIC
     Private/Inspector/AddComponentMenu.cpp
     Private/Inspector/InspectorPanel.cpp
     Private/Inspector/InspectorRegistry.cpp
+    Private/Inspector/LightInspector.cpp
+    Private/Assets/AssetDrag.cpp
+    Private/Inspector/MeshComponentInspector.cpp
     Private/Inspector/MetadataReader.cpp
     Private/Inspector/PropertyTree.cpp
     Private/Inspector/RotationDrawer.cpp
@@ -114,6 +117,10 @@ add_library(RealityEditor STATIC
     Private/Scene/EntityTemplates.cpp
     Private/Scene/SceneBounds.cpp
     Private/Scene/SceneOperations.cpp
+    Private/Scene/LightPresetList.cpp
+    Private/Scene/MeshMaterials.cpp
+    Private/Viewport/MaterialDrop.cpp
+    Private/Application/CreateMenu.cpp
     Private/Viewport/SceneIconTool.cpp
     Private/Viewport/SelectionTool.cpp
     Private/Viewport/ViewportProjection.cpp
@@ -284,6 +291,8 @@ target_sources(RealityEditor
         Public/RealityEditor/Inspector/InspectorContext.h
         Public/RealityEditor/Inspector/InspectorPanel.h
         Public/RealityEditor/Inspector/InspectorRegistry.h
+        Public/RealityEditor/Inspector/LightInspector.h
+        Public/RealityEditor/Inspector/MeshComponentInspector.h
         Public/RealityEditor/Inspector/PropertyTree.h
         Public/RealityEditor/Inspector/RotationDrawer.h
         Public/RealityEditor/Inspector/StandardInspectors.h
@@ -320,12 +329,18 @@ target_sources(RealityEditor
         Public/RealityEditor/Scene/EntityTemplate.h
         Public/RealityEditor/Scene/EntityTemplates.h
         Public/RealityEditor/Scene/IEditedScene.h
+        Public/RealityEditor/Application/CreateMenu.h
+        Public/RealityEditor/Assets/AssetDrag.h
+        Public/RealityEditor/Picking/MeshHit.h
+        Public/RealityEditor/Scene/LightPresetItem.h
+        Public/RealityEditor/Scene/LightPresetList.h
         Public/RealityEditor/Scene/SceneBounds.h
         Public/RealityEditor/Scene/SceneOperations.h
         Public/RealityEditor/Selection/Selection.h
         Public/RealityEditor/Selection/SelectionMarks.h
         Public/RealityEditor/Selection/SelectionState.h
         Public/RealityEditor/Viewport/IViewportTool.h
+        Public/RealityEditor/Viewport/MaterialDrop.h
         Public/RealityEditor/Viewport/SceneIconTool.h
         Public/RealityEditor/Viewport/SelectionTool.h
         Public/RealityEditor/Viewport/ViewportControls.h

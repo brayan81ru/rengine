@@ -1,6 +1,7 @@
 #include <RealityEditor/Scene/SceneOperations.h>
 
 #include "../EditorLogCategories.h"
+#include "MeshMaterials.h"
 
 #include <RealityCore/Log/Log.h>
 #include <RealityEditor/Commands/ComponentCommand.h>
@@ -9,6 +10,8 @@
 #include <RealityEditor/Commands/SceneEditState.h>
 #include <RealityEditor/Scene/EntityTemplates.h>
 #include <RealityEditor/Scene/IEditedScene.h>
+#include <RealityEditor/Scene/LightPresetItem.h>
+#include <RealityEngine/Light/LightPresets.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/Scene/NameComponent.h>
 #include <RealityEngine/Scene/World.h>
@@ -19,6 +22,8 @@
 #include <RealityEngine/Transform/SiblingOrder.h>
 #include <RealityEngine/Transform/TransformComponent.h>
 
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 namespace reality::editor
@@ -56,6 +61,40 @@ std::vector<engine::SceneEntityId> IdsOf(const engine::SceneContext& context, st
 
 engine::SceneEntityId SceneOperations::Create(EntityTemplate kind, engine::SceneEntityId parent)
 {
+    return CreateFrom(kind, parent, nullptr);
+}
+
+engine::SceneEntityId SceneOperations::CreateLight(const LightPresetItem& item, engine::SceneEntityId parent)
+{
+    constexpr EntityTemplate kKinds[] = {EntityTemplate::PointLight, EntityTemplate::SpotLight,
+                                         EntityTemplate::DirectionalLight}; // In the order of the variant.
+    return CreateFrom(kKinds[item.m_preset.index()], parent, &item);
+}
+
+bool SceneOperations::SetMaterial(engine::SceneEntityId entity, std::uint32_t slot, core::AssetId material)
+{
+    m_state.GetSession().Finish();
+    const engine::SceneContext context = m_state.GetScene().GetContext();
+    const engine::Entity found = context.ids.Find(entity);
+    if (found == engine::kNullEntity)
+    {
+        return false;
+    }
+    const engine::MeshComponent* const mesh = context.world.GetRegistry().try_get<engine::MeshComponent>(found);
+    if (mesh == nullptr
+        || (slot < mesh->m_materials.size() ? mesh->m_materials[slot] : core::AssetId{}) == material)
+    {
+        return false;
+    }
+    const PropertyHandle materials(m_state.GetSource("MeshComponent"), {PropertyObject::Of(entity)},
+                                   {"MeshComponent", "Materials"});
+    MeshMaterials::Write(m_state.GetSession(), materials, slot, material);
+    return true;
+}
+
+engine::SceneEntityId SceneOperations::CreateFrom(EntityTemplate kind, engine::SceneEntityId parent,
+                                                  const LightPresetItem* preset)
+{
     m_state.GetSession().Finish();
     const engine::SceneContext context = m_state.GetScene().GetContext();
     const engine::Entity owner = context.ids.Find(parent);
@@ -65,6 +104,20 @@ engine::SceneEntityId SceneOperations::Create(EntityTemplate kind, engine::Scene
         return {};
     }
     const engine::Entity entity = EntityTemplates::Create(context.world, kind);
+    const char* name = EntityTemplates::GetName(kind);
+    if (preset != nullptr)
+    {
+        name = preset->m_name;
+        engine::Registry& registry = context.world.GetRegistry();
+        registry.get<engine::NameComponent>(entity).m_name = name;
+        // The whole component of the preset, as the game makes it.
+        std::visit(
+            [&registry, entity](auto kindOfLight) {
+                const auto light = engine::LightPresets::Make(kindOfLight);
+                registry.replace<std::remove_const_t<decltype(light)>>(entity, light);
+            },
+            preset->m_preset);
+    }
     const engine::SceneEntityId id = context.ids.GetOrCreate(entity);
     if (owner != engine::kNullEntity
         && context.world.GetTransforms().SetParent(entity, owner, engine::ReparentMode::KeepLocal)
@@ -74,7 +127,7 @@ engine::SceneEntityId SceneOperations::Create(EntityTemplate kind, engine::Scene
         return {};
     }
     UndoHistory& history = m_state.GetHistory();
-    history.Begin(std::string("Create ") + EntityTemplates::GetName(kind));
+    history.Begin(std::string("Create ") + name);
     auto command = EntitiesCommand::Created(m_state.GetScene(), {&entity, 1});
     if (!command)
     {

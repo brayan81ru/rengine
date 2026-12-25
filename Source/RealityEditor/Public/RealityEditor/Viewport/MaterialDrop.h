@@ -31,6 +31,9 @@ public:
 
     void Drop(core::AssetId material, const ViewportRay& ray); // material: not zero (asserted).
 
+    // What a drop there would change, to show it while dragging. Empty while a mesh loads; no entity: nothing.
+    std::optional<PickHit> Find(const ViewportRay& ray);
+
     // Once per frame, after SceneSession::Update. Opening another scene cancels what was waiting.
     void Update();
 
@@ -40,6 +43,7 @@ private:
     SceneEditState& m_state;
     IEditedScene& m_scene;
     ScenePicker m_picker;
+    ScenePicker m_hover; // Of Find: it must not cancel the drop.
     core::AssetId m_material{};
     std::uint64_t m_generation = 0; // IEditedScene::GetGeneration when it was dropped.
 };

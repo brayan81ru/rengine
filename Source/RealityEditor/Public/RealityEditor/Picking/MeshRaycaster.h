@@ -3,6 +3,7 @@
 #include <RealityCore/Math/Aabb.h>
 #include <RealityCore/Math/Glm.h>
 #include <RealityCore/Math/WorldTransform.h>
+#include <RealityEditor/Picking/MeshHit.h>
 #include <RealityEditor/Viewport/ViewportRay.h>
 
 #include <optional>
@@ -30,8 +31,8 @@ public:
 
     // To the nearest triangle of the most detailed LOD, from both sides. It visits them all: only for the meshes whose box
     // is hit. Source: Moller and Trumbore, "Fast, Minimum Storage Ray/Triangle Intersection", 1997.
-    static std::optional<double> HitTriangles(const ViewportRay& ray, const core::MeshView& mesh,
-                                              const core::WorldTransform& transform) noexcept;
+    static std::optional<MeshHit> HitTriangles(const ViewportRay& ray, const core::MeshView& mesh,
+                                               const core::WorldTransform& transform) noexcept;
 };
 
 } // namespace reality::editor

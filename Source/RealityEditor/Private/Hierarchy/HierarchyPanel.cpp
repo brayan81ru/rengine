@@ -1,3 +1,6 @@
+#include <RealityEditor/Assets/AssetDrag.h>
+#include <RealityEditor/Assets/AssetDragPayload.h>
+#include <RealityEditor/Application/CreateMenu.h>
 #include <RealityEditor/Hierarchy/HierarchyPanel.h>
 
 #include <RealityEditor/Commands/SceneEditState.h>
@@ -83,6 +86,30 @@ HierarchyPanel::HierarchyPanel(SceneEditState& state, editorui::CommandRegistry&
 {
 }
 
+void HierarchyPanel::DropAsset()
+{
+    if (!ImGui::BeginDragDropTarget())
+    {
+        return;
+    }
+    if (const AssetDragPayload* const asset = AssetDrag::Get())
+    {
+        if (asset->m_type == core::AssetType::Material)
+        {
+            AssetDrag::Reject("drop it on a mesh in the viewport or on a slot in the Inspector");
+        }
+        else if (asset->m_type != core::AssetType::Mesh || !m_meshDrop)
+        {
+            AssetDrag::Reject("only meshes are added to the scene");
+        }
+        else if (AssetDrag::Accept("Add to the scene"))
+        {
+            m_meshDrop(asset->m_id);
+        }
+    }
+    ImGui::EndDragDropTarget();
+}
+
 void HierarchyPanel::Draw(std::string_view sceneName)
 {
     const editorui::EditorTheme& theme = editorui::EditorTheme::Get();
@@ -118,7 +145,11 @@ void HierarchyPanel::Draw(std::string_view sceneName)
             {
                 ImGui::Separator();
             }
-            if (editorui::MenuItem(EntityTemplates::GetName(kind)))
+            if (!CreateMenu::GetPresets(kind).empty())
+            {
+                CreateMenu::DrawLight(m_commands, kind);
+            }
+            else if (editorui::MenuItem(EntityTemplates::GetName(kind)))
             {
                 m_commands.Execute(EntityTemplates::GetCommand(kind));
             }
@@ -181,6 +212,7 @@ void HierarchyPanel::Draw(std::string_view sceneName)
                 }
                 ImGui::EndDragDropTarget();
             }
+            DropAsset();
             if (const editorui::ContextMenu menu("##SceneRootContext"); menu.IsOpen())
             {
                 if (editorui::MenuItem("Create Empty"))
@@ -256,6 +288,7 @@ void HierarchyPanel::Draw(std::string_view sceneName)
                                           : EntityAppearance::GetName(context.world, row.m_entity).c_str());
                     ImGui::EndDragDropSource();
                 }
+                DropAsset();
                 if (ImGui::BeginDragDropTarget())
                 {
                     const ImGuiPayload* const payload = ImGui::AcceptDragDropPayload(

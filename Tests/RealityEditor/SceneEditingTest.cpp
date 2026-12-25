@@ -1,5 +1,6 @@
 #include "EditedSceneFixture.h"
 #include "EditorUiFixture.h"
+#include "TestAssets.h"
 
 #include <RealityEditor/Commands/SceneEditState.h>
 #include <RealityEditor/Hierarchy/HierarchyModel.h>
@@ -7,10 +8,17 @@
 #include <RealityEditor/Inspector/InspectorPanel.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
 #include <RealityEditor/Inspector/StandardInspectors.h>
+#include <RealityEditor/Picking/MeshRaycaster.h>
 #include <RealityEditor/Picking/ScenePicker.h>
+#include <RealityEditor/Scene/LightPresetList.h>
 #include <RealityEditor/Scene/SceneOperations.h>
+#include <RealityEditor/Viewport/MaterialDrop.h>
 #include <RealityEditorUI/Commands/CommandRegistry.h>
 #include <RealityEditorUI/Dialogs/DialogManager.h>
+#include <RealityCore/Assets/MeshView.h>
+#include <RealityCore/Formats/MeshSection.h>
+#include <RealityCore/Formats/MeshVertexPosition.h>
+#include <RealityEngine/Light/LightPresets.h>
 #include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/RenderMeshInfo.h>
 #include <RealityEngine/Transform/TagNames.h>
@@ -27,7 +35,7 @@ namespace
 // Every mesh is a box of one meter.
 struct BoxScene : EditedSceneFixture
 {
-    RenderMeshInfo info{core::Aabb(glm::vec3(-0.5f), glm::vec3(0.5f)), {}};
+    RenderMeshInfo info{core::Aabb(glm::vec3(-0.5f), glm::vec3(0.5f)), {}, {}};
 
     const RenderMeshInfo* FindMesh(core::AssetId) const override { return &info; }
 };
@@ -161,4 +169,87 @@ TEST_CASE_FIXTURE(EditedSceneFixture, "Inspectors: showing every component of a 
     }
     CHECK(scene.Write(scene.Save()) == before);
     CHECK(state.GetHistory().GetStateId() == history);
+}
+
+TEST_CASE_FIXTURE(EditedSceneFixture, "Lights: a preset gives the values of the game, in one step of undo")
+{
+    SceneEditState state(*this);
+    SceneOperations operations(state);
+    const std::vector<std::byte> empty = scene.Write(scene.Save());
+
+    CHECK(LightPresetList::GetPoint().size() == 4);
+    CHECK(LightPresetList::GetSpot().size() == 4);
+    CHECK(LightPresetList::GetDirectional().size() == 2);
+    const SceneEntityId id = operations.CreateLight(LightPresetList::GetSpot()[2]);
+    REQUIRE(id.m_value != 0);
+    const SpotLightComponent made = LightPresets::Make(SpotLightPreset::StreetLamp);
+    const SpotLightComponent& light = scene.Get<SpotLightComponent>(scene.ids.Find(id));
+    CHECK(light.m_intensity == made.m_intensity);
+    CHECK(light.m_color == made.m_color);
+    CHECK(light.m_outerAngle == made.m_outerAngle);
+
+    PointLightComponent point{.m_castShadows = false};
+    LightPresetList::Apply(LightPresetList::GetPoint()[0], point);
+    CHECK(point.m_intensity == LightPresets::Make(PointLightPreset::Candle).m_intensity);
+    CHECK_FALSE(point.m_castShadows); // Of the scene, not of the lamp.
+
+    const std::vector<std::byte> created = scene.Write(scene.Save());
+    CHECK(state.Undo());
+    CHECK(scene.Write(scene.Save()) == empty);
+    CHECK(state.Redo());
+    CHECK(scene.Write(scene.Save()) == created);
+}
+
+TEST_CASE_FIXTURE(BoxScene, "Materials: a drop writes only the slot under the mouse, in one step of undo")
+{
+    SceneEditState state(*this);
+    SceneOperations operations(state);
+    const SceneEntityId cube = operations.Create(EntityTemplate::Cube);
+    const core::AssetId first{1};
+    const core::AssetId second{2};
+    const auto materials = [&]() -> const std::vector<core::AssetId>& {
+        return scene.Get<MeshComponent>(scene.ids.Find(cube)).m_materials;
+    };
+
+    CHECK(operations.SetMaterial(cube, 2, second));
+    CHECK(materials() == std::vector<core::AssetId>{{}, {}, second});
+    CHECK_FALSE(operations.SetMaterial(cube, 2, second));
+
+    MaterialDrop drop(state, *this, nullptr);
+    const std::uint64_t before = state.GetHistory().GetStateId();
+    drop.Drop(first, {{0.0, 0.0, 5.0}, {0.0, 0.0, -1.0}});
+    drop.Update();
+    CHECK_FALSE(drop.IsWaiting());
+    CHECK(materials() == std::vector<core::AssetId>{first, {}, second});
+    CHECK(state.GetHistory().GetStateId() != before);
+    CHECK(state.Undo());
+    CHECK(materials() == std::vector<core::AssetId>{{}, {}, second});
+    CHECK(state.Redo());
+    CHECK(materials() == std::vector<core::AssetId>{first, {}, second});
+
+    // Back to the material of the mesh: nothing is left to save.
+    CHECK(operations.SetMaterial(cube, 2, {}));
+    CHECK(operations.SetMaterial(cube, 0, {}));
+    CHECK(materials().empty());
+}
+
+TEST_CASE("Picking: the triangle under the ray says its material slot")
+{
+    const TestMesh source;
+    AssetImage image = source.MakeImage();
+    // A triangle above the X axis (slot 0) and one below (slot 1).
+    const std::vector<core::MeshVertexPosition> positions{
+        {{0.0f, 0.0f, 0.0f}}, {{1.0f, 0.0f, 0.0f}}, {{1.0f, 1.0f, 0.0f}}, {{0.0f, -1.0f, 0.0f}}};
+    image.SetArray(core::MeshSection::Positions, positions, 0);
+    const std::vector<std::byte> bytes = TestMesh::Build(image);
+    core::MeshView mesh;
+    REQUIRE(core::MeshView::Open(bytes, mesh) == core::AssetReadResult::Success);
+
+    const auto slot = [&mesh](double x, double y) {
+        const auto hit = MeshRaycaster::HitTriangles({{x, y, 5.0}, {0.0, 0.0, -1.0}}, mesh, {});
+        REQUIRE(hit.has_value());
+        return hit->m_materialSlot;
+    };
+    CHECK(slot(0.8, 0.5) == 0);
+    CHECK(slot(0.2, -0.3) == 1);
 }

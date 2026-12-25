@@ -2,6 +2,7 @@
 
 #include <RealityEditor/Assets/AssetCardDrawing.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
+#include <RealityEditor/Assets/AssetDrag.h>
 #include <RealityEditor/Assets/AssetDragPayload.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
 #include <RealityEditor/Thumbnails/AssetThumbnails.h>
@@ -79,13 +80,14 @@ const AssetCatalogEntry* AssetPicker::FindSelected()
 }
 
 // Assign, show and clear, in the order of the previous editor of the author (C) Brayan Rivas.
-bool AssetPicker::DrawTools(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone)
+bool AssetPicker::DrawTools(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone,
+                            bool isInherited)
 {
     bool isChanged = false;
     const char* const kind = type == core::AssetType::Unknown ? "asset" : AssetPresentation::GetTypeName(type);
     const bool isReadOnly = (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0;
     const AssetCatalogEntry* const selected = FindSelected();
-    const AssetAssignment assignment = CheckAssign(selected, type, isMixed ? core::AssetId{} : asset);
+    const AssetAssignment assignment = CheckAssign(selected, type, isMixed || isInherited ? core::AssetId{} : asset);
     char tooltip[192];
     switch (assignment)
     {
@@ -143,12 +145,13 @@ bool AssetPicker::DrawTools(core::AssetId& asset, core::AssetType type, bool isM
         ImGui::EndDisabledOverrideReenable();
     }
 
-    const bool canClear = canBeNone && (isMixed || asset.m_value != 0);
+    const bool canClear = canBeNone && !isInherited && (isMixed || asset.m_value != 0);
     ImGui::SameLine();
     ImGui::BeginDisabled(!canClear);
     if (editorui::IconButton("##Clear", editorui::Icon::Close,
                              !canBeNone          ? "This field needs an asset"
                              : canClear          ? "Clear asset"
+                             : isInherited       ? "The one of the mesh"
                                                  : "No asset assigned"))
     {
         asset = {};
@@ -158,7 +161,8 @@ bool AssetPicker::DrawTools(core::AssetId& asset, core::AssetType type, bool isM
     return isChanged;
 }
 
-editorui::EditResult AssetPicker::Draw(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone)
+editorui::EditResult AssetPicker::Draw(core::AssetId& asset, core::AssetType type, bool isMixed, bool canBeNone,
+                                       bool isInherited)
 {
     editorui::EditResult result;
     char name[128] = "\xE2\x80\x94";
@@ -187,15 +191,26 @@ editorui::EditResult AssetPicker::Draw(core::AssetId& asset, core::AssetType typ
     }
     if (ImGui::BeginDragDropTarget())
     {
-        // Another type is refused before it is accepted, so that it is not highlighted.
-        const ImGuiPayload* const dragged = ImGui::GetDragDropPayload();
-        if (dragged != nullptr && dragged->IsDataType(AssetDragPayload::kName))
+        if (const AssetDragPayload* const dragged = AssetDrag::Get())
         {
-            const auto payload = *static_cast<const AssetDragPayload*>(dragged->Data);
-            if ((type == core::AssetType::Unknown || payload.m_type == type)
-                && ImGui::AcceptDragDropPayload(AssetDragPayload::kName) != nullptr)
+            const AssetCatalogEntry* const entry = m_catalog.Find(dragged->m_id);
+            char hint[96];
+            if ((ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0)
             {
-                asset = payload.m_id;
+                AssetDrag::Reject("this field is read only");
+            }
+            else if (type != core::AssetType::Unknown && dragged->m_type != type)
+            {
+                std::snprintf(hint, sizeof(hint), "this field takes a %s", AssetPresentation::GetTypeName(type));
+                AssetDrag::Reject(hint);
+            }
+            else if (entry != nullptr && !entry->m_isCooked)
+            {
+                AssetDrag::Reject("it is not cooked yet");
+            }
+            else if (AssetDrag::Accept(dragged->m_count > 1 ? "Assign this one only" : "Assign"))
+            {
+                asset = dragged->m_id;
                 result = Once();
             }
         }
@@ -213,8 +228,9 @@ editorui::EditResult AssetPicker::Draw(core::AssetId& asset, core::AssetType typ
     const ImVec4 clip(position.x, position.y, position.x + width - padding, position.y + frame);
     drawList.AddText(ImGui::GetFont(), ImGui::GetFontSize(),
                      ImVec2(position.x + padding * 2.0f + icon, position.y + ImGui::GetStyle().FramePadding.y),
-                     ImGui::GetColorU32(current != nullptr || asset.m_value == 0 || isMixed ? ImGuiCol_Text
-                                                                                           : ImGuiCol_TextDisabled),
+                     ImGui::GetColorU32((current != nullptr && !isInherited) || asset.m_value == 0 || isMixed
+                                            ? ImGuiCol_Text
+                                            : ImGuiCol_TextDisabled),
                      name, nullptr, 0.0f, &clip);
 
     if (ImGui::BeginPopup("##PickAsset"))
@@ -226,7 +242,7 @@ editorui::EditResult AssetPicker::Draw(core::AssetId& asset, core::AssetType typ
         }
         ImGui::EndPopup();
     }
-    if (hasTools && DrawTools(asset, type, isMixed, canBeNone))
+    if (hasTools && DrawTools(asset, type, isMixed, canBeNone, isInherited))
     {
         result = Once();
     }

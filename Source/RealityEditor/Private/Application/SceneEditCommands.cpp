@@ -1,3 +1,5 @@
+#include <RealityEditor/Application/CreateMenu.h>
+#include <RealityEditor/Scene/LightPresetItem.h>
 #include <RealityEditor/Application/SceneEditCommands.h>
 
 #include <RealityEditor/Application/EditorShell.h>
@@ -158,6 +160,17 @@ void SceneEditCommands::Add(editorui::CommandRegistry& commands, SceneEditState&
         commands.Add({.id = EntityTemplates::GetCommand(kind),
                       .label = EntityTemplates::GetName(kind),
                       .execute = [&state, kind] { SceneOperations(state).Create(kind); }});
+    }
+    for (const EntityTemplate kind :
+         {EntityTemplate::DirectionalLight, EntityTemplate::PointLight, EntityTemplate::SpotLight})
+    {
+        const std::span<const LightPresetItem> presets = CreateMenu::GetPresets(kind);
+        for (std::size_t i = 0; i < presets.size(); ++i)
+        {
+            commands.Add({.id = CreateMenu::GetCommand(kind, i),
+                          .label = presets[i].m_name,
+                          .execute = [&state, &item = presets[i]] { SceneOperations(state).CreateLight(item); }});
+        }
     }
 }
 

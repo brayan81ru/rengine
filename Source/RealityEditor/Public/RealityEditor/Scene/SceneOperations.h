@@ -6,6 +6,7 @@
 #include <RealityEngine/Serialization/SceneEntityId.h>
 #include <RealityEngine/Transform/TransformResult.h>
 
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,6 +15,7 @@ namespace reality::editor
 {
 
 class SceneEditState;
+struct LightPresetItem;
 
 // What a user does to the entities, each one a step of undo with its selection. The menus, the hierarchy and the viewport
 // all call these. Without dialogs: see SceneEditCommands.
@@ -31,6 +33,12 @@ public:
 
     // The last one of the children of parent (zero: none), and selected. Zero if parent cannot have children.
     engine::SceneEntityId Create(EntityTemplate kind, engine::SceneEntityId parent = {});
+
+    // As Create, with the components of the preset (engine::LightPresets) and its name.
+    engine::SceneEntityId CreateLight(const LightPresetItem& item, engine::SceneEntityId parent = {});
+
+    // The material of a slot of the mesh of an entity; zero: the one of the mesh. false if nothing changed.
+    bool SetMaterial(engine::SceneEntityId entity, std::uint32_t slot, core::AssetId material);
 
     // An entity with that mesh at position, named name, and selected.
     engine::SceneEntityId CreateMesh(core::AssetId mesh, std::string_view name, const glm::dvec3& position);
@@ -52,6 +60,9 @@ public:
     bool SetVisible(std::span<const engine::SceneEntityId> entities, bool isVisible);
 
 private:
+    // preset: null for the values of the template.
+    engine::SceneEntityId CreateFrom(EntityTemplate kind, engine::SceneEntityId parent, const LightPresetItem* preset);
+
     SceneEditState& m_state;
 };
 

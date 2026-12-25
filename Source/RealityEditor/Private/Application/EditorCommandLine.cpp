@@ -85,7 +85,7 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             && name != "--select" && name != "--gizmo" && name != "--gizmo-space"
             && name != "--select-asset" && name != "--asset-layer" && name != "--open-asset"
             && name != "--asset-action"
-            && name != "--import" && name != "--add")
+            && name != "--import" && name != "--add" && name != "--drag" && name != "--drag-at")
         {
             return "Unknown option: " + arguments[i];
         }
@@ -168,6 +168,24 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         else if (name == "--open-asset")
         {
             result.openAsset = value;
+        }
+        else if (name == "--drag")
+        {
+            result.drag = value;
+        }
+        else if (name == "--drag-at")
+        {
+            const std::string_view text = value;
+            const std::size_t comma = text.find(',');
+            const auto x = core::CVarText::Parse(core::CVarType::Float, text.substr(0, comma));
+            const auto y = comma == std::string_view::npos
+                ? std::nullopt
+                : core::CVarText::Parse(core::CVarType::Float, text.substr(comma + 1));
+            if (!x || !y)
+            {
+                return "--drag-at needs x,y";
+            }
+            result.dragAt = glm::dvec2(std::get<float>(*x), std::get<float>(*y));
         }
         else if (name == "--import")
         {
