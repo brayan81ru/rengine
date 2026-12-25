@@ -8,6 +8,7 @@
 #include "Hzb/HzbView.h"
 #include "Meshlets/MeshletSettings.h"
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ClusterBucketCount.h"
 #include "ShaderTypes/ClusterWorkItem.h"
@@ -159,7 +160,7 @@ std::unique_ptr<ClusterCulling> ClusterCulling::Create(const RendererContext& co
             desc.addItem(item);
         }
         desc.addItem(Item::PushConstants(kPushConstantsSlot, sizeof(ClusterCullingLimits)));
-        nvrhi::BindingLayoutHandle layout = GpuFactory::CreateLayout(context.device, desc);
+        nvrhi::BindingLayoutHandle layout = BindingLayoutCache::GetOrCreate(context, desc);
         isReady = isReady && layout;
         return layout;
     };

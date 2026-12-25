@@ -3,6 +3,7 @@
 #include "GpuScene/GpuScene.h"
 #include "GpuScene/MeshTables.h"
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -32,7 +33,7 @@ std::unique_ptr<SceneBindings> SceneBindings::Create(const RendererContext& cont
                                             : nvrhi::BindingLayoutItem::StructuredBuffer_SRV(slot));
     }
     desc.addItem(nvrhi::BindingLayoutItem::Sampler(kSamplersSlot).setSize(MaterialSamplers::kCount));
-    bindings->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    bindings->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!bindings->m_layout || !bindings->m_samplers.Create(context.samplers))
     {
         return nullptr;

@@ -1,7 +1,7 @@
 #include "Shadows/ShadowCeilingPass.h"
 
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/ShadowCeilingConstants.h"
 #include "Shadows/CascadeSettings.h"
 #include "Shadows/TexelRect.h"
@@ -59,7 +59,7 @@ std::unique_ptr<ShadowCeilingPass> ShadowCeilingPass::Create(const RendererConte
     {
         desc.addItem(nvrhi::BindingLayoutItem::Texture_UAV(kOutputSlot + level));
     }
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
     {
         return nullptr;

@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19h y E.26f implementados.
+Estado: E.19a a E.19h, E.22a y E.26f implementados.
 
 ## Principios
 
@@ -79,7 +79,17 @@ Los hace el ticket indicado.
 
 ## Miniaturas (E.22a y E.23)
 
-Piden dibujar otra vista en el mismo frame. E.22a separa en `SceneRenderer` los recursos de los assets (compartidos) del estado de cada vista, y no depende de 9.7. E.23 dibuja con `PreviewStage` como mucho una miniatura por frame, la lee de la GPU y la guarda en `Library/Editor/Thumbnails`, con clave por hash de contenido, el de sus dependencias y la versión del escenario.
+Piden dibujar otra vista en el mismo frame. E.22a (hecho) separa en `SceneRenderer` los recursos de los assets del estado de cada vista:
+
+| De todas las vistas (`SharedRenderResources`) | De cada una |
+|---|---|
+| Mallas, texturas y materiales (`SceneResources`), BLAS (`RayTracingMeshes`), pipelines (`MaterialPrograms`, `BindingLayoutCache`) | `GpuScene`, TLAS, HZB, sombras, cielo filtrado, historia y los objetos de los pases |
+
+- `SceneRenderer::CreateView(formato)` da otra vista. Con el formato de una que ya existe no compila ningún pipeline.
+- `ApplyAssets`, una vez por frame y en cualquiera de ellas, con los assets de todas.
+- Cada vista tiene sus mapas de sombras. Quien deje de usar una un rato la destruye: volver a crearla no compila nada.
+
+E.23 dibuja con `PreviewStage` como mucho una miniatura por frame, la lee de la GPU y la guarda en `Library/Editor/Thumbnails`, con clave por hash de contenido, el de sus dependencias y la versión del escenario.
 
 ## Grafo de materiales
 

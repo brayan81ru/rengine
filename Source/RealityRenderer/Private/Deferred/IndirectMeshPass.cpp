@@ -10,7 +10,7 @@
 #include "Material/ProgramStatus.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/ClusterWorkItem.h"
 #include "ShaderTypes/DrawListConstants.h"
 #include "ShaderTypes/VisibleDraw.h"
@@ -131,7 +131,7 @@ nvrhi::BindingLayoutHandle IndirectMeshPass::CreateLayout(const RendererContext&
         desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kVisibleDrawsSlot));
     }
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(DrawListConstants)));
-    return GpuFactory::CreateLayout(context.device, desc);
+    return BindingLayoutCache::GetOrCreate(context, desc);
 }
 
 MeshPipelineDesc IndirectMeshPass::MakeDepthDesc(const MeshPipelineVariant& variant, const MaterialProgram& program)

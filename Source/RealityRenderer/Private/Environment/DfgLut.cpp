@@ -1,6 +1,7 @@
 #include "Environment/DfgLut.h"
 
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 
 #include <RealityRenderCore/RDG/RdgPassContext.h>
@@ -39,7 +40,7 @@ std::unique_ptr<DfgLut> DfgLut::Create(const RendererContext& context)
     nvrhi::BindingLayoutDesc layout;
     layout.visibility = nvrhi::ShaderType::Compute;
     layout.addItem(nvrhi::BindingLayoutItem::Texture_UAV(0));
-    lut->m_layout = GpuFactory::CreateLayout(context.device, layout);
+    lut->m_layout = BindingLayoutCache::GetOrCreate(context, layout);
     if (!lut->m_texture || !lut->m_layout)
     {
         return nullptr;

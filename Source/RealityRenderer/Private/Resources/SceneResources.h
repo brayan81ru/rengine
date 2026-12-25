@@ -22,7 +22,7 @@ struct SceneAssetUpdates;
 
 // The assets of a scene on the GPU: applies the changes of each frame. See SceneRenderer::ApplyAssets.
 //
-// Ownership: SceneRenderer. Threads: the Render Thread.
+// Ownership: SharedRenderResources. Threads: the Render Thread.
 class SceneResources
 {
 public:

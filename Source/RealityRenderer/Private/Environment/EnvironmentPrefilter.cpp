@@ -3,7 +3,7 @@
 #include "Environment/EnvironmentMaps.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/PrefilterConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -106,7 +106,7 @@ std::unique_ptr<EnvironmentPrefilter> EnvironmentPrefilter::Create(const Rendere
             desc.addItem(item);
         }
         desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(PrefilterConstants)));
-        return GpuFactory::CreateLayout(context.device, desc);
+        return BindingLayoutCache::GetOrCreate(context, desc);
     };
     prefilter->m_projectLayout = createLayout({nvrhi::BindingLayoutItem::Texture_UAV(kOutputSlot),
                                                nvrhi::BindingLayoutItem::Sampler(kSamplerSlot)});

@@ -32,6 +32,7 @@ class SamplerCache;
 namespace reality::renderer
 {
 
+class SharedRenderResources;
 struct SceneAssetUpdates;
 struct SceneProxy;
 struct TexturePreviewProxy;
@@ -98,7 +99,19 @@ struct UiProxy;
 // - r.DebugDraw.DepthBias: how much further than its depth something must be to hide a debug primitive, as a fraction
 //   of its distance, so that those on a surface are visible. Limited to [0, 0.1]. Defaults to 0.002.
 //
-// Ownership: whoever renders, one for each view of a scene. It owns the GPU resources of the assets.
+// Several views in a frame, of the same scene or of others with assets of the same ApplyAssets: one SceneRenderer for each
+// view, the first one from Create and the others from CreateView. They have in common the meshes, textures and materials
+// in the GPU, their BLAS and the pipelines. Each one keeps what depends on what it draws: its objects, TLAS, HZB, shadow
+// maps, filtered environment and history, so none sees what the others did. They can declare their passes in the same graph,
+// or in several of the frame.
+//
+//   auto preview = sceneRenderer->CreateView(format);
+//   ... in each frame ...
+//   sceneRenderer->ApplyAssets(updates);           // Only once, in any of them, with the assets of all the views.
+//   sceneRenderer->AddPasses(graph, proxy, screen);
+//   preview->AddPasses(graph, previewProxy, image);
+//
+// Ownership: whoever renders. All its views own the resources in common, so they can be destroyed in any order.
 // Lifetime: everything given to Create must outlive it. The passes use it and not the proxy, so it must live, without
 // another AddPasses, until the graph has been executed.
 // Threads: the Render Thread, or the one that submits to the Device where there is none.
@@ -124,6 +137,15 @@ public:
                                                  nvrhi::Format outputFormat, bool hasTools = true);
     ~SceneRenderer();
 
+    // Another view with the same assets, already loaded or not. nullptr, with the reason logged, as Create. Not between the
+    // AddPasses of another one and the execution of its graph.
+    //
+    // Before its first AddPasses, FinishCreation, as in Create: with the output format of a view that has finished its creation
+    // there is no pipeline to wait for. The outline and the debug draw are as without hasTools.
+    //
+    // Its shadow maps are as large as those of any other view: destroy it if it is not going to be used for some time.
+    std::unique_ptr<SceneRenderer> CreateView(nvrhi::Format outputFormat);
+
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
 
@@ -139,7 +161,8 @@ public:
     std::span<const core::MaterialProgramRef> GetUnforeseenPrograms() const noexcept;
 
     // Creates and releases the GPU resources of the assets, with the rules of SceneAssetUpdates, and submits the
-    // copies. Exactly once for each frame of the RenderThread, before recording anything that draws them. It keeps no
+    // copies. Exactly once for each frame of the RenderThread, in one of the views and for all of them, after
+    // PipelineLibrary::Update and before any AddPasses. It keeps no
     // handle: the files may leave the memory as soon as the proxy is cleared.
     //
     // An asset that cannot be created is logged and counts as missing: the mesh is not drawn, the material is the
@@ -148,7 +171,7 @@ public:
     // false, with the reason logged, only if the copies could not be submitted.
     bool ApplyAssets(const SceneAssetUpdates& updates);
 
-    // Declares the passes that draw the scene in the whole of output. At most once for each graph. The image has the
+    // Declares the passes that draw the scene in the whole of output. At most once for each frame. The image has the
     // size of CameraProxy::extent and is scaled if output has another one, which only happens while a window changes.
     //
     // output: a 2D texture of the graph, with the format given to Create. Its contents are discarded.
@@ -178,6 +201,8 @@ public:
 
 private:
     struct Impl;
+    static std::unique_ptr<SceneRenderer> CreateFrom(std::shared_ptr<SharedRenderResources> shared,
+                                                     nvrhi::Format outputFormat, bool hasTools);
     explicit SceneRenderer(std::unique_ptr<Impl> impl) noexcept;
 
     bool HasFailedPipelines() const; // It logs them.

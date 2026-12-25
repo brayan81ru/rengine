@@ -5,6 +5,7 @@
 #include "ForwardPlus/PunctualLightDistance.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/LightGridBuildConstants.h"
 
@@ -77,7 +78,7 @@ std::unique_ptr<LightGrid> LightGrid::Create(const RendererContext& context)
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kLightsSlot))
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_UAV(kCellsSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(LightGridBuildConstants)));
-    grid->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    grid->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!grid->m_lightBuffer || !grid->m_constantsBuffer || !grid->m_layout)
     {
         REALITY_LOG(LogRenderer, Error, "The resources of the grid of lights could not be created");

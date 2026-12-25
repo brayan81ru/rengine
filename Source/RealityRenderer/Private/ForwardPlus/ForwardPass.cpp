@@ -10,7 +10,7 @@
 #include "Material/MaterialPrograms.h"
 #include "Material/ProgramStatus.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/ViewConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -68,7 +68,7 @@ std::unique_ptr<ForwardPass> ForwardPass::Create(const RendererContext& context,
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kComposedShadowMapsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kShadowCeilingsSlot));
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(VisibleDraw)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     return pass->m_resources.IsValid() && pass->m_layout ? std::move(pass) : nullptr;
 }
 

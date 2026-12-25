@@ -2,7 +2,7 @@
 
 #include "Gizmos/GizmoDrawList.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/ViewConstants.h"
 
 #include <RealityCore/CVar/CVar.h>
@@ -76,7 +76,7 @@ std::unique_ptr<GizmoPass> GizmoPass::Create(const RendererContext& context, nvr
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kElementsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kDepthSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(GizmoConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_lines || !pass->m_triangles || !pass->m_layout)
     {
         return nullptr;

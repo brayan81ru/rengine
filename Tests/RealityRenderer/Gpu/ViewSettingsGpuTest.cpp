@@ -1,4 +1,5 @@
 // SceneProxy::view: two scenes drawn in turns, whose objects have the same ids, and what replaces a CVar in a frame.
+// SceneRenderer::CreateView: the same two scenes in the same frame.
 #include "../../RealityRHI/Gpu/ValidatedDevice.h"
 #include "RendererFixture.h"
 
@@ -13,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -105,7 +107,119 @@ void CheckTurns(rhi::Device& device, SceneDebugView view, bool isTraced)
     CHECK(mixed != clean[1]); // Without the key something of the other scene is seen: the test would notice it.
 }
 
+// A frame with a view for each scene, all in one graph. A view that is nullptr does not draw.
+Images DrawViews(RendererFixture& fixture, const std::array<renderer::SceneRenderer*, 2>& views,
+                 const std::array<nvrhi::TextureHandle, 2>& targets, const std::array<renderer::SceneProxy, 2>& scenes)
+{
+    Images images;
+    fixture.RunFrame(
+        [&] {
+            renderer::SceneRenderer* const any = views[0] != nullptr ? views[0] : views[1];
+            CHECK(any->ApplyAssets(fixture.scene.assets));
+        },
+        [&](rendercore::RenderGraph& frame) {
+            for (std::size_t i = 0; i < views.size(); ++i)
+            {
+                if (views[i] != nullptr)
+                {
+                    CHECK(views[i]->AddPasses(frame, scenes[i], frame.ImportTexture("Output", *targets[i])));
+                }
+            }
+        },
+        targets, images);
+    fixture.scene.assets.Clear();
+    return images;
+}
+
+void CheckViews(rhi::Device& device, bool isTraced)
+{
+    CAPTURE(isTraced);
+    constexpr std::uint32_t kSize = 128;
+    const MeshSource quad = MeshSource::Quad();
+    MeshSource small = quad;
+    for (MeshSource::Vertex& vertex : small.vertices)
+    {
+        vertex.position *= 0.5f;
+    }
+    const MaterialBuilder white{};
+    const std::vector<std::array<std::uint8_t, 4>> texel{{255, 128, 0, 255}};
+
+    // Each scene in a renderer of its own; the second one also with the other mesh.
+    std::array<Images, 2> alone;
+    Images reloaded;
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        RendererFixture f(device, nvrhi::Format::RGBA8_UNORM, kSize, kSize);
+        const core::AssetId material = f.AddMaterial("White", white);
+        const core::AssetId mesh = f.AddMesh("Quad", i == 2 ? small : quad);
+        (i == 2 ? reloaded : alone[i]) =
+            Draw(f, MakeScene(f, mesh, material, i == 0 ? -1.0 : 1.0, 7), SceneDebugView::None);
+    }
+    CHECK(alone[0].back() != alone[1].back());
+    CHECK(alone[1].back() != reloaded.back());
+
+    RendererFixture f(device, nvrhi::Format::RGBA8_UNORM, kSize, kSize);
+    const core::AssetId material = f.AddMaterial("White", white);
+    const core::AssetId mesh = f.AddMesh("Quad", quad);
+    const core::AssetId texture = f.AddTexture("Texel", 1, 1, texel);
+    const std::array<renderer::SceneProxy, 2> scenes{MakeScene(f, mesh, material, -1.0, 7),
+                                                     MakeScene(f, mesh, material, 1.0, 7)};
+    const auto pipelines = f.pipelines.GetStats();
+    std::unique_ptr<renderer::SceneRenderer> second = f.sceneRenderer->CreateView(nvrhi::Format::RGBA8_UNORM);
+    REQUIRE(second);
+    REQUIRE(second->FinishCreation());
+    CHECK(f.pipelines.GetStats().readyCount == pipelines.readyCount); // None was compiled for it.
+
+    const std::array<nvrhi::TextureHandle, 2> targets{f.target,
+                                                      f.CreateTarget({kSize, kSize}, nvrhi::Format::RGBA8_UNORM)};
+    for (std::size_t frame = 0; frame < kFrames; ++frame)
+    {
+        CAPTURE(frame);
+        const Images images = DrawViews(f, {f.sceneRenderer.get(), second.get()}, targets, scenes);
+        CHECK(images[0] == alone[0][frame]);
+        CHECK(images[1] == alone[1][frame]);
+    }
+    const renderer::SceneRendererStats& stats = f.sceneRenderer->GetStats();
+    CHECK(stats.isSunShadowRayTraced == isTraced);
+    CHECK(second->GetStats().loadedMeshes == 1);
+    CHECK(second->GetStats().rayTracingMeshes == stats.rayTracingMeshes);
+    CHECK(second->GetStats().rayTracingMeshMemory == stats.rayTracingMeshMemory);
+    REQUIRE(f.sceneRenderer->FindTexture(texture) != nullptr);
+    CHECK(second->FindTexture(texture) == f.sceneRenderer->FindTexture(texture));
+
+    // The assets change while the second one does not draw, and then the first one, which created them, is destroyed.
+    f.scene.assets.releasedMeshes.push_back(mesh);
+    f.AddMesh("Quad", small);
+    DrawViews(f, {f.sceneRenderer.get(), nullptr}, targets, scenes);
+    f.sceneRenderer.reset();
+    std::array<renderer::SceneProxy, 2> last = scenes;
+    last[1].view.key = 8; // Without the history of before.
+    for (std::size_t frame = 0; frame < kFrames; ++frame)
+    {
+        CAPTURE(frame);
+        CHECK(DrawViews(f, {nullptr, second.get()}, targets, last)[1] == reloaded[frame]);
+    }
+}
+
 } // namespace
+
+TEST_CASE("Views: two in the same graph share the assets and the pipelines, and each one looks as if it were alone")
+{
+    const ScopedCVar enabled("r.RayTracing.Enabled", true);
+    RunValidated([](rhi::Device& device) {
+        const ScopedCVar jitter("r.TemporalJitter.Samples", std::int32_t{8});
+        if (rhi::RayTracingSupport::IsEnabled(device.GetCaps()))
+        {
+            CheckViews(device, true);
+        }
+        else
+        {
+            MESSAGE("SKIPPED: no ray tracing on this device");
+        }
+        const ScopedCVar rayTraced("r.Shadows.RayTraced", false);
+        CheckViews(device, false);
+    });
+}
 
 TEST_CASE("View settings: two scenes in turns, with the same ids, look as from a clean start")
 {

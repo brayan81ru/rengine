@@ -47,9 +47,12 @@ add_library(RealityRenderer STATIC
     Private/Outline/OutlineSettings.cpp
     Private/Preview/TexturePreviewPass.cpp
     Private/RayTracing/RayTracingDebugPass.cpp
+    Private/RayTracing/RayTracingMeshes.cpp
     Private/RayTracing/RayTracingScene.cpp
     Private/Renderer/SceneRenderer.cpp
+    Private/Renderer/SharedRenderResources.cpp
     Private/RendererLogCategories.cpp
+    Private/Resources/BindingLayoutCache.cpp
     Private/Resources/DynamicBuffer.cpp
     Private/Resources/GpuFactory.cpp
     Private/Resources/MaterialSamplers.cpp

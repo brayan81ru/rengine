@@ -3,7 +3,7 @@
 #include "Deferred/GBuffer.h"
 #include "ForwardPlus/LightGridView.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/DebugViewConstants.h"
 #include "ShaderTypes/LightGridConstants.h"
 #include "ShaderTypes/LocalShadowData.h"
@@ -89,7 +89,7 @@ std::unique_ptr<LocalShadowDebugPass> LocalShadowDebugPass::Create(const Rendere
         .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kFacesSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(DebugViewConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
     {
         return nullptr;

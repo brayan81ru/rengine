@@ -2,7 +2,7 @@
 
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/TonemapConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -72,7 +72,7 @@ std::unique_ptr<TonemapPass> TonemapPass::Create(const RendererContext& context,
     desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSceneColorSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(TonemapConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_linearClamp || !pass->m_layout)
     {
         REALITY_LOG(LogRenderer, Error, "The resources of the tone mapping could not be created");

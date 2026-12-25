@@ -3,6 +3,7 @@
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/ViewConstants.h"
 
@@ -59,7 +60,7 @@ std::unique_ptr<SkyPass> SkyPass::Create(const RendererContext& context, nvrhi::
     layout.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(kViewSlot))
         .addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(kEnvironmentSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, layout);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, layout);
     if (!pass->m_constantsBuffer || !sampler || !pass->m_layout)
     {
         REALITY_LOG(LogRenderer, Error, "The resources of the sky could not be created");

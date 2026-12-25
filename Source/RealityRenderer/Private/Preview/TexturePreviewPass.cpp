@@ -1,7 +1,7 @@
 #include "Preview/TexturePreviewPass.h"
 
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/TextureResources.h"
 #include "ShaderTypes/TexturePreviewConstants.h"
 
@@ -61,7 +61,7 @@ std::unique_ptr<TexturePreviewPass> TexturePreviewPass::Create(const RendererCon
     desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kTextureSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(TexturePreviewConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_layout)
     {
         return nullptr;

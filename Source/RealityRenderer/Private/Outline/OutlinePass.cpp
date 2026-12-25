@@ -9,7 +9,7 @@
 #include "Material/ProgramStatus.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/JumpFloodConstants.h"
 #include "ShaderTypes/OutlineConstants.h"
 
@@ -124,7 +124,7 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
     jumpFloodLayout.visibility = nvrhi::ShaderType::Pixel;
     jumpFloodLayout.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kJumpFloodSeedsSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kJumpFloodPushConstantsSlot, sizeof(JumpFloodConstants)));
-    pass->m_jumpFloodLayout = GpuFactory::CreateLayout(context.device, jumpFloodLayout);
+    pass->m_jumpFloodLayout = BindingLayoutCache::GetOrCreate(context, jumpFloodLayout);
 
     nvrhi::BindingLayoutDesc compositeLayout;
     compositeLayout.visibility = nvrhi::ShaderType::Pixel;
@@ -133,7 +133,7 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSelectionDepthSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kIdentitySlot));
-    pass->m_compositeLayout = GpuFactory::CreateLayout(context.device, compositeLayout);
+    pass->m_compositeLayout = BindingLayoutCache::GetOrCreate(context, compositeLayout);
     pass->m_selectionPipelines.instanceLayout = IndirectMeshPass::CreateLayout(context, false);
     pass->m_selectionPipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
     pass->m_identityPipelines.instanceLayout = pass->m_selectionPipelines.instanceLayout;

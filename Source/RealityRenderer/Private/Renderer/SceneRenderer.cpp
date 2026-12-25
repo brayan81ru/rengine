@@ -36,8 +36,10 @@
 #include "Outline/OutlineSettings.h"
 #include "Preview/TexturePreviewPass.h"
 #include "RayTracing/RayTracingDebugPass.h"
+#include "RayTracing/RayTracingMeshes.h"
 #include "RayTracing/RayTracingScene.h"
 #include "RayTracing/RayTracingView.h"
+#include "Renderer/SharedRenderResources.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/SceneResources.h"
@@ -65,14 +67,11 @@
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/RayTracing/BlasPoolStats.h>
-#include <RealityRHI/RayTracing/RayTracingSupport.h>
-#include <RealityRenderCore/Bindings/BindingSetCache.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderer/Renderer/SceneDebugView.h>
 #include <RealityRenderer/Renderer/TonemapMode.h>
 #include <RealityRenderer/Scene/MeshInstance.h>
 #include <RealityRenderer/Scene/RelativeScene.h>
-#include <RealityRenderer/Scene/SceneAssetUpdates.h>
 #include <RealityRenderer/Scene/SceneProxy.h>
 
 #include <algorithm>
@@ -109,12 +108,6 @@ template <class Enum>
 Enum GetEnum(const core::CVar<std::int32_t>& variable)
 {
     return static_cast<Enum>(std::clamp(variable.Get(), 0, static_cast<std::int32_t>(Enum::Count) - 1));
-}
-
-bool HasChanges(const SceneAssetUpdates& updates) noexcept
-{
-    return !updates.loadedMeshes.empty() || !updates.loadedMaterials.empty() || !updates.loadedTextures.empty()
-        || !updates.releasedMeshes.empty() || !updates.releasedMaterials.empty() || !updates.releasedTextures.empty();
 }
 
 // The outline costs several passes over the whole image. Whether the GPU will draw something is not known here, but the
@@ -182,13 +175,39 @@ GpuCullingStats MakeStats(const CullingCounters& counters) noexcept
 
 struct SceneRenderer::Impl
 {
-    Impl(rhi::Device& device, rendercore::PipelineLibrary& pipelines, rhi::BindlessTables& tables,
-         rhi::SamplerCache& samplers)
-        : bindingSets(device)
-        , context{device, pipelines, tables, samplers, bindingSets,
-                  rhi::RayTracingSupport::IsEnabled(device.GetCaps())}
+    explicit Impl(std::shared_ptr<SharedRenderResources> usedShared)
+        : shared(std::move(usedShared))
+        , context(shared->GetContext())
         , cullingReadback(context)
     {
+    }
+
+    ~Impl() { shared->RemovePasses(materialPasses); }
+
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
+
+    // Once in each frame that draws, before anything else of the assets: another view may have been the one that applied
+    // them, also in frames in which this one did not draw.
+    void AdoptAssets()
+    {
+        if (assetsVersion != shared->GetVersion())
+        {
+            assetsVersion = shared->GetVersion();
+            gpuScene->Invalidate();
+        }
+        if (rayTracing && shared->GetRayTracingMeshes() == nullptr)
+        {
+            rayTracing.reset();
+            rayTracingDebug.reset(); // Its views show the final image.
+            rayTracedShadows.reset();
+            stats.rayTracingMeshes = 0;
+            stats.rayTracingInstances = 0;
+            stats.rayTracingMeshMemory = 0;
+        }
+        stats.loadedMeshes = static_cast<std::uint32_t>(resources->GetMeshes().GetCount());
+        stats.loadedMaterials = static_cast<std::uint32_t>(resources->GetMaterials().GetCount());
+        stats.loadedTextures = static_cast<std::uint32_t>(resources->GetTextures().GetCount());
     }
 
     // The objects of a view that are drawn, without occlusion. onCpu: of that view. counters: Invalid if nobody counts.
@@ -294,9 +313,9 @@ struct SceneRenderer::Impl
             return {};
         }
         RayTracingView view;
-        view.tlas = rayTracing->AddBuildPass(graph, scene, *gpuScene, programs.get());
+        view.tlas = rayTracing->AddBuildPass(graph, scene, *gpuScene, programs);
         view.indices = resources->GetMeshes().GetIndexBuffer();
-        const rhi::BlasPoolStats& blasStats = rayTracing->GetBlasStats();
+        const rhi::BlasPoolStats& blasStats = shared->GetRayTracingMeshes()->GetStats();
         stats.rayTracingMeshes = blasStats.count;
         stats.rayTracingInstances = rayTracing->GetInstanceCount();
         stats.rayTracingMeshMemory = blasStats.byteSize;
@@ -342,8 +361,11 @@ struct SceneRenderer::Impl
         return rayTracingDebug && rays.IsValid() && rayTracingDebug->Prepare() ? view : SceneDebugView::None;
     }
 
-    rendercore::BindingSetCache bindingSets;
-    RendererContext context; // The parts below refer to it.
+    std::shared_ptr<SharedRenderResources> shared;
+    const RendererContext& context; // Of shared. The parts below refer to it.
+    MaterialPrograms* programs = nullptr; // Of shared, as the next one, once its passes have been added.
+    const SceneResources* resources = nullptr;
+    std::uint64_t assetsVersion = 0; // See AdoptAssets.
     CullingReadback cullingReadback;
 
     std::unique_ptr<FrameBuffers> frameBuffers;
@@ -359,8 +381,7 @@ struct SceneRenderer::Impl
     std::unique_ptr<ForwardPass> forward;
     std::unique_ptr<ShadowDepthPass> shadowDepth;
     std::unique_ptr<OutlinePass> outline; // nullptr if the device does not have its formats.
-    std::unique_ptr<MaterialPrograms> programs; // Of the four passes above.
-    std::unique_ptr<SceneResources> resources; // Its materials request programs.
+    std::vector<IMaterialPass*> materialPasses; // The four passes above, once they are in programs.
     std::unique_ptr<RayTracingScene> rayTracing; // nullptr without ray tracing.
     std::unique_ptr<RayTracingDebugPass> rayTracingDebug; // Only with rayTracing. nullptr if it failed.
     std::unique_ptr<DebugViewPass> debugView;
@@ -392,7 +413,6 @@ struct SceneRenderer::Impl
     std::uint32_t shadowMaskVersion = 0;
     std::uint32_t otherFailedPipelines = 0; // Required ones of others, from before this. See FinishCreation.
     bool hasLoggedRayTracingView = false; // See GetDebugView.
-    bool areAssetsReady = true; // The last ApplyAssets. Otherwise the buffer of materials may lack some.
 };
 
 SceneRenderer::SceneRenderer(std::unique_ptr<Impl> impl) noexcept
@@ -411,9 +431,21 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     {
         return nullptr;
     }
-    auto impl = std::make_unique<Impl>(device, pipelines, tables, samplers);
+    return CreateFrom(std::make_shared<SharedRenderResources>(device, pipelines, tables, samplers, registry), outputFormat,
+                      hasTools);
+}
+
+std::unique_ptr<SceneRenderer> SceneRenderer::CreateView(nvrhi::Format outputFormat)
+{
+    return CreateFrom(m_impl->shared, outputFormat, false);
+}
+
+std::unique_ptr<SceneRenderer> SceneRenderer::CreateFrom(std::shared_ptr<SharedRenderResources> shared,
+                                                         nvrhi::Format outputFormat, bool hasTools)
+{
+    auto impl = std::make_unique<Impl>(std::move(shared));
     const RendererContext& context = impl->context;
-    impl->otherFailedPipelines = pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).failed;
+    impl->otherFailedPipelines = context.pipelines.GetProgress().Get(rendercore::PipelineUrgency::Required).failed;
     impl->frameBuffers = FrameBuffers::Create(context);
     impl->gpuScene = GpuScene::Create(context);
     impl->sceneBindings = SceneBindings::Create(context);
@@ -441,7 +473,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
         return nullptr;
     }
     std::vector<IMaterialPass*> materialPasses{impl->geometry.get(), impl->forward.get(), impl->shadowDepth.get()};
-    if (OutlinePass::IsSupported(device))
+    if (OutlinePass::IsSupported(context.device))
     {
         impl->outline = OutlinePass::Create(context, *impl->sceneBindings, outputFormat, hasTools);
         if (!impl->outline)
@@ -450,16 +482,18 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
         }
         materialPasses.push_back(impl->outline.get());
     }
-    impl->programs = MaterialPrograms::Create(registry, materialPasses);
-    if (!impl->programs)
+    impl->materialPasses = std::move(materialPasses);
+    if (!impl->shared->AddPasses(impl->materialPasses))
     {
         return nullptr;
     }
-    impl->resources = SceneResources::Create(context, registry, *impl->programs);
+    impl->programs = &impl->shared->GetPrograms();
+    impl->resources = &impl->shared->GetResources();
+    impl->assetsVersion = impl->shared->GetVersion();
 
-    if (context.isRayTracing)
+    if (const RayTracingMeshes* const meshes = impl->shared->GetRayTracingMeshes())
     {
-        impl->rayTracing = RayTracingScene::Create(context); // Without it the renderer works the same.
+        impl->rayTracing = RayTracingScene::Create(context, *meshes); // Without it the renderer works the same.
         if (impl->rayTracing)
         {
             impl->rayTracingDebug = RayTracingDebugPass::Create(context, *impl->sceneBindings, outputFormat);
@@ -498,7 +532,7 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     {
         return nullptr;
     }
-    if (!impl->resources || !impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
+    if (!impl->debugView || !impl->dfg || !impl->environment || !impl->lightGrid
         || !impl->lighting || !impl->sky || !impl->tonemap || !impl->gizmos || !impl->ui
         || !impl->texturePreview)
     {
@@ -541,31 +575,9 @@ std::span<const core::MaterialProgramRef> SceneRenderer::GetUnforeseenPrograms()
 
 bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
 {
-    Impl& impl = *m_impl;
-    impl.areAssetsReady = impl.resources->Apply(updates);
-    if (HasChanges(updates))
-    {
-        impl.gpuScene->Invalidate();
-    }
-    if (impl.rayTracing && impl.areAssetsReady)
-    {
-        impl.rayTracing->ApplyAssets(updates, impl.resources->GetMeshes());
-    }
-    else if (impl.rayTracing)
-    {
-        // A build from undefined indices may hang the GPU, and its result would stay wrong.
-        REALITY_LOG(LogRenderer, Error, "The meshes could not be uploaded: ray tracing is disabled");
-        impl.rayTracing.reset();
-        impl.rayTracingDebug.reset(); // Its views show the final image.
-        impl.rayTracedShadows.reset();
-        impl.stats.rayTracingMeshes = 0;
-        impl.stats.rayTracingInstances = 0;
-        impl.stats.rayTracingMeshMemory = 0;
-    }
-    impl.stats.loadedMeshes = static_cast<std::uint32_t>(impl.resources->GetMeshes().GetCount());
-    impl.stats.loadedMaterials = static_cast<std::uint32_t>(impl.resources->GetMaterials().GetCount());
-    impl.stats.loadedTextures = static_cast<std::uint32_t>(impl.resources->GetTextures().GetCount());
-    return impl.areAssetsReady;
+    const bool isApplied = m_impl->shared->Apply(updates);
+    m_impl->AdoptAssets();
+    return isApplied;
 }
 
 bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& scene, rendercore::RdgTextureId output)
@@ -584,8 +596,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.DropHistory();
         impl.viewKey = scene.view.key;
     }
-    impl.bindingSets.BeginFrame();
-    impl.programs->Update();
+    impl.AdoptAssets();
 
     const RelativeCamera& relativeCamera = impl.relative.GetCamera();
     const MeshTables& meshes = impl.resources->GetMeshes();
@@ -606,7 +617,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
                                                TemporalJitter::Get(impl.frame++)));
     impl.previousCamera = PreviousCamera{relativeCamera.viewProjection, relativeCamera.origin};
     const SceneBufferIds sceneBuffers = impl.gpuScene->AddUploadPass(graph);
-    const bool canDraw = impl.areAssetsReady && sceneBuffers.IsValid()
+    const bool canDraw = impl.shared->AreAssetsReady() && sceneBuffers.IsValid()
         && impl.sceneBindings->Update(*impl.frameBuffers->GetViewBuffer(), *impl.gpuScene, meshes,
                                       *impl.resources->GetMaterials().GetBuffer());
 
@@ -772,7 +783,6 @@ void SceneRenderer::AddTexturePreviewPass(rendercore::RenderGraph& graph, const 
                                           rendercore::RdgTextureId output)
 {
     Impl& impl = *m_impl;
-    impl.bindingSets.BeginFrame();
     impl.viewKey.reset(); // The scene may have changed a lot when it is drawn again.
     impl.texturePreview->AddPass(graph, impl.resources->GetTextures(), preview, output);
 }

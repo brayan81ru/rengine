@@ -2,7 +2,7 @@
 
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/DebugViewConstants.h"
 #include "ShaderTypes/ShadowConstants.h"
 #include "ShaderTypes/ViewConstants.h"
@@ -73,7 +73,7 @@ std::unique_ptr<ShadowDebugPass> ShadowDebugPass::Create(const RendererContext& 
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kCeilingsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kComposedMapsSlot))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(DebugViewConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
     {
         return nullptr;

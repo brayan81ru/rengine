@@ -2,7 +2,7 @@
 
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/DebugViewConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -52,7 +52,7 @@ std::unique_ptr<DebugViewPass> DebugViewPass::Create(const RendererContext& cont
         desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(slot));
     }
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(DebugViewConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_layout)
     {
         return nullptr;

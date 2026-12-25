@@ -5,7 +5,7 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/RayTracingDebugConstants.h"
 
 #include <RealityCore/Assert/Assert.h>
@@ -68,12 +68,12 @@ std::unique_ptr<RayTracingDebugPass> RayTracingDebugPass::Create(const RendererC
         .addItem(Item::Texture_SRV(kDepthSlot))
         .addItem(Item::Texture_UAV(kTracedSlot))
         .addItem(Item::PushConstants(kPushConstantsSlot, sizeof(RayTracingDebugConstants)));
-    pass->m_traceLayout = GpuFactory::CreateLayout(context.device, trace);
+    pass->m_traceLayout = BindingLayoutCache::GetOrCreate(context, trace);
     nvrhi::BindingLayoutDesc copy;
     copy.visibility = nvrhi::ShaderType::Pixel;
     copy.addItem(Item::Texture_SRV(kSourceSlot))
         .addItem(Item::PushConstants(kPushConstantsSlot, sizeof(RayTracingDebugConstants)));
-    pass->m_copyLayout = GpuFactory::CreateLayout(context.device, copy);
+    pass->m_copyLayout = BindingLayoutCache::GetOrCreate(context, copy);
     if (!pass->m_traceLayout || !pass->m_copyLayout)
     {
         return nullptr;

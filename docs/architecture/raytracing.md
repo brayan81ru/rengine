@@ -69,12 +69,12 @@ Medido en los tests (RX 7900 XTX, 256×256, esfera con relieve): con LOD continu
 
 ```
 SceneResources::Apply              sube vértices e índices
-RayTracingScene::ApplyAssets       BlasPool::Release y Add. Si cambia alguna malla, también Submit
+RayTracingMeshes::ApplyAssets      BlasPool::Release, Add y Submit (construye, compacta y libera). Una vez, para todas las vistas
 GpuScene::Update
-RayTracingScene::AddBuildPass      BlasPool::Submit (construye, compacta y libera), lista de instancias, y la pasada BuildTlas
+RayTracingScene::AddBuildPass      de cada vista: lista de instancias, y la pasada BuildTlas
 ```
 
-- `BlasPool::Submit` va en su propia lista de comandos, antes que la del frame. Se llama en todos los frames, porque la compactación espera a que la GPU diga el tamaño.
+- `BlasPool::Submit` va en su propia lista de comandos, antes que la del frame. Se llama en todos los frames, porque la compactación espera a que la GPU diga el tamaño. Cambia direcciones, así que no puede ir entre dos vistas del mismo frame.
 - De cada instancia se guarda lo que no depende de la cámara. Solo se rehace cuando `GpuScene` dice que el objeto ha cambiado; en cada frame se copian la traslación y la dirección de la BLAS.
 - `BuildTlas` es una pasada Compute con `AutomaticBarriers` que escribe la TLAS. Quien la recorra declara `Read(tlas)`, y el grafo pone la barrera.
 

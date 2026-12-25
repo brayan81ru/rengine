@@ -6,6 +6,7 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "Hzb/HzbView.h"
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/CullingConstants.h"
 #include "ShaderTypes/CullingCounters.h"
@@ -107,7 +108,7 @@ std::unique_ptr<InstanceCulling> InstanceCulling::Create(const RendererContext& 
         desc.addItem(Item::StructuredBuffer_UAV(kClusterInstancesSlot))
             .addItem(Item::StructuredBuffer_UAV(kClusterInstancesHeaderSlot));
         desc.addItem(Item::PushConstants(kPushConstantsSlot, sizeof(InstanceCullingLimits)));
-        return GpuFactory::CreateLayout(context.device, desc);
+        return BindingLayoutCache::GetOrCreate(context, desc);
     };
     culling->m_layout = createLayout({});
     culling->m_firstLayout =

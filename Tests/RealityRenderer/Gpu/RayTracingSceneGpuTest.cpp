@@ -7,6 +7,7 @@
 #include "RendererFixture.h"
 
 #include "GpuScene/GpuScene.h"
+#include "RayTracing/RayTracingMeshes.h"
 #include "RayTracing/RayTracingScene.h"
 #include "RendererContext.h"
 #include "Resources/SceneResources.h"
@@ -79,7 +80,8 @@ struct TraceFixture : SceneFixture
         , context{usedDevice, pipelines, *tables, samplers, bindingSets, true}
         , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
         , gpuScene(renderer::GpuScene::Create(context))
-        , rayTracing(renderer::RayTracingScene::Create(context))
+        , blas(renderer::RayTracingMeshes::Create(context))
+        , rayTracing(blas ? renderer::RayTracingScene::Create(context, *blas) : nullptr)
         , tracer(usedDevice, "RayTracingSceneTest")
         , readback(usedDevice)
     {
@@ -100,7 +102,7 @@ struct TraceFixture : SceneFixture
                 {
                     gpuScene->Invalidate();
                 }
-                rayTracing->ApplyAssets(scene.assets, resources->GetMeshes());
+                blas->ApplyAssets(scene.assets, resources->GetMeshes());
                 scene.assets.Clear();
             },
             [&](rendercore::RenderGraph& frame) {
@@ -134,6 +136,7 @@ struct TraceFixture : SceneFixture
     renderer::RendererContext context;
     std::unique_ptr<renderer::SceneResources> resources;
     std::unique_ptr<renderer::GpuScene> gpuScene;
+    std::unique_ptr<renderer::RayTracingMeshes> blas;
     std::unique_ptr<renderer::RayTracingScene> rayTracing;
     renderer::RelativeScene relative;
     TestRayTracer tracer;
@@ -227,15 +230,15 @@ TEST_CASE("Ray tracing: the rays hit the objects where they are, also far from t
         };
         expect(f.Trace(), {0, 1, -1, -1});
         CHECK(f.rayTracing->GetInstanceCount() == 2);
-        CHECK(f.rayTracing->GetBlasStats().count == 2);
+        CHECK(f.blas->GetStats().count == 2);
 
         // The large one is copied, and its address changes, while nothing in the scene does.
         for (int i = 0; i < 4; ++i)
         {
             expect(f.Trace(), {0, 1, -1, -1});
         }
-        CHECK(f.rayTracing->GetBlasStats().compactedCount >= 1);
-        CHECK(f.rayTracing->GetBlasStats().pendingCompactionCount == 0);
+        CHECK(f.blas->GetStats().compactedCount >= 1);
+        CHECK(f.blas->GetStats().pendingCompactionCount == 0);
 
         // Only the object moves, and then only the camera.
         f.scene.meshes[0].world.m_position = eye + glm::dvec3(15.0, 0.0, 0.0);
@@ -258,7 +261,7 @@ TEST_CASE("Ray tracing: the rays hit the objects where they are, also far from t
         f.scene.assets.releasedMeshes.push_back(quad);
         expect(f.Trace(), {-1, -1, -1, -1});
         CHECK(f.rayTracing->GetInstanceCount() == 0);
-        CHECK(f.rayTracing->GetBlasStats().count == 1);
+        CHECK(f.blas->GetStats().count == 1);
         f.AddMesh("Quad", MeshSource::Quad());
         expect(f.Trace(), {1, 2, -1, 0});
 

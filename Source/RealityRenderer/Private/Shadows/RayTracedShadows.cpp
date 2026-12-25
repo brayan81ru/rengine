@@ -5,6 +5,7 @@
 #include "GpuScene/SceneBufferIds.h"
 #include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/RayShadowConstants.h"
 #include "Shadows/RayShadowSettings.h"
@@ -118,7 +119,7 @@ bool RayTracedShadows::CreateLayouts()
         .addItem(Item::Texture_SRV(RayTracingView::kFirstPassSlot + 1))
         .addItem(Item::Texture_UAV(RayTracingView::kFirstPassSlot + 2))
         .addItem(Item::PushConstants(kTracePushConstantsSlot, sizeof(RayShadowConstants)));
-    m_layouts[kTrace] = GpuFactory::CreateLayout(m_context.device, trace);
+    m_layouts[kTrace] = BindingLayoutCache::GetOrCreate(m_context, trace);
 
     const auto makeLayout = [this](bool hasView, std::uint32_t reads, std::uint32_t writes) {
         nvrhi::BindingLayoutDesc desc;
@@ -137,7 +138,7 @@ bool RayTracedShadows::CreateLayouts()
             desc.addItem(Item::Texture_UAV(slot++));
         }
         desc.addItem(Item::PushConstants(kPushConstantsSlot, sizeof(RayShadowConstants)));
-        return GpuFactory::CreateLayout(m_context.device, desc);
+        return BindingLayoutCache::GetOrCreate(m_context, desc);
     };
     m_layouts[kClassify] = makeLayout(false, 3, 1);
     m_layouts[kDilateTiles] = makeLayout(false, 1, 1);

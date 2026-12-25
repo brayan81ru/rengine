@@ -1,6 +1,7 @@
 #include "Hzb/HzbPass.h"
 
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/HzbConstants.h"
 
@@ -67,7 +68,7 @@ std::unique_ptr<HzbPass> HzbPass::Create(const RendererContext& context)
         desc.addItem(nvrhi::BindingLayoutItem::Texture_UAV(kFirstOutputSlot + i));
     }
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(HzbConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_layout)
     {
         return nullptr;

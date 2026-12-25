@@ -34,7 +34,7 @@ struct MaterialProgram;
 // Programs are never removed, as the pipelines of PipelineLibrary: their number is bounded by the different shaders and
 // options, not by the materials, and one that comes back is ready.
 //
-// Ownership: SceneRenderer. registry must outlive it. Threads: the Render Thread.
+// Ownership: SharedRenderResources. registry must outlive it. Threads: the Render Thread.
 class MaterialPrograms
 {
 public:
@@ -51,6 +51,11 @@ public:
     static std::unique_ptr<MaterialPrograms> Create(const core::MaterialShaderRegistry& registry,
                                                     std::span<IMaterialPass* const> passes);
     ~MaterialPrograms();
+
+    // Those of another view, with the same types as those of Create: they are given all the programs, as Predicted, and from
+    // then on they decide too whether one is usable. They must be removed before they are destroyed.
+    void AddPasses(std::span<IMaterialPass* const> passes);
+    void RemovePasses(std::span<IMaterialPass* const> passes) noexcept; // Also those of Create.
 
     // The one of a material shader with the default values of its options. shader: valid for the registry.
     static MaterialProgram MakeDefaultProgram(const core::MaterialShaderRegistry& registry,
@@ -71,7 +76,7 @@ public:
     // when it arrives. Empty before a Prewarm.
     std::span<const core::MaterialProgramRef> GetUnforeseen() const noexcept;
 
-    // Once per frame, after PipelineLibrary::Update and before drawing.
+    // Once per frame, after PipelineLibrary::Update and before any view draws.
     void Update();
 
     // The program itself if all its pipelines are ready, and otherwise Fallback.

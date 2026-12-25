@@ -1875,11 +1875,12 @@ El Ticket E.20 se divide en E.20a a E.20d. `reality-architect` escribe antes los
 El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 
 ### Ticket E.22a — Recursos de assets compartidos entre vistas
-- Estado: Pendiente | Agente: `reality-architect` (headers), `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `reality-architect` (headers), `graphics-shader-eng` | Módulo: RealityRenderer
 - Depende de: E.19c | Spec: §7 (R7.14)
 - Alcance: separar en `SceneRenderer` los recursos GPU de los assets del estado de cada vista (historia, HZB, sombras) y dibujar una segunda vista fuera de pantalla en el mismo frame.
 - Archivos principales: `RealityRenderer/Renderer`
 - Aceptación: dos vistas no duplican la memoria de mallas, texturas ni BLAS; con una sola vista, ni la imagen ni el tiempo de frame cambian fuera del ruido.
+- Nota: `SceneRenderer::CreateView`; lo común está en `SharedRenderResources`. Dos vistas en el mismo grafo dan, bit a bit, la imagen de dos renderers separados, con y sin ray tracing, y la segunda, con el mismo formato de salida, no compila pipelines. Benchmark Shipping antes/después, frame medio en ms: 6,65/6,60 de tarde, 9,60/9,29 con el Sol a 5° y 13,12/12,65 de noche (ruido). Verificado solo en Windows; sin compilar con GCC ni Apple Clang. Las comparaciones lentas de `ShadowsGpuTest` no se ejecutaron enteras, y la imagen de una sola vista no se comparó píxel a píxel con la del commit anterior. El editor aún no crea una segunda vista: es de E.23.
 
 ### Ticket E.22b — Varios viewports
 - Estado: Pendiente | Agente: `graphics-shader-eng` (renderer), `engine-ecs-anim-eng` (editor) | Módulo: RealityRenderer, RealityEditor

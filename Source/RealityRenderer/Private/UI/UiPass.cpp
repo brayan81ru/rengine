@@ -1,6 +1,7 @@
 #include "UI/UiPass.h"
 
 #include "RendererContext.h"
+#include "Resources/BindingLayoutCache.h"
 #include "Resources/GpuFactory.h"
 #include "ShaderTypes/UiConstants.h"
 #include "UI/UiDrawList.h"
@@ -58,7 +59,7 @@ std::unique_ptr<UiPass> UiPass::Create(const RendererContext& context, nvrhi::Fo
     desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(kQuadsSlot))
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplersSlot).setSize(static_cast<std::uint32_t>(UiFilter::Count)))
         .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(UiConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_quads || !pass->m_layout)
     {
         return nullptr;

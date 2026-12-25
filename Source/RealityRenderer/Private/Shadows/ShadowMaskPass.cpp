@@ -2,7 +2,7 @@
 
 #include "Deferred/GBuffer.h"
 #include "RendererContext.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/ViewConstants.h"
 #include "Shadows/ShadowView.h"
 
@@ -59,7 +59,7 @@ std::unique_ptr<ShadowMaskPass> ShadowMaskPass::Create(const RendererContext& co
         .addItem(nvrhi::BindingLayoutItem::Sampler(kSamplerSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kCeilingsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kComposedMapsSlot));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_pointClamp || !pass->m_layout)
     {
         return nullptr;

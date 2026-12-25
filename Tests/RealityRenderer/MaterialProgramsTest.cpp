@@ -246,3 +246,30 @@ TEST_CASE("MaterialPrograms: the parameters of the test shaders are those of the
     check(TestMaterialShaders::MakeFlat(), "Flat");
     check(TestMaterialShaders::MakeStripes(), "Stripes");
 }
+
+TEST_CASE("MaterialPrograms: the passes of another view get every program, and decide while they are there")
+{
+    ProgramsFixture f;
+    const auto programs = MaterialPrograms::Create(f.registry, f.passes);
+    REQUIRE(programs);
+    const MaterialProgramId id = programs->Request(f.MakeOther());
+    const std::uint32_t version = programs->GetVersion();
+
+    FakePass ready;
+    FakePass pending;
+    const std::array<IMaterialPass*, 1> readyPasses{&ready};
+    programs->AddPasses(readyPasses);
+    CHECK(ready.programs == f.first.programs);
+    CHECK(ready.urgencies.front() == PipelineUrgency::Required);
+    CHECK(ready.urgencies.back() == PipelineUrgency::Predicted);
+    CHECK(programs->GetUsable(id) == id);
+    CHECK(programs->GetVersion() == version); // What the other views keep is valid.
+
+    pending.next = PipelineStatus::Pending;
+    const std::array<IMaterialPass*, 1> pendingPasses{&pending};
+    programs->AddPasses(pendingPasses);
+    CHECK(programs->GetUsable(id) == MaterialProgramId::Fallback);
+    programs->RemovePasses(pendingPasses);
+    programs->Update();
+    CHECK(programs->GetUsable(id) == id);
+}

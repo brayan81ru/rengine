@@ -5,7 +5,7 @@
 #include "Material/MaterialPrograms.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
-#include "Resources/GpuFactory.h"
+#include "Resources/BindingLayoutCache.h"
 #include "ShaderTypes/LightGridConstants.h"
 #include "ShaderTypes/LightingPassConstants.h"
 #include "ShaderTypes/PunctualLightData.h"
@@ -86,7 +86,7 @@ std::unique_ptr<LightingPass> LightingPass::Create(const RendererContext& contex
     LightingBindings::AddLayoutItems(desc, kLightingSlot);
     desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSunVisibilitySlot));
     desc.addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(LightingPassConstants)));
-    pass->m_layout = GpuFactory::CreateLayout(context.device, desc);
+    pass->m_layout = BindingLayoutCache::GetOrCreate(context, desc);
     if (!pass->m_resources.IsValid() || !pass->m_layout)
     {
         return nullptr;
