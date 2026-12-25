@@ -32,6 +32,13 @@ struct MaterialShaderDesc
     std::vector<MaterialParameterDesc> m_parameters;
     std::vector<MaterialTextureDesc> m_textures;
     std::vector<MaterialOptionDesc> m_options;
+
+    // What the rays see, because they do not run EvaluateMaterial: factor * color of the vertices * texture. rgb is the base
+    // color and a the opacity, which must be the one of EvaluateMaterial for the holes of a masked material to match.
+    // The names of a Float4 of m_parameters and of one of m_textures. Empty: there is none, and it counts as 1. If both are
+    // empty, masked materials have no holes for the rays.
+    std::string m_rayColorFactor;
+    std::string m_rayColorTexture;
 };
 
 } // namespace reality::core

@@ -320,6 +320,10 @@ TEST_CASE("GpuScene: objects come and go, and each one is where its proxy says")
             {
                 const InstanceDrawData& draw = f.gpuScene->GetDraws()[instance.firstDraw + offset];
                 wrong += draw.material != f.IndexOf(material) ? 1u : 0u;
+                // Also those that blend. LOD 1 has the third one.
+                const GpuMesh& mesh = f.GetMesh(objects[i].mesh);
+                const std::uint32_t firstIndex = offset < 2 ? mesh.lods[0].firstIndex + 3 * offset : mesh.lods[1].firstIndex;
+                wrong += draw.firstIndex != firstIndex ? 1u : 0u;
                 const bool isBlend = material.m_value == f.blend.m_value;
                 wrong += (draw.batch == InstanceDrawData::kNotOpaque) != isBlend ? 1u : 0u;
                 expectedDraws += offset < 2 && !isBlend ? 1u : 0u;

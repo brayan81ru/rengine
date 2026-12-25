@@ -106,7 +106,13 @@ nvrhi::BufferHandle GeometryPool::CreateBuffer(std::uint32_t capacity) const
     {
         desc.isIndexBuffer = true;
         desc.isAccelStructBuildInput = m_context.isRayTracing;
-        desc.enableAutomaticStateTracking(nvrhi::ResourceStates::IndexBuffer);
+        nvrhi::ResourceStates state = nvrhi::ResourceStates::IndexBuffer;
+        if (m_context.isRayTracing)
+        {
+            desc.structStride = m_stride; // The shaders read the triangles that the rays hit.
+            state = state | nvrhi::ResourceStates::ShaderResource;
+        }
+        desc.enableAutomaticStateTracking(state);
     }
     else
     {

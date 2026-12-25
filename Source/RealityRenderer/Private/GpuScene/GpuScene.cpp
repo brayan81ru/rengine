@@ -256,11 +256,12 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
                         resources.GetMaterials().Find(ProxyMaterials::Get(scene, proxy, submesh.m_materialSlot));
                     InstanceDrawData draw;
                     draw.material = material.block;
+                    draw.firstIndex = lod.firstIndex + submesh.m_firstIndex;
                     if (material.blendMode != core::MaterialBlendMode::Blend)
                     {
                         object.hasOpaque = true;
                         DrawBatchKey key;
-                        key.firstIndex = lod.firstIndex + submesh.m_firstIndex;
+                        key.firstIndex = draw.firstIndex;
                         key.indexCount = submesh.m_indexCount;
                         key.program = material.program;
                         key.variant.isMasked = material.blendMode == core::MaterialBlendMode::Masked;

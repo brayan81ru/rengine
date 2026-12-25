@@ -54,6 +54,9 @@ MaterialShaderDesc MakeCorePbrShader()
         {std::string(Material::kOcclusionTexture), MaterialTextureUsage::Data, kOne},
         {std::string(Material::kEmissiveTexture), MaterialTextureUsage::Color, kOne},
     };
+    // Exactly the base color and the opacity of Core_PBR.hlsl.
+    shader.m_rayColorFactor = Material::kBaseColorFactor;
+    shader.m_rayColorTexture = Material::kBaseColorTexture;
     return shader;
 }
 

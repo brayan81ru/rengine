@@ -147,6 +147,23 @@ TEST_CASE("MaterialShaderRegistry: shaders that break a rule are not valid")
     CHECK_FALSE(isValid([](MaterialShaderDesc& shader) { shader.m_textures[0].m_defaultValue[3] = kNan; }));
     CHECK_FALSE(isValid([](MaterialShaderDesc& shader) { shader.m_textures[0].m_usage = MaterialTextureUsage{3}; }));
 
+    // What the rays see: a Float4 and a texture, of the shader.
+    const auto isRayColorValid = [&isValid](const char* factor, const char* texture) {
+        return isValid([=](MaterialShaderDesc& shader) {
+            shader.m_parameters.push_back({"Color", MaterialParameterType::Float4, {}});
+            shader.m_rayColorFactor = factor;
+            shader.m_rayColorTexture = texture;
+        });
+    };
+    CHECK(isRayColorValid("Color", "Mask"));
+    CHECK(isRayColorValid("Color", ""));
+    CHECK(isRayColorValid("", "Mask"));
+    CHECK_FALSE(isRayColorValid("Tint", "")); // A Float2.
+    CHECK_FALSE(isRayColorValid("Mask", ""));
+    CHECK_FALSE(isRayColorValid("Other", ""));
+    CHECK_FALSE(isRayColorValid("", "Color"));
+    CHECK_FALSE(isRayColorValid("", "Other"));
+
     CHECK_FALSE(isValid([](MaterialShaderDesc& shader) { shader.m_options[0].m_name = "FAST"; }));
     CHECK_FALSE(isValid([](MaterialShaderDesc& shader) { shader.m_options[0].m_name = "MATERIAL_A=1"; }));
     CHECK_FALSE(isValid([](MaterialShaderDesc& shader) { shader.m_options[0].m_valueCount = 1; }));
@@ -173,4 +190,6 @@ TEST_CASE("CoreMaterialShaders: Core_PBR has the values of glTF and the reflecta
     CHECK(shader->m_textures.size() == 5);
     CHECK(shader->m_options.empty());
     CHECK(MaterialLayout(*shader).GetSize() == 96);
+    CHECK((shader->m_rayColorFactor == CorePbrMaterial::kBaseColorFactor));
+    CHECK((shader->m_rayColorTexture == CorePbrMaterial::kBaseColorTexture));
 }

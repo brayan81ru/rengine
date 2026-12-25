@@ -8,7 +8,7 @@ struct MaterialBlockHeader
     uint flags;
     float alphaCutoff;
     uint shadingModel;
-    uint reserved;
+    uint rayColor;
 };
 
 // The constants of MaterialBlockHeader, core::MaterialLayout, MaterialTextureReference and MaterialSamplers.

@@ -45,6 +45,7 @@ struct SceneProxy;
 //   slot     = InstanceID()                                      GpuInstanceData, and so GpuMeshData and GpuLodData
 //   draw     = GpuInstanceData::firstDraw + GeometryIndex()      InstanceDrawData, and so the material
 //   triangle = PrimitiveIndex()                                  of the submesh
+// The passes that trace receive all of it in a RayTracingView, and read it with Shaders/RayTracing/RayScene.hlsli.
 //
 // Instances: the objects with some submesh of LOD 0 that does not blend, visible or not, relative to the camera as
 // MeshInstance::localToRelative; except those with a scale of zero, see rhi::Tlas::Build. The geometries are not marked as opaque, because materials belong to the instance:

@@ -29,6 +29,9 @@ struct MeshSource
     // One file with several LODs, each one with its error in meters. All with the same optional streams.
     static std::vector<std::byte> Build(std::span<const MeshSource> lods, std::span<const float> errors);
 
+    // One LOD with a submesh for each part, each one with its material slot. Without optional streams.
+    static std::vector<std::byte> BuildSubmeshes(std::span<const MeshSource> parts);
+
     // From -1 to 1 in X and Y, facing +Z, with +Y of the texture upwards.
     static MeshSource Quad();
     // From -1 to 1 in each axis, facing outwards.

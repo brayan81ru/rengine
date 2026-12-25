@@ -802,11 +802,12 @@ Dentro de una fase, el orden lo marca `Depende de`. Ningún ticket depende de ot
 - Aceptación: TLAS de la escena de prueba; arranque sin RT sigue funcionando.
 
 ### Ticket 10.2 — Pipeline RT y acceso a materiales
-- Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer
+- Estado: Hecho | Agente: `reality-architect` (contratos), `graphics-shader-eng` | Módulo: RealityRenderer, con un cambio pequeño en RealityCore y otro en RealityRHI
 - Depende de: 10.1, 8.2 | Spec: §5 (R5.10, R5.11)
-- Alcance: ray query o shader table, geometría bindless y fallback por CVar.
-- Archivos principales: `RealityRenderer/RayTracing`
-- Aceptación: vista de depuración de rayos primarios coincide con raster.
+- Alcance: ray query en compute, geometría bindless, alpha test de los materiales Masked y fallback por CVar (`r.RayTracing.Enabled`).
+- Archivos principales: `RealityRenderer/RayTracing`, `Shaders/RayTracing`, `docs/architecture/raytracing.md`
+- Aceptación: vista de depuración de rayos primarios coincide con raster, con `r.Mesh.Lod 0` (los mismos triángulos) y con el LOD continuo; los huecos de un material Masked se ven en los dos; sin RT, la imagen es idéntica.
+- Hecho: ray queries en compute y vistas de depuración 18 y 19. Verificado en Windows con los casos de ray tracing; la suite completa y la CI de Linux y macOS, al cerrar la fase.
 
 ### Ticket 10.3 — RT Shadows
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer

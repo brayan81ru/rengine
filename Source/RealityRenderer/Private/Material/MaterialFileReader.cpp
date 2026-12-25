@@ -55,6 +55,52 @@ void WriteParameter(const MaterialMaster& master, std::size_t index, std::span<c
     std::memcpy(bytes.data(), value.data(), bytes.size());
 }
 
+// Of the shader. None if it has no formula, or if some of its parts is too far to be written: the holes of half of a
+// formula would be other ones.
+MaterialRayColor MakeRayColor(const MaterialMaster& master)
+{
+    const MaterialShaderDesc& shader = *master.shader;
+    std::uint32_t factor = 0;
+    std::uint32_t texture = 0;
+    if (!shader.m_rayColorFactor.empty())
+    {
+        factor = master.layout.GetParameterOffset(FindName(shader.m_parameters, shader.m_rayColorFactor));
+    }
+    if (!shader.m_rayColorTexture.empty())
+    {
+        texture = master.layout.GetTextureOffset(FindName(shader.m_textures, shader.m_rayColorTexture));
+    }
+    if (std::max(factor, texture) > MaterialRayColor::kMaxOffset)
+    {
+        return {};
+    }
+    return MaterialRayColor::Make(factor, texture);
+}
+
+void LogRayColor(core::AssetId id, const MaterialMaster& master)
+{
+    const MaterialShaderDesc& shader = *master.shader;
+    if (MakeRayColor(master).value != 0)
+    {
+        return;
+    }
+    const bool hasFormula = !shader.m_rayColorFactor.empty() || !shader.m_rayColorTexture.empty();
+    if (hasFormula)
+    {
+        REALITY_LOG(LogRenderer, Warning,
+                    "Material {:016x}: the ray color of the shader {} is beyond the byte {} of the block. The rays see it "
+                    "white and without holes",
+                    id.m_value, shader.m_name, MaterialRayColor::kMaxOffset);
+    }
+    else if (master.blendMode == MaterialBlendMode::Masked)
+    {
+        REALITY_LOG(LogRenderer, Warning,
+                    "Material {:016x}: it is masked, and the shader {} does not give its ray color. The rays see it "
+                    "without holes",
+                    id.m_value, shader.m_name);
+    }
+}
+
 void WriteHeader(MaterialMaster& master, float alphaCutoff, std::uint32_t shadingModel)
 {
     MaterialBlockHeader header;
@@ -62,6 +108,7 @@ void WriteHeader(MaterialMaster& master, float alphaCutoff, std::uint32_t shadin
         | (master.isTwoSided ? MaterialBlockHeader::kFlagTwoSided : 0u);
     header.alphaCutoff = alphaCutoff;
     header.shadingModel = shadingModel;
+    header.rayColor = MakeRayColor(master);
     Write(master.block, 0, header);
 }
 
@@ -199,6 +246,7 @@ std::optional<MaterialMaster> MaterialFileReader::ReadMaster(core::AssetId id, c
         master.blendMode = MaterialBlendMode::Opaque;
     }
     WriteHeader(master, info.m_alphaCutoff, programs.GetShadingModel(base));
+    LogRayColor(id, master);
     WriteValues(id, view, master, textures, master.block, nullptr, ignored);
     LogIgnored(id, ignored);
     return master;

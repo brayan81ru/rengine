@@ -32,6 +32,12 @@ enum class SceneDebugView : std::int32_t
     LocalShadowVisibility = 15, // How much of the light is seen: 0 none, 1 all.
     LocalShadowCount = 16,      // How many shadows the pixel reads: from blue, one, to red, eight or more.
     ShadowAtlas = 17,           // Its first page. Framed in green, kept; yellow, with something that moves; red, drawn now.
+    // Of rays from the camera, see RayTracingDebugPass, in this module. Without ray tracing they show the final image, and it
+    // is logged once.
+    RayTracedBaseColor = 18, // As BaseColor: the same image, but for what MaterialRayColor cannot evaluate.
+    // The distance of the ray against the depth. Red: the ray hits something nearer. Blue: farther, or nothing. Grey: the
+    // same, within the error that the level of detail of raster may have. Black: neither has geometry.
+    RayTracedDifference = 19,
     Count
 };
 
@@ -43,6 +49,11 @@ constexpr bool IsShadowView(SceneDebugView view) noexcept
 constexpr bool IsLocalShadowView(SceneDebugView view) noexcept
 {
     return view >= SceneDebugView::LocalShadowTexels && view <= SceneDebugView::ShadowAtlas;
+}
+
+constexpr bool IsRayTracingView(SceneDebugView view) noexcept
+{
+    return view == SceneDebugView::RayTracedBaseColor || view == SceneDebugView::RayTracedDifference;
 }
 
 } // namespace reality::renderer

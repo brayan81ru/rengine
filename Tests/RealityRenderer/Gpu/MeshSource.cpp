@@ -61,6 +61,34 @@ std::vector<std::byte> MeshSource::Build(std::span<const MeshSource> lods, std::
     return TestMesh::Build(image);
 }
 
+std::vector<std::byte> MeshSource::BuildSubmeshes(std::span<const MeshSource> parts)
+{
+    MeshSource merged;
+    TestMesh mesh;
+    mesh.strings.clear();
+    mesh.slots.assign(parts.size(), MeshMaterialSlot{});
+    mesh.submeshes.clear();
+    for (const MeshSource& part : parts)
+    {
+        MeshSubmesh& submesh = mesh.submeshes.emplace_back();
+        submesh.m_firstIndex = static_cast<std::uint32_t>(merged.indices.size());
+        submesh.m_indexCount = static_cast<std::uint32_t>(part.indices.size());
+        submesh.m_materialSlot = static_cast<std::uint32_t>(mesh.submeshes.size() - 1);
+        const auto firstVertex = static_cast<std::uint32_t>(merged.vertices.size());
+        merged.vertices.insert(merged.vertices.end(), part.vertices.begin(), part.vertices.end());
+        for (const std::uint32_t index : part.indices)
+        {
+            merged.indices.push_back(firstVertex + index);
+        }
+    }
+    mesh.lods = {MeshLod{static_cast<std::uint32_t>(merged.vertices.size()),
+                         static_cast<std::uint32_t>(merged.indices.size()), 0,
+                         static_cast<std::uint32_t>(parts.size()), 0.0f}};
+    AssetImage image = mesh.MakeImage();
+    merged.SetStreams(image, 0);
+    return TestMesh::Build(image);
+}
+
 void MeshSource::SetStreams(AssetImage& image, std::uint32_t lod) const
 {
     std::vector<MeshVertexPosition> positions;

@@ -16,8 +16,9 @@ struct InstanceDrawData
     std::uint32_t material = 0; // MaterialInstance::block.
     std::uint32_t batch = kNotOpaque; // Of DrawBatches.
     std::uint32_t bucket = kNotOpaque; // DrawBatchKey::GetBucket.
+    std::uint32_t firstIndex = 0; // Of the submesh, in MeshTables::GetIndexBuffer. For the hits of the rays.
 };
 
-static_assert(sizeof(InstanceDrawData) == 12);
+static_assert(sizeof(InstanceDrawData) == 16);
 
 } // namespace reality::renderer

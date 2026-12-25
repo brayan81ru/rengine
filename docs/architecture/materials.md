@@ -66,7 +66,7 @@ Los tres llaman a la misma función, y el descarte está escrito una sola vez. P
 
 `MaterialInput` da, ya interpolados: los dos juegos de coordenadas de textura, el color de vértice, la normal y la tangente de mundo, la posición relativa a la cámara, la dirección hacia la cámara, el píxel y si es una cara frontal.
 
-- Las texturas se muestrean solo con `SampleMaterialTexture(parameters.MiTextura, input.texCoords)`, nunca con `Sample`. `texCoords` lleva los dos juegos (`xy` y `zw`), y la referencia de la textura dice cuál usa. Así la misma función servirá en Ray Tracing (Ticket 10.2), donde no hay derivadas.
+- Las texturas se muestrean solo con `SampleMaterialTexture(parameters.MiTextura, input.texCoords)`, nunca con `Sample`. `texCoords` lleva los dos juegos (`xy` y `zw`), y la referencia de la textura dice cuál usa. Los rayos no ejecutan `EvaluateMaterial`: ven `m_rayColorFactor * color de vértice * m_rayColorTexture` de `MaterialShaderDesc`, así que un shader que pueda ser Masked debe darlos. Ver [raytracing.md](raytracing.md).
 - `surface.normal` está en espacio tangente, con +Y arriba.
 - `surface.emission` está en cd/m², sin la exposición.
 - No declara bindings, no descarta y no lee el G-Buffer ni las luces.

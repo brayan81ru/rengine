@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ShaderTypes/MaterialRayColor.h"
+
 #include <RealityCore/Material/MaterialLayout.h>
 
 #include <cstdint>
@@ -20,7 +22,7 @@ struct MaterialBlockHeader
     std::uint32_t flags = 0;
     float alphaCutoff = 0.5f;
     std::uint32_t shadingModel = 0; // MaterialPrograms::GetShadingModel, for the alpha of GBuffer::surface.
-    std::uint32_t reserved = 0;
+    MaterialRayColor rayColor; // What the rays see of the material.
 };
 
 static_assert(sizeof(MaterialBlockHeader) == core::MaterialLayout::kHeaderSize);

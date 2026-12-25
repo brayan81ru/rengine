@@ -32,7 +32,9 @@
 #include "Meshlets/MeshletSettings.h"
 #include "Outline/OutlinePass.h"
 #include "Outline/OutlineSettings.h"
+#include "RayTracing/RayTracingDebugPass.h"
 #include "RayTracing/RayTracingScene.h"
+#include "RayTracing/RayTracingView.h"
 #include "RendererContext.h"
 #include "RendererLogCategories.h"
 #include "Resources/SceneResources.h"
@@ -85,7 +87,8 @@ core::CVar<std::int32_t> CVarDebugView(
     "Shows a channel instead of the image: 0 none, 1 base color, 2 normal, 3 roughness, 4 metallic, 5 reflectance, "
     "6 occlusion, 7 emissive, 8 depth, 9 shadow cascades, 10 shadow texels, 11 shadow penumbra, 12 shadow "
     "visibility; of the point and spot lights: 13 shadow texels, 14 shadow penumbra, 15 shadow visibility, 16 number of "
-    "shadows, 17 shadow atlas.",
+    "shadows, 17 shadow atlas; of rays from the camera, with r.RayTracing.Enabled: 18 base color, 19 difference of "
+    "distance with the depth: red nearer, blue farther.",
     core::CVarFlags::DevelopmentOnly);
 core::CVar<std::int32_t> CVarTonemapMode(
     "r.Tonemap.Mode", static_cast<std::int32_t>(TonemapMode::PbrNeutral),
@@ -254,18 +257,40 @@ struct SceneRenderer::Impl
         stats.usedShadowAtlasPercent = localStats.usedAtlasPercent;
     }
 
-    // The BLAS and the TLAS of the scene, after GpuScene::Update. Nothing without ray tracing.
-    void AddRayTracing(rendercore::RenderGraph& graph, const SceneProxy& scene)
+    // The BLAS and the TLAS of the scene, after GpuScene::Update. Without ray tracing, Invalid. The view that it returns
+    // lacks the error of the main view.
+    RayTracingView AddRayTracing(rendercore::RenderGraph& graph, const SceneProxy& scene)
     {
         if (!rayTracing)
         {
-            return;
+            return {};
         }
-        rayTracing->AddBuildPass(graph, scene, *gpuScene);
+        RayTracingView view;
+        view.tlas = rayTracing->AddBuildPass(graph, scene, *gpuScene);
+        view.indices = resources->GetMeshes().GetIndexBuffer();
         const rhi::BlasPoolStats& blasStats = rayTracing->GetBlasStats();
         stats.rayTracingMeshes = blasStats.count;
         stats.rayTracingInstances = rayTracing->GetInstanceCount();
         stats.rayTracingMeshMemory = blasStats.byteSize;
+        return view;
+    }
+
+    // r.Debug.View, or the final image if it needs rays and there are none.
+    SceneDebugView GetDebugView(const RayTracingView& rays)
+    {
+        const auto view = GetEnum<SceneDebugView>(CVarDebugView);
+        if (!IsRayTracingView(view))
+        {
+            return view;
+        }
+        if (!rayTracingDebug && !hasLoggedRayTracingView)
+        {
+            hasLoggedRayTracingView = true;
+            REALITY_LOG(LogRenderer, Warning,
+                        "r.Debug.View {} needs ray tracing, which is off or not supported: the final image is shown",
+                        static_cast<std::int32_t>(view));
+        }
+        return rayTracingDebug && rays.IsValid() ? view : SceneDebugView::None;
     }
 
     rendercore::BindingSetCache bindingSets;
@@ -288,6 +313,7 @@ struct SceneRenderer::Impl
     std::unique_ptr<MaterialPrograms> programs; // Of the four passes above.
     std::unique_ptr<SceneResources> resources; // Its materials request programs.
     std::unique_ptr<RayTracingScene> rayTracing; // nullptr without ray tracing.
+    std::unique_ptr<RayTracingDebugPass> rayTracingDebug; // Only with rayTracing. nullptr if it failed.
     std::unique_ptr<DebugViewPass> debugView;
     std::unique_ptr<CascadedShadows> shadows;
     std::unique_ptr<LocalShadows> localShadows;
@@ -310,6 +336,7 @@ struct SceneRenderer::Impl
     SceneRendererStats stats;
     std::uint32_t shadowReadyCount = 0; // See AddShadows.
     std::uint32_t shadowMaskVersion = 0;
+    bool hasLoggedRayTracingView = false; // See GetDebugView.
     bool areAssetsReady = true; // The last ApplyAssets. Otherwise the buffer of materials may lack some.
 };
 
@@ -377,6 +404,10 @@ std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, render
     if (context.isRayTracing)
     {
         impl->rayTracing = RayTracingScene::Create(context); // Without it the renderer works the same.
+        if (impl->rayTracing)
+        {
+            impl->rayTracingDebug = RayTracingDebugPass::Create(context, *impl->sceneBindings, outputFormat);
+        }
     }
 
     impl->debugView = DebugViewPass::Create(context, outputFormat);
@@ -425,6 +456,7 @@ bool SceneRenderer::ApplyAssets(const SceneAssetUpdates& updates)
         // A build from undefined indices may hang the GPU, and its result would stay wrong.
         REALITY_LOG(LogRenderer, Error, "The meshes could not be uploaded: ray tracing is disabled");
         impl.rayTracing.reset();
+        impl.rayTracingDebug.reset(); // Its views show the final image.
         impl.stats.rayTracingMeshes = 0;
         impl.stats.rayTracingInstances = 0;
         impl.stats.rayTracingMeshMemory = 0;
@@ -456,7 +488,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     const bool isUsingClusters =
         meshlets.isEnabled && !settings.isOnCpu && settings.forcedLod < 0 && meshes.GetMaxNodeDepth() != 0;
     impl.gpuScene->Update(scene, impl.relative, *impl.resources, isUsingClusters);
-    impl.AddRayTracing(graph, scene);
+    RayTracingView rays = impl.AddRayTracing(graph, scene);
     impl.frameBuffers->AddUploadPass(
         graph, FrameBuffers::MakeViewConstants(relativeCamera, camera.nearPlane, camera.extent));
     const SceneBufferIds sceneBuffers = impl.gpuScene->AddUploadPass(graph);
@@ -466,6 +498,14 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
 
     const CullingView view =
         CullingView::FromCamera(relativeCamera, camera.nearPlane, camera.extent, settings, isUsingClusters);
+    if (canDraw)
+    {
+        rays.receiverError = 1.0f / view.errorScale;
+    }
+    else
+    {
+        rays = {}; // Its hits would find the data of other objects.
+    }
     const rendercore::RdgBufferId counters =
         settings.isOnCpu ? rendercore::RdgBufferId::Invalid : impl.cullingReadback.BeginFrame(graph);
     const bool isOcclusionCulling =
@@ -505,7 +545,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     // The views show the G-buffer, also the color of the scene, as the geometry passes leave it.
     impl.stats.punctualLights = 0;
     impl.stats.translucentDraws = 0;
-    const auto debugView = GetEnum<SceneDebugView>(CVarDebugView);
+    const SceneDebugView debugView = impl.GetDebugView(rays);
     impl.stats.staticShadowCascades = 0;
     impl.stats.movableShadowCascades = 0;
     impl.stats.shadowedLights = 0;
@@ -539,6 +579,10 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
     else if (IsShadowView(debugView))
     {
         impl.shadowDebug->AddPass(graph, gbuffer, inputs.shadows, inputs.sunVisibility, debugView, output);
+    }
+    else if (IsRayTracingView(debugView))
+    {
+        impl.rayTracingDebug->AddPass(graph, gbuffer, sceneBuffers, rays, relativeCamera, debugView, output);
     }
     else if (debugView != SceneDebugView::None)
     {

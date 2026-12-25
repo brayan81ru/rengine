@@ -73,6 +73,10 @@ reality_compile_shader(SOURCE Shadows/LocalShadowDebug.hlsl PROFILE vs_6_6 ENTRY
 reality_compile_shader(SOURCE Shadows/LocalShadowDebug.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE Shadows/ShadowDebug.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Shadows/ShadowDebug.hlsl PROFILE ps_6_6 ENTRY mainPS)
+# Compute, with SPV_KHR_ray_query: only used with DeviceFeature::RayQuery.
+reality_compile_shader(SOURCE RayTracing/PrimaryRays.hlsl PROFILE cs_6_6 ENTRY traceCS)
+reality_compile_shader(SOURCE RayTracing/PrimaryRays.hlsl PROFILE vs_6_6 ENTRY mainVS)
+reality_compile_shader(SOURCE RayTracing/PrimaryRays.hlsl PROFILE ps_6_6 ENTRY mainPS)
 reality_compile_shader(SOURCE ForwardPlus/BuildLightGrid.hlsl PROFILE cs_6_6 ENTRY MainCS)
 reality_compile_shader(SOURCE ForwardPlus/Translucent.hlsl PROFILE vs_6_6 ENTRY mainVS)
 reality_compile_shader(SOURCE Tonemap/Tonemap.hlsl PROFILE vs_6_6 ENTRY mainVS)

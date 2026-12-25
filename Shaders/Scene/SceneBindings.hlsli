@@ -38,8 +38,32 @@ MaterialBlockHeader LoadMaterialHeader(uint block)
     header.flags = words.x;
     header.alphaCutoff = asfloat(words.y);
     header.shadingModel = words.z;
-    header.reserved = words.w;
+    header.rayColor = words.w;
     return header;
+}
+
+// The fields of a MaterialTextureReference.
+uint GetMaterialTextureIndex(uint reference)
+{
+    return reference & ((1u << MATERIAL_TEXTURE_INDEX_BITS) - 1u);
+}
+
+uint GetMaterialSamplerIndex(uint reference)
+{
+    return (reference >> MATERIAL_TEXTURE_INDEX_BITS) & ((1u << MATERIAL_TEXTURE_SAMPLER_BITS) - 1u);
+}
+
+bool IsMaterialTexCoordSet1(uint reference)
+{
+    return (reference >> MATERIAL_TEXTURE_TEX_COORD_SET_SHIFT) != 0;
+}
+
+// For MATERIAL_NEAREST_SAMPLER: see renderer::MaterialSamplers. samplerIndex: the one of the reference.
+float2 ApplyMaterialAddressModes(float2 uv, uint samplerIndex)
+{
+    const uint modes = samplerIndex - MATERIAL_NEAREST_SAMPLER;
+    return float2(ApplyMaterialAddressMode(uv.x, modes % MATERIAL_ADDRESS_MODE_COUNT),
+                  ApplyMaterialAddressMode(uv.y, modes / MATERIAL_ADDRESS_MODE_COUNT));
 }
 
 // The only way in which a material reads a texture. texCoords: the first set in xy and the second one in zw, as in
@@ -47,23 +71,45 @@ MaterialBlockHeader LoadMaterialHeader(uint block)
 float4 SampleMaterialTexture(MaterialTexture materialTexture, float4 texCoords)
 {
     const uint reference = materialTexture.reference;
-    const uint texture = reference & ((1u << MATERIAL_TEXTURE_INDEX_BITS) - 1u);
+    const uint texture = GetMaterialTextureIndex(reference);
     if (texture == BINDLESS_INVALID_INDEX)
     {
         return materialTexture.defaultValue;
     }
-    const uint index = (reference >> MATERIAL_TEXTURE_INDEX_BITS) & ((1u << MATERIAL_TEXTURE_SAMPLER_BITS) - 1u);
-    const float2 uv = (reference >> MATERIAL_TEXTURE_TEX_COORD_SET_SHIFT) != 0 ? texCoords.zw : texCoords.xy;
+    const uint index = GetMaterialSamplerIndex(reference);
+    const float2 uv = IsMaterialTexCoordSet1(reference) ? texCoords.zw : texCoords.xy;
     if (index < MATERIAL_NEAREST_SAMPLER)
     {
         return BINDLESS_TEXTURE_2D(texture).Sample(g_MaterialSamplers[NonUniformResourceIndex(index)], uv);
     }
-    // See renderer::MaterialSamplers. The gradients of the original coordinates, because the others jump at the edges.
-    const uint modes = index - MATERIAL_NEAREST_SAMPLER;
-    const float2 address = float2(ApplyMaterialAddressMode(uv.x, modes % MATERIAL_ADDRESS_MODE_COUNT),
-                                  ApplyMaterialAddressMode(uv.y, modes / MATERIAL_ADDRESS_MODE_COUNT));
-    return BINDLESS_TEXTURE_2D(texture).SampleGrad(g_MaterialSamplers[MATERIAL_NEAREST_SAMPLER], address, ddx(uv),
-                                                   ddy(uv));
+    // The gradients of the original coordinates, because the others jump at the edges.
+    return BINDLESS_TEXTURE_2D(texture).SampleGrad(g_MaterialSamplers[MATERIAL_NEAREST_SAMPLER],
+                                                   ApplyMaterialAddressModes(uv, index), ddx(uv), ddy(uv));
+}
+
+// The same without derivatives, for the hits of the rays. widths: what the sample covers of the first set of coordinates
+// and of the second one, in their units. 0 is the largest mip. There is no anisotropic filter.
+float4 SampleMaterialTextureLevel(MaterialTexture materialTexture, float4 texCoords, float2 widths)
+{
+    const uint reference = materialTexture.reference;
+    const uint texture = GetMaterialTextureIndex(reference);
+    if (texture == BINDLESS_INVALID_INDEX)
+    {
+        return materialTexture.defaultValue;
+    }
+    const uint index = GetMaterialSamplerIndex(reference);
+    const bool isSet1 = IsMaterialTexCoordSet1(reference);
+    const float2 uv = isSet1 ? texCoords.zw : texCoords.xy;
+    float2 size;
+    BINDLESS_TEXTURE_2D(texture).GetDimensions(size.x, size.y);
+    // log2 of the texels that it covers. The minimum is only so that it is not -infinity.
+    const float level = log2(max((isSet1 ? widths.y : widths.x) * sqrt(size.x * size.y), 1e-6));
+    if (index < MATERIAL_NEAREST_SAMPLER)
+    {
+        return BINDLESS_TEXTURE_2D(texture).SampleLevel(g_MaterialSamplers[NonUniformResourceIndex(index)], uv, level);
+    }
+    return BINDLESS_TEXTURE_2D(texture).SampleLevel(g_MaterialSamplers[MATERIAL_NEAREST_SAMPLER],
+                                                    ApplyMaterialAddressModes(uv, index), level);
 }
 
 #endif // REALITY_SCENE_SCENE_BINDINGS_HLSLI

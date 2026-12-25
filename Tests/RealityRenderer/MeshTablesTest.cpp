@@ -397,7 +397,13 @@ TEST_CASE("MeshTables: only with ray tracing, and only what a BLAS reads is an i
         MeshView view;
         REQUIRE(MeshView::Open(file.GetBytes(), view) == AssetReadResult::Success);
         REQUIRE(tables->Load(AssetId{1}, view, uploads.GetUploader()));
-        CHECK(tables->GetIndexBuffer()->getDesc().isAccelStructBuildInput == isRayTracing);
+        const nvrhi::BufferDesc& indices = tables->GetIndexBuffer()->getDesc();
+        CHECK(indices.isAccelStructBuildInput == isRayTracing);
+        // Also for the shaders that read the triangle of a hit.
+        CHECK(indices.structStride == (isRayTracing ? 4 : 0));
+        CHECK(indices.initialState
+              == (isRayTracing ? nvrhi::ResourceStates::IndexBuffer | nvrhi::ResourceStates::ShaderResource
+                               : nvrhi::ResourceStates::IndexBuffer));
         const GpuMesh& mesh = *tables->Find(AssetId{1});
         CHECK(mesh.lods[0].vertexBuffer->getDesc().isAccelStructBuildInput == isRayTracing);
         CHECK(mesh.lods[0].vertexBuffer->getDesc().keepInitialState);

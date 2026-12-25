@@ -27,6 +27,7 @@ struct InstanceDrawData
     uint material;
     uint batch;
     uint bucket;
+    uint firstIndex;
 };
 
 static const uint INSTANCE_DRAW_NOT_OPAQUE = 0xFFFFFFFF; // InstanceDrawData::kNotOpaque.

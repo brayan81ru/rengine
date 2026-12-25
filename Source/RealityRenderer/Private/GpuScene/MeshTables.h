@@ -66,7 +66,9 @@ public:
     // The largest GpuMesh::nodeDepth: the passes that the traversal needs. 0 if no mesh has clusters.
     std::uint32_t GetMaxNodeDepth() const noexcept { return m_maxNodeDepth; }
 
-    // R32_UINT, always in the IndexBuffer state. Like the tables, it changes when it grows: ask for it in every frame.
+    // R32_UINT, always in the IndexBuffer state. With RendererContext::isRayTracing it is also a structured buffer, always in
+    // IndexBuffer | ShaderResource, for the hits of the rays: see RayTracingView. Like the tables, it changes when it grows:
+    // ask for it in every frame.
     nvrhi::IBuffer* GetIndexBuffer() const noexcept { return m_indices->Get(); }
 
     // Structured, always in the ShaderResource state.

@@ -137,6 +137,20 @@ bool MaterialShaderRegistry::IsValid(const MaterialShaderDesc& desc) const
             return false;
         }
     }
+    if (!desc.m_rayColorFactor.empty()
+        && std::ranges::none_of(desc.m_parameters, [&](const MaterialParameterDesc& parameter) {
+               return parameter.m_name == desc.m_rayColorFactor && parameter.m_type == MaterialParameterType::Float4;
+           }))
+    {
+        return false;
+    }
+    if (!desc.m_rayColorTexture.empty()
+        && std::ranges::none_of(desc.m_textures, [&](const MaterialTextureDesc& texture) {
+               return texture.m_name == desc.m_rayColorTexture;
+           }))
+    {
+        return false;
+    }
     std::uint64_t variants = 1;
     std::unordered_set<std::string_view> macros;
     for (const MaterialOptionDesc& option : desc.m_options)

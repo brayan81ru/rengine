@@ -55,7 +55,40 @@ float3 TransformDirection(float4 rows[3], float3 direction)
     return float3(dot(rows[0].xyz, direction), dot(rows[1].xyz, direction), dot(rows[2].xyz, direction));
 }
 
-// vertex: of the LOD, whose vertices it reads from its bindless buffer.
+// vertex, here and below: of the LOD, whose vertices are in its bindless buffer.
+float3 LoadVertexPosition(GpuLodData lod, uint vertex)
+{
+    return asfloat(BINDLESS_BUFFER(lod.vertexBuffer).Load3(vertex * POSITION_STRIDE));
+}
+
+// 0 without them.
+float2 LoadVertexTexCoords1(GpuLodData lod, uint vertex)
+{
+    if (lod.texCoords1Offset == LOD_NO_STREAM)
+    {
+        return 0.0;
+    }
+    return asfloat(BINDLESS_BUFFER(lod.vertexBuffer).Load2(lod.texCoords1Offset + vertex * TEX_COORD_STRIDE));
+}
+
+// Both sets. The first one is after the normal and the tangent.
+float4 LoadVertexTexCoords(GpuLodData lod, uint vertex)
+{
+    const uint address = lod.attributesOffset + vertex * ATTRIBUTES_STRIDE + 8;
+    return float4(asfloat(BINDLESS_BUFFER(lod.vertexBuffer).Load2(address)), LoadVertexTexCoords1(lod, vertex));
+}
+
+// 1 without them.
+float4 LoadVertexColor(GpuLodData lod, uint vertex)
+{
+    if (lod.colorsOffset == LOD_NO_STREAM)
+    {
+        return 1.0;
+    }
+    const uint color = BINDLESS_BUFFER(lod.vertexBuffer).Load(lod.colorsOffset + vertex * COLOR_STRIDE);
+    return float4(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF, color >> 24) / 255.0;
+}
+
 MeshVaryings LoadMeshVertex(uint instanceIndex, uint lodIndex, uint material, uint vertex)
 {
     const GpuInstanceData instance = g_Instances[instanceIndex];
@@ -63,7 +96,7 @@ MeshVaryings LoadMeshVertex(uint instanceIndex, uint lodIndex, uint material, ui
     const GpuLodData lod = g_Lods[lodIndex];
 
     MeshVaryings output;
-    const float4 local = float4(asfloat(BINDLESS_BUFFER(lod.vertexBuffer).Load3(vertex * POSITION_STRIDE)), 1.0);
+    const float4 local = float4(LoadVertexPosition(lod, vertex), 1.0);
     precise const float4 relative = float4(dot(float4(instance.localToWorld[0].xyz, translation.x), local),
                                            dot(float4(instance.localToWorld[1].xyz, translation.y), local),
                                            dot(float4(instance.localToWorld[2].xyz, translation.z), local), 1.0);
@@ -77,18 +110,8 @@ MeshVaryings LoadMeshVertex(uint instanceIndex, uint lodIndex, uint material, ui
     output.tangent = float4(SafeNormalize(TransformDirection(instance.localToWorld, tangent.xyz)),
                             tangent.w * instance.orientation);
 
-    output.texCoords = float4(asfloat(attributes.zw), 0.0, 0.0);
-    if (lod.texCoords1Offset != LOD_NO_STREAM)
-    {
-        output.texCoords.zw =
-            asfloat(BINDLESS_BUFFER(lod.vertexBuffer).Load2(lod.texCoords1Offset + vertex * TEX_COORD_STRIDE));
-    }
-    output.color = 1.0;
-    if (lod.colorsOffset != LOD_NO_STREAM)
-    {
-        const uint color = BINDLESS_BUFFER(lod.vertexBuffer).Load(lod.colorsOffset + vertex * COLOR_STRIDE);
-        output.color = float4(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF, color >> 24) / 255.0;
-    }
+    output.texCoords = float4(asfloat(attributes.zw), LoadVertexTexCoords1(lod, vertex));
+    output.color = LoadVertexColor(lod, vertex);
     output.material = material;
     return output;
 }

@@ -43,10 +43,14 @@ struct MaterialFixture
     std::shared_ptr<MemoryLogSink> log = std::make_shared<MemoryLogSink>();
     ScopedLogSink scopedLog{log};
 
-    MaterialFixture()
+    explicit MaterialFixture(const MaterialShaderDesc* extraShader = nullptr)
     {
         CoreMaterialShaders::Register(registry);
         TestMaterialShaders::Register(registry);
+        if (extraShader != nullptr)
+        {
+            REQUIRE(registry.AddShader(*extraShader));
+        }
         registry.Freeze();
         programs = MaterialPrograms::Create(registry, {});
         REQUIRE(programs);
@@ -186,9 +190,12 @@ TEST_CASE("MaterialLibrary: the block of a shader that the renderer does not kno
     REQUIRE(f.Load(3, MaterialBuilder(TestMaterialShaders::kStripes)));
     REQUIRE(f.Load(4, MaterialBuilder(TestMaterialShaders::kPlain)));
     REQUIRE(f.library->Upload(f.context.GetUploader()));
-    CHECK(f.log->m_entries.empty());
+    REQUIRE(f.log->m_entries.size() == 1); // It is masked, and its shader does not say how the rays see it.
+    CHECK(f.log->m_entries[0].m_level == LogLevel::Warning);
+    CHECK(f.log->m_entries[0].m_message.find("without holes") != std::string::npos);
 
     const auto header = f.Read<MaterialBlockHeader>(1, 0);
+    CHECK(header.rayColor.value == 0);
     CHECK(header.flags == (MaterialBlockHeader::kFlagMasked | MaterialBlockHeader::kFlagTwoSided));
     CHECK(header.alphaCutoff == 0.5f);
     CHECK(header.shadingModel == 1);
@@ -203,6 +210,45 @@ TEST_CASE("MaterialLibrary: the block of a shader that the renderer does not kno
     CHECK(f.library->Find(AssetId{2}).program == f.library->Find(AssetId{3}).program);
     CHECK(f.library->Find(AssetId{2}).program != f.library->Find(AssetId{4}).program);
     CHECK(f.library->Find(AssetId{1}).program != f.library->Find(AssetId{2}).program);
+}
+
+TEST_CASE("MaterialLibrary: where the rays find the color, in every material, and one warning if they cannot")
+{
+    MaterialFixture f;
+    REQUIRE(f.Load(1, MaterialBuilder().Blend(MaterialBlendMode::Masked)));
+    REQUIRE(f.Load(2, MaterialBuilder().Parent(AssetId{1}).Blend(MaterialBlendMode::Masked)));
+    REQUIRE(f.Load(3, MaterialBuilder(TestMaterialShaders::kFlat))); // Opaque: nothing to say.
+    f.Upload();
+    CHECK(f.log->m_entries.empty());
+    // BaseColorFactor is the first parameter, and BaseColorTexture goes after all of them.
+    CHECK(f.Read<MaterialBlockHeader>(1, 0).rayColor.value == MaterialRayColor::Make(16, 64).value);
+    CHECK(f.Read<MaterialBlockHeader>(2, 0).rayColor.value == MaterialRayColor::Make(16, 64).value);
+    CHECK(f.Read<MaterialBlockHeader>(3, 0).rayColor.value == 0);
+
+    const MaterialBuilder flat = MaterialBuilder(TestMaterialShaders::kFlat).Blend(MaterialBlendMode::Masked);
+    REQUIRE(f.Load(4, flat));
+    REQUIRE(f.Load(5, MaterialBuilder(TestMaterialShaders::kFlat).Blend(MaterialBlendMode::Masked).Parent(AssetId{4})));
+    CHECK(f.log->m_entries.size() == 1); // Of the master.
+}
+
+TEST_CASE("MaterialLibrary: a ray color that is too far in the block is none at all")
+{
+    MaterialShaderDesc shader = TestMaterialShaders::MakeFlat();
+    shader.m_name = "Test_Huge";
+    shader.m_parameters = {{"Tint", MaterialParameterType::Float4, {1.0f, 1.0f, 1.0f, 1.0f}}};
+    for (int i = 0; i < 4096; ++i)
+    {
+        shader.m_parameters.push_back({"Unused" + std::to_string(i), MaterialParameterType::Float4, {}});
+    }
+    shader.m_textures = {{"Color", MaterialTextureUsage::Color, {1.0f, 1.0f, 1.0f, 1.0f}}};
+    shader.m_rayColorFactor = "Tint";
+    shader.m_rayColorTexture = "Color";
+    MaterialFixture f(&shader);
+    REQUIRE(f.Load(1, MaterialBuilder("Test_Huge").Blend(MaterialBlendMode::Masked)));
+    f.Upload();
+    CHECK(f.Read<MaterialBlockHeader>(1, 0).rayColor.value == 0);
+    REQUIRE(f.log->m_entries.size() == 1);
+    CHECK(f.log->m_entries[0].m_message.find("65535") != std::string::npos);
 }
 
 TEST_CASE("MaterialLibrary: what cannot blend is opaque, with a warning")

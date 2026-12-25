@@ -35,10 +35,13 @@ TEST_CASE("Ray tracing needs acceleration structures and the ray tracing pipelin
 TEST_CASE("Ray tracing is off unless r.RayTracing.Enabled, and never on without support")
 {
     const DeviceCaps supported =
-        CapsWith({DeviceFeature::AccelerationStructure, DeviceFeature::RayTracingPipeline});
+        CapsWith({DeviceFeature::AccelerationStructure, DeviceFeature::RayQuery, DeviceFeature::RayTracingPipeline});
     CHECK_FALSE(RayTracingSupport::IsEnabled(supported));
 
     const ScopedCVar enabled("r.RayTracing.Enabled", true);
     CHECK(RayTracingSupport::IsEnabled(supported));
     CHECK_FALSE(RayTracingSupport::IsEnabled(CapsWith({})));
+    // Supported, but the engine traces with ray queries.
+    CHECK_FALSE(RayTracingSupport::IsEnabled(
+        CapsWith({DeviceFeature::AccelerationStructure, DeviceFeature::RayTracingPipeline})));
 }

@@ -34,7 +34,8 @@ class GeometryPool
 {
 public:
     // capacity: elements at the start, not zero. stride: a multiple of 4. The buffer is an index buffer, always in that
-    // state, or a structured one, always in ShaderResource. nullptr, with the reason logged, if it failed.
+    // state, or a structured one, always in ShaderResource. With RendererContext::isRayTracing an index buffer is both
+    // things, always in the two states. nullptr, with the reason logged, if it failed.
     static std::unique_ptr<GeometryPool> Create(const RendererContext& context, std::string name, std::uint32_t stride,
                                                 std::uint32_t capacity, bool isIndexBuffer);
 

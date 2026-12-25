@@ -44,6 +44,7 @@ add_library(RealityRenderer STATIC
     Private/Meshlets/MeshletSettings.cpp
     Private/Outline/OutlinePass.cpp
     Private/Outline/OutlineSettings.cpp
+    Private/RayTracing/RayTracingDebugPass.cpp
     Private/RayTracing/RayTracingScene.cpp
     Private/Renderer/SceneRenderer.cpp
     Private/RendererLogCategories.cpp

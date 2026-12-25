@@ -22,7 +22,7 @@ bool RayTracingSupport::IsSupported(const DeviceCaps& caps) noexcept
 
 bool RayTracingSupport::IsEnabled(const DeviceCaps& caps)
 {
-    return IsSupported(caps) && CVarEnabled.Get();
+    return IsSupported(caps) && caps.Has(DeviceFeature::RayQuery) && CVarEnabled.Get();
 }
 
 } // namespace reality::rhi

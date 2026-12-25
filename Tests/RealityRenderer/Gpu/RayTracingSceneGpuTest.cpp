@@ -343,10 +343,11 @@ TEST_CASE("Ray tracing: the renderer counts the scene, and the image does not ch
 
 TEST_CASE("Ray tracing: a device without it draws the same, and creates nothing")
 {
-    std::vector<std::vector<std::byte>> images[3];
-    const char* const features[3] = {"", "AccelerationStructure", "RayTracingPipeline"};
+    constexpr int kCount = 4;
+    std::vector<std::vector<std::byte>> images[kCount];
+    const char* const features[kCount] = {"", "AccelerationStructure", "RayTracingPipeline", "RayQuery"};
     const ScopedCVar enabled(kEnabled, true);
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < kCount; ++i)
     {
         CAPTURE(i);
         const ScopedCVar disabled(kDisabledFeatures, std::string(features[i]));
@@ -364,4 +365,5 @@ TEST_CASE("Ray tracing: a device without it draws the same, and creates nothing"
     }
     CHECK((images[0] == images[1]));
     CHECK((images[0] == images[2]));
+    CHECK((images[0] == images[3]));
 }
