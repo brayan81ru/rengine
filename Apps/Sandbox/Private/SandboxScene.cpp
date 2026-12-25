@@ -279,8 +279,14 @@ void SandboxScene::UpdateBenchmark(double time, double progress)
         std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(time))));
 }
 
+engine::LoadProgress SandboxScene::GetLoadProgress() const
+{
+    return m_isExtracted ? m_extractor->GetLoadProgress() : engine::LoadProgress{.m_total = 0, .m_pending = 1};
+}
+
 void SandboxScene::Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy)
 {
+    m_isExtracted = true;
     m_extractor->Extract(m_loop->GetWorld(), m_entities.camera, extent, proxy);
     if (!extent.IsEmpty() && !m_village)
     {

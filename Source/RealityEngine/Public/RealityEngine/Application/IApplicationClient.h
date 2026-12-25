@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RealityEngine/Application/LoadProgress.h>
+
 namespace reality::engine
 {
 
@@ -24,6 +26,11 @@ public:
     //
     // false to quit: that frame is not drawn, and proxy may be left half written.
     virtual bool Update(const ApplicationFrame& frame, FrameProxy& proxy) = 0;
+
+    // What the client is still loading before its first frame can be shown, asked before Run does anything and after every
+    // Update. While something is pending at the start, ApplicationHost keeps the startup screen and draws the frames of
+    // the client out of sight. Nothing by default: the client is shown from its first frame.
+    virtual LoadProgress GetLoadProgress() const { return {}; }
 
 protected:
     IApplicationClient() = default;

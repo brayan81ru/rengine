@@ -1835,6 +1835,14 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Aceptación: con Player y los dos modos, un material no previsto a mitad de partida da `banned == 0`; la segunda ejecución compila cero pipelines; con otro driver simulado se recompila todo una vez y la siguiente ejecución nada; en modo 0 el primer frame de la partida no usa el respaldo; la ventana se puede cerrar durante la barra de progreso, y con caché la barra no aparece; el modo del proyecto se cambia en el panel Project y Player lo respeta; en modo 1, el tiempo de frame del benchmark mientras se compila, medido y anotado; `RealityEditor.Parity` sigue igual.
 - Nota: verificado en Windows (Debug; Player también en Release y Shipping, RX 7900); Linux y macOS quedan para la CI. `Player.Pipelines` comprueba cero pipelines en frames, segunda ejecución sin compilar, driver simulado y modo 1. `FrameRenderer` arranca en dos pasos (`Create`, `FinishCreation`) y Player gana `sys.Player.PipelineCacheDirectory` (solo desarrollo). Cerrar durante la barra se probó a mano en Windows. Modo 1 en frío (Release, sin VSync ni caché del driver): la compilación acaba en 1 o 2 frames, que coinciden con la carga de la escena (hasta 1,1 s también con todo en caché); después, 1,7 ms de media. No se midió con el benchmark de Sandbox. Ningún material de `Core_PBR` tiene opciones, así que el aviso de programa no previsto y la grabación solo se prueban en el renderer (con un shader de test), no el archivo que se escribe.
 
+### Ticket E.29g — Carga de la escena sin tirones
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, Apps
+- Depende de: E.29e
+- Alcance: mientras el cliente carga (`IApplicationClient::GetLoadProgress`), `ApplicationHost` mantiene la pantalla de arranque, con la barra incluyendo la carga, y dibuja la escena fuera de la vista (subidas, BLAS/TLAS, IBL, LUT DFG, primeras asignaciones); el tiempo del juego no avanza. `RenderAssets` reparte las subidas con `r.Loading.UploadBudgetMB` (32). El splash del editor espera también a los assets. Player y Sandbox usan la fase de carga.
+- Aceptación: `Player.LoadFrames.Showcase` y `.Village` fallan si uno de los primeros `sys.Loading.CheckedFrames` (60) frames tras la carga supera `sys.Loading.MaxFrameMilliseconds` (200 en el test).
+- Medido (Release, RX 7900 XTX, VSync activo). Antes, con un ejecutable nuevo para el driver: un frame de 1,1 a 1,3 s (BLAS 687 ms y TLAS 422 ms, compilación interna del driver); con su caché: 33 ms (Showcase) y 54 ms (Village) por subida de mallas y BLAS. Después: peor frame 10 ms en frío (la pantalla se ve unos 2,9 s) y 19 y 37 ms en caliente (listo a los 0,4 s).
+- Queda: con VSync desactivado, una espera de unos 45 ms hacia el frame 100 (tiempos de GPU de los pases normales; probablemente el compositor al abrir la ventana, sin confirmar). Durante la compilación interna del driver la ventana no atiende eventos hasta unos 0,7 s. El editor no tiene la fase oculta del anfitrión: abrir una escena solo reparte las subidas. Linux y macOS quedan para la CI.
+
 ### Ticket E.29f — Pantalla de arranque personalizable
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEngine, RealityEditor
 - Depende de: E.29c, E.25e, E.28a | Spec: §3 (R3.19)
@@ -1844,9 +1852,9 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 ### Ticket E.28a — Exportar el juego
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
 - Depende de: E.27, E.25e, E.26d, E.29e
-- Alcance: `AssetCooker --project --profile --export` (`ProjectExporter`), el mismo comando para el panel Deploy y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma con los shaders compilados, sin los de `Test/`, y escribe `Game/` en `Builds/<perfil>`, con los assets cocinados sueltos y `Pipelines.rpipelines`. Las opciones de exportación se guardan en el perfil (`CookProfile`). La lógica de juego en C# entra con los tickets de scripting.
-- Archivos principales: `Tools/AssetCooker/Project`, `RealityEditor/Project`
-- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial, o con un programa de la lista de pipelines sin sus shaders, falla y lo dice; la carpeta no tiene ninguna caché de pipelines ni `Pipelines.txt`; un fallo deja la exportación anterior como estaba.
+- Alcance: `AssetCooker --export --project --profile` (`ProjectExporter`), el mismo comando para el panel Deploy (`GameExport`, con progreso y cancelación) y para la CI: cocina el perfil, copia el Player de Shipping de su plataforma, que prepara el objetivo de CMake `PlayerPackage` con sus shaders, sin los de `Test/`, licencias y bibliotecas, y escribe `Game/` en `Builds/<perfil>/<juego>`, con los assets cocinados sueltos y `Pipelines.rpipelines`. El perfil no gana opciones aquí: las añaden E.28b, E.28c y E.29f. Diseño y cambios en lo que ya existe, en `docs/architecture/export.md`. La lógica de juego en C# entra con los tickets de scripting.
+- Archivos principales: `Tools/AssetCooker/Project`, `RealityEditor/Deploy`, `Apps/Player`, `cmake`
+- Aceptación: la carpeta exportada arranca el juego en una máquina sin el editor ni las fuentes de los assets; un test sin GPU recorre la carpeta y comprueba que no hay ningún fuente (modelos, imágenes que no sean `.dds`, `.ttf`, `.otf`, `.rmaterial`, `.rmatinst`) ni metadato (`.rmeta`, `.rimport`, `Assets.rcook`, tags, índice o caché del cooker); dos perfiles con distinto `MaxDimension` dan sus texturas con ese tamaño; sin escena inicial, o con un programa de la lista de pipelines sin sus shaders, falla y lo dice; la carpeta no tiene ninguna caché de pipelines ni `Pipelines.txt`; un fallo, o cancelar, deja la exportación anterior como estaba; una carpeta de salida que no es de una exportación, o con un archivo añadido, no se toca.
 
 ### Ticket E.28b — Exportar en .pak
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker
@@ -1854,6 +1862,13 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 - Alcance: la exportación empaqueta los assets en `.pak` y `GameContentLocator` los encuentra; las opciones de 20.2 se editan en el panel Deploy.
 - Archivos principales: `Tools/AssetCooker/Project`, `Tools/AssetCooker/Pak`, `RealityCore/Project`
 - Aceptación: el juego exportado se ve igual que con assets sueltos; el test de E.28a recorre también el índice de cada `.pak`; un `.pak` de otra plataforma se rechaza.
+
+### Ticket E.28c — Icono del juego
+- Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityAssetMeta, RealityEditor, AssetCooker
+- Depende de: E.28a
+- Alcance: icono e identificador del juego como ajustes de despliegue del perfil, elegido entre las imágenes del proyecto. La exportación lo escribe en los recursos del `.exe` (solo desde Windows), en un `.icns` con `Info.plist` en macOS, y en un `.png` con su `.desktop` en Linux.
+- Archivos principales: `RealityAssetMeta`, `Tools/AssetCooker/Project`
+- Aceptación: el juego exportado muestra su icono en el explorador de archivos y en la barra de tareas de cada sistema; sin icono se exporta igual que en E.28a; exportar para Windows desde otro sistema avisa de que no puede ponerlo.
 
 Los editores de animación, máquinas de estado, partículas, audio, terreno y curvas se añaden a su fase con la regla de entrega, sobre los núcleos de E.11b y E.20.
 

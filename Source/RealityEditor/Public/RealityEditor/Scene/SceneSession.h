@@ -105,6 +105,9 @@ public:
     // Once per frame, before Extract: the loads, the entities that were destroyed later, and the hierarchy.
     void Update();
 
+    // Assets of the last Extract that cannot be drawn yet, neither failed.
+    std::uint32_t GetPendingAssets() const noexcept;
+
     // Exactly once for each frame of the RenderThread, also if extent is empty. See SceneExtractor::Extract.
     void Extract(const EditorCamera& camera, rhi::Extent2D extent, renderer::SceneProxy& proxy);
 

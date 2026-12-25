@@ -28,6 +28,32 @@ namespace
 
 core::CVar<std::int32_t> CVarRetainedFrames("r.RenderAssets.RetainedFrames", 300,
                                             "Frames without use after which an asset is released.");
+core::CVar<std::int32_t> CVarUploadBudget(
+    "r.Loading.UploadBudgetMB", 32,
+    "MiB of textures and meshes that a frame gives to the GPU; at least one asset. The rest waits for the next frames.");
+
+// What the copy of a texture costs.
+std::uint64_t GetByteSize(const core::TextureView& view) noexcept
+{
+    std::uint64_t bytes = 0;
+    for (std::uint32_t mip = 0; mip < view.GetMipCount(); ++mip)
+    {
+        const std::uint64_t slices = std::max(view.GetDepth() >> mip, 1u);
+        bytes += std::uint64_t{view.GetSubresource(mip).m_sliceBytes} * slices * view.GetLayerCount();
+    }
+    return bytes;
+}
+
+// An estimate: 48 bytes a vertex and 4 an index, without the clusters.
+std::uint64_t GetByteSize(const core::MeshView& view) noexcept
+{
+    std::uint64_t bytes = 0;
+    for (const core::MeshLod& lod : view.GetLods())
+    {
+        bytes += std::uint64_t{lod.m_vertexCount} * 48 + std::uint64_t{lod.m_indexCount} * 4;
+    }
+    return bytes;
+}
 
 // If the load of the entry has just succeeded, announces it. If it has failed, the entry stays as failed.
 template <class Entry, class Handle>
@@ -82,6 +108,20 @@ struct RenderAssets::Impl
     TrackedAssets<core::MaterialView, TrackedMaterial> materials;
     TrackedAssets<core::TextureView, std::monostate> textures;
     std::uint64_t frame = 0;
+    std::uint64_t budget = 0; // Bytes that this Update may still announce.
+    bool hasAnnouncedBytes = false;
+
+    // Whether this Update may announce that many bytes. The first always may.
+    bool Spend(std::uint64_t bytes) noexcept
+    {
+        if (hasAnnouncedBytes && bytes > budget)
+        {
+            return false;
+        }
+        budget -= std::min(bytes, budget);
+        hasAnnouncedBytes = true;
+        return true;
+    }
 
     // Once the file of a material is there, its textures and its master start to load.
     void RequestDependencies()
@@ -191,6 +231,10 @@ struct RenderAssets::Impl
             const core::AssetLoadStatus status = mesh->handle.GetStatus();
             if (status == core::AssetLoadStatus::Ready)
             {
+                if (!Spend(GetByteSize(*mesh->handle.Get())))
+                {
+                    continue;
+                }
                 CopyInfo(*mesh->handle.Get(), mesh->data);
                 updates.loadedMeshes.push_back(mesh->handle);
                 mesh->isAnnounced = true;
@@ -231,8 +275,15 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
 
     // Textures before materials, which are announced after them or together.
     impl.RequestDependencies();
+    impl.budget = static_cast<std::uint64_t>(std::max(CVarUploadBudget.Get(), 0)) << 20;
+    impl.hasAnnouncedBytes = false;
     for (auto* const texture : impl.textures.GetAll())
     {
+        const core::TextureView* const view = texture->handle.IsNull() ? nullptr : texture->handle.Get();
+        if (view != nullptr && !impl.Spend(GetByteSize(*view)))
+        {
+            continue;
+        }
         Announce(*texture, updates.loadedTextures);
     }
     for (Impl::Material* const material : impl.materials.GetAll())
@@ -246,6 +297,22 @@ void RenderAssets::Update(renderer::SceneAssetUpdates& updates)
             return material != nullptr && material->isAnnounced;
         },
         updates.materialParameters);
+}
+
+LoadProgress RenderAssets::GetProgress() const noexcept
+{
+    LoadProgress progress;
+    const auto count = [&progress](const auto& entries) {
+        for (const auto* const entry : entries.GetAll())
+        {
+            ++progress.m_total;
+            progress.m_pending += entry->handle.IsNull() ? 0u : 1u;
+        }
+    };
+    count(m_impl->meshes);
+    count(m_impl->materials);
+    count(m_impl->textures);
+    return progress;
 }
 
 void RenderAssets::Reset(core::AssetLoader& loader)

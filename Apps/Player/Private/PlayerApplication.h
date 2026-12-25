@@ -41,6 +41,7 @@ public:
                                                      const core::GameContent& content);
     ~PlayerApplication() override;
 
+    engine::LoadProgress GetLoadProgress() const override; // The scene and what it draws.
     // false when the window is closed, or if the startup scene cannot be opened: see HasFailed.
     bool Update(const engine::ApplicationFrame& frame, engine::FrameProxy& proxy) override;
 

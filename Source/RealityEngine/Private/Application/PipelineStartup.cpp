@@ -29,6 +29,11 @@ bool PipelineStartup::IsPrecompileMode()
             == core::CVarValue(static_cast<std::int32_t>(rendercore::PipelineCreationMode::Precompile));
 }
 
+double PipelineStartup::GetScreenDelay()
+{
+    return static_cast<double>(CVarScreenDelay.Get());
+}
+
 PipelineStartup::PipelineStartup(bool isPrecompiling)
     : m_screenDelay(static_cast<double>(CVarScreenDelay.Get()))
     , m_isPrecompiling(isPrecompiling)

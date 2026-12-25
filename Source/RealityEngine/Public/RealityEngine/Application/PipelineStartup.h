@@ -28,6 +28,7 @@ class PipelineStartup
 public:
     // r.Pipelines.CreationMode is PipelineCreationMode::Precompile.
     static bool IsPrecompileMode();
+    static double GetScreenDelay(); // Seconds, r.Pipelines.ScreenDelay.
 
     // isPrecompiling: also waits for those in use and the predicted ones. All of them must be requested before the first Update.
     explicit PipelineStartup(bool isPrecompiling);

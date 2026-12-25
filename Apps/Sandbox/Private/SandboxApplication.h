@@ -66,6 +66,7 @@ private:
     using Clock = std::chrono::steady_clock;
 
     bool Update(const engine::ApplicationFrame& frame, engine::FrameProxy& proxy) override;
+    engine::LoadProgress GetLoadProgress() const override;
     void OnFrameDrawn(const engine::FrameReport& report) override;
     SandboxExitCode Initialize(const SandboxPaths& paths);
     SandboxExitCode RunLoop();

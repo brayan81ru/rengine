@@ -45,6 +45,55 @@ void FramePresenter::Render(const FrameProxy& proxy) noexcept
     }
 }
 
+void FramePresenter::RenderLoading(const FrameProxy& proxy, float fraction) noexcept
+{
+    if (m_status.load() == rhi::SwapchainStatus::DeviceLost)
+    {
+        return;
+    }
+    try
+    {
+        m_status.store(Load(proxy, fraction));
+    }
+    catch (const std::exception& error)
+    {
+        REALITY_LOG(LogScene, Error, "Rendering failed: {}", error.what());
+        m_status.store(rhi::SwapchainStatus::DeviceLost);
+    }
+}
+
+rhi::SwapchainStatus FramePresenter::Load(const FrameProxy& proxy, float fraction)
+{
+    rhi::FramesInFlight& frames = m_graphics.GetFrames();
+    if (!frames.Begin())
+    {
+        return rhi::SwapchainStatus::DeviceLost;
+    }
+    m_renderer.BeginFrame(frames);
+    rhi::Swapchain& swapchain = m_graphics.GetSwapchain();
+    if (!m_renderer.ApplyResources(proxy) || !m_renderer.DrawWarmup(proxy, swapchain.GetFormat()))
+    {
+        frames.End();
+        return rhi::SwapchainStatus::DeviceLost;
+    }
+    m_pendingPipelines.store(m_renderer.GetPipelines().GetStats().pendingCount);
+    rhi::SwapchainStatus status = swapchain.BeginFrame(proxy.m_framebufferSize);
+    if (status == rhi::SwapchainStatus::Ready)
+    {
+        m_renderer.DrawStartup(*swapchain.GetBackBuffer(), swapchain.GetGeneration(), fraction);
+        status = swapchain.Present();
+    }
+    frames.End();
+    return status;
+}
+
+void FramePresenter::CheckFrames(std::uint32_t frameCount) noexcept
+{
+    m_framesToCheck = frameCount;
+    m_worstChecked = 0.0;
+    m_lastPresent = std::chrono::steady_clock::now();
+}
+
 void FramePresenter::LogFrameTimes() const
 {
     const auto mean = [](const Times& times) {
@@ -124,6 +173,11 @@ rhi::SwapchainStatus FramePresenter::DrawAndPresent(const FrameProxy& proxy)
                 ++times.count;
                 times.total += milliseconds;
                 times.worst = std::max(times.worst, milliseconds);
+                if (m_framesToCheck != 0)
+                {
+                    --m_framesToCheck;
+                    m_worstChecked = std::max(m_worstChecked, milliseconds);
+                }
             }
             m_lastPresent = now;
         }

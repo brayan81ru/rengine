@@ -445,3 +445,24 @@ TEST_CASE("RenderAssets: the changes of a material are sent once, when it is loa
     f.Frame();
     CHECK(f.IsEmpty());
 }
+
+TEST_CASE("RenderAssets: a frame announces no more than its upload budget, and says what is left")
+{
+    CVarRegistry::Get().Set("r.Loading.UploadBudgetMB", CVarValue{std::int32_t{0}}, CVarLayer::Runtime); // One in each frame.
+    AssetsFixture f;
+    f.Frame();
+    f.assets.UseMesh(f.mesh);
+    f.assets.UseTexture(f.texture);
+    CHECK(f.assets.GetProgress().m_total == 2);
+    CHECK(f.assets.GetProgress().m_pending == 2);
+    f.Wait<MeshView>(f.mesh);
+    f.Wait<TextureView>(f.texture);
+
+    f.Frame();
+    CHECK(f.updates.loadedTextures.size() + f.updates.loadedMeshes.size() == 1);
+    CHECK(f.assets.GetProgress().m_pending == 1);
+    f.Frame();
+    CHECK(f.updates.loadedTextures.size() + f.updates.loadedMeshes.size() == 1);
+    CHECK(f.assets.GetProgress().m_pending == 0);
+    CVarRegistry::Get().Clear("r.Loading.UploadBudgetMB", CVarLayer::Runtime);
+}

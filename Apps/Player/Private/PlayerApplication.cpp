@@ -50,6 +50,16 @@ std::unique_ptr<PlayerApplication> PlayerApplication::Create(engine::Application
     return application;
 }
 
+engine::LoadProgress PlayerApplication::GetLoadProgress() const
+{
+    // The assets of the scene are known once it is running and has been extracted.
+    if (m_scene->GetStatus() == engine::GameSceneStatus::Loading)
+    {
+        return {.m_total = 0, .m_pending = 1};
+    }
+    return m_assets->GetExtractor().GetLoadProgress();
+}
+
 bool PlayerApplication::Update(const engine::ApplicationFrame& frame, engine::FrameProxy& proxy)
 {
     if (frame.m_isCloseRequested)

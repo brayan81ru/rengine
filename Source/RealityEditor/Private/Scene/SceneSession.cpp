@@ -371,6 +371,11 @@ void SceneSession::Update()
     m_impl->scene->world.GetTransforms().Update();
 }
 
+std::uint32_t SceneSession::GetPendingAssets() const noexcept
+{
+    return m_impl->assets->GetExtractor().GetLoadProgress().m_pending;
+}
+
 void SceneSession::Extract(const EditorCamera& camera, rhi::Extent2D extent, renderer::SceneProxy& proxy)
 {
     m_impl->assets->GetExtractor().Extract(m_impl->scene->world, engine::kNullEntity, extent, proxy);

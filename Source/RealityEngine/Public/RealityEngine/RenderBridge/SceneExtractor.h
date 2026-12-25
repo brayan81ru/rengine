@@ -59,6 +59,9 @@ public:
     // are left out until then. After Extract in the same frame; it may be called several times.
     void ExtractUi(const renderer::UiProxy& ui, renderer::SceneProxy& proxy);
 
+    // See RenderAssets::GetProgress. After Extract.
+    LoadProgress GetLoadProgress() const noexcept { return m_assets.GetProgress(); }
+
     // Bounds and slots of a mesh that is being drawn, see RenderAssets::FindMesh.
     const RenderMeshInfo* FindMesh(core::AssetId mesh) const { return m_assets.FindMesh(mesh); }
 

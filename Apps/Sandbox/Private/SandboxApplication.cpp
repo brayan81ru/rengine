@@ -190,6 +190,12 @@ void SandboxApplication::OnFrameDrawn(const engine::FrameReport& report)
     }
 }
 
+engine::LoadProgress SandboxApplication::GetLoadProgress() const
+{
+    // The benchmark advances with every frame and has its own warm up.
+    return m_scene && !m_benchmark ? m_scene->GetLoadProgress() : engine::LoadProgress{};
+}
+
 bool SandboxApplication::UpdateFrame(const engine::ApplicationFrame& frame, engine::FrameProxy& proxy)
 {
     rhi::Window& window = m_host->GetGraphics().GetWindow();

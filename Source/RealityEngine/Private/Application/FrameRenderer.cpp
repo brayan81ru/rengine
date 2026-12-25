@@ -163,8 +163,46 @@ bool FrameRenderer::FinishCreation()
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
         pipelines.Update();
     }
-    m_startup.reset();
     return m_scene->FinishCreation();
+}
+
+bool FrameRenderer::DrawWarmup(const FrameProxy& proxy, nvrhi::Format format)
+{
+    const rhi::Extent2D extent = proxy.m_framebufferSize;
+    if (extent.IsEmpty())
+    {
+        return true;
+    }
+    if (!m_warmup || m_warmup->getDesc().width != extent.width || m_warmup->getDesc().height != extent.height)
+    {
+        nvrhi::TextureDesc desc;
+        desc.width = extent.width;
+        desc.height = extent.height;
+        desc.format = format;
+        desc.isRenderTarget = true;
+        desc.debugName = "Warmup";
+        desc.enableAutomaticStateTracking(nvrhi::ResourceStates::RenderTarget);
+        m_executor->ReleaseFramebuffers();
+        m_warmup = m_device.GetNvrhi().createTexture(desc);
+        if (!m_warmup)
+        {
+            return false;
+        }
+    }
+    m_isWarmingUp = true;
+    DeclarePasses(*m_warmup, proxy);
+    m_isWarmingUp = false;
+    return Execute(*m_warmup);
+}
+
+void FrameRenderer::ReleaseStartup()
+{
+    m_startup.reset();
+    if (m_warmup)
+    {
+        m_executor->ReleaseFramebuffers();
+        m_warmup = nullptr;
+    }
 }
 
 rendercore::PipelineLibrary& FrameRenderer::GetPipelines() noexcept
@@ -244,7 +282,7 @@ void FrameRenderer::DeclarePasses(nvrhi::ITexture& target, const FrameProxy& pro
     m_sources.clear();
     for (IFrameCapture* const capture : m_captures)
     {
-        FrameCaptureSource source = capture->SelectSource(proxy);
+        FrameCaptureSource source = m_isWarmingUp ? FrameCaptureSource::None : capture->SelectSource(proxy);
         if (source == FrameCaptureSource::Scene && !hasScene)
         {
             source = FrameCaptureSource::None;

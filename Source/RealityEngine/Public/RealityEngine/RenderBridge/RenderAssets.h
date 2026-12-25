@@ -1,6 +1,7 @@
 #pragma once
 
 #include <RealityCore/Formats/AssetId.h>
+#include <RealityEngine/Application/LoadProgress.h>
 #include <RealityEngine/RenderBridge/RenderMeshInfo.h>
 
 #include <memory>
@@ -31,6 +32,9 @@ class MaterialParameters;
 //
 // A master is announced before its instances and released after them, and stays loaded while one of them is in use.
 //
+// CVar r.Loading.UploadBudgetMB, read by every Update: MiB of textures and meshes that one Update announces, so that
+// their copies and acceleration structures are spread over frames. At least one is always announced. Defaults to 32.
+//
 // CVar r.RenderAssets.RetainedFrames, read by every Update: frames without use after which an asset is released,
 // so that hiding something for a moment does not load it again. Defaults to 300, at least 1.
 //
@@ -50,6 +54,9 @@ public:
     // Starts a frame: adds to updates what has finished loading and what is released, with the rules of
     // SceneAssetUpdates. The order within each list is the one of the first uses, not the one of the loads.
     void Update(renderer::SceneAssetUpdates& updates);
+
+    // The assets in use, and those of them that are not announced nor failed yet.
+    LoadProgress GetProgress() const noexcept;
 
     // Loads from another source from now on, such as when the assets have been cooked again: forgets everything, which
     // the next Update releases, and the next uses load it again. loader must outlive this object; the previous one may

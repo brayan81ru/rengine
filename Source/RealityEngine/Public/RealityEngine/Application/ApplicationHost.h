@@ -6,6 +6,7 @@
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityRenderCore/RenderThread/ProxyBuffer.h>
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -51,6 +52,15 @@ class IFrameObserver;
 //
 // Run starts by waiting for the pipelines, see PipelineStartup, while the window answers and, if it takes long, shows the
 // startup screen. Closing the window then ends the program with Success, before the client is updated at all.
+//
+// While IApplicationClient::GetLoadProgress has something pending from the start, the frames of Run are loading frames:
+// the client is updated with the time stopped, what it gives is applied and drawn out of sight, and the startup screen
+// stays, or appears after r.Pipelines.ScreenDelay, with its bar going on. They do not count for the frame limit, the
+// captures nor the observer. They end when nothing is pending, nor any pipeline in the Precompile mode, for
+// sys.Loading.SettleFrames frames, or after sys.Loading.TimeoutSeconds. The first frame that is shown is complete.
+//
+// CVars sys.Loading.MaxFrameMilliseconds and .CheckedFrames: Run ends with Failure if one of the first CheckedFrames
+// frames presented after loading takes longer than that. 0, the default: it is only logged.
 //
 // Each frame of Run: RenderThread::BeginFrame, WindowSystem::PollEvents, IApplicationClient::Update and
 // RenderThread::EndFrame with FrameRenderer. It also handles a lost surface, the pause while nothing can be presented, the
@@ -101,6 +111,7 @@ private:
     // Draws the startup screen until the game may start. Nothing to go on, otherwise how Run ends.
     std::optional<ApplicationStatus> RunStartup();
     void Close(); // Saves the cache and the recording.
+    double GetStartSeconds() const; // Since RunStartup.
 
     ApplicationHostDesc m_desc;
     IFrameObserver* m_observer = nullptr;
@@ -117,6 +128,9 @@ private:
     bool m_hasPendingPrograms = false; // Also an empty set counts: from then on a program can be unforeseen.
     bool m_isLoadConfirmed = false;
     bool m_isWindowShown = false;
+    bool m_isLoadingAhead = false; // The client has something to load after the pipelines.
+    float m_startupFraction = 0.0f; // Of the bar of the startup screen, which never goes back.
+    std::chrono::steady_clock::time_point m_startTime{}; // Of RunStartup.
     std::unique_ptr<rendercore::RenderThread> m_renderThread; // By Run. The last one: its thread uses the members above.
 };
 

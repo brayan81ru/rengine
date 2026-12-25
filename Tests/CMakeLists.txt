@@ -106,6 +106,14 @@ if(REALITY_BUILD_TESTS AND TARGET SandboxCook)
         COMMAND Player --cvar sys.Player.ExitAfterFrames=120 --cvar r.Device.Validation=2
             --cvar sys.Player.RequireScene=true)
     set_tests_properties(Player.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+    # No frame after the loading screen may hitch. Without validation, which changes the times.
+    foreach(scene IN ITEMS Showcase Village)
+        add_test(NAME Player.LoadFrames.${scene}
+            COMMAND Player --cvar sys.Player.ExitAfterFrames=90 --cvar sys.Player.RequireScene=true
+                --cvar sys.Project.StartupScene=Scenes/${scene}.rscene
+                --cvar sys.Loading.MaxFrameMilliseconds=200)
+        set_tests_properties(Player.LoadFrames.${scene} PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 120)
+    endforeach()
     # Shipping rejects the CVars that this one needs.
     if(NOT REALITY_SHIPPING)
         add_test(NAME Player.Pipelines

@@ -798,7 +798,9 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
                       .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
                       .stats = &frame.m_stats,
                       .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0});
-    m_splash->Update(elapsed, !isOpening && m_pendingScene.empty());
+    // The splash also covers the loading of what the scene draws, so that it is not shown half empty.
+    m_splash->Update(elapsed,
+                     !isOpening && m_pendingScene.empty() && (!m_scene || m_scene->GetPendingAssets() == 0));
     if (m_splash->IsActive())
     {
         m_splash->Draw(m_branding.get(), m_projectName.c_str());

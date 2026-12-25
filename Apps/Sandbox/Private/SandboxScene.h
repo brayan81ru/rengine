@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityEngine/Application/LoadProgress.h>
 #include "SandboxFlashlight.h"
 #include "SandboxGizmos.h"
 #include "SandboxLights.h"
@@ -83,6 +84,9 @@ public:
     // that part of VillageRoute.
     void UpdateBenchmark(double time, double progress);
 
+    // What is still loading of what the last Extract drew; something before the first one.
+    engine::LoadProgress GetLoadProgress() const;
+
     // Exactly once per frame of the RenderThread, after Update. extent: empty if the scene is not going to be
     // shown, and then the proxy has no camera.
     void Extract(rhi::Extent2D extent, renderer::SceneProxy& proxy);
@@ -115,6 +119,7 @@ private:
     SandboxMotion m_motion;
     std::size_t m_selected = 0; // In m_entities.props; its size means none.
     float m_seconds = 0.0f; // Of the last Update.
+    bool m_isExtracted = false;
 };
 
 } // namespace reality::sandbox

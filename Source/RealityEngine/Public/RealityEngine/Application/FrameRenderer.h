@@ -102,6 +102,14 @@ public:
     // Records and executes a frame of the startup screen into target, as Draw. Before FinishCreation.
     void DrawStartup(nvrhi::ITexture& target, std::uint64_t generation, float fraction);
 
+    // Draws the frame into a texture that is never presented, of the size of proxy.m_framebufferSize, so that what is
+    // created with the first frames of a scene is created while the startup screen is shown. No capture takes part.
+    // After FinishCreation and ApplyResources. false as Draw.
+    bool DrawWarmup(const FrameProxy& proxy, nvrhi::Format format);
+
+    // The startup screen and the target of DrawWarmup are not needed any more. With the GPU idle or not.
+    void ReleaseStartup();
+
     // Waits for what PipelineStartup waits for, if the caller has not, and checks the passes. Once, before the first Draw.
     // false, with the reason logged: the renderer cannot draw.
     bool FinishCreation();
@@ -151,7 +159,7 @@ private:
     std::unique_ptr<renderer::SceneRenderer> m_scene;
     std::unique_ptr<renderer::ImGuiRenderer> m_imgui; // Null without Dear ImGui.
     std::unique_ptr<rendercore::TransientResourcePool> m_transients;
-    std::unique_ptr<renderer::StartupScreen> m_startup; // Null once started, or without its shader.
+    std::unique_ptr<renderer::StartupScreen> m_startup; // Null once released, or without its shader.
     std::unique_ptr<renderer::StartupScreenStyle> m_startupStyle;
     std::unique_ptr<rendercore::RenderGraph> m_graph;
     std::unique_ptr<rendercore::RdgCompiler> m_compiler;
@@ -160,6 +168,8 @@ private:
     rendercore::RdgCompiledGraph m_compiled;
     std::vector<renderer::ImGuiImage> m_images; // Of the frame. Kept to reuse its memory.
     nvrhi::CommandListHandle m_commands;
+    nvrhi::TextureHandle m_warmup; // Of DrawWarmup.
+    bool m_isWarmingUp = false;
     std::uint64_t m_generation = 0; // Of the targets that the executor has framebuffers of.
 };
 
