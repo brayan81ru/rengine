@@ -8,6 +8,7 @@
 namespace reality::core
 {
 class MaterialView;
+struct GeneratedMaterialShader;
 }
 
 namespace reality::assetmeta
@@ -22,8 +23,10 @@ class MaterialWriter
 public:
     MaterialWriter() = delete;
 
-    // The same bytes for the same content, whatever the order of its lists.
-    static std::vector<std::byte> Write(const MaterialDescription& material);
+    // The same bytes for the same content, whatever the order of its lists. shader: of the master of a material graph,
+    // whose program goes inside; material is then named after its own asset path and has every parameter.
+    static std::vector<std::byte> Write(const MaterialDescription& material,
+                                        const core::GeneratedMaterialShader* shader = nullptr);
 
     // The opposite: a parent that has no source, such as a material that a model generates. Its lists, sorted.
     static MaterialDescription Read(const core::MaterialView& material);

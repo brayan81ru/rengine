@@ -65,6 +65,14 @@ add_library(AssetCooker STATIC
     Private/Cook/EngineContentCooker.cpp
     Private/Material/MaterialAssetBuilder.cpp
     Private/Cook/FontCooker.cpp
+    Private/Cook/GraphPreviewCommand.cpp
+    Private/Cook/MaterialGraphCooker.cpp
+    Private/Cook/MaterialSourceTextures.cpp
+    Private/Material/DxcMessageMapper.cpp
+    Private/Material/GeneratedShaderCompiler.cpp
+    Private/Material/ShaderCache.cpp
+    Private/Material/ShaderIncludes.cpp
+    Private/Material/ShaderToolDefaults.cpp
     Private/Font/AtlasPacker.cpp
     Private/Font/FontCharset.cpp
     Private/Font/FontReader.cpp
@@ -142,6 +150,9 @@ target_include_directories(AssetCooker PRIVATE Private)
 # The export only takes a Player package of this version and knows what permissions this system can write.
 target_compile_definitions(AssetCooker PRIVATE REALITY_ENGINE_VERSION="${PROJECT_VERSION}"
     REALITY_COOKER_PLATFORM="${REALITY_HOST_PLATFORM}")
+# What compiles the material graphs, unless the command line says otherwise.
+target_compile_definitions(AssetCooker PRIVATE REALITY_DXC="${REALITY_DXC}" REALITY_SPIRV_VAL="${REALITY_SPIRV_VAL}"
+    REALITY_SHADER_SOURCE_DIR="${REALITY_SHADER_SOURCE_DIR}" REALITY_SHADER_TARGET_ENV="${REALITY_SHADER_TARGET_ENV}")
 target_compile_features(AssetCooker PUBLIC cxx_std_20)
 reality_target_defaults(AssetCooker)
 reality_cooker_fp_model(AssetCooker)
@@ -149,6 +160,7 @@ reality_link_layers(AssetCooker)
 # stb is header only; SYSTEM keeps its warnings out.
 target_include_directories(AssetCooker SYSTEM PRIVATE ${Stb_INCLUDE_DIR})
 target_link_libraries(AssetCooker PRIVATE
+    ShaderCookerLib
     OpenEXR::OpenEXR
     $<IF:$<TARGET_EXISTS:libdeflate::libdeflate_shared>,libdeflate::libdeflate_shared,libdeflate::libdeflate_static>
     assimp::assimp

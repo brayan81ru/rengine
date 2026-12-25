@@ -2,6 +2,7 @@
 
 #include <RealityCore/Assets/AssetBuffer.h>
 #include <RealityCore/Assets/MaterialView.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Material/MaterialProgramList.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
@@ -55,6 +56,11 @@ void PipelineProgramCollector::AddMaterial(const std::string& path, std::span<co
     }
     core::MaterialProgramRef program;
     program.m_shader = view.GetShader();
+    if (view.HasProgram())
+    {
+        ++m_uses[std::move(program)]; // Its code is inside of the material: there is nothing to check.
+        return;
+    }
     for (const core::MaterialOption& option : view.GetOptions())
     {
         program.m_options.emplace(view.GetString(option.m_name), option.m_value);
@@ -93,6 +99,20 @@ void PipelineProgramCollector::Add(const std::string& context, const core::Mater
                                    bool strict)
 {
     m_report.SetContext(context);
+    // A name of the list of the project: a graph is only known by the material that was cooked with it.
+    if (core::GeneratedMaterialShader::IsGeneratedName(given.m_shader))
+    {
+        const auto known = m_uses.find(core::MaterialProgramRef{given.m_shader, {}});
+        if (known != m_uses.end())
+        {
+            known->second += uses;
+        }
+        else
+        {
+            m_report.AddWarning("there is no material graph \"" + given.m_shader + "\": its pipelines are not prepared");
+        }
+        return;
+    }
     const core::MaterialShaderDesc* const shader = m_registry.FindShader(given.m_shader);
     if (shader == nullptr)
     {
@@ -145,6 +165,10 @@ void PipelineProgramCollector::CheckShaders(const std::filesystem::path& directo
     std::set<std::string> checked;
     for (const auto& [program, uses] : m_uses)
     {
+        if (core::GeneratedMaterialShader::IsGeneratedName(program.m_shader))
+        {
+            continue;
+        }
         const core::MaterialShaderDesc& shader = *m_registry.FindShader(program.m_shader);
         // As rendercore::ShaderKey::ToString names the files.
         std::string permutation;

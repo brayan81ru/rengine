@@ -35,6 +35,12 @@ struct CookRequest
     std::filesystem::path engineContentDirectory{};
     // For an export: only the content of the engine that something cooked depends on.
     bool engineContentOnDemand = false;
+    // Of the material graphs. --shader-cache; empty: "Shaders" inside of cacheDirectory, or none without it.
+    std::filesystem::path shaderCacheDirectory{};
+    // --dxc, --spirv-val and --shader-include. Empty: those that the cooker was built with.
+    std::filesystem::path shaderCompiler{};
+    std::filesystem::path shaderValidator{};
+    std::filesystem::path shaderSourceDirectory{};
 };
 
 } // namespace reality::cooker

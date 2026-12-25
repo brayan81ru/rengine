@@ -67,6 +67,9 @@ core::CVar<std::int32_t> CVarRefinePasses("sys.Cooker.Texture.RefinePasses",
 core::CVar<std::int32_t> CVarWorkers("sys.Cooker.Texture.Workers", 0,
     "Threads that compress textures and generate fonts; 0 picks by the machine. They do not change the output.");
 
+core::CVar<std::int32_t> CVarShaderTimeout("sys.Cooker.Shader.Timeout",
+    static_cast<std::int32_t>(kDefaults.shaderTimeout.count()), "Milliseconds for each run of dxc or spirv-val.");
+
 core::CVar<float> CVarFontEmSize("sys.Cooker.Font.EmSize", kDefaults.font.emSize,
     "Texels of the atlas for one em (16 to 256).");
 core::CVar<float> CVarFontRange("sys.Cooker.Font.DistanceRange", kDefaults.font.distanceRange,
@@ -81,6 +84,7 @@ core::CVar<std::string> CVarFontCharacters("sys.Cooker.Font.Characters", kDefaul
 CookSettings CookSettingsCVars::Read()
 {
     CookSettings settings;
+    settings.shaderTimeout = std::chrono::milliseconds(std::max<std::int32_t>(CVarShaderTimeout.Get(), 1));
     settings.maxSourceBytes = static_cast<std::uint64_t>(std::max<std::int32_t>(CVarMaxSourceFileMb.Get(), 1)) * 1024 * 1024;
     // The upper bound keeps three indices per triangle within 32 bits.
     settings.maxTriangles = static_cast<std::uint32_t>(std::clamp<std::int32_t>(CVarMaxTriangles.Get(), 1, 100'000'000));

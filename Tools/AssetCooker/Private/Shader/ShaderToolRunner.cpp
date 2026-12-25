@@ -3,6 +3,7 @@
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Platform/PlatformProcess.h>
 
+#include <mutex>
 #include <optional>
 #include <system_error>
 
@@ -41,6 +42,9 @@ bool ShaderToolRunner::RunOnFile(const std::filesystem::path& tool, std::vector<
                                  const std::filesystem::path& file, std::chrono::milliseconds timeout,
                                  std::string& error)
 {
+    // The working directory is of the whole process: one at a time.
+    static std::mutex workingDirectory;
+    const std::scoped_lock lock(workingDirectory);
     const std::optional<std::string> name = core::Paths::ToUtf8(file.filename());
     std::error_code code;
     const std::filesystem::path previous = std::filesystem::current_path(code);

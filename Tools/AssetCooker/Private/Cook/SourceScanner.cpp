@@ -56,6 +56,10 @@ ScanResult SourceScanner::Scan(const std::filesystem::path& directory, CookRepor
         {
             result.materials.push_back(*name);
         }
+        else if (lower.ends_with(".rmatgraph"))
+        {
+            result.graphs.push_back(*name);
+        }
         else if (lower.ends_with(".rmeta"))
         {
             result.metadata.push_back(*name);
@@ -73,6 +77,7 @@ ScanResult SourceScanner::Scan(const std::filesystem::path& directory, CookRepor
     std::sort(result.fonts.begin(), result.fonts.end());
     std::sort(result.scenes.begin(), result.scenes.end());
     std::sort(result.materials.begin(), result.materials.end());
+    std::sort(result.graphs.begin(), result.graphs.end());
     std::sort(result.imports.begin(), result.imports.end());
     std::sort(result.metadata.begin(), result.metadata.end());
     std::sort(result.models.begin(), result.models.end(),

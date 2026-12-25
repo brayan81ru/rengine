@@ -27,11 +27,11 @@ std::string ToLower(std::string text)
 // relative: with '/', in lower case.
 bool IsForbidden(std::string_view relative) noexcept
 {
-    constexpr std::array<std::string_view, 33> kExtensions{
+    constexpr std::array<std::string_view, 34> kExtensions{
         ".rmeta", ".rimport", ".rcook", ".cook",                                     // Metadata and cache.
         ".glb", ".gltf", ".obj", ".fbx", ".dae", ".blend",                           // Models.
         ".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".hdr", ".exr", ".bmp", ".psd", // Images.
-        ".ttf", ".otf", ".rmaterial", ".rmatinst", ".hlsl", ".hlsli",                // Other sources.
+        ".ttf", ".otf", ".rmaterial", ".rmatinst", ".rmatgraph", ".hlsl", ".hlsli",                // Other sources.
         ".pdb", ".lib", ".a", ".exp", ".ilk", ".dsym", ".cs"};                       // Of the build.
     const std::string_view name = relative.substr(relative.find_last_of('/') + 1);
     const std::size_t dot = name.find_last_of('.');

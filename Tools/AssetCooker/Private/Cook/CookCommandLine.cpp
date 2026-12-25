@@ -75,7 +75,9 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
             continue;
         }
         if (argument != "--source" && argument != "--output" && argument != "--cache" && argument != "--index" &&
-            argument != "--project" && argument != "--library" && argument != "--shaders" && argument != "--engine-content")
+            argument != "--project" && argument != "--library" && argument != "--shaders" && argument != "--engine-content" &&
+            argument != "--shader-cache" && argument != "--dxc" && argument != "--spirv-val" &&
+            argument != "--shader-include")
         {
             error = "unknown argument \"" + argument + "\"";
             return std::nullopt;
@@ -87,6 +89,10 @@ std::optional<CookRequest> CookCommandLine::Parse(std::span<const std::string> a
                                         : argument == "--project" ? project
                                         : argument == "--shaders" ? request.shaderDirectory
                                         : argument == "--engine-content" ? request.engineContentDirectory
+                                        : argument == "--shader-cache"   ? request.shaderCacheDirectory
+                                        : argument == "--dxc"            ? request.shaderCompiler
+                                        : argument == "--spirv-val"      ? request.shaderValidator
+                                        : argument == "--shader-include" ? request.shaderSourceDirectory
                                                                   : library;
         const auto path = i + 1 < arguments.size() ? core::Paths::FromUtf8(arguments[i + 1]) : std::nullopt;
         if (!path || path->empty())
@@ -148,6 +154,9 @@ const char* CookCommandLine::Usage() noexcept
            "AssetCooker --project <dir> [--library <dir>] (--platform <name> | --profile <name>) [--cvar name=value]...\n"
            "Cooks Assets/ of a project into its Library/, or into --library, with ProjectSettings/Assets.rcook. --import\n"
            "and --create-metadata take --project instead of --source too.\n"
+           "Material graphs (.rmatgraph) are compiled with [--dxc <file>] [--spirv-val <file>] [--shader-include <dir>]\n"
+           "and cached in [--shader-cache <dir>], by default in Shaders/ of --cache.\n"
+           "AssetCooker --compile-graph <file.rmatgraph> --name <path.rmat> --output <file.rmat> [--shader-cache <dir>]\n"
            "Cooks every .glb, .obj, image (png, jpg, tga, tif, hdr, exr) and font (ttf, otf) under the source directory,\n"
            "with the settings of their .rmeta and Assets.rcook, and writes Assets.rmanifest and Pipelines.rpipelines.\n"
            "--engine-content cooks the content of the engine too; with --project, by default Content/ next to the cooker.\n"

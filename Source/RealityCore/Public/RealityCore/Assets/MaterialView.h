@@ -8,6 +8,9 @@
 #include <RealityCore/Formats/MaterialInfo.h>
 #include <RealityCore/Formats/MaterialOption.h>
 #include <RealityCore/Formats/MaterialParameter.h>
+#include <RealityCore/Formats/MaterialProgramEntry.h>
+#include <RealityCore/Formats/MaterialProgramInfo.h>
+#include <RealityCore/Formats/MaterialProgramTexture.h>
 #include <RealityCore/Formats/MaterialTexture.h>
 
 #include <cstddef>
@@ -50,6 +53,14 @@ public:
     std::span<const MaterialTexture> GetTextures() const noexcept { return m_textures; }
     std::span<const MaterialOption> GetOptions() const noexcept { return m_options; }
 
+    // The shader of the master of a material graph. Without HasProgram the rest is empty. The SPIR-V is not checked
+    // (rendercore::ShaderLibrary does it); its hash is.
+    bool HasProgram() const noexcept { return m_program.m_codeHash != 0; }
+    const MaterialProgramInfo& GetProgram() const noexcept { return m_program; }
+    std::span<const MaterialProgramTexture> GetProgramTextures() const noexcept { return m_programTextures; }
+    std::span<const MaterialProgramEntry> GetProgramEntries() const noexcept { return m_programEntries; }
+    std::span<const std::byte> GetProgramCode() const noexcept { return m_programCode; } // Of all the entries.
+
     // By binary search. nullptr if the material does not give it: use the default of the shader.
     const MaterialParameter* FindParameter(std::string_view name) const noexcept;
     const MaterialTexture* FindTexture(std::string_view name) const noexcept;
@@ -65,6 +76,10 @@ private:
     std::span<const MaterialOption> m_options;
     AssetId m_parent;
     AssetStrings m_strings;
+    MaterialProgramInfo m_program;
+    std::span<const MaterialProgramTexture> m_programTextures;
+    std::span<const MaterialProgramEntry> m_programEntries;
+    std::span<const std::byte> m_programCode;
 };
 
 } // namespace reality::core

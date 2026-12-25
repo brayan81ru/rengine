@@ -30,7 +30,7 @@ CookedAsset MaterialAssetBuilder::Build(const PendingMaterial& pending, const Te
     std::sort(asset.dependencies.begin(), asset.dependencies.end());
     asset.dependencies.erase(std::unique(asset.dependencies.begin(), asset.dependencies.end()),
                              asset.dependencies.end());
-    asset.bytes = assetmeta::MaterialWriter::Write(material);
+    asset.bytes = assetmeta::MaterialWriter::Write(material, pending.program.get());
     return asset;
 }
 

@@ -1,9 +1,11 @@
 // Offline asset cooker. It only translates the command line: the work is in Cook/Cooker.
 #include <Cook/CookCommandLine.h>
 #include <Cook/CookSettingsCVars.h>
+#include <Cook/GraphPreviewCommand.h>
 #include <Cook/Cooker.h>
 #include <Cook/MetadataCreator.h>
 #include <Import/ModelAssetImporter.h>
+#include <Material/ShaderToolDefaults.h>
 #include <Project/ExportCommandLine.h>
 #include <Project/ProjectExporter.h>
 
@@ -73,6 +75,32 @@ int RunExport(const std::vector<std::string>& arguments)
     return kExitSuccess;
 }
 
+// --compile-graph reads no project: only the options of the tools and the CVars.
+int RunGraphPreview(const std::vector<std::string>& arguments)
+{
+    using namespace reality;
+    if (!core::CVarCommandLine::Load(arguments, core::CVarRegistry::Get()).empty())
+    {
+        PrintLine(stderr, "AssetCooker: ", "malformed --cvar option");
+        return kExitBadArguments;
+    }
+    const auto option = [&arguments](std::string_view name) {
+        for (std::size_t i = 0; i + 1 < arguments.size(); ++i)
+        {
+            if (arguments[i] == name)
+            {
+                return core::Paths::FromUtf8(arguments[i + 1]).value_or(std::filesystem::path());
+            }
+        }
+        return std::filesystem::path();
+    };
+    const cooker::CookSettings settings = cooker::CookSettingsCVars::Read();
+    return cooker::GraphPreviewCommand::Run(
+        arguments,
+        cooker::ShaderToolDefaults::MakeTools(option("--dxc"), option("--spirv-val"), settings.shaderTimeout),
+        cooker::ShaderToolDefaults::GetShaderDirectory(option("--shader-include")));
+}
+
 } // namespace
 
 int main()
@@ -88,6 +116,10 @@ int main()
     if (cooker::ExportCommandLine::IsExport(*arguments))
     {
         return RunExport(*arguments);
+    }
+    if (cooker::GraphPreviewCommand::IsRequested(*arguments))
+    {
+        return RunGraphPreview(*arguments);
     }
     std::string error;
     auto request = cooker::CookCommandLine::Parse(*arguments, error);

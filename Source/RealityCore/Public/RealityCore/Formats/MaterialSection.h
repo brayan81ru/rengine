@@ -17,6 +17,11 @@ enum class MaterialSection : std::uint32_t
     // are then the values that replace those of the master.
     Parent = 5,
     Options = 6, // MaterialOption[]. Absent if there are none.
+    // The shader of a material graph: all of them or none, but for ProgramTextures, absent without textures.
+    Program = 7, // One MaterialProgramInfo.
+    ProgramTextures = 8, // MaterialProgramTexture[], by name.
+    ProgramEntries = 9, // MaterialProgramEntry[], by entry point.
+    ProgramCode = 10, // SPIR-V, 32-bit words.
 };
 
 } // namespace reality::core

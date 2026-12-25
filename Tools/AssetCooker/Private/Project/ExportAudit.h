@@ -18,7 +18,7 @@ public:
 
     // The files, relative to folder, that must not be distributed, by their name without looking at the case:
     // - metadata: .rmeta, .rimport, .rcook, Tags.txt, Pipelines.txt, the index and the cache of the cooker;
-    // - sources: models, images that are not .dds, .ttf, .otf, .rmaterial, .rmatinst, .hlsl, .hlsli;
+    // - sources: models, images that are not .dds, .ttf, .otf, .rmaterial, .rmatinst, .rmatgraph, .hlsl, .hlsli;
     // - of the build: .pdb, .dSYM, .lib, .a, .exp, .ilk, and anything of Shaders/Test/;
     // - caches of pipelines: Pipelines-*.cache;
     // - links of any kind.

@@ -64,6 +64,7 @@ add_library(RealityCore STATIC
     Private/Log/LogFormatter.cpp
     Private/Log/Logger.cpp
     Private/Material/CoreMaterialShaders.cpp
+    Private/Material/GeneratedMaterialShader.cpp
     Private/Material/MaterialLayout.cpp
     Private/Material/MaterialParameterCode.cpp
     Private/Material/MaterialProgramList.cpp
@@ -212,12 +213,16 @@ target_sources(RealityCore
         Public/RealityCore/Formats/ManifestSection.h
         Public/RealityCore/Formats/MaterialAddressMode.h
         Public/RealityCore/Formats/MaterialBlendMode.h
+        Public/RealityCore/Formats/MaterialEntryPoint.h
         Public/RealityCore/Formats/MaterialFilter.h
         Public/RealityCore/Formats/MaterialFormat.h
         Public/RealityCore/Formats/MaterialInfo.h
         Public/RealityCore/Formats/MaterialOption.h
         Public/RealityCore/Formats/MaterialParameter.h
         Public/RealityCore/Formats/MaterialParameterType.h
+        Public/RealityCore/Formats/MaterialProgramEntry.h
+        Public/RealityCore/Formats/MaterialProgramInfo.h
+        Public/RealityCore/Formats/MaterialProgramTexture.h
         Public/RealityCore/Formats/MaterialSection.h
         Public/RealityCore/Formats/MaterialTexture.h
         Public/RealityCore/Formats/MeshCluster.h
@@ -242,6 +247,8 @@ target_sources(RealityCore
         Public/RealityCore/Input/CursorShape.h
         Public/RealityCore/Input/ICursor.h
         Public/RealityCore/Material/CoreMaterialShaders.h
+        Public/RealityCore/Material/GeneratedMaterialShader.h
+        Public/RealityCore/Material/MaterialEntryCode.h
         Public/RealityCore/Material/MaterialLayout.h
         Public/RealityCore/Material/MaterialOptionDesc.h
         Public/RealityCore/Material/MaterialParameterCode.h

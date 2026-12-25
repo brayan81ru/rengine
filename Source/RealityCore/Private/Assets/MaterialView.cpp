@@ -1,12 +1,17 @@
 #include <RealityCore/Assets/MaterialView.h>
 
+#include "../Material/MaterialCodeHash.h"
+
 #include <RealityCore/Assets/AssetContainer.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
+#include <RealityCore/Material/MaterialTextureUsage.h>
 #include <RealityCore/Formats/MaterialFormat.h>
 #include <RealityCore/Formats/MaterialSection.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 
 namespace reality::core
 {
@@ -20,6 +25,10 @@ constexpr std::array kRules{
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Strings), 1, 1},
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Parent), sizeof(AssetId), 1},
     AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Options), sizeof(MaterialOption), 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::Program), sizeof(MaterialProgramInfo), 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::ProgramTextures), sizeof(MaterialProgramTexture), 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::ProgramEntries), sizeof(MaterialProgramEntry), 1},
+    AssetSectionRule{static_cast<std::uint32_t>(MaterialSection::ProgramCode), 4, 1},
 };
 
 // Parameters, textures and options: names that are not empty, in strict byte order.
@@ -68,6 +77,37 @@ bool IsValidTexture(const MaterialTexture& texture) noexcept
     return texture.m_texture != AssetId{} && texture.m_addressU <= MaterialAddressMode::ClampToEdge &&
            texture.m_addressV <= MaterialAddressMode::ClampToEdge && texture.m_filter <= MaterialFilter::Nearest &&
            texture.m_texCoordSet <= 1;
+}
+
+// The entries follow one another, by increasing entry point, and cover the code, whose hash is that of the program.
+bool IsProgramCodeValid(std::span<const MaterialProgramEntry> entries, std::span<const std::byte> code,
+                        std::uint64_t codeHash) noexcept
+{
+    std::uint64_t end = 0;
+    std::uint32_t previous = 0;
+    MaterialCodeHash hash;
+    for (const MaterialProgramEntry& entry : entries)
+    {
+        const auto entryPoint = static_cast<std::uint32_t>(entry.m_entryPoint);
+        if (entryPoint <= previous || entryPoint > static_cast<std::uint32_t>(MaterialEntryPoint::Forward) ||
+            entry.m_reserved != 0 || entry.m_offset != end || entry.m_size == 0 || entry.m_size % 4 != 0 ||
+            entry.m_size > code.size() - end)
+        {
+            return false;
+        }
+        hash.Add(entry.m_entryPoint,
+                 code.subspan(static_cast<std::size_t>(end), static_cast<std::size_t>(entry.m_size)));
+        previous = entryPoint;
+        end += entry.m_size;
+    }
+    return end == code.size() && hash.Get() == codeHash;
+}
+
+bool IsValidProgramTexture(const MaterialProgramTexture& texture) noexcept
+{
+    return texture.m_usage <= static_cast<std::uint32_t>(MaterialTextureUsage::Normal) &&
+           std::all_of(std::begin(texture.m_defaultValue), std::end(texture.m_defaultValue),
+                       [](float value) { return std::isfinite(value); });
 }
 
 template <class T>
@@ -141,6 +181,43 @@ AssetReadResult MaterialView::Open(std::span<const std::byte> file, MaterialView
         !std::all_of(opened.m_textures.begin(), opened.m_textures.end(), IsValidTexture))
     {
         return AssetReadResult::Corrupt;
+    }
+
+    const auto program = container.GetArray<MaterialProgramInfo>(MaterialSection::Program);
+    opened.m_programTextures = container.GetArray<MaterialProgramTexture>(MaterialSection::ProgramTextures);
+    opened.m_programEntries = container.GetArray<MaterialProgramEntry>(MaterialSection::ProgramEntries);
+    opened.m_programCode = container.GetArray<std::byte>(MaterialSection::ProgramCode);
+    if (program.empty())
+    {
+        if (!opened.m_programTextures.empty() || !opened.m_programEntries.empty() || !opened.m_programCode.empty())
+        {
+            return AssetReadResult::Corrupt;
+        }
+    }
+    else
+    {
+        if (program.size() != 1)
+        {
+            return AssetReadResult::Corrupt;
+        }
+        opened.m_program = program.front();
+        const MaterialProgramInfo& header = opened.m_program;
+        if (header.m_interfaceVersion != MaterialProgramInfo::kInterfaceVersion)
+        {
+            return AssetReadResult::UnsupportedVersion;
+        }
+        // A master without options, named by its own path.
+        if (opened.IsInstance() || !opened.m_options.empty() ||
+            !GeneratedMaterialShader::IsGeneratedName(opened.GetShader()) || header.m_codeHash == 0 ||
+            header.m_reserved != 0 || header.m_shaderBase.m_size == 0 || !opened.m_strings.IsValid(header.m_shaderBase) ||
+            !opened.m_strings.IsValid(header.m_rayColorFactor) || !opened.m_strings.IsValid(header.m_rayColorTexture) ||
+            !AreNamesValid(opened.m_programTextures, opened.m_strings) ||
+            !std::all_of(opened.m_programTextures.begin(), opened.m_programTextures.end(), IsValidProgramTexture) ||
+            opened.m_programEntries.empty() ||
+            !IsProgramCodeValid(opened.m_programEntries, opened.m_programCode, header.m_codeHash))
+        {
+            return AssetReadResult::Corrupt;
+        }
     }
 
     view = opened;

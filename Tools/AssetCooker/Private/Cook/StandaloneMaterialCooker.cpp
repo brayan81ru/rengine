@@ -1,12 +1,12 @@
 #include <Cook/StandaloneMaterialCooker.h>
 
+#include <Cook/MaterialSourceTextures.h>
 #include <Output/LogicalPath.h>
 
 #include <RealityAssetMeta/Material/MaterialResolver.h>
 #include <RealityAssetMeta/Material/MaterialSource.h>
 #include <RealityAssetMeta/Material/MaterialSourceFile.h>
 
-#include <RealityCore/Formats/CorePbrMaterial.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 
@@ -40,20 +40,6 @@ struct Entry
 
 using Entries = std::map<std::string, Entry>;
 
-// The path of a texture is only known once every material has asked for its own, so the descriptions name each one by a
-// token until then: its position here plus one.
-struct TextureToken
-{
-    std::size_t source = 0; // Of TextureLibrary.
-    TextureVariant variant = TextureVariant::Color;
-};
-
-core::AssetId AddToken(std::vector<TextureToken>& tokens, std::size_t source, TextureVariant variant)
-{
-    tokens.push_back({source, variant});
-    return core::AssetId{tokens.size()};
-}
-
 std::optional<assetmeta::MaterialSource> ReadSource(const std::filesystem::path& sourceRoot, const std::string& relativePath,
                                          const CookSettings& settings, CookReport& report)
 {
@@ -81,55 +67,6 @@ std::optional<assetmeta::MaterialSource> ReadSource(const std::filesystem::path&
         report.AddError(message);
     }
     return source;
-}
-
-// The token of the texture of a path, for the use that a shader gives it.
-std::optional<core::AssetId> FindTexture(std::string_view path, core::MaterialTextureUsage usage, TextureLibrary& library,
-                                         std::vector<TextureToken>& tokens, CookReport& report)
-{
-    const std::optional<std::size_t> image = library.FindByAssetPath(std::string(path), report);
-    if (!image)
-    {
-        return std::nullopt;
-    }
-    switch (usage)
-    {
-    case core::MaterialTextureUsage::Color:
-        return AddToken(tokens, *image, TextureVariant::Color);
-    case core::MaterialTextureUsage::Data:
-        return AddToken(tokens, *image, TextureVariant::Data);
-    case core::MaterialTextureUsage::Normal:
-        break;
-    }
-    const std::optional<bool> gray = library.IsGray(*image, report);
-    if (!gray || *gray)
-    {
-        if (gray)
-        {
-            report.AddError("a texture needs a normal map, and \"" + std::string(path) +
-                            "\" is a gray image, such as a height map");
-        }
-        return std::nullopt;
-    }
-    return AddToken(tokens, *image, TextureVariant::Normal);
-}
-
-// Asks the library for the textures that the source of a resolved material gives.
-void RequireTextures(const Entry& entry, const std::vector<TextureToken>& tokens, TextureLibrary& library)
-{
-    for (const assetmeta::MaterialSourceTexture& texture : entry.source->m_textures)
-    {
-        const auto& bound = entry.description->m_textures;
-        const auto found = std::find_if(bound.begin(), bound.end(), [&texture](const auto& candidate) {
-            return candidate.m_name == texture.m_name;
-        });
-        const TextureToken& token = tokens[found->m_texture.m_value - 1];
-        // Which channels a shader reads is not known, except for the occlusion of Core_PBR, which is only the red one:
-        // as in a model, so that an imported material cooks the same textures.
-        const bool singleChannel = entry.description->m_shader == core::CorePbrMaterial::kShader &&
-                                   texture.m_name == core::CorePbrMaterial::kOcclusionTexture;
-        library.Require(token.source, token.variant, singleChannel);
-    }
 }
 
 // The master of an instance, following its parents. Empty if there is none, with the reason in the report unless the
@@ -193,7 +130,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
         return;
     }
     Entries entries;
-    std::vector<TextureToken> tokens;
+    MaterialSourceTextures bound(textures);
     for (std::size_t i = 0; i < materials.size(); ++i)
     {
         Entry entry;
@@ -203,7 +140,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
         for (const BoundTexture& texture : materials[i].textures)
         {
             entry.description->m_textures.push_back(
-                {texture.name, AddToken(tokens, texture.source, texture.variant), texture.addressU, texture.addressV,
+                {texture.name, bound.Add(texture.source, texture.variant), texture.addressU, texture.addressV,
                  texture.filter, texture.texCoordSet});
         }
         entries.emplace(materials[i].path, std::move(entry));
@@ -236,21 +173,26 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
         }
     }
 
-    const auto resolve = [&](Entry& entry, const std::optional<assetmeta::MaterialResolver::Parent>& parent) {
+    // shader: of a master made from a graph, which is not in the registry, or nullptr.
+    const auto resolve = [&](Entry& entry, const std::optional<assetmeta::MaterialResolver::Parent>& parent,
+                             const core::MaterialShaderDesc* shader) {
         report.SetContext(entry.sourcePath);
         entry.isResolved = true;
         std::vector<std::string> errors;
         const auto findTexture = [&](std::string_view path, core::MaterialTextureUsage usage) {
-            return FindTexture(path, usage, textures, tokens, report);
+            return bound.Find(path, usage, report);
         };
-        entry.description = assetmeta::MaterialResolver::Resolve(*entry.source, parent, shaders, findTexture, errors);
+        entry.description =
+            shader != nullptr
+                ? assetmeta::MaterialResolver::Resolve(*entry.source, parent, *shader, findTexture, errors)
+                : assetmeta::MaterialResolver::Resolve(*entry.source, parent, shaders, findTexture, errors);
         for (const std::string& message : errors)
         {
             report.AddError(message);
         }
         if (entry.description)
         {
-            RequireTextures(entry, tokens, textures);
+            bound.Require(*entry.source, *entry.description);
         }
     };
     // Masters first: the instances are resolved over them.
@@ -259,7 +201,7 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
         Entry& entry = entries.at(path);
         if (entry.source && !entry.source->m_isInstance)
         {
-            resolve(entry, std::nullopt);
+            resolve(entry, std::nullopt, nullptr);
         }
     }
 
@@ -301,7 +243,8 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
             const Entry& above = entries.at(step);
             resolve(entries.at(*next),
                     assetmeta::MaterialResolver::Parent{core::AssetId::FromPath(step),
-                                                        above.description ? &*above.description : &standIn});
+                                                        above.description ? &*above.description : &standIn},
+                    master.imported ? materials[*master.imported].shader.get() : nullptr);
         }
     }
     report.SetContext({});
@@ -311,19 +254,14 @@ void StandaloneMaterialCooker::Cook(const std::filesystem::path& sourceRoot,
     }
 
     // Everything is right from here on.
-    const auto toPending = [&entries, &tokens](const std::string& path) {
+    const auto toPending = [&entries, &bound](const std::string& path) {
         const Entry& entry = entries.at(path);
         PendingMaterial pending;
         pending.path = path;
         pending.source = entry.sourcePath;
         pending.material = *entry.description;
         pending.material.m_textures.clear();
-        for (const assetmeta::MaterialDescription::Texture& texture : entry.description->m_textures)
-        {
-            const TextureToken& token = tokens[texture.m_texture.m_value - 1];
-            pending.textures.push_back({texture.m_name, token.source, token.variant, texture.m_addressU,
-                                        texture.m_addressV, texture.m_filter, texture.m_texCoordSet});
-        }
+        pending.textures = bound.Bind(*entry.description);
         return pending;
     };
     // Masters first, and then the instances.

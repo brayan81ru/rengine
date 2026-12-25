@@ -12,6 +12,7 @@ struct CookVersions
     static constexpr std::uint32_t kMesh = 1;
     static constexpr std::uint32_t kTexture = 1;
     static constexpr std::uint32_t kFont = 1;
+    static constexpr std::uint32_t kMaterialGraph = 1; // Of the cache of shaders: how they are compiled.
 };
 
 } // namespace reality::cooker

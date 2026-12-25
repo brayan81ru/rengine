@@ -1,6 +1,6 @@
 # Grafo de materiales
 
-Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a. Del resto, solo los headers. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
+Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a y 8.3b1. Del resto, solo los headers. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
 
 ## Decisiones
 
@@ -132,7 +132,9 @@ Un nodo sin seleccionar enseña un resumen de sus valores; el activo, los campos
 - `PendingMaterial::shader` (`shared_ptr<const core::MaterialShaderDesc>`, con metadatos) y `::program`. `StandaloneMaterialCooker` resuelve una instancia con el shader de su padre.
 - `SourceScanner` y `ScanResult`: lista de `.rmatgraph`. `Cooker`: grafos antes que materiales.
 - `AssetCooker` enlaza `ShaderCookerLib` y recibe las rutas de DXC, `spirv-val` y `Shaders/` de CMake, como hoy el build de shaders, con opciones para cambiarlas. La exportación de un editor instalado sin el árbol del motor necesitará llevarlos: no es de estos tickets.
-- `CookVersions::kMaterialGraph`, `--shader-cache` y `ExportAudit` con `.rmatgraph`.
+- `CookVersions::kMaterialGraph`, `--shader-cache` y `ExportAudit` con `.rmatgraph`. Sin `--shader-cache`, la caché es `Shaders/` dentro de la de `--cache`. La versión de DXC de la clave es el hash de sus archivos, para no ejecutarlo.
+- Ayudantes nuevos del cooker: `Material/ShaderCache`, `Material/ShaderIncludes`, `Material/ShaderToolDefaults` y `Cook/MaterialSourceTextures`. `ShaderCompileRequest::dependencyFile` puede estar vacío y `ShaderToolRunner::RunOnFile` se ejecuta de uno en uno.
+- Los grafos del contenido del motor (`Content/`) no se cocinan: no hay ninguno.
 - `Pipelines.rpipelines`: un shader generado se nombra por la ruta de su `.rmat`. `PipelineProgramCollector` lo acepta sin buscar `.spv` sueltos.
 
 **8.3b2, `RealityRenderCore`, `RealityRenderer` y `RealityEngine`**

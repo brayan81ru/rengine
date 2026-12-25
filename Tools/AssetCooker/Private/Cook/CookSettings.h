@@ -4,6 +4,7 @@
 #include <Cook/FontSettings.h>
 #include <Cook/TextureSettings.h>
 
+#include <chrono>
 #include <cstdint>
 
 namespace reality::cooker
@@ -21,6 +22,7 @@ struct CookSettings
     ClusterSettings clusters;
     TextureSettings texture;
     FontSettings font;
+    std::chrono::milliseconds shaderTimeout{120000}; // For each run of dxc or spirv-val.
 };
 
 } // namespace reality::cooker

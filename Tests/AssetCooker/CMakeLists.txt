@@ -19,6 +19,7 @@ reality_add_test(AssetCooker
     LodTest.cpp
     MetadataCacheTest.cpp
     MetadataCookTest.cpp
+    MaterialGraphCookTest.cpp
     MaterialSourceTest.cpp
     ObjCookTest.cpp
     PathRulesTest.cpp
@@ -52,6 +53,7 @@ target_link_libraries(AssetCookerTests PRIVATE ShaderCookerLib)
 target_compile_definitions(AssetCookerTests PRIVATE
     REALITY_DXC="${REALITY_DXC}"
     REALITY_SPIRV_VAL="${REALITY_SPIRV_VAL}"
+    REALITY_SHADER_SOURCES="${REALITY_SHADER_SOURCE_DIR}"
 )
 
 # The tests write the image files that they cook.

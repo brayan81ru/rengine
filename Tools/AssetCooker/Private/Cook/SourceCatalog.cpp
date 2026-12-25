@@ -117,6 +117,7 @@ void SourceCatalog::Load(const std::filesystem::path& root, const ScanResult& so
     paths.insert(paths.end(), sources.fonts.begin(), sources.fonts.end());
     paths.insert(paths.end(), sources.scenes.begin(), sources.scenes.end());
     paths.insert(paths.end(), sources.materials.begin(), sources.materials.end());
+    paths.insert(paths.end(), sources.graphs.begin(), sources.graphs.end());
     for (const SourceFile& model : sources.models)
     {
         paths.push_back(model.relativePath);

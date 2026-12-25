@@ -3,6 +3,7 @@
 
 #include <Cache/CookCache.h>
 #include <Cook/FontCooker.h>
+#include <Cook/MaterialGraphCooker.h>
 #include <Cook/ModelCooker.h>
 #include <Cook/PipelineProgramCollector.h>
 #include <Cook/SceneFileCooker.h>
@@ -10,7 +11,9 @@
 #include <Cook/SourceScanner.h>
 #include <Cook/StandaloneMaterialCooker.h>
 #include <Import/ImportFile.h>
+#include <Material/GeneratedShaderCompiler.h>
 #include <Material/MaterialAssetBuilder.h>
+#include <Material/ShaderToolDefaults.h>
 #include <Output/AssetPathRegistry.h>
 #include <Output/ManifestWriter.h>
 #include <Output/PipelineSetWriter.h>
@@ -146,7 +149,8 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
 
     for (const auto& [name, path] : {std::pair("--index", &request.indexFile),
-                                     std::pair("--cache", &request.cacheDirectory)})
+                                     std::pair("--cache", &request.cacheDirectory),
+                                     std::pair("--shader-cache", &request.shaderCacheDirectory)})
     {
         if (!path->empty() && IsInside(*path, request.outputDirectory))
         {
@@ -157,7 +161,7 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
 
     const ScanResult sources = SourceScanner::Scan(sourceRoot, report);
     if (sources.models.empty() && sources.images.empty() && sources.fonts.empty() && sources.scenes.empty() &&
-        sources.materials.empty())
+        sources.materials.empty() && sources.graphs.empty())
     {
         report.AddError(
             "there is no model nor image under the source directory, nor any font, scene, prefab or material");
@@ -197,6 +201,10 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
     }
     std::set<std::string, std::less<>> materialPaths; // Those that a slot may name.
     for (const std::string& path : sources.materials)
+    {
+        materialPaths.insert(catalog.GetIdentity(path) + ".rmat");
+    }
+    for (const std::string& path : sources.graphs)
     {
         materialPaths.insert(catalog.GetIdentity(path) + ".rmat");
     }
@@ -240,6 +248,20 @@ bool Cooker::Run(const CookRequest& request, const CookSettings& settings, CookR
         }
     }
     report.SetContext({});
+    // Before the materials written by hand, whose instances may name a graph as their parent.
+    if (!sources.graphs.empty())
+    {
+        std::filesystem::path shaderCache = request.shaderCacheDirectory;
+        if (shaderCache.empty() && !request.cacheDirectory.empty())
+        {
+            shaderCache = request.cacheDirectory / "Shaders";
+        }
+        const GeneratedShaderCompiler compiler(
+            ShaderToolDefaults::MakeTools(request.shaderCompiler, request.shaderValidator, settings.shaderTimeout),
+            ShaderToolDefaults::GetShaderDirectory(request.shaderSourceDirectory), shaderCache);
+        MaterialGraphCooker::Cook(sourceRoot, sources.graphs, settings, *shaders, compiler, textures, materials,
+                                  catalog, report);
+    }
     // After the models: an instance may name one of their materials, and use one of their embedded textures.
     StandaloneMaterialCooker::Cook(sourceRoot, sources.materials, settings, *shaders, textures, materials, catalog,
                                    report);

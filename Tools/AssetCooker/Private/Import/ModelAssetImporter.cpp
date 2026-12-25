@@ -181,15 +181,18 @@ std::optional<ModelImportResult> ModelAssetImporter::Import(const std::filesyste
             const std::string name =
                 LogicalPath::UniqueFileName(part.material->name, part.material->sourceIndex, usedNames);
             const std::string wanted = LogicalPath::ToLower(materialFolder + name);
-            const auto existing =
-                std::find_if(sources.materials.begin(), sources.materials.end(), [&wanted](const std::string& other) {
-                    const std::string lower = LogicalPath::ToLower(other);
-                    return lower == wanted + ".rmaterial" || lower == wanted + ".rmatinst";
-                });
-            if (existing != sources.materials.end())
+            const auto isWanted = [&wanted](const std::string& other) {
+                const std::string lower = LogicalPath::ToLower(other);
+                return lower == wanted + ".rmaterial" || lower == wanted + ".rmatinst" ||
+                       lower == wanted + ".rmatgraph";
+            };
+            const auto existing = std::find_if(sources.materials.begin(), sources.materials.end(), isWanted);
+            const auto graph = std::find_if(sources.graphs.begin(), sources.graphs.end(), isWanted);
+            if (existing != sources.materials.end() || graph != sources.graphs.end())
             {
-                report.AddWarning("\"" + *existing + "\" already exists: it is used as it is");
-                slot.m_material = catalog.GetIdentity(*existing) + ".rmat";
+                const std::string& found = graph != sources.graphs.end() ? *graph : *existing;
+                report.AddWarning("\"" + found + "\" already exists: it is used as it is");
+                slot.m_material = catalog.GetIdentity(found) + ".rmat";
             }
             else
             {

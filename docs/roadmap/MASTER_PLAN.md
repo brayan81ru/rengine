@@ -656,11 +656,12 @@ El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. 
 - Aceptación: sin GPU: el mismo grafo da el mismo texto, también con los nodos movidos o agrupados; la ida y vuelta conserva el grafo; una salida que falta o repetida, un nombre desconocido o una textura sin conectar dan un error con el id de su nodo; un ciclo, un tipo incompatible o un archivo dañado se rechazan al leer; todos los nodos tienen emisor y metadatos.
 
 ### Ticket 8.3b1 — Cocinar un Material Graph
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityCore, RealityAssetMeta
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `asset-cooker-qa-eng` | Módulo: AssetCooker, RealityCore, RealityAssetMeta
 - Depende de: 8.3a, E.26d | Spec: §6, §10 (R6.1, R10.22)
 - Alcance: el cooker compila con DXC la función generada dentro de su shader base y escribe el SPIR-V y su descripción dentro del `.rmat` (secciones 7 a 10); caché de shaders, `--compile-graph` para la previsualización, errores de DXC con su nodo, e instancias (`.rmatinst`) de un grafo.
 - Archivos principales: `Tools/AssetCooker/Material`, `Tools/AssetCooker/Cook`, `RealityCore/Formats`, `RealityCore/Material`
 - Aceptación: todos los nodos compilan sin avisos y pasan `spirv-val`; un error de DXC da su nodo; con caché y sin ella, los mismos bytes; el segundo cocinado no ejecuta DXC, y cambiar un include sí; un `.rmat` con cualquier sección dañada se rechaza; los `.rmat` de Sandbox no cambian. Se anota lo que tarda un grafo pequeño.
+- Hecho: en Windows. `--compile-graph` de un grafo pequeño (cooker de Debug): 0,8 s sin caché y 0,1 s con ella, así que no hace falta un proceso abierto. Tests en `Tests/AssetCooker/MaterialGraphCookTest.cpp`. Los nodos del lote 1 van en un solo grafo. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3b2 — Shaders generados en ejecución
 - Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityRenderCore, RealityRenderer, RealityEngine
