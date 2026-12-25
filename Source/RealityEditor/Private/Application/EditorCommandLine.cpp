@@ -1,12 +1,13 @@
 #include <RealityEditor/Application/EditorCommandLine.h>
 
+#include <RealityCore/CVar/CVarText.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityEditor/Application/EditorOptions.h>
 
 #include <array>
 #include <charconv>
-#include <cmath>
 #include <string_view>
+#include <variant>
 
 namespace reality::editor
 {
@@ -27,11 +28,17 @@ bool ParseCamera(std::string_view text, EditorOptions::CameraPose& pose)
     {
         const std::size_t comma = text.find(',');
         const bool isLast = i + 1 == values.size();
-        if (isLast != (comma == std::string_view::npos) || !ParseNumber(text.substr(0, comma), values[i])
-            || !std::isfinite(values[i]))
+        if (isLast != (comma == std::string_view::npos))
         {
             return false;
         }
+        // Not std::from_chars: libc++ has none for floating point. CVarText accepts only finite numbers.
+        const auto number = core::CVarText::Parse(core::CVarType::Float, text.substr(0, comma));
+        if (!number)
+        {
+            return false;
+        }
+        values[i] = std::get<float>(*number);
         text.remove_prefix(isLast ? text.size() : comma + 1);
     }
     pose = {{values[0], values[1], values[2]}, values[3], values[4]};
