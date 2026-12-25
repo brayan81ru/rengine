@@ -1,5 +1,6 @@
 #pragma once
 
+#include <RealityEditor/Thumbnails/ThumbnailView.h>
 #include <RealityEditorUI/Icons/Icon.h>
 
 #include <imgui.h>
@@ -24,12 +25,17 @@ public:
         ImVec4 color{}; // Of the type.
         bool isFolder = false;
         bool isSelected = false;
+        ThumbnailView thumbnail{}; // Without image, the icon.
     };
 
     AssetCardDrawing() = delete;
 
     static ImVec2 GetSize(float tile) noexcept;
     static void Draw(const Card& card, float tile);
+
+    // The image of a thumbnail fitted in a square, without cutting it, or the icon without one. For rows and fields.
+    static void DrawImage(ImDrawList& drawList, const ThumbnailView& thumbnail, editorui::Icon icon, ImU32 iconColor,
+                          const ImVec2& position, float side);
 };
 
 } // namespace reality::editor

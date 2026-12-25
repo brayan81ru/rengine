@@ -53,15 +53,10 @@ AssetInspector::AssetInspector(const AssetCatalog& catalog, const AssetBrowserPa
 
 void AssetInspector::Update(const Selection& scene)
 {
-    if (scene.GetRevision() != m_sceneRevision)
-    {
-        m_sceneRevision = scene.GetRevision();
-        m_isActive = false;
-    }
     if (m_browser.GetSelectionRevision() != m_browserRevision)
     {
         m_browserRevision = m_browser.GetSelectionRevision();
-        m_isActive = !m_browser.GetSelection().empty();
+        m_hasAssets = !m_browser.GetSelection().empty();
         m_isStale = true;
     }
     if (m_catalog.GetGeneration() != m_generation)
@@ -75,6 +70,9 @@ void AssetInspector::Update(const Selection& scene)
         m_isStale = false;
         Load();
     }
+    // With an entity selected the inspector is the one of the scene, so that what is selected in the browser can be
+    // assigned to its fields, as in the previous editor.
+    m_isActive = m_hasAssets && scene.IsEmpty();
 }
 
 void AssetInspector::EndFrame()
@@ -140,7 +138,7 @@ void AssetInspector::Load()
     }
     if (paths.empty())
     {
-        m_isActive = false; // Only folders.
+        m_hasAssets = false; // Only folders.
         return;
     }
     std::vector<std::string> errors;

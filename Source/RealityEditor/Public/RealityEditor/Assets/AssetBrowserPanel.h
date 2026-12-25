@@ -23,6 +23,7 @@ namespace reality::editor
 {
 
 class AssetCatalog;
+class AssetThumbnails;
 
 // The content browser, with the layout of that of the previous editor of the author (C) Brayan Rivas: a toolbar with
 // create, refresh, views and the breadcrumbs; the tree of folders; search, filters by type and the assets as cards or as
@@ -39,7 +40,7 @@ class AssetBrowserPanel
 {
 public:
     AssetBrowserPanel(AssetCatalog& catalog, editorui::DialogManager& dialogs, editorui::ToastManager& toasts,
-                      AssetBrowserActions actions);
+                      AssetBrowserActions actions, AssetThumbnails* thumbnails = nullptr); // Null: icons.
 
     AssetBrowserPanel(const AssetBrowserPanel&) = delete;
     AssetBrowserPanel& operator=(const AssetBrowserPanel&) = delete;
@@ -53,7 +54,10 @@ public:
     // The paths of the selected assets and folders, in order of bytes. Ctrl adds or removes one, Shift takes a range.
     std::span<const std::string> GetSelection() const noexcept { return m_selection; }
     std::uint64_t GetSelectionRevision() const noexcept { return m_selectionRevision; } // Also with a click on the same.
-    void Select(std::vector<std::string> paths); // And shows the folder of the first one.
+    // And shows the folder of the first one, without a type filter, scrolled to it.
+    void Select(std::vector<std::string> paths);
+    // The last one clicked, or the first of Select, while it is selected. Empty: none.
+    std::string_view GetPrimarySelection() const noexcept;
 
     // Of the selection, for the shortcuts of the application. Rename and users: only of one.
     void RequestRename();
@@ -86,6 +90,7 @@ private:
     void Follow(std::span<const AssetPathChange> changes); // The folder shown and the selection.
 
     AssetCatalog& m_catalog;
+    AssetThumbnails* m_thumbnails;
     editorui::DialogManager& m_dialogs;
     editorui::ToastManager& m_toasts;
     AssetBrowserActions m_actions;
@@ -93,6 +98,7 @@ private:
     std::vector<std::string> m_dragged{};
     std::function<void()> m_pending{}; // A change asked for while drawing, done after it.
     bool m_isMenuWanted = false;
+    bool m_isRevealPending = false; // Scroll to m_selected.
     AssetListing m_listing;
     AssetQuery m_query;
     std::string m_selected; // Path of an asset or a folder, the last one clicked.

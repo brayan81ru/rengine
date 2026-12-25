@@ -1,6 +1,8 @@
 #include <RealityEditor/Documents/AssetDocumentHost.h>
 
 #include <RealityCore/Assert/Assert.h>
+#include <RealityCore/CVar/CVar.h>
+#include <RealityCore/CVar/CVarRange.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
 #include <RealityEditor/Documents/AssetDocumentArea.h>
@@ -13,6 +15,7 @@
 #include <RealityEditorUI/Theme/FontScope.h>
 #include <RealityEditorUI/Toasts/ToastManager.h>
 #include <RealityEditorUI/Widgets/Button.h>
+#include <RealityEditorUI/Widgets/Splitter.h>
 
 #include <imgui.h>
 
@@ -26,7 +29,14 @@ namespace reality::editor
 namespace
 {
 
+core::CVar<std::int32_t> CVarDetailsWidth("sys.Editor.Documents.DetailsWidth", 400,
+                                          "Width of the details of the asset editors, beside their preview.",
+                                          core::CVarFlags::None, {.m_min = 200.0, .m_unit = "pixels"});
+
 constexpr float kTabPadding = 12.0f;
+// Of the previous editor: the least that the details and the preview keep.
+constexpr float kMinDetails = 280.0f;
+constexpr float kMinPreview = 240.0f;
 
 constexpr ImGuiWindowFlags kWindowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove
     | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus
@@ -354,10 +364,41 @@ void AssetDocumentHost::Draw(const editorui::PanelHost& panels, float seconds, b
         m_context.m_reveal(entry->m_path);
     }
 
-    document->Draw({.m_rect = layout.content,
+    // The details at the right. In a narrow area they take half at most.
+    const ViewportLayout::Rect& content = layout.content;
+    const float thickness = theme.GetMetrics().splitterSize;
+    const float minimum = std::min(kMinDetails * scale, content.size.x * 0.5f);
+    const float maximum = std::max(content.size.x - kMinPreview * scale, minimum);
+    float width = std::clamp(static_cast<float>(CVarDetailsWidth.Get()) * scale, minimum, maximum);
+    ImGui::SetCursorScreenPos(ImVec2(content.position.x + content.size.x - width - thickness, content.position.y));
+    const editorui::EditResult resized = editorui::Splitter("##DetailsSplitter", editorui::SplitterAxis::Vertical,
+                                                           editorui::SplitterSide::After, width, minimum, maximum,
+                                                           content.size.y);
+    const bool isDragged = ImGui::IsItemActive();
+    if (resized.changed || resized.finished)
+    {
+        CVarDetailsWidth.Set(static_cast<std::int32_t>(width / scale));
+    }
+    const ViewportLayout::Rect preview{content.position,
+                                       ImVec2(std::max(content.size.x - width - thickness, 1.0f), content.size.y)};
+
+    document->Draw({.m_rect = preview,
                     .m_seconds = seconds,
-                    .m_isResizing = panels.IsResizing(),
+                    .m_isResizing = panels.IsResizing() || isDragged,
                     .m_isInputBlocked = isInputBlocked});
+
+    ImGui::SetCursorScreenPos(ImVec2(content.position.x + content.size.x - width, content.position.y));
+    ImGui::PushID(document); // A scroll for each one.
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme.GetPalette().panelBg);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale, 8.0f * scale));
+    if (ImGui::BeginChild("##Details", ImVec2(width, content.size.y), ImGuiChildFlags_AlwaysUseWindowPadding))
+    {
+        document->DrawDetails();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    ImGui::PopID();
     ImGui::End();
 }
 

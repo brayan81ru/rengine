@@ -15,6 +15,7 @@
 #include <RealityEditor/Documents/IAssetDocument.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
 #include <RealityEditor/Preview/PreviewStage.h>
+#include <RealityEditor/Project/ProjectUserStateFile.h>
 #include <RealityEditor/Scene/SceneSession.h>
 #include <RealityEditorUI/Dialogs/DialogManager.h>
 #include <RealityEditorUI/Toasts/ToastManager.h>
@@ -173,4 +174,12 @@ TEST_CASE("PreviewStage: the asset stands on the ground, and the shape of a mate
     CHECK(findGround("Engine/Preview/Ground192.rmesh"));
     stage.ShowMesh(core::AssetId::FromPath("M.rmesh"), core::Aabb(glm::vec3(-1000.0f), glm::vec3(1000.0f)));
     CHECK(findGround("Engine/Preview/Ground768.rmesh"));
+}
+
+TEST_CASE("The width of the details of the asset editors is kept with the state of the user")
+{
+    ProjectUserState state;
+    CHECK(ProjectUserStateFile::Read(ProjectUserStateFile::Write(state)) == state);
+    state.m_documentDetailsWidth = 420;
+    CHECK(ProjectUserStateFile::Read(ProjectUserStateFile::Write(state)) == state);
 }

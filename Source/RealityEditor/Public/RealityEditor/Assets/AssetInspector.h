@@ -27,8 +27,8 @@ class Selection;
 // The inspector of the assets selected in the browser: their import settings, and their cooking settings with a tab for
 // all targets, for each platform and for each profile of the project (AssetMetaDocument).
 //
-// It takes the place of the inspector of the scene from a selection in the browser until the selection of the scene
-// changes. Settings that were not applied are never thrown away: they stay, also with another selection, until Apply or
+// It takes the place of the inspector of the scene while something is selected in the browser and no entity is: with an
+// entity, the browser selection is what its asset fields can be given (AssetPicker). Settings that were not applied are never thrown away: they stay, also with another selection, until Apply or
 // Revert.
 //
 // Ownership: the application. Everything given must outlive it. Threads: the Game Thread.
@@ -75,10 +75,10 @@ private:
     std::function<void()> m_onApplied{};
     std::string m_message; // Why there is no document.
     std::uint64_t m_browserRevision = 0;
-    std::uint64_t m_sceneRevision = 0;
     std::uint64_t m_generation = 0; // Of the catalog.
     bool m_isStale = false; // The document is not the one of the selection.
     bool m_isSelectionPending = false; // Another selection waits for Apply or Revert.
+    bool m_hasAssets = false; // Selected in the browser.
     bool m_isActive = false;
 };
 

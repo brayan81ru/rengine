@@ -85,6 +85,15 @@ public:
     // RenderAssets::UseTexture. In every frame that draws it, after Extract.
     void UseTexture(core::AssetId texture) { static_cast<void>(m_assets.UseTexture(texture)); }
 
+    // As UseTexture for a view out of sight, such as the thumbnail of a texture or of a font: how far that texture is, with
+    // m_failed if it cannot be loaded. As those of ExtractView, GetLoadProgress does not count it. After Extract.
+    LoadProgress UseViewTexture(core::AssetId texture)
+    {
+        m_assets.BeginView();
+        static_cast<void>(m_assets.UseTexture(texture));
+        return m_assets.EndView();
+    }
+
     // See RenderAssets::GetProgress. After Extract.
     LoadProgress GetLoadProgress() const noexcept { return m_assets.GetProgress(); }
 

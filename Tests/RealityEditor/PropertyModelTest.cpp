@@ -2,10 +2,13 @@
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/CVar/CVarRegistry.h>
+#include <RealityEditor/Assets/AssetCatalogEntry.h>
+#include <RealityEditor/Assets/AssetPicker.h>
 #include <RealityEditor/Commands/SceneEditState.h>
 #include <RealityEditor/Properties/CVarPropertySource.h>
 #include <RealityEditor/Properties/EulerAngles.h>
 #include <RealityEditorUI/Widgets/EditResult.h>
+#include <RealityEngine/RenderBridge/MeshComponent.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 
 #include <glm/gtc/quaternion.hpp>
@@ -146,4 +149,47 @@ TEST_CASE("Properties: angles give their rotation back, also at the poles")
         CHECK(EulerAngles::Represents(degrees, rotation));
         CHECK(EulerAngles::Represents(EulerAngles::FromRotation(rotation), rotation));
     }
+}
+
+TEST_CASE("AssetPicker: only a cooked asset of the type of the field can be assigned")
+{
+    AssetCatalogEntry mesh;
+    mesh.m_id = core::AssetId::FromPath("A.rmesh");
+    mesh.m_type = core::AssetType::Mesh;
+    mesh.m_isCooked = true;
+    const core::AssetId none{};
+    CHECK(AssetPicker::CheckAssign(nullptr, core::AssetType::Mesh, none) == AssetAssignment::NothingSelected);
+    CHECK(AssetPicker::CheckAssign(&mesh, core::AssetType::Material, none) == AssetAssignment::WrongType);
+    CHECK(AssetPicker::CheckAssign(&mesh, core::AssetType::Mesh, none) == AssetAssignment::Possible);
+    CHECK(AssetPicker::CheckAssign(&mesh, core::AssetType::Unknown, none) == AssetAssignment::Possible);
+    CHECK(AssetPicker::CheckAssign(&mesh, core::AssetType::Mesh, mesh.m_id) == AssetAssignment::AlreadyAssigned);
+    mesh.m_isCooked = false;
+    CHECK(AssetPicker::CheckAssign(&mesh, core::AssetType::Mesh, none) == AssetAssignment::NotCooked);
+}
+
+TEST_CASE_FIXTURE(EditedSceneFixture, "AssetPicker: assigning and clearing a field are a step of undo each")
+{
+    SceneEditState state(*this);
+    const Entity entity = scene.Add({});
+    scene.world.GetRegistry().emplace<MeshComponent>(entity);
+    const PropertyHandle mesh(state.GetSource("MeshComponent"), {Object(entity)}, {"MeshComponent", "Mesh"});
+    const auto get = [&] { return scene.world.GetRegistry().get<MeshComponent>(entity).m_mesh; };
+    const core::AssetId chosen = core::AssetId::FromPath("A.rmesh");
+    // What the field returns of a button.
+    const editorui::EditResult once{.started = true, .changed = true, .finished = true, .changedComponents = 0xFF};
+    for (const core::AssetId value : {chosen, core::AssetId{}})
+    {
+        PropertyReading reading = mesh.Read();
+        REQUIRE(reading.m_value);
+        *reading.m_value.Get<core::AssetId>() = value;
+        state.GetSession().Apply(mesh, once, reading.m_value);
+        state.EndFrame();
+        CHECK(get() == value);
+    }
+    CHECK(state.Undo());
+    CHECK(get() == chosen);
+    CHECK(state.Undo());
+    CHECK(get() == core::AssetId{});
+    CHECK(state.Redo());
+    CHECK(get() == chosen);
 }

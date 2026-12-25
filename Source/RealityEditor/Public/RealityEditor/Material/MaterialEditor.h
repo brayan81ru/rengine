@@ -37,6 +37,7 @@ public:
     void DrawDetails() override;
     PreviewFrame GetPreviewFrame() const override;
     void OnAssetsChanged() override;
+    bool HasDrafts() const noexcept override;
 
     std::string_view GetSettingsName() const noexcept override { return m_name; }
     bool HasUnappliedChanges() const override;

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <utility>
 
 namespace reality::editor
 {
@@ -15,7 +16,28 @@ namespace
 constexpr float kStripe = 2.0f;
 constexpr float kShadow = 3.0f;
 
+// The rectangle of an image of that aspect, fitted in a square.
+std::pair<ImVec2, ImVec2> Fit(const ImVec2& position, float side, float aspect) noexcept
+{
+    const float ratio = aspect > 0.0f ? aspect : 1.0f;
+    const ImVec2 size = ratio >= 1.0f ? ImVec2(side, side / ratio) : ImVec2(side * ratio, side);
+    const ImVec2 min(position.x + (side - size.x) * 0.5f, position.y + (side - size.y) * 0.5f);
+    return {min, ImVec2(min.x + size.x, min.y + size.y)};
+}
+
 } // namespace
+
+void AssetCardDrawing::DrawImage(ImDrawList& drawList, const ThumbnailView& thumbnail, editorui::Icon icon,
+                                 ImU32 iconColor, const ImVec2& position, float side)
+{
+    if (thumbnail.m_image == renderer::ImGuiTextureId::Invalid)
+    {
+        editorui::DrawIcon(drawList, icon, position, side, iconColor);
+        return;
+    }
+    const auto [min, max] = Fit(position, side, thumbnail.m_aspect);
+    drawList.AddImage(static_cast<ImTextureID>(thumbnail.m_image), min, max);
+}
 
 ImVec2 AssetCardDrawing::GetSize(float tile) noexcept
 {
@@ -70,8 +92,21 @@ void AssetCardDrawing::Draw(const Card& card, float tile)
     const float iconSize = tile * (card.isFolder ? 0.76f : 0.42f);
     // Folder icons sit low in the image, next to their name.
     const float drop = card.isFolder ? 0.8f : 0.5f;
-    editorui::DrawIcon(drawList, card.icon, ImVec2(min.x + (tile - iconSize) * 0.5f, min.y + (tile - iconSize) * drop),
-                       iconSize, ImGui::GetColorU32(card.color));
+    if (card.thumbnail.m_image != renderer::ImGuiTextureId::Invalid)
+    {
+        const auto [from, to] = Fit(min, tile, card.thumbnail.m_aspect);
+        // Only an image that reaches the top corners is rounded with them.
+        const bool isFull = to.x - from.x >= tile && to.y - from.y >= tile;
+        drawList.AddImageRounded(static_cast<ImTextureID>(card.thumbnail.m_image), from, to, ImVec2(0.0f, 0.0f),
+                                 ImVec2(1.0f, 1.0f), IM_COL32_WHITE, isFull ? rounding : 0.0f,
+                                 ImDrawFlags_RoundCornersTop);
+    }
+    else
+    {
+        editorui::DrawIcon(drawList, card.icon,
+                           ImVec2(min.x + (tile - iconSize) * 0.5f, min.y + (tile - iconSize) * drop), iconSize,
+                           ImGui::GetColorU32(card.color));
+    }
     if (!card.isFolder)
     {
         drawList.AddRectFilled(ImVec2(min.x, imageMax.y), ImVec2(max.x, imageMax.y + stripe),

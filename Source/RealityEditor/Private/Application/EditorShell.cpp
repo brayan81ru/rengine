@@ -174,7 +174,7 @@ void EditorShell::EndFrame(const FrameEnd& frame)
     m_toasts.Draw(frame.toastOrigin);
     m_dialogs.Draw();
     std::string_view focused = frame.isViewportFocused ? kViewportPanel : m_panels.GetFocusedPanel();
-    if (frame.isDocumentActive && (focused.empty() || focused == "inspector"))
+    if (frame.isDocumentActive && focused.empty())
     {
         focused = kDocumentPanel;
     }

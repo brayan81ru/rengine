@@ -62,6 +62,7 @@
 #include <RealityEditor/Selection/SelectionMarks.h>
 #include <RealityEditor/UI/EditorImGuiCustomization.h>
 #include <RealityEditor/Viewport/SceneViewport.h>
+#include <RealityEditor/Thumbnails/AssetThumbnails.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/FontScope.h>
@@ -335,8 +336,28 @@ void EditorApplication::CreateAssetTools()
     desc.m_policyFile = m_project->GetLayout().GetCookPolicyFile();
     CreateImportTools();
     m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), m_host->GetWorkers());
-    m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
+    m_thumbnails = std::make_unique<editor::AssetThumbnails>(editor::AssetThumbnailsDesc{
+        .images = m_imgui->GetImages(),
+        .results = m_host->GetOffscreenImages(),
+        .workers = m_host->GetWorkers(),
+        .directory = m_project->GetLayout().GetEditorCookDirectory() / "Thumbnails",
+        .isReadOnly = m_project->IsReadOnly()});
+    m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog, m_thumbnails.get());
     m_inspector->SetAssetPicker(m_assetPicker.get());
+    // The browser is made below.
+    m_assetPicker->SetBrowser({.m_selected =
+                                   [this] {
+                                       return m_assetBrowser ? m_assetBrowser->GetPrimarySelection()
+                                                             : std::string_view{};
+                                   },
+                               .m_reveal =
+                                   [this](const std::string& path) {
+                                       if (m_assetBrowser)
+                                       {
+                                           m_assetBrowser->Select({path});
+                                           m_shell->GetPanels().Focus("assets");
+                                       }
+                                   }});
 
     const auto open = [this](const std::filesystem::path& file) { m_scene->Open(file); };
     m_openDialog = std::make_unique<editor::SceneOpenDialog>(*m_assetCatalog, m_shell->GetDialogs(), open);
@@ -367,7 +388,8 @@ void EditorApplication::CreateAssetTools()
                     ChangeFiles(std::move(changes), std::move(apply));
                 },
             .m_otherUsers = [this](std::span<const core::AssetId> assets) { return FindOpenUsers(assets); },
-            .m_trashDirectory = m_project->GetLayout().GetEditorCookDirectory() / "Trash"});
+            .m_trashDirectory = m_project->GetLayout().GetEditorCookDirectory() / "Trash"},
+        m_thumbnails.get());
     m_viewport->SetDropHandler([this] { DropOnViewport(); });
 
     m_assetInspector = std::make_unique<editor::AssetInspector>(*m_assetCatalog, *m_assetBrowser, *m_inspectors,
@@ -612,15 +634,6 @@ void EditorApplication::AddPanels()
         m_hierarchy->Draw(m_scene->GetName() + (m_scene->GetFile().empty() ? "" : ".rscene"));
     });
     add("inspector", "Inspector", Icon::Inspector, PanelRegion::RightBottom, 0, [this] {
-        if (editor::IAssetDocument* const active = m_documents ? m_documents->GetActive() : nullptr)
-        {
-            // The frame in which it is opened it has not been drawn yet.
-            if (active == m_drawnDocument)
-            {
-                active->DrawDetails();
-            }
-            return;
-        }
         m_inspector ? m_inspector->Draw() : editor::PlaceholderPanel::Draw("No scene");
     });
     add("environment", "Environment", Icon::Environment, PanelRegion::RightBottom, 10,
@@ -731,6 +744,11 @@ EditorExitCode EditorApplication::RunLoop()
     if (m_project != nullptr)
     {
         static_cast<void>(m_project->SaveTagsAndLayers());
+        if (const core::ICVar* const width = m_registry.Find("sys.Editor.Documents.DetailsWidth");
+            width != nullptr && m_documents)
+        {
+            m_project->GetUserState().m_documentDetailsWidth = std::get<std::int32_t>(width->GetValue());
+        }
         static_cast<void>(m_project->SaveUserState());
     }
     if (!m_options.screenshot.empty() && m_screenshot->GetStatus() != WindowScreenshot::Status::Written)
@@ -787,6 +805,10 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
     m_console->Update();
+    if (m_thumbnails)
+    {
+        m_thumbnails->Update(); // Before anything asks for one.
+    }
     if (m_hub || m_isPreparing || m_isEditorPending)
     {
         // Only Dear ImGui: there is no scene yet.
@@ -807,6 +829,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         proxy.m_tag = IsScreenshotFrame() ? kScreenshotTag : 0;
         proxy.m_scene.Clear();
         proxy.m_texturePreview.reset();
+        proxy.m_offscreen.Clear();
         if (m_branding)
         {
             m_branding->Update(proxy.m_scene.assets);
@@ -818,14 +841,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     {
         m_editState->BeginFrame();
     }
-    // The document of an asset goes before the shell, whose inspector shows its details. In the central area of the last frame.
     m_drawnDocument = nullptr;
-    const bool areTabsDrawn = m_documents && m_documents->GetActive() != nullptr;
-    if (areTabsDrawn)
-    {
-        DrawDocumentTabs();
-        DrawDocument(seconds);
-    }
     m_shell->BeginFrame();
 
     if (m_assetCatalog)
@@ -853,14 +869,8 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
     if (isDocumentShown)
     {
         m_viewport->Suspend();
-        if (!areTabsDrawn)
-        {
-            DrawDocumentTabs();
-        }
-        if (m_drawnDocument == nullptr)
-        {
-            DrawDocument(seconds);
-        }
+        DrawDocumentTabs();
+        DrawDocument(seconds);
     }
     else
     {
@@ -880,7 +890,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
                           .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0,
                               .topInset = m_documents ? editor::AssetDocumentHost::kTabHeight * m_theme->GetScale()
                                                       : 0.0f});
-        if (m_documents && !areTabsDrawn)
+        if (m_documents)
         {
             DrawDocumentTabs();
         }
@@ -961,6 +971,7 @@ bool EditorApplication::Update(const engine::ApplicationFrame& frame, engine::Fr
         m_documents->EndFrame();
         m_drawnDocument = nullptr;
     }
+    ExtractThumbnail(proxy);
     if (m_branding)
     {
         m_branding->Update(proxy.m_scene.assets);
@@ -1017,10 +1028,27 @@ void EditorApplication::UpdateScene()
     }
 }
 
+void EditorApplication::ExtractThumbnail(engine::FrameProxy& proxy)
+{
+    if (!m_thumbnails)
+    {
+        proxy.m_offscreen.Clear();
+        return;
+    }
+    // While the catalog scans, what it says of the cooked files may not be what is loaded.
+    bool canDraw = !m_assetCatalog->IsScanning();
+    for (const auto& document : m_documents->GetDocuments())
+    {
+        canDraw = canDraw && !document->HasDrafts();
+    }
+    m_thumbnails->Extract(*m_scene, canDraw, proxy.m_offscreen);
+}
+
 bool EditorApplication::IsScreenshotFrame()
 {
     if (m_options.screenshot.empty() || m_screenshot->GetStatus() != WindowScreenshot::Status::None
         || m_isPreparing || m_isEditorPending || !m_pendingScene.empty() || (m_assetCatalog && m_assetCatalog->IsScanning()) || IsImporting()
+        || (m_thumbnails && m_thumbnails->IsBusy())
         || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening)
         || (m_documents && !m_options.openAsset.empty() && !m_hasOpenedAssets))
     {

@@ -26,8 +26,11 @@ struct AssetCatalogEntry;
 struct AssetDocumentContext;
 
 // The tabs of the central area, as in the previous editor: the scene first, which does not close, and the open assets. While
-// an asset is active it takes the place of the scene and of its toolbar, and of the inspector; the scene keeps its camera,
-// its selection and its undo.
+// an asset is active it takes the place of the scene and of its toolbar. Its details are beside its preview, inside of the
+// tab, so the inspector stays that of the scene; the scene keeps its camera, its selection and its undo.
+//
+// CVar sys.Editor.Documents.DetailsWidth: of the details, before the scale of the theme; dragged with the splitter. The
+// application keeps it between runs (ProjectUserState). Each document has a scroll of its own.
 //
 // Only one of them is drawn in a frame, so previews cost nothing to the scene and need neither a second renderer nor a
 // second copy of the assets. Several at once are of Ticket E.22.
@@ -74,8 +77,8 @@ public:
 
     void DrawTabs(const ViewportLayout::Rect& rect, const SceneTab& scene);
 
-    // The window of the active document, with its actions: Save, Revert, Undo, Redo and Show in Browser. One must be active
-    // (asserted).
+    // The window of the active document, with its actions: Save, Revert, Undo, Redo and Show in Browser; then its preview
+    // (IAssetDocument::Draw) and, at its right, its details (IAssetDocument::DrawDetails). One must be active (asserted).
     void Draw(const editorui::PanelHost& panels, float seconds, bool isInputBlocked);
 
     // In the order of the tabs, for the question before closing the editor. Valid until one opens or closes.

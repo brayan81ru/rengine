@@ -49,16 +49,18 @@ void AddClear(rendercore::RenderGraph& graph, const char* name, rendercore::RdgT
 void AddCopy(rendercore::RenderGraph& graph, rendercore::RdgTextureId source, rendercore::RdgTextureId target,
              rhi::Extent2D sourceExtent, rhi::Extent2D targetExtent)
 {
+    // A pass of its own, so that there is a barrier between the two writes.
+    const bool isPartial = sourceExtent.width < targetExtent.width || sourceExtent.height < targetExtent.height;
+    if (isPartial)
+    {
+        AddClear(graph, "Composite.Clear", target);
+    }
     graph.AddPass("Composite", rendercore::RdgPassKind::Copy)
         .Read(source, rendercore::RdgAccess::CopyRead)
-        .Write(target, rendercore::RdgAccess::CopyWrite, rendercore::RdgLoad::Discard)
+        .Write(target, rendercore::RdgAccess::CopyWrite,
+               isPartial ? rendercore::RdgLoad::Keep : rendercore::RdgLoad::Discard)
         .Execute([source, target, sourceExtent, targetExtent](const rendercore::RdgPassContext& context) {
             nvrhi::ICommandList& commands = context.GetCommandList();
-            if (sourceExtent.width < targetExtent.width || sourceExtent.height < targetExtent.height)
-            {
-                commands.clearTextureFloat(&context.GetTexture(target), nvrhi::AllSubresources,
-                                           nvrhi::Color(0.0f, 0.0f, 0.0f, 1.0f));
-            }
             const nvrhi::TextureSlice slice =
                 nvrhi::TextureSlice().setSize(std::min(sourceExtent.width, targetExtent.width),
                                               std::min(sourceExtent.height, targetExtent.height));

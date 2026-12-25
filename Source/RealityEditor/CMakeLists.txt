@@ -19,6 +19,11 @@ add_library(RealityEditor STATIC
     Private/Assets/AssetSettingsView.cpp
     Private/Assets/AssetSourceFinder.cpp
     Private/Assets/CookPolicyReader.cpp
+    Private/Assets/CookedHashes.cpp
+    Private/Thumbnails/AssetThumbnails.cpp
+    Private/Thumbnails/ThumbnailDiskCache.cpp
+    Private/Thumbnails/ThumbnailKey.cpp
+    Private/Thumbnails/ThumbnailStage.cpp
     Private/Import/CookProgressOverlay.cpp
     Private/Import/CookQueue.cpp
     Private/Import/CookWorkspace.cpp
@@ -158,6 +163,16 @@ target_sources(RealityEditor
         Public/RealityEditor/Assets/AssetSettingsView.h
         Public/RealityEditor/Assets/AssetSourceFinder.h
         Public/RealityEditor/Assets/CookPolicyReader.h
+        Public/RealityEditor/Assets/CookedHashes.h
+        Public/RealityEditor/Thumbnails/AssetThumbnails.h
+        Public/RealityEditor/Thumbnails/AssetThumbnailsDesc.h
+        Public/RealityEditor/Thumbnails/ThumbnailDiskCache.h
+        Public/RealityEditor/Thumbnails/ThumbnailFileHeader.h
+        Public/RealityEditor/Thumbnails/ThumbnailImage.h
+        Public/RealityEditor/Thumbnails/ThumbnailKey.h
+        Public/RealityEditor/Thumbnails/ThumbnailStage.h
+        Public/RealityEditor/Thumbnails/ThumbnailStageStatus.h
+        Public/RealityEditor/Thumbnails/ThumbnailView.h
         Public/RealityEditor/Import/CookProgress.h
         Public/RealityEditor/Import/CookProgressOverlay.h
         Public/RealityEditor/Import/CookQueue.h

@@ -1890,6 +1890,18 @@ El Ticket E.22 se divide: las miniaturas solo necesitan E.22a.
 - Aceptación: dos vistas no duplican la memoria de mallas, texturas ni BLAS; con una sola vista, ni la imagen ni el tiempo de frame cambian fuera del ruido.
 - Nota: `SceneRenderer::CreateView`; lo común está en `SharedRenderResources`. Dos vistas en el mismo grafo dan, bit a bit, la imagen de dos renderers separados, con y sin ray tracing, y la segunda, con el mismo formato de salida, no compila pipelines. Benchmark Shipping antes/después, frame medio en ms: 6,65/6,60 de tarde, 9,60/9,29 con el Sol a 5° y 13,12/12,65 de noche (ruido). Verificado solo en Windows; sin compilar con GCC ni Apple Clang. Las comparaciones lentas de `ShadowsGpuTest` no se ejecutaron enteras, y la imagen de una sola vista no se comparó píxel a píxel con la del commit anterior. El editor aún no crea una segunda vista: es de E.23.
 
+### Ticket E.19j — Panel de detalles propio en cada editor de asset
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.19d | Spec: §3 (R3.19)
+- Alcance: los editores de material, textura y malla muestran sus detalles dentro de su pestaña, con divisor, ancho persistente, búsqueda y desplazamiento propios; el Inspector principal no cambia al activar una pestaña. Petición de QA del autor.
+- Aceptación: capturas de los tres editores con el Inspector mostrando la escena; el ancho se guarda y se lee.
+
+### Ticket E.19k — Herramientas de los campos de asset
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Depende de: E.19j | Spec: §3 (R3.19)
+- Alcance: asignar el seleccionado, mostrar en el navegador y quitar en `AssetPicker`; un hueco de malla sin material enseña el material por defecto sin cocinar. El Inspector muestra los ajustes de un asset solo sin entidad seleccionada. Petición de QA del autor.
+- Aceptación: test de compatibilidad y de deshacer sin GPU; capturas del Inspector y de los editores.
+
 ### Ticket E.22b — Varios viewports
 - Estado: Pendiente | Agente: `graphics-shader-eng` (renderer), `engine-ecs-anim-eng` (editor) | Módulo: RealityRenderer, RealityEditor
 - Depende de: E.22a, 9.7 | Spec: §7 (R7.14)
@@ -1908,7 +1920,7 @@ El Ticket E.23 se divide en E.23a (motor) y E.23b (editor). Los cambios en heade
 - Hecho: verificado en Windows con `OffscreenViewGpuTest` (0 píxeles de diferencia con una vista normal y en la escena, con cascadas y con sombras RT; sin pipelines nuevos ni errores de validación), `ViewportParityGpuTest` y los casos sin GPU de `ImGuiImages` y `SceneExtractor`. Crear la vista costaba 18-23 ms de CPU en un frame (Release): ahora se reparte en dos, de 15 ms y de 9-13 ms. Sigue siendo un tirón al pedir la primera imagen tras estar inactiva. Los tiempos de GPU de la escena no se han medido: la vista usa otro grafo y otro executor. Con sombras RT, 4 frames de asentamiento dejan hasta 60 de 16384 píxeles a más de 4 niveles de la imagen de 200 frames (`r.OffscreenView.SettleFrames`). Pendiente, anterior a este ticket: `AddCopy` de `FrameRenderer` da un error de sincronización (WRITE_AFTER_WRITE) si la escena es menor que la ventana. Linux y macOS pendientes de CI.
 
 ### Ticket E.23b — Miniaturas en el navegador y en los campos de asset
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `engine-ecs-anim-eng` | Módulo: RealityEditor, Apps
 - Depende de: E.19d, E.23a | Spec: §3 (R3.19)
 - Alcance: `AssetThumbnails` con `ThumbnailStage` (materiales, mallas, texturas 2D y fuentes), cola, caché en memoria y en disco (`.rthumb`), en las tarjetas, la lista y `AssetPicker`. El historial de carpetas, el orden y los filtros del navegador ya están hechos (E.16).
 - Archivos principales: `RealityEditor/Thumbnails, RealityEditor/Assets`

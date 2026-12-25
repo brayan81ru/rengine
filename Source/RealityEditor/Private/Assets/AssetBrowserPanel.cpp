@@ -6,6 +6,7 @@
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetDragPayload.h>
 #include <RealityEditor/Assets/AssetPresentation.h>
+#include <RealityEditor/Thumbnails/AssetThumbnails.h>
 #include <RealityEditorUI/Dialogs/DialogManager.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
@@ -90,8 +91,10 @@ bool FolderRow(std::string_view name, ImGuiTreeNodeFlags flags)
 } // namespace
 
 AssetBrowserPanel::AssetBrowserPanel(AssetCatalog& catalog, editorui::DialogManager& dialogs,
-                                     editorui::ToastManager& toasts, AssetBrowserActions actions)
+                                     editorui::ToastManager& toasts, AssetBrowserActions actions,
+                                     AssetThumbnails* thumbnails)
     : m_catalog(catalog)
+    , m_thumbnails(thumbnails)
     , m_dialogs(dialogs)
     , m_toasts(toasts)
     , m_actions(std::move(actions))
@@ -226,10 +229,17 @@ void AssetBrowserPanel::Select(std::vector<std::string> paths)
     {
         m_selected = paths.front();
         Enter(ParentOf(m_selected));
+        m_query.m_type = core::AssetType::Unknown;
+        m_isRevealPending = true;
     }
     m_selection = std::move(paths);
     std::ranges::sort(m_selection);
     ++m_selectionRevision;
+}
+
+std::string_view AssetBrowserPanel::GetPrimarySelection() const noexcept
+{
+    return IsSelected(m_selected) ? std::string_view(m_selected) : std::string_view{};
 }
 
 const std::string& AssetBrowserPanel::PathOf(const AssetListItem& item) const
@@ -628,6 +638,13 @@ void AssetBrowserPanel::DrawGrid(const std::vector<AssetListItem>& items)
 
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>((items.size() + columns - 1) / columns), card.y + ImGui::GetStyle().ItemSpacing.y);
+    for (std::size_t i = 0; m_isRevealPending && i < items.size(); ++i)
+    {
+        if (PathOf(items[i]) == m_selected)
+        {
+            clipper.IncludeItemByIndex(static_cast<int>(i / columns));
+        }
+    }
     while (clipper.Step())
     {
         for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
@@ -658,12 +675,22 @@ void AssetBrowserPanel::DrawGrid(const std::vector<AssetListItem>& items)
                     description.typeName = AssetPresentation::GetTypeName(entry.m_type);
                     description.icon = AssetPresentation::GetIcon(entry.m_type);
                     description.color = AssetPresentation::GetColor(entry.m_type);
+                    // The clipper gives only the visible rows: only those are asked for.
+                    if (m_thumbnails != nullptr)
+                    {
+                        description.thumbnail = m_thumbnails->Get(entry);
+                    }
                 }
                 description.isSelected = IsSelected(*path);
                 ImGui::PushID(path->c_str());
                 const bool isPressed = ImGui::InvisibleButton("##AssetTile", card);
                 AssetCardDrawing::Draw(description, tile);
                 HandleItem(items, i, isPressed);
+                if (m_isRevealPending && *path == m_selected)
+                {
+                    ImGui::SetScrollHereY();
+                    m_isRevealPending = false;
+                }
                 ImGui::PopID();
             }
         }
@@ -696,6 +723,13 @@ void AssetBrowserPanel::DrawList(const std::vector<AssetListItem>& items)
     const AssetCatalogData& data = m_catalog.GetData();
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(items.size()));
+    for (std::size_t i = 0; m_isRevealPending && i < items.size(); ++i)
+    {
+        if (PathOf(items[i]) == m_selected)
+        {
+            clipper.IncludeItemByIndex(static_cast<int>(i));
+        }
+    }
     while (clipper.Step())
     {
         for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
@@ -712,11 +746,22 @@ void AssetBrowserPanel::DrawList(const std::vector<AssetListItem>& items)
                 ImGui::Selectable("##AssetRow", IsSelected(path),
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
             HandleItem(items, static_cast<std::size_t>(row), isPressed);
+            if (m_isRevealPending && path == m_selected)
+            {
+                ImGui::SetScrollHereY();
+                m_isRevealPending = false;
+            }
             ImGui::SameLine(0.0f, 0.0f);
-            editorui::IconItem(entry != nullptr ? AssetPresentation::GetIcon(type) : editorui::Icon::Folder,
-                               ImGui::GetTextLineHeight(),
-                               entry != nullptr ? AssetPresentation::GetColor(type)
-                                                : editorui::EditorTheme::Get().GetPalette().textMuted);
+            const float side = ImGui::GetTextLineHeight();
+            const ThumbnailView thumbnail =
+                entry != nullptr && m_thumbnails != nullptr ? m_thumbnails->Get(*entry) : ThumbnailView{};
+            AssetCardDrawing::DrawImage(
+                *ImGui::GetWindowDrawList(), thumbnail,
+                entry != nullptr ? AssetPresentation::GetIcon(type) : editorui::Icon::Folder,
+                ImGui::GetColorU32(entry != nullptr ? AssetPresentation::GetColor(type)
+                                                    : editorui::EditorTheme::Get().GetPalette().textMuted),
+                ImGui::GetCursorScreenPos(), side);
+            ImGui::Dummy(ImVec2(side, side));
             ImGui::SameLine();
             ImGui::TextUnformatted(name.data(), name.data() + name.size());
             ImGui::TableNextColumn();

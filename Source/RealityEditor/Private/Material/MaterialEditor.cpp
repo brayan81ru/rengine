@@ -297,7 +297,7 @@ void MaterialEditor::DrawDetails()
             editorui::PropertyRow row(
                 {.label = "Parent", .tooltip = "The material that this instance takes its values from."});
             const editorui::EditResult result =
-                m_context.m_picker.Draw(parent, core::AssetType::Material, false);
+                m_context.m_picker.Draw(parent, core::AssetType::Material, false, false);
             static_cast<void>(row.End());
             if (result.changed && !m_document->SetParent(parent))
             {
@@ -359,6 +359,11 @@ void MaterialEditor::OnAssetsChanged()
         m_isWaitingForCook = false;
     }
     Sync();
+}
+
+bool MaterialEditor::HasDrafts() const noexcept
+{
+    return m_document->IsModified() || m_isWaitingForCook;
 }
 
 bool MaterialEditor::HasUnappliedChanges() const

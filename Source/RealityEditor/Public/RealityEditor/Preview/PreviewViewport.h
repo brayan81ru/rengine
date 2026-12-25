@@ -53,6 +53,7 @@ public:
     void Draw(PreviewStage& stage, const Frame& frame);
 
     void FrameAsset(const core::Aabb& bounds) noexcept; // Looks at all of it from the initial side.
+    static void FrameAsset(EditorCamera& camera, const core::Aabb& bounds) noexcept; // The same, of any camera.
 
     // Of the last Draw. key: SceneViewSettings::key, of the document.
     PreviewFrame MakeFrame(const PreviewStage& stage, std::uint64_t key) const noexcept;

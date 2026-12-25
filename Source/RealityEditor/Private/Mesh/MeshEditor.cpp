@@ -1,3 +1,4 @@
+#include <RealityCore/Formats/EngineContent.h>
 #include <RealityEditor/Mesh/MeshEditor.h>
 
 #include <RealityAssetMeta/AssetMetaTypes.h>
@@ -155,6 +156,11 @@ void MeshEditor::SyncMaterials()
         if (m_shown.m_materialMode == assetmeta::ModelMaterialMode::External)
         {
             material = MeshMaterialSlots::GetMaterial(m_shown, *m_facts, slot, m_context.m_catalog);
+            // None in the .rmeta: the default one once cooked.
+            if (material.m_value == 0 && MeshMaterialSlots::Find(m_shown, *m_facts, slot).has_value())
+            {
+                material = core::EngineContent::kDefaultMaterial;
+            }
         }
         // Zero: that of the cooked mesh, also until the chosen one is cooked.
         const AssetCatalogEntry* const found = m_context.m_catalog.Find(material);

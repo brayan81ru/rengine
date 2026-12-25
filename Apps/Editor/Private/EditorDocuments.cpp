@@ -4,6 +4,7 @@
 #include "EditorLog.h"
 #include "SplashScreen.h"
 
+#include <RealityCore/CVar/CVarRegistry.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
@@ -86,6 +87,10 @@ void EditorApplication::CreateDocuments()
                               return editor::MeshEditor::Open(*m_documentContext, entry, errors);
                           });
     AddDocumentCommands();
+    if (const std::int32_t width = m_project->GetUserState().m_documentDetailsWidth; width > 0)
+    {
+        m_registry.Set("sys.Editor.Documents.DetailsWidth", width, core::CVarLayer::Runtime);
+    }
 }
 
 void EditorApplication::AddDocumentCommands()

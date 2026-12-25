@@ -390,6 +390,12 @@ std::unique_ptr<MaterialDocument> MaterialDocument::Open(const AssetCatalogEntry
 {
     if (!IsSource(entry.m_file))
     {
+        if (entry.m_file.empty() && entry.m_cookedPath.starts_with("Engine/"))
+        {
+            errors.push_back(entry.m_path + " is content of the engine: objects and previews show it, and it has no "
+                             "source in the project to edit.");
+            return nullptr;
+        }
         errors.push_back(entry.m_path
                          + " is inside of a model: in the settings of the model, set it to import its materials, and "
                            "edit the files that it writes.");

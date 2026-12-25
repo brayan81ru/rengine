@@ -8,6 +8,7 @@
 #include <RealityCore/Assets/LooseAssetSource.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
+#include <RealityEditor/Assets/CookedHashes.h>
 
 #include <algorithm>
 #include <map>
@@ -324,6 +325,15 @@ AssetCatalogData AssetCatalogScanner::Scan(const AssetCatalogDesc& desc, const c
         entry.m_isCooked = true;
         AddFolder(folders, entry.m_folder);
         Add(data, std::move(entry));
+    }
+    if (manifestSource)
+    {
+        const auto hashes = CookedHashes::Compute(manifestSource->GetManifest());
+        for (AssetCatalogEntry& entry : data.m_entries)
+        {
+            const auto found = hashes.find(entry.m_id.m_value);
+            entry.m_cookedHash = found == hashes.end() ? 0 : found->second;
+        }
     }
     data.m_folders.assign(folders.begin(), folders.end());
     return data;

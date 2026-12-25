@@ -2,6 +2,7 @@
 
 #include <RealityEditor/Scene/IEditedScene.h>
 #include <RealityEditor/Scene/SceneSessionStatus.h>
+#include <RealityEngine/Application/LoadProgress.h>
 #include <RealityEngine/Camera/CameraComponent.h>
 #include <RealityRHI/Platform/Extent2D.h>
 
@@ -117,6 +118,11 @@ public:
     // assets of the scene stay loaded. world: with its transforms up to date.
     void ExtractPreview(const engine::World& world, const EditorCamera& camera, rhi::Extent2D extent,
                         renderer::SceneProxy& proxy);
+
+    // A second image of the frame, of another world, such as a thumbnail: after Extract or ExtractPreview. See
+    // SceneExtractor::ExtractView. world: with its transforms up to date. extent: not empty.
+    engine::LoadProgress ExtractOffscreen(const engine::World& world, const EditorCamera& camera, rhi::Extent2D extent,
+                                          renderer::SceneProxy& proxy);
 
     // To give it drafts of materials.
     engine::SceneExtractor& GetExtractor() noexcept;

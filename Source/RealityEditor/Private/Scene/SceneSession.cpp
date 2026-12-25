@@ -398,6 +398,14 @@ void SceneSession::ExtractPreview(const engine::World& world, const EditorCamera
     }
 }
 
+engine::LoadProgress SceneSession::ExtractOffscreen(const engine::World& world, const EditorCamera& camera,
+                                                    rhi::Extent2D extent, renderer::SceneProxy& proxy)
+{
+    const engine::LoadProgress progress = m_impl->assets->GetExtractor().ExtractView(world, proxy);
+    proxy.camera = camera.MakeProxy(extent);
+    return progress;
+}
+
 engine::SceneExtractor& SceneSession::GetExtractor() noexcept
 {
     return m_impl->assets->GetExtractor();

@@ -25,11 +25,15 @@ public:
     // Inside the window of the central area. Only of the active document, once per frame.
     virtual void Draw(const AssetDocumentArea& area) = 0;
 
-    // The content of the window of the inspector. Only of the active document, after Draw.
+    // The content of the details panel of its tab, beside the preview. Only of the active document, after Draw.
     virtual void DrawDetails() = 0;
 
     // Of the last Draw.
     virtual PreviewFrame GetPreviewFrame() const = 0;
+
+    // What it gives to the renderer in place of cooked assets, such as a material that is edited, which every world of
+    // the frame then shows: no thumbnail is made meanwhile.
+    virtual bool HasDrafts() const noexcept { return false; }
 
     // The assets have been cooked again, or the catalog has changed. What was read of cooked files is read again; what the
     // user has not saved stays.

@@ -20,7 +20,8 @@ class SceneSession;
 // What the thumbnail of an asset shows, drawn by the renderer of the game:
 //
 //   Material   PreviewStage, on a sphere, as the material editor starts.
-//   Mesh       PreviewStage, framed as PreviewViewport::FrameAsset does. It shows a point until its bounds are known.
+//   Mesh       PreviewStage, seen as PreviewViewport::FrameAsset does but closer, as the material. It shows a point until its
+//              bounds are known.
 //   Texture    A 2D one, whole, with TexturePreviewProxy: with its alpha over a checkerboard, a normal map with its Z, an HDR
 //              one with the exposure 0. The image has its aspect. A cube, an array or a 3D one fails.
 //   Font       sys.Editor.Thumbnails.FontText ("Aa" by default), with renderer::TextLayout over a plain color.

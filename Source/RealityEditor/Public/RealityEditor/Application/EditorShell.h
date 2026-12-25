@@ -43,7 +43,7 @@ public:
         ImVec2 toastOrigin{}; // Top left corner of the scene.
         bool isNavigating = false; // See ShortcutContext.
         bool isViewportFocused = false; // Then the focused panel is kViewportPanel.
-        // An asset is in the central area: without a focused panel, or in the inspector, it is kDocumentPanel.
+        // An asset is in the central area: without a focused panel, such as in its own window, it is kDocumentPanel.
         bool isDocumentActive = false;
     };
 

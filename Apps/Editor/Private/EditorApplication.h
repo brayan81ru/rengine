@@ -36,6 +36,7 @@ class IAssetDocument;
 struct AssetDocumentContext;
 class AssetInspector;
 class AssetPicker;
+class AssetThumbnails;
 class SceneOpenDialog;
 class ConsolePanel;
 class CookQueue;
@@ -156,6 +157,7 @@ private:
     void DrawDocumentTabs();
     void DrawDocument(float seconds); // The active one, if any, which is then m_drawnDocument.
     void ExtractDocument(engine::FrameProxy& proxy); // Of m_drawnDocument.
+    void ExtractThumbnail(engine::FrameProxy& proxy); // After the scene or the document, in every such frame.
     // The editors of settings that there are.
     std::vector<editor::ISettingsEditor*> GetSettingsEditors() const;
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
@@ -237,6 +239,7 @@ private:
     std::unique_ptr<editor::SceneRecovery> m_recovery;
     std::unique_ptr<editor::SceneDocumentCommands> m_documentCommands;
     std::unique_ptr<editor::AssetCatalog> m_assetCatalog; // Its scan runs in the workers of m_host.
+    std::unique_ptr<editor::AssetThumbnails> m_thumbnails; // Before what draws them.
     std::unique_ptr<editor::AssetPicker> m_assetPicker;
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.

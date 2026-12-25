@@ -168,13 +168,18 @@ void PreviewViewport::Draw(PreviewStage& stage, const Frame& frame)
 
 void PreviewViewport::FrameAsset(const core::Aabb& bounds) noexcept
 {
+    FrameAsset(m_camera, bounds);
+}
+
+void PreviewViewport::FrameAsset(EditorCamera& camera, const core::Aabb& bounds) noexcept
+{
     if (bounds.IsEmpty())
     {
         return;
     }
     const double radius = std::max(static_cast<double>(glm::length(bounds.GetExtents())), 0.05);
-    m_camera.SetPose(m_camera.GetPosition(), kYaw, kPitch);
-    m_camera.Focus(glm::dvec3(bounds.GetCenter()), radius * kDistanceByRadius);
+    camera.SetPose(camera.GetPosition(), kYaw, kPitch);
+    camera.Focus(glm::dvec3(bounds.GetCenter()), radius * kDistanceByRadius);
 }
 
 PreviewFrame PreviewViewport::MakeFrame(const PreviewStage& stage, std::uint64_t key) const noexcept

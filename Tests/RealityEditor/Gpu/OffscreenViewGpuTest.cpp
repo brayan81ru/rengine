@@ -149,7 +149,7 @@ struct OffscreenFixture
         const auto start = std::chrono::steady_clock::now();
         {
             const rhi::PipelineCreationBan ban;
-            REQUIRE(renderer->Draw(isStage ? *stageTarget : *sceneTarget, isStage ? 2 : 1, proxy));
+            REQUIRE(renderer->Draw(isStage ? *stageTarget : *sceneTarget, isStage ? 2 : sceneGeneration, proxy));
         }
         drawMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         frames.End();
@@ -211,6 +211,7 @@ struct OffscreenFixture
     editortests::SceneReadback readback;
     rhi::FramesInFlight frames;
     nvrhi::TextureHandle sceneTarget;
+    std::uint64_t sceneGeneration = 1;
     nvrhi::TextureHandle stageTarget;
     editor::PreviewStage stage;
     editor::EditorCamera sceneCamera;
@@ -238,6 +239,15 @@ TEST_CASE("An offscreen view gives the image of a normal one, and the scene does
         OffscreenFixture f(device);
         f.WaitForLoads();
         CHECK_FALSE(f.IsCreated());
+
+        // A scene smaller than the window: the rest is cleared, without a hazard between the two writes.
+        const nvrhi::TextureHandle window = f.sceneTarget;
+        f.sceneTarget = f.CreateTarget({kScene.width + 16, kScene.height + 16});
+        f.sceneGeneration = 3;
+        f.Frame(false, false, 0);
+        CHECK(device.WaitIdle());
+        f.sceneTarget = window;
+        f.sceneGeneration = 4;
 
         // Loads the stage. Its materials may need pipelines, which the workers create.
         CHECK(f.WaitForImage(1).m_pixels.size() == std::size_t{kThumbnail.width} * kThumbnail.height * 4);

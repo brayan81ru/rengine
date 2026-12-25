@@ -2,7 +2,7 @@
 
 Tickets E.19a a E.23b, E.26f, E.30a a E.30c y 8.3a a 8.3c de `MASTER_PLAN.md`. Contratos en `RealityAssetMeta/Material`, `RealityRenderer/{Scene,Preview}`, `RealityEngine/Application/Offscreen*` y `RealityEditor/{Documents,Preview,Material,Mesh,Texture,Assets,Thumbnails,Profiler}`. Los materiales, en `materials.md` y `docs/formats/rmaterial.md`.
 
-Estado: E.19a a E.19i, E.22a, E.23a y E.26f implementados. E.23b, E.30a, E.30b y E.30c tienen sus headers nuevos escritos, sin implementar.
+Estado: E.19a a E.19i, E.22a, E.23a, E.23b y E.26f implementados. E.30a, E.30b y E.30c tienen sus headers nuevos escritos, sin implementar.
 
 ## Principios
 
@@ -26,7 +26,7 @@ Rutas de `C:\dev\ReallityEngineC++\engine\src\Reallity`.
 | `MaterialNodeLibrary*`, `MaterialGraphCompiler*` | 8.3a | Solo los nodos con soporte; genera la función de superficie |
 | `CurveField`, `GradientField` | E.20d | Sobre `ParameterCurve` y `ColorGradient` |
 | `ThumbnailQueue`, `ThumbnailRenderer`, `ThumbnailCache` | `OffscreenView`, `AssetThumbnails`, `ThumbnailStage` | Igual idea: de una en una, imagen vieja hasta la nueva, LRU. Se añade la caché en disco |
-| `ContentBrowserWidgets`, `AssetSort` | `AssetCardDrawing`, `AssetBrowserPanel` | Tarjetas, historial de carpetas, filtros y orden ya están; falta la imagen de la tarjeta (E.23b) |
+| `ContentBrowserWidgets`, `AssetSort` | `AssetCardDrawing`, `AssetBrowserPanel` | Tarjetas con su imagen, historial de carpetas, filtros y orden |
 
 No se traen, porque el motor no los tiene: sRGB manual, invertir el canal verde o la imagen y el umbral de cobertura de alfa. El uso de una textura lo decide el shader que la usa.
 
@@ -122,6 +122,22 @@ AssetThumbnails::Get (tarjetas visibles) -> memoria | disco | cola
 - `SceneSession::ExtractOffscreen(world, camera, extent, proxy) -> LoadProgress`, sobre `ExtractView`.
 - `AssetCardDrawing::Card` gana la imagen y su aspecto. `AssetBrowserPanel` y `AssetPicker` reciben un `AssetThumbnails*`, que puede ser nulo.
 - `EditorApplication` crea `AssetThumbnails` antes de los paneles, llama a `Extract` tras extraer la escena o el documento y espera a `IsBusy` con `--screenshot`.
+
+**Añadido al implementar E.23b**
+- `SceneExtractor::UseViewTexture(id) -> LoadProgress`: el estado de carga de la textura de una miniatura de textura o de fuente.
+- `IAssetDocument::HasDrafts()`: mientras un documento sustituye assets cocinados (también entre guardar y cocinar) no se dibuja ninguna miniatura; tampoco mientras el catálogo escanea.
+- `PreviewViewport::FrameAsset(camera, bounds)` estática. Las miniaturas de mallas y materiales se ven al 65 % de esa distancia: con la de la previsualización el asset ocupa poco en una tarjeta.
+- Un material del motor sin fuente (`Engine/Materials/DefaultGrid`) no se abre, y el aviso dice por qué.
+
+## Detalles de cada editor de asset (E.19j)
+
+Los editores de asset no usan el Inspector principal. `AssetDocumentHost` parte el área de cada pestaña: previsualización a la izquierda (`IAssetDocument::Draw`) y panel de detalles a la derecha (`IAssetDocument::DrawDetails`), con su búsqueda y su desplazamiento, separados por un divisor. El ancho es `sys.Editor.Documents.DetailsWidth` y se guarda en el estado de usuario del proyecto. El Inspector sigue mostrando la selección de la escena, o los ajustes de importación del asset seleccionado en el navegador, y en él `Ctrl+Z` es de la escena o del asset, no del documento. Todo editor nuevo (grafo de materiales) lo hereda por implementar `IAssetDocument`.
+
+## Campos de asset (E.19k)
+
+`AssetPicker` es el único campo de asset (Inspector, editores de material y malla y los futuros): lista, arrastrar y soltar y, como en el editor anterior, tres botones: asignar el asset seleccionado en el navegador (solo si es del tipo del campo y está cocinado; si no, la ayuda dice por qué), mostrar el asignado en el navegador (abre el panel, entra en su carpeta, quita el filtro de tipo y desplaza hasta él) y quitarlo (salvo donde hace falta, como el padre de una instancia). En un campo de solo lectura solo queda mostrar. Todo cambio es un paso de deshacer.
+
+Para que el campo del Inspector sirva, los ajustes de importación del asset seleccionado solo ocupan el Inspector cuando no hay ninguna entidad seleccionada.
 
 ## Calidad del proyecto (E.30a)
 
