@@ -80,7 +80,7 @@ std::optional<CookedAsset> CookCache::Find(const CookCacheRecord& record) const
     }
     // The hash at the end covers everything before it.
     const std::span<const std::byte> content = std::span(*file).first(file->size() - sizeof(std::uint64_t));
-    core::BinaryReader end(std::span(*file).subspan(content.size()));
+    core::BinaryReader end{std::span(*file).subspan(content.size())};
     std::uint64_t hash = 0;
     if (!end.Read(hash) || hash != core::Fnv1a64::Hash(content))
     {
