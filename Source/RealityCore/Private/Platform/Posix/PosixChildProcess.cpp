@@ -47,7 +47,7 @@ bool ReadSome(int descriptor, std::string& output, bool& isClosed)
 } // namespace
 
 std::vector<char*> PosixChildProcess::MakeArgv(const std::filesystem::path& executable,
-                                               std::span<const std::string> arguments, char** environment)
+                                               std::span<const std::string> arguments)
 {
     std::vector<char*> argv;
     argv.reserve(arguments.size() + 2);
@@ -152,7 +152,7 @@ ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono
 }
 
 std::string PosixChildProcess::StartDetached(const std::filesystem::path& executable,
-                                             std::span<const std::string> arguments)
+                                             std::span<const std::string> arguments, char** environment)
 {
     const std::vector<char*> argv = MakeArgv(executable, arguments);
     if (argv.empty())
