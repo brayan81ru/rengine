@@ -51,7 +51,7 @@ struct ResourcesFixture : SceneFixture
         : SceneFixture(usedDevice)
         , bindingSets(usedDevice)
         , context{usedDevice, pipelines, *tables, samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs, materials.generated))
     {
         REQUIRE(resources);
     }
@@ -59,6 +59,7 @@ struct ResourcesFixture : SceneFixture
     void Apply()
     {
         CHECK(resources->Apply(scene.assets));
+        resources->FinishReplacements();
         scene.assets.Clear();
     }
 

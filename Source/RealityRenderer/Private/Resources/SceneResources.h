@@ -13,6 +13,11 @@ namespace reality::core
 class MaterialShaderRegistry;
 }
 
+namespace reality::rendercore
+{
+class GeneratedShaderSource;
+}
+
 namespace reality::renderer
 {
 
@@ -27,10 +32,11 @@ class SceneResources
 {
 public:
     // nullptr, with the reason logged, if the buffer of materials or a table of meshes could not be created.
-    // registry and programs: see MaterialLibrary::Create.
+    // registry, programs and generated: see MaterialLibrary::Create.
     static std::unique_ptr<SceneResources> Create(const RendererContext& context,
                                                   const core::MaterialShaderRegistry& registry,
-                                                  MaterialPrograms& programs);
+                                                  MaterialPrograms& programs,
+                                                  rendercore::GeneratedShaderSource& generated);
 
     SceneResources(const SceneResources&) = delete;
     SceneResources& operator=(const SceneResources&) = delete;
@@ -39,6 +45,10 @@ public:
     // parameters of the materials; and submits the copies. It
     // submits earlier too, between two assets, when more than r.Upload.MaxRetainedMemory is pending.
     bool Apply(const SceneAssetUpdates& updates);
+
+    // After MaterialPrograms::Update: see MaterialLibrary::FinishReplacements. The textures that were released meanwhile
+    // are freed when no material is waiting.
+    bool FinishReplacements();
 
     const TextureResources& GetTextures() const noexcept { return m_textures; }
     const MaterialLibrary& GetMaterials() const noexcept { return *m_materials; }

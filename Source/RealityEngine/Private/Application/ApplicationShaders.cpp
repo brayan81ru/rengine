@@ -1,9 +1,13 @@
 #include <RealityEngine/Application/ApplicationShaders.h>
 
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityRHI/Device/Device.h>
+#include <RealityRenderCore/Shaders/GeneratedShaderSource.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/Shaders/ShaderDirectory.h>
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
+
+#include <string>
 
 // The only place of the engine that tells Shipping apart for shaders.
 #if !REALITY_SHIPPING
@@ -21,7 +25,8 @@ struct ApplicationShaders::Impl
         : compiled(shaderDirectory)
         , compiler(rendercore::HlslCompiler::GetBuildDesc())
         , source(compiled, compiler)
-        , shaders(device, source)
+        , generated(source, std::string(core::GeneratedMaterialShader::kPathPrefix))
+        , shaders(device, generated)
         , pipelines(device, shaders, workers)
         , reloader(workers, source, shaders, pipelines, rendercore::HlslCompiler::GetBuildDesc().sourceRoot)
     {
@@ -38,6 +43,7 @@ struct ApplicationShaders::Impl
     rendercore::ShaderDirectory compiled;
     rendercore::HlslCompiler compiler;
     rendercore::HlslShaderSource source;
+    rendercore::GeneratedShaderSource generated;
     rendercore::ShaderLibrary shaders;
     rendercore::PipelineLibrary pipelines;
     rendercore::ShaderReloader reloader;
@@ -54,7 +60,8 @@ struct ApplicationShaders::Impl
 {
     Impl(rhi::Device& device, const std::filesystem::path& shaderDirectory, core::ThreadPool& workers)
         : compiled(shaderDirectory)
-        , shaders(device, compiled)
+        , generated(compiled, std::string(core::GeneratedMaterialShader::kPathPrefix))
+        , shaders(device, generated)
         , pipelines(device, shaders, workers)
     {
     }
@@ -62,6 +69,7 @@ struct ApplicationShaders::Impl
     void Update() { pipelines.Update(); }
 
     rendercore::ShaderDirectory compiled;
+    rendercore::GeneratedShaderSource generated;
     rendercore::ShaderLibrary shaders;
     rendercore::PipelineLibrary pipelines;
 };
@@ -84,6 +92,11 @@ ApplicationShaders::~ApplicationShaders() = default;
 rendercore::PipelineLibrary& ApplicationShaders::GetPipelines() noexcept
 {
     return m_impl->pipelines;
+}
+
+rendercore::GeneratedShaderSource& ApplicationShaders::GetGenerated() noexcept
+{
+    return m_impl->generated;
 }
 
 void ApplicationShaders::Update()

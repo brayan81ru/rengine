@@ -69,7 +69,7 @@ struct CullingFixture
         : f(device)
         , bindingSets(device)
         , context{device, f.pipelines, *f.tables, f.samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs, materials.generated))
         , buffers(renderer::FrameBuffers::Create(context))
         , gpuScene(renderer::GpuScene::Create(context))
         , bindings(renderer::SceneBindings::Create(context))

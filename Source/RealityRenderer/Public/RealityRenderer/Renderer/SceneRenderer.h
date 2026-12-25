@@ -18,6 +18,7 @@ struct MaterialProgramRef;
 
 namespace reality::rendercore
 {
+class GeneratedShaderSource;
 class PipelineLibrary;
 class RenderGraph;
 }
@@ -127,6 +128,8 @@ public:
     // shaders, and the debug views, the final image.
     // registry: the material shaders that the scene can use. Frozen, and with those of core::CoreMaterialShaders. A
     // shader base with core::ShaderBaseDesc::m_hasCustomData is not supported yet: nullptr.
+    // generated: where it leaves the shaders that come inside of the materials (core::GeneratedMaterialShader). It must be
+    // the source of the ShaderLibrary of pipelines.
     // outputFormat: of the texture that AddPasses writes, such as Swapchain::GetFormat. sRGB formats are written with
     // linear values; for any other, the shader applies the curve of sRGB.
     // hasTools: there will be a selection and debug draw from the start, as in the editor. Otherwise the pipelines of the
@@ -134,6 +137,7 @@ public:
     static std::unique_ptr<SceneRenderer> Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                  rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
                                                  const core::MaterialShaderRegistry& registry,
+                                                 rendercore::GeneratedShaderSource& generated,
                                                  nvrhi::Format outputFormat, bool hasTools = true);
     ~SceneRenderer();
 
@@ -164,6 +168,9 @@ public:
     // copies. Exactly once for each frame of the RenderThread, in one of the views and for all of them, after
     // PipelineLibrary::Update and before any AddPasses. It keeps no
     // handle: the files may leave the memory as soon as the proxy is cleared.
+    //
+    // A material that is released and loaded in the same call is drawn as it was until the pipelines of the new one are
+    // ready, or one of them fails.
     //
     // An asset that cannot be created is logged and counts as missing: the mesh is not drawn, the material is the
     // default one, and the texture is as if the material did not have it.

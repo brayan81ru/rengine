@@ -1,0 +1,42 @@
+{
+    "version": 1,
+    "parameters": [
+        {"name": "TileColor", "value": [0.32, 0.55, 0.5, 1.0], "displayName": "Tile Color", "tooltip": "Color of the clear part of the texture.", "category": "Surface", "color": true, "min": 0.0, "max": 1.0},
+        {"name": "GroutColor", "value": [0.05, 0.045, 0.04, 1.0], "displayName": "Grout Color", "tooltip": "Color of the dark part of the texture.", "category": "Surface", "color": true, "min": 0.0, "max": 1.0},
+        {"name": "TileRoughness", "value": 0.15, "displayName": "Tile Roughness", "tooltip": "Perceptual roughness of the clear part.", "category": "Surface", "min": 0.0, "max": 1.0},
+        {"name": "GroutRoughness", "value": 0.85, "displayName": "Grout Roughness", "tooltip": "Perceptual roughness of the dark part.", "category": "Surface", "min": 0.0, "max": 1.0},
+        {"name": "Tiling", "value": [4.0, 4.0], "displayName": "Tiling", "tooltip": "How many times the texture repeats.", "category": "Coordinates", "min": 0.01, "max": 100.0}
+    ],
+    "textures": [
+        {"name": "Pattern", "usage": "color", "path": "Props/FloorTiles.dds", "displayName": "Pattern", "tooltip": "Its red channel chooses between grout and tile.", "category": "Surface"}
+    ],
+    "nextNodeId": 13,
+    "nodes": [
+        {"id": 1, "type": "Output.Core_PBR", "position": [1080.0, 0.0]},
+        {"id": 2, "type": "Parameter.Float2", "position": [0.0, 60.0], "properties": {"Name": "Tiling"}},
+        {"id": 3, "type": "UV.TilingOffset", "position": [240.0, 60.0]},
+        {"id": 4, "type": "Texture.Color", "position": [240.0, -80.0], "properties": {"Name": "Pattern"}},
+        {"id": 5, "type": "Texture.Sample", "position": [480.0, 0.0]},
+        {"id": 6, "type": "Parameter.Float4", "position": [480.0, -320.0], "properties": {"Name": "GroutColor"}},
+        {"id": 7, "type": "Parameter.Float4", "position": [480.0, -160.0], "properties": {"Name": "TileColor"}},
+        {"id": 8, "type": "Math.Lerp.Float3", "position": [780.0, -160.0]},
+        {"id": 9, "type": "Parameter.Float", "position": [480.0, 220.0], "properties": {"Name": "GroutRoughness"}},
+        {"id": 10, "type": "Parameter.Float", "position": [480.0, 320.0], "properties": {"Name": "TileRoughness"}},
+        {"id": 11, "type": "Math.Lerp.Float", "position": [780.0, 220.0]},
+        {"id": 12, "type": "Math.Saturate.Float", "position": [640.0, 100.0]}
+    ],
+    "connections": [
+        {"from": 2, "output": "Value", "to": 3, "input": "Tiling"},
+        {"from": 3, "output": "UV", "to": 5, "input": "UV"},
+        {"from": 4, "output": "Texture", "to": 5, "input": "Texture"},
+        {"from": 5, "output": "R", "to": 12, "input": "A"},
+        {"from": 6, "output": "Value", "to": 8, "input": "A"},
+        {"from": 7, "output": "Value", "to": 8, "input": "B"},
+        {"from": 12, "output": "Result", "to": 8, "input": "T"},
+        {"from": 9, "output": "Value", "to": 11, "input": "A"},
+        {"from": 10, "output": "Value", "to": 11, "input": "B"},
+        {"from": 12, "output": "Result", "to": 11, "input": "T"},
+        {"from": 8, "output": "Result", "to": 1, "input": "baseColor"},
+        {"from": 11, "output": "Result", "to": 1, "input": "roughness"}
+    ]
+}

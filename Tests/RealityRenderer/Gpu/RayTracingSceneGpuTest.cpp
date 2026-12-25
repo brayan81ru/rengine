@@ -78,7 +78,7 @@ struct TraceFixture : SceneFixture
         : SceneFixture(usedDevice)
         , bindingSets(usedDevice)
         , context{usedDevice, pipelines, *tables, samplers, bindingSets, true}
-        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs, materials.generated))
         , gpuScene(renderer::GpuScene::Create(context))
         , blas(renderer::RayTracingMeshes::Create(context))
         , rayTracing(blas ? renderer::RayTracingScene::Create(context, *blas) : nullptr)

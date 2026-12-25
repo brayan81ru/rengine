@@ -66,10 +66,13 @@ public:
 
     // The id of the program, the same one for equal programs. It is requested to every pass as
     // PipelineUrgency::InUse, without waiting, or raised to it if it was there.
-    MaterialProgramId Request(const MaterialProgram& program);
+    // generated: the description of a shader that is not of the registry, which is kept to name it. nullptr: it is of it.
+    MaterialProgramId Request(const MaterialProgram& program,
+                              std::shared_ptr<const core::MaterialShaderDesc> generated = nullptr);
 
     // Requests as PipelineUrgency::Predicted those that the game is going to use, so that no material has to wait for them
     // later. Those that the registry does not have, or with an option that it does not know, are logged and skipped.
+    // Those of core::GeneratedMaterialShader::IsGeneratedName only count as foreseen: their code comes with their material.
     void Prewarm(std::span<const core::MaterialProgramRef> programs);
 
     // Those that Request added after the first Prewarm: the list of the game did not foresee them. Each one once, logged
@@ -81,6 +84,9 @@ public:
 
     // The program itself if all its pipelines are ready, and otherwise Fallback.
     MaterialProgramId GetUsable(MaterialProgramId id) const noexcept;
+
+    // Whether some of its pipelines are still being created, and none has failed.
+    bool IsPending(MaterialProgramId id) const noexcept;
 
     // Whether its objects must not be drawn at all, nor have a shadow: r.Pipelines.HideUnready, and its pipelines are
     // pending. One that failed is drawn with the fallback, because it would never appear.

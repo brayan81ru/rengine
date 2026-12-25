@@ -10,6 +10,7 @@ add_library(RealityRenderCore STATIC
     Private/RDG/RenderGraph.cpp
     Private/RenderCoreLogCategories.cpp
     Private/RenderThread/RenderThread.cpp
+    Private/Shaders/GeneratedShaderSource.cpp
     Private/Shaders/PipelineBuilder.cpp
     Private/Shaders/PipelineCacheSaver.cpp
     Private/Shaders/PipelineCompileQueue.cpp
@@ -76,6 +77,7 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/RenderThread/RenderThreadStats.h
         Public/RealityRenderCore/Shaders/ComputePipelineId.h
         Public/RealityRenderCore/Shaders/ComputePipelineRequest.h
+        Public/RealityRenderCore/Shaders/GeneratedShaderSource.h
         Public/RealityRenderCore/Shaders/GraphicsPipelineId.h
         Public/RealityRenderCore/Shaders/GraphicsPipelineRequest.h
         Public/RealityRenderCore/Shaders/IShaderSource.h

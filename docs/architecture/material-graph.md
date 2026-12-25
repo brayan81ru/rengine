@@ -1,6 +1,6 @@
 # Grafo de materiales
 
-Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a y 8.3b1. Del resto, solo los headers. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
+Tickets 8.3a a 8.3e, E.20a a E.20d, E.21a y E.21b de `MASTER_PLAN.md`. Implementado: 8.3a, 8.3b1 y 8.3b2. Del resto, solo los headers. Formatos: [rmatgraph.md](../formats/rmatgraph.md) y [rmat.md](../formats/rmat.md). Materiales: [materials.md](materials.md). Editores: [asset-editors.md](asset-editors.md).
 
 ## Decisiones
 
@@ -143,6 +143,9 @@ Un nodo sin seleccionar enseña un resumen de sus valores; el activo, los campos
 - `ReadMaster`: con `Program` usa la descripción del archivo. Los masters siguen funcionando con `registry.FindShader` si no lo tienen.
 - `MaterialPrograms` guarda sus propios `shared_ptr` a las descripciones.
 - Recargar un master cambia su programa y su bloque a la vez: hasta que sus pipelines están, se dibuja el master anterior, y no el gris de respaldo. Es lo que evita un parpadeo en cada edición.
+  - Lo hace `MaterialLibrary::BeginReplacement`, que usa `SceneResources::Apply` cuando un material se libera y se carga en la misma llamada, y `FinishReplacements`, tras `MaterialPrograms::Update`. Vale para cualquier material, también sin grafo. El anterior conserva su bloque y sus texturas (`TextureResources::Retire`).
+  - Un parámetro que cambia mientras tanto se escribe en los dos. Si un pipeline nuevo falla, se ve el respaldo, como en cualquier shader.
+- Hasta 8.3c, `Prewarm` solo apunta los nombres generados de la lista: sus pipelines se piden al cargar el material, en segundo plano y sin contarlos como no previstos.
 
 **8.3c, `RealityEngine` y `RealityRenderer`**
 - `SceneRenderer::Prewarm` recibe también `span<const core::GeneratedMaterialShader>`. `ApplicationHost` los pide a `GeneratedShaderLoader` tras leer la lista y antes del primer frame.
@@ -177,7 +180,7 @@ Un nodo sin seleccionar enseña un resumen de sus valores; el activo, los campos
 Sin GPU:
 - 8.3a: ida y vuelta del texto; mismo HLSL en dos ejecuciones y con los nodos movidos o agrupados; cada error con su nodo; archivo truncado o dañado; todos los nodos con emisor (`GetMissing`) y con metadatos válidos; `MaterialGraphEdits`.
 - 8.3b1: todos los nodos compilan con DXC sin avisos, en un solo grafo por variante; un mensaje de DXC da el nodo; el mismo cocinado con caché y sin ella; `.rmat` con cada sección dañada; una instancia de un grafo.
-- 8.3b2: `GeneratedShaderSource` desde varios hilos.
+- 8.3b2: `GeneratedShaderSource` desde varios hilos; sustituir un material con sus pipelines pendientes. Con GPU, `MaterialGraphGpuTest.cpp`, con los grafos de `Tests/RealityRenderer/Data/MaterialGraphs`, que cocina la compilación.
 - E.20a a E.20c: `GraphGeometry`, `NodeGraphInteraction` con ratón simulado, deshacer y rehacer cada operación, `NodeSearch`, auto layout sin solapes.
 - E.21a y E.21b: editar, deshacer y rehacer cada propiedad; `GraphShaderJob` con un cooker que falla o tarda; una instancia muestra nombre y rango.
 

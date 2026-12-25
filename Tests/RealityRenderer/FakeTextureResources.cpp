@@ -56,6 +56,15 @@ void TextureResources::Release(core::AssetId id)
     m_textures.erase(id.m_value);
 }
 
+void TextureResources::Retire(core::AssetId id)
+{
+    m_textures.erase(id.m_value);
+}
+
+void TextureResources::FreeRetired()
+{
+}
+
 const GpuTexture* TextureResources::Find(core::AssetId id) const noexcept
 {
     const auto found = m_textures.find(id.m_value);

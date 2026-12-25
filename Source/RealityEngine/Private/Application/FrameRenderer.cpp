@@ -103,7 +103,8 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
     renderer->m_materialShaders->Freeze();
     renderer->m_scene = renderer::SceneRenderer::Create(device, renderer->m_shaders->GetPipelines(),
                                                         *renderer->m_tables, *renderer->m_samplers,
-                                                        *renderer->m_materialShaders, colorFormat, hasImGui);
+                                                        *renderer->m_materialShaders,
+                                                        renderer->m_shaders->GetGenerated(), colorFormat, hasImGui);
     if (hasImGui)
     {
         renderer->m_imgui = renderer::ImGuiRenderer::Create(device, renderer->m_shaders->GetPipelines(),

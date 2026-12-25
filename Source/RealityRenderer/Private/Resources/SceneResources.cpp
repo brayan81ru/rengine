@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <unordered_set>
 #include <variant>
 
 namespace reality::renderer
@@ -43,11 +44,12 @@ SceneResources::SceneResources(const RendererContext& context)
 
 std::unique_ptr<SceneResources> SceneResources::Create(const RendererContext& context,
                                                        const core::MaterialShaderRegistry& registry,
-                                                       MaterialPrograms& programs)
+                                                       MaterialPrograms& programs,
+                                                       rendercore::GeneratedShaderSource& generated)
 {
     std::unique_ptr<SceneResources> resources(new SceneResources(context));
     resources->m_meshes = MeshTables::Create(context);
-    resources->m_materials = MaterialLibrary::Create(context, registry, programs, resources->m_uploader);
+    resources->m_materials = MaterialLibrary::Create(context, registry, programs, generated, resources->m_uploader);
     if (!resources->m_meshes || !resources->m_materials || !resources->m_uploader.Submit())
     {
         return nullptr;
@@ -61,13 +63,22 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
     {
         m_meshes->Release(id);
     }
+    std::unordered_set<std::uint64_t> replaced;
+    if (!updates.releasedMaterials.empty())
+    {
+        for (const core::AssetHandle<core::MaterialView>& material : updates.loadedMaterials)
+        {
+            replaced.insert(material.GetId().m_value);
+        }
+    }
     for (const core::AssetId id : updates.releasedMaterials)
     {
-        m_materials->Release(id);
+        replaced.contains(id.m_value) ? m_materials->BeginReplacement(id) : m_materials->Release(id);
     }
     for (const core::AssetId id : updates.releasedTextures)
     {
-        m_textures.Release(id);
+        // What is still drawn may read it.
+        m_materials->IsReplacing() ? m_textures.Retire(id) : m_textures.Release(id);
     }
 
     // What cannot be created is logged by each one, and counts as missing.
@@ -116,6 +127,16 @@ bool SceneResources::Apply(const SceneAssetUpdates& updates)
 
     isSubmitted = m_materials->Upload(m_uploader) && isSubmitted;
     return m_uploader.Submit() && isSubmitted;
+}
+
+bool SceneResources::FinishReplacements()
+{
+    const bool isChanged = m_materials->FinishReplacements();
+    if (!m_materials->IsReplacing())
+    {
+        m_textures.FreeRetired();
+    }
+    return isChanged;
 }
 
 } // namespace reality::renderer

@@ -15,6 +15,11 @@ class MaterialShaderRegistry;
 class MaterialView;
 }
 
+namespace reality::rendercore
+{
+class GeneratedShaderSource;
+}
+
 namespace reality::rhi
 {
 class ResourceUploader;
@@ -42,10 +47,13 @@ class MaterialLibrary
 {
 public:
     // Creates the buffer, with the default material. nullptr, with the reason logged, if it failed.
+    // generated: receives the shaders of the materials that bring their own.
     // registry: frozen, and with core::CorePbrMaterial::kShader (asserted).
     static std::unique_ptr<MaterialLibrary> Create(const RendererContext& context,
                                                    const core::MaterialShaderRegistry& registry,
-                                                   MaterialPrograms& programs, rhi::ResourceUploader& uploader);
+                                                   MaterialPrograms& programs,
+                                                   rendercore::GeneratedShaderSource& generated,
+                                                   rhi::ResourceUploader& uploader);
     ~MaterialLibrary();
 
     MaterialLibrary(const MaterialLibrary&) = delete;
@@ -55,7 +63,7 @@ public:
     // copy of its values. SceneAssetUpdates never releases them before the material.
     //
     // Logged as warnings, once for each load. The first two return false, and nothing is kept:
-    // - A shader that is not registered.
+    // - A shader that is not registered, or that comes in the file and cannot be used.
     // - A parent that is not there, or that has a parent itself.
     // - Parameters, textures and options that the shader does not have, of another type or out of range: ignored.
     // - A blend mode that the shader base cannot have: Opaque.
@@ -74,6 +82,16 @@ public:
 
     // Does nothing if it is not there, because its load failed. Its instances must have been released before (asserted).
     void Release(core::AssetId id);
+
+    // Instead of Release, if it is loaded again before the next FinishReplacements. While the pipelines of the new one are
+    // missing, Find gives the previous one, with its block and its program: neither the fallback nor half of each is seen.
+    // The textures of the previous one must stay as long as IsReplacing.
+    void BeginReplacement(core::AssetId id);
+
+    // Once per frame, after the loads and MaterialPrograms::Update: forgets the previous ones whose new pipelines are ready,
+    // or have failed. A master and its instances have the same program, so they change at once. Whether some Find changed.
+    bool FinishReplacements();
+    bool IsReplacing() const noexcept;
 
     // Records the copies of what has changed since the last call, each block once. After all the loads, releases and
     // changes of a frame. false, with the reason logged, if it failed.

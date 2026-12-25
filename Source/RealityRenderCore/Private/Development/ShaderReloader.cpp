@@ -5,6 +5,7 @@
 
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityRenderCore/Development/HlslShaderSource.h>
@@ -134,6 +135,10 @@ void ShaderReloader::Impl::StartReloads()
     reloads.clear();
     for (ShaderKey& key : shaders.GetKeys())
     {
+        if (key.path.starts_with(core::GeneratedMaterialShader::kPathPrefix))
+        {
+            continue; // Its code comes with its material, which must be cooked again.
+        }
         if (isAllChanged || std::find(paths.begin(), paths.end(), key.path) != paths.end())
         {
             reloads.push_back({std::move(key), {}, false});

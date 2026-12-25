@@ -10,6 +10,7 @@ class ThreadPool;
 
 namespace reality::rendercore
 {
+class GeneratedShaderSource;
 class PipelineLibrary;
 }
 
@@ -35,6 +36,8 @@ public:
     ApplicationShaders& operator=(const ApplicationShaders&) = delete;
 
     rendercore::PipelineLibrary& GetPipelines() noexcept;
+    // Where the renderer adds the shaders that come inside of the materials.
+    rendercore::GeneratedShaderSource& GetGenerated() noexcept;
 
     void Update(); // Once per frame, before recording.
 

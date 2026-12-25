@@ -1,5 +1,6 @@
 # The render graph on the CPU: no device needed.
 reality_add_test(RealityRenderCore
+    GeneratedShaderSourceTest.cpp
     HlslCompilerTest.cpp
     HlslFileScannerTest.cpp
     PipelineCompileQueueTest.cpp

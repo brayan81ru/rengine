@@ -37,6 +37,7 @@ namespace
 {
 
 using core::MaterialLayout;
+using core::MaterialParameterDesc;
 using core::MaterialShaderDesc;
 
 constexpr std::uint32_t kUnit = MaterialLayout::kBlockAlignment;
@@ -46,7 +47,8 @@ MaterialMaster MakeDefaultMaterial(const core::MaterialShaderRegistry& registry,
                                    const MaterialShaderDesc& shader)
 {
     using core::CorePbrMaterial;
-    MaterialMaster master = MaterialFileReader::MakeMaster(registry, programs, shader);
+    MaterialMaster master =
+        MaterialFileReader::MakeMaster(registry, programs, {std::shared_ptr<void>{}, &shader}); // The registry owns it.
     const auto set = [&](std::string_view name, const std::array<float, 4>& value) {
         const std::size_t index = MaterialFileReader::FindParameter(shader, name);
         REALITY_ASSERT_MSG(index < shader.m_parameters.size(), "Core_PBR is another shader");
@@ -89,10 +91,11 @@ struct MaterialLibrary::Impl
     };
 
     Impl(const RendererContext& usedContext, const core::MaterialShaderRegistry& usedRegistry,
-         MaterialPrograms& usedPrograms)
+         MaterialPrograms& usedPrograms, rendercore::GeneratedShaderSource& usedGenerated)
         : context(usedContext)
         , registry(usedRegistry)
         , programs(usedPrograms)
+        , generated(usedGenerated)
     {
     }
 
@@ -111,6 +114,47 @@ struct MaterialLibrary::Impl
         data.resize(std::max(data.size(), offset + contents.size()));
         std::ranges::copy(contents, data.begin() + static_cast<std::ptrdiff_t>(offset));
         changedBlocks.emplace(material.block, count);
+    }
+
+    void FreeBlock(const Material& material)
+    {
+        ranges.Free(material.block, material.GetUnitCount());
+        changedBlocks.erase(material.block); // Another one, of any size, may be there before the next Upload.
+    }
+
+    void DropPrevious(core::AssetId id)
+    {
+        if (const auto found = previous.find(id.m_value); found != previous.end())
+        {
+            FreeBlock(found->second);
+            previous.erase(found);
+        }
+    }
+
+    // Without waiting for FinishReplacements, so that the next blocks can use its place.
+    void DropPreviousIfReady(core::AssetId id)
+    {
+        if (!programs.IsPending(materials.at(id.m_value).master->program))
+        {
+            DropPrevious(id);
+        }
+    }
+
+    // The one that is still drawn, if it has the parameter: the game may change it in every frame.
+    void SetPreviousValue(core::AssetId id, const MaterialParameterDesc& parameter, std::span<const std::byte> value)
+    {
+        const auto found = previous.find(id.m_value);
+        if (found == previous.end())
+        {
+            return;
+        }
+        const MaterialShaderDesc& shader = *found->second.master->shader;
+        const std::size_t index = MaterialFileReader::FindParameter(shader, parameter.m_name);
+        if (index < shader.m_parameters.size() && shader.m_parameters[index].m_type == parameter.m_type)
+        {
+            maskVersion += found->second.master->blendMode == core::MaterialBlendMode::Masked ? 1u : 0u;
+            SetValue(found->second, index, value);
+        }
     }
 
     // As it is now, in data. Until the next Place.
@@ -171,9 +215,11 @@ struct MaterialLibrary::Impl
     const RendererContext& context;
     const core::MaterialShaderRegistry& registry;
     MaterialPrograms& programs;
+    rendercore::GeneratedShaderSource& generated;
     nvrhi::BufferHandle buffer;
     MaterialInstance defaultMaterial;
     std::unordered_map<std::uint64_t, Material> materials; // By the value of the id.
+    std::unordered_map<std::uint64_t, Material> previous; // Still drawn instead of those: see BeginReplacement.
     RangeAllocator ranges{kInitialCapacity}; // In units.
     std::vector<std::byte> data; // A copy of the buffer, as far as it is used.
     std::uint32_t maskVersion = 0; // See GetMaskVersion.
@@ -189,7 +235,9 @@ MaterialLibrary::~MaterialLibrary() = default;
 
 std::unique_ptr<MaterialLibrary> MaterialLibrary::Create(const RendererContext& context,
                                                          const core::MaterialShaderRegistry& registry,
-                                                         MaterialPrograms& programs, rhi::ResourceUploader& uploader)
+                                                         MaterialPrograms& programs,
+                                                         rendercore::GeneratedShaderSource& generated,
+                                                         rhi::ResourceUploader& uploader)
 {
     const MaterialShaderDesc* const shader = registry.FindShader(core::CorePbrMaterial::kShader);
     REALITY_ASSERT_MSG(registry.IsFrozen() && shader != nullptr, "The registry is not frozen or has no Core_PBR");
@@ -199,7 +247,7 @@ std::unique_ptr<MaterialLibrary> MaterialLibrary::Create(const RendererContext& 
                     core::CorePbrMaterial::kShader);
         return nullptr;
     }
-    auto impl = std::make_unique<Impl>(context, registry, programs);
+    auto impl = std::make_unique<Impl>(context, registry, programs, generated);
     Impl::Material material;
     material.master = std::make_shared<const MaterialMaster>(MakeDefaultMaterial(registry, programs, *shader));
     impl->Place(material, material.master->block);
@@ -217,7 +265,7 @@ bool MaterialLibrary::Load(core::AssetId id, const core::MaterialView& view, con
     if (!view.IsInstance())
     {
         std::optional<MaterialMaster> master =
-            MaterialFileReader::ReadMaster(id, view, impl.registry, impl.programs, textures);
+            MaterialFileReader::ReadMaster(id, view, impl.registry, impl.programs, impl.generated, textures);
         if (!master)
         {
             return false;
@@ -226,6 +274,7 @@ bool MaterialLibrary::Load(core::AssetId id, const core::MaterialView& view, con
         material.isChanged.assign(material.master->shader->m_parameters.size(), false);
         impl.Place(material, material.master->block);
         impl.materials.emplace(id.m_value, std::move(material));
+        impl.DropPreviousIfReady(id);
         return true;
     }
 
@@ -255,6 +304,7 @@ bool MaterialLibrary::Load(core::AssetId id, const core::MaterialView& view, con
     impl.Place(material, block);
     parent->instances.push_back(id);
     impl.materials.emplace(id.m_value, std::move(material));
+    impl.DropPreviousIfReady(id);
     return true;
 }
 
@@ -294,12 +344,14 @@ void MaterialLibrary::ChangeParameter(const MaterialParameterChange& change)
         value.assign(bytes.begin(), bytes.end());
     }
     impl.SetValue(*material, index, value);
+    impl.SetPreviousValue(change.material, shader.m_parameters[index], value);
     for (const core::AssetId id : material->instances)
     {
         const Impl::Material* const instance = impl.FindMaterial(id);
         if (instance != nullptr && instance->IsFollowing(index))
         {
             impl.SetValue(*instance, index, value);
+            impl.SetPreviousValue(id, shader.m_parameters[index], value);
         }
     }
 }
@@ -311,6 +363,7 @@ std::uint32_t MaterialLibrary::GetMaskVersion() const noexcept
 
 void MaterialLibrary::Release(core::AssetId id)
 {
+    m_impl->DropPrevious(id);
     const Impl::Material* const material = m_impl->FindMaterial(id);
     if (material == nullptr)
     {
@@ -321,9 +374,50 @@ void MaterialLibrary::Release(core::AssetId id)
     {
         std::erase(parent->instances, id);
     }
-    m_impl->ranges.Free(material->block, material->GetUnitCount());
-    m_impl->changedBlocks.erase(material->block); // Another one, of any size, may be there before the next Upload.
+    m_impl->FreeBlock(*material);
     m_impl->materials.erase(id.m_value);
+}
+
+void MaterialLibrary::BeginReplacement(core::AssetId id)
+{
+    Impl::Material* const material = m_impl->FindMaterial(id);
+    // One that never was drawn is no better than the fallback, and the one before it, if there is one, stays.
+    if (material == nullptr || m_impl->programs.IsPending(material->master->program))
+    {
+        auto kept = m_impl->previous.extract(id.m_value);
+        Release(id);
+        m_impl->previous.insert(std::move(kept));
+        return;
+    }
+    REALITY_ASSERT_MSG(material->instances.empty(), "A master is replaced before its instances");
+    if (Impl::Material* const parent = m_impl->FindMaterial(material->parent))
+    {
+        std::erase(parent->instances, id);
+    }
+    // Its pipelines may have been finished after the last FinishReplacements.
+    m_impl->DropPrevious(id);
+    m_impl->previous.emplace(id.m_value, std::move(*material));
+    m_impl->materials.erase(id.m_value);
+}
+
+bool MaterialLibrary::FinishReplacements()
+{
+    const std::size_t count = m_impl->previous.size();
+    std::erase_if(m_impl->previous, [this](const auto& entry) {
+        const Impl::Material* const material = m_impl->FindMaterial(core::AssetId{entry.first});
+        const bool isWaiting = material != nullptr && m_impl->programs.IsPending(material->master->program);
+        if (!isWaiting)
+        {
+            m_impl->FreeBlock(entry.second);
+        }
+        return !isWaiting;
+    });
+    return m_impl->previous.size() != count;
+}
+
+bool MaterialLibrary::IsReplacing() const noexcept
+{
+    return !m_impl->previous.empty();
 }
 
 bool MaterialLibrary::Upload(rhi::ResourceUploader& uploader)
@@ -368,6 +462,10 @@ bool MaterialLibrary::Upload(rhi::ResourceUploader& uploader)
 
 MaterialInstance MaterialLibrary::Find(core::AssetId id) const noexcept
 {
+    if (const auto previous = m_impl->previous.find(id.m_value); previous != m_impl->previous.end())
+    {
+        return previous->second.GetInstance();
+    }
     const auto found = m_impl->materials.find(id.m_value);
     return found != m_impl->materials.end() ? found->second.GetInstance() : m_impl->defaultMaterial;
 }

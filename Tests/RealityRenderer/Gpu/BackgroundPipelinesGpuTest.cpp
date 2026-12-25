@@ -164,14 +164,15 @@ TEST_CASE("Background pipelines: the renderer does not start without a pipeline 
         const auto log = std::make_shared<MemoryLogSink>();
         const ScopedLogSink scopedLog(log);
         const IncompleteShaders source("Tonemap/Tonemap");
-        rendercore::ShaderLibrary shaders(device, source);
+        rendercore::GeneratedShaderSource generated(source, "Generated/");
+        rendercore::ShaderLibrary shaders(device, generated);
         core::ThreadPool workers(2);
         rendercore::PipelineLibrary pipelines(device, shaders, workers);
         const auto tables = rhi::BindlessTables::Create(device);
         REQUIRE(tables);
         rhi::SamplerCache samplers(device);
         const auto registry = RendererFixture::MakeMaterialShaders(nullptr);
-        const auto sceneRenderer = renderer::SceneRenderer::Create(device, pipelines, *tables, samplers, *registry,
+        const auto sceneRenderer = renderer::SceneRenderer::Create(device, pipelines, *tables, samplers, *registry, generated,
                                                                    nvrhi::Format::RGBA8_UNORM);
         pipelines.WaitAll();
         CHECK((!sceneRenderer || !sceneRenderer->FinishCreation()));

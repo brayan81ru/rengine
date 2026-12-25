@@ -25,8 +25,10 @@ bool HasChanges(const SceneAssetUpdates& updates) noexcept
 
 SharedRenderResources::SharedRenderResources(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                              rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
-                                             const core::MaterialShaderRegistry& registry)
+                                             const core::MaterialShaderRegistry& registry,
+                                             rendercore::GeneratedShaderSource& generated)
     : m_registry(registry)
+    , m_generated(generated)
     , m_bindingSets(device)
     , m_layouts(device)
     , m_context{device, pipelines, tables, samplers, m_bindingSets, rhi::RayTracingSupport::IsEnabled(device.GetCaps()),
@@ -48,7 +50,7 @@ bool SharedRenderResources::AddPasses(std::span<IMaterialPass* const> passes)
     {
         return false;
     }
-    m_resources = SceneResources::Create(m_context, m_registry, *m_programs);
+    m_resources = SceneResources::Create(m_context, m_registry, *m_programs, m_generated);
     if (!m_resources)
     {
         return false;
@@ -86,6 +88,10 @@ bool SharedRenderResources::Apply(const SceneAssetUpdates& updates)
         m_rayTracingMeshes.reset();
     }
     m_programs->Update();
+    if (m_resources->FinishReplacements())
+    {
+        ++m_version;
+    }
     return m_areAssetsReady;
 }
 

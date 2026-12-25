@@ -664,11 +664,12 @@ El Ticket 8.3 (Material Graph sobre los shaders base) se divide en 8.3a a 8.3e. 
 - Hecho: en Windows. `--compile-graph` de un grafo pequeño (cooker de Debug): 0,8 s sin caché y 0,1 s con ella, así que no hace falta un proceso abierto. Tests en `Tests/AssetCooker/MaterialGraphCookTest.cpp`. Los nodos del lote 1 van en un solo grafo. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3b2 — Shaders generados en ejecución
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityRenderCore, RealityRenderer, RealityEngine
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `graphics-shader-eng` | Módulo: RealityRenderCore, RealityRenderer, RealityEngine
 - Depende de: 8.3b1, E.19b | Spec: §5, §6 (R5.13, R6.1)
 - Alcance: `GeneratedShaderSource`; el renderer lee el shader del `.rmat` con el registro congelado, y al recargarlo dibuja el anterior hasta que los pipelines del nuevo están. Un `.rmatgraph` de ejemplo en `Projects/Sandbox`.
 - Archivos principales: `RealityRenderCore/Shaders`, `RealityRenderer/Material`, `RealityEngine/Application`
 - Aceptación: con GPU y sin errores de validación: un grafo equivalente a `Core_PBR` da su misma imagen, también Masked, en sombras y RT; sustituirlo por otro se ve sin reiniciar y ningún frame enseña el material de respaldo; las imágenes de referencia no cambian; el runtime no enlaza DXC.
+- Hecho: en Windows. Tests en `MaterialGraphGpuTest.cpp` (opaco, Masked y Blend, con mapas de sombra y con rayos; sustitución en caliente con `banned == 0`), `MaterialLibraryTest.cpp`, `MaterialProgramsTest.cpp` y `GeneratedShaderSourceTest.cpp`. Editor, Player y un juego exportado en Shipping dibujan el mismo grafo sin errores de validación (en Shipping no hay capas). Ejemplo: `Projects/Sandbox/Assets/Materials/Tiles.rmatgraph`, que ninguna escena usa. Linux y macOS pendientes de CI.
 
 ### Ticket 8.3c — Shaders generados en el juego exportado
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` (cooker y exportación), `graphics-shader-eng` (precarga) | Módulo: AssetCooker, RealityEngine, RealityRenderer

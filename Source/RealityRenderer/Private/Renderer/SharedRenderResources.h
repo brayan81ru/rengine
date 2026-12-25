@@ -14,6 +14,11 @@ namespace reality::core
 class MaterialShaderRegistry;
 }
 
+namespace reality::rendercore
+{
+class GeneratedShaderSource;
+}
+
 namespace reality::renderer
 {
 
@@ -35,9 +40,10 @@ struct SceneAssetUpdates;
 class SharedRenderResources
 {
 public:
-    // registry: see SceneRenderer::Create.
+    // registry and generated: see SceneRenderer::Create.
     SharedRenderResources(rhi::Device& device, rendercore::PipelineLibrary& pipelines, rhi::BindlessTables& tables,
-                          rhi::SamplerCache& samplers, const core::MaterialShaderRegistry& registry);
+                          rhi::SamplerCache& samplers, const core::MaterialShaderRegistry& registry,
+                          rendercore::GeneratedShaderSource& generated);
     ~SharedRenderResources();
 
     SharedRenderResources(const SharedRenderResources&) = delete;
@@ -67,6 +73,7 @@ public:
 
 private:
     const core::MaterialShaderRegistry& m_registry;
+    rendercore::GeneratedShaderSource& m_generated;
     rendercore::BindingSetCache m_bindingSets;
     BindingLayoutCache m_layouts;
     RendererContext m_context; // The parts below refer to it.

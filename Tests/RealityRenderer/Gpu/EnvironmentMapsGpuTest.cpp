@@ -49,7 +49,7 @@ struct MapsFixture : SceneFixture
         : SceneFixture(usedDevice)
         , bindingSets(usedDevice)
         , context{usedDevice, pipelines, *tables, samplers, bindingSets}
-        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs))
+        , resources(renderer::SceneResources::Create(context, materials.registry, *materials.programs, materials.generated))
         , maps(renderer::EnvironmentMaps::Create(context))
     {
         REQUIRE(resources);

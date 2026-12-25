@@ -76,6 +76,7 @@ add_executable(RealityRendererGpuTests
     Gpu/LightGridGpuTest.cpp
     Gpu/LightingFixture.cpp
     Gpu/LightingGpuTest.cpp
+    Gpu/MaterialGraphGpuTest.cpp
     Gpu/MaterialSamplersGpuTest.cpp
     Gpu/MaterialShadersGpuTest.cpp
     Gpu/MeshSource.cpp
@@ -122,11 +123,13 @@ target_link_libraries(RealityRendererGpuTests PRIVATE RealityRenderer doctest::d
 # The layouts of the structs of the test shaders.
 target_link_libraries(RealityRendererGpuTests PRIVATE RealityShaderLayouts)
 add_dependencies(RealityRendererGpuTests RealityShaders)
-# The meshes with clusters come from ClusterTestMeshes, of Tests/AssetCooker. Without the cooker there are none, and
+# The meshes with clusters and the material graphs come from ClusterTestMeshes and TestMaterialGraphs, of
+# Tests/AssetCooker. Without the cooker there are none, and
 # their tests say so.
 target_compile_definitions(RealityRendererGpuTests PRIVATE
     REALITY_SHADER_OUTPUT_DIR="${REALITY_SHADER_OUTPUT_DIR}"
     REALITY_CLUSTER_MESH_DIR="${PROJECT_BINARY_DIR}/Tests/ClusterMeshes"
+    REALITY_MATERIAL_GRAPH_DIR="${PROJECT_BINARY_DIR}/Tests/MaterialGraphs"
 )
 add_test(NAME RealityRenderer.Gpu COMMAND RealityRendererGpuTests)
 set_tests_properties(RealityRenderer.Gpu PROPERTIES SKIP_RETURN_CODE 77)

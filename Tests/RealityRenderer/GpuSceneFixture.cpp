@@ -7,7 +7,7 @@ using namespace reality::renderer;
 using core::AssetId;
 
 GpuSceneFixture::GpuSceneFixture()
-    : resources(SceneResources::Create(context.Get(), materials.registry, *materials.programs))
+    : resources(SceneResources::Create(context.Get(), materials.registry, *materials.programs, materials.generated))
     , gpuScene(GpuScene::Create(context.Get()))
     , culling(CpuCulling::Create(context.Get()))
 {
@@ -77,6 +77,7 @@ void GpuSceneFixture::Update(const CullingView& usedView)
         || !assets.releasedMaterials.empty())
     {
         REQUIRE(resources->Apply(assets));
+        resources->FinishReplacements();
         scene.assets.Clear();
         gpuScene->Invalidate();
     }

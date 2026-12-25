@@ -11,13 +11,17 @@
 #include <RealityCore/Assert/Assert.h>
 #include <RealityCore/Assets/MaterialView.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityRenderCore/Shaders/GeneratedShaderSource.h>
+#include <RealityRenderCore/Shaders/ShaderKey.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace reality::renderer
 {
@@ -170,6 +174,53 @@ void WriteValues(core::AssetId id, const core::MaterialView& view, const Materia
     }
 }
 
+// Of Material/SurfacePasses.hlsli.
+const char* GetEntryName(core::MaterialEntryPoint entryPoint) noexcept
+{
+    switch (entryPoint)
+    {
+    case core::MaterialEntryPoint::Masked:
+        return "maskedPS";
+    case core::MaterialEntryPoint::GBuffer:
+        return "gbufferPS";
+    case core::MaterialEntryPoint::Forward:
+        return "forwardPS";
+    }
+    return "";
+}
+
+// The shader that the file brings, already in generated: ShaderLibrary remembers the failures, so its code must be there
+// before anything asks for a pipeline. Or the one of the registry, without owning it. nullptr, logged, if it cannot be used.
+std::shared_ptr<const MaterialShaderDesc> FindShader(core::AssetId id, const core::MaterialView& view,
+                                                     const core::MaterialShaderRegistry& registry,
+                                                     rendercore::GeneratedShaderSource& generated)
+{
+    if (!view.HasProgram())
+    {
+        const MaterialShaderDesc* const shader = registry.FindShader(view.GetShader());
+        if (shader == nullptr)
+        {
+            REALITY_LOG(LogRenderer, Warning, "Material {:016x}: there is no shader '{}'. The default material is used",
+                        id.m_value, view.GetShader());
+        }
+        return {std::shared_ptr<void>{}, shader};
+    }
+    std::string error;
+    std::optional<core::GeneratedMaterialShader> program = core::GeneratedMaterialShader::Read(view, registry, error);
+    if (!program)
+    {
+        REALITY_LOG(LogRenderer, Warning, "Material {:016x}: its shader cannot be used: {}. The default material is used",
+                    id.m_value, error);
+        return nullptr;
+    }
+    for (core::MaterialEntryCode& entry : program->m_entries)
+    {
+        generated.Add({program->m_desc->m_shader, GetEntryName(entry.m_entryPoint), nvrhi::ShaderType::Pixel, {}},
+                      std::move(entry.m_spirv));
+    }
+    return program->m_desc;
+}
+
 void LogIgnored(core::AssetId id, const std::string& ignored)
 {
     if (!ignored.empty())
@@ -183,15 +234,19 @@ void LogIgnored(core::AssetId id, const std::string& ignored)
 } // namespace
 
 MaterialMaster MaterialFileReader::MakeMaster(const core::MaterialShaderRegistry& registry, MaterialPrograms& programs,
-                                              const MaterialShaderDesc& shader, const MaterialProgram* program)
+                                              std::shared_ptr<const MaterialShaderDesc> usedShader, bool isGenerated,
+                                              const MaterialProgram* program)
 {
+    REALITY_ASSERT(usedShader != nullptr);
+    const MaterialShaderDesc& shader = *usedShader;
     const core::ShaderBaseDesc* const base = registry.FindShaderBase(shader.m_shaderBase);
     REALITY_ASSERT(base != nullptr);
-    MaterialMaster master{.shader = {std::shared_ptr<void>{}, &shader}, // The registry owns it.
+    MaterialMaster master{.shader = usedShader,
                           .layout = core::MaterialLayout(shader),
                           .program = programs.Request(program != nullptr
                                                           ? *program
-                                                          : MaterialPrograms::MakeDefaultProgram(registry, shader)),
+                                                          : MaterialPrograms::MakeDefaultProgram(registry, shader),
+                                                      isGenerated ? usedShader : nullptr),
                           .blendMode = MaterialBlendMode::Opaque,
                           .isTwoSided = false,
                           .block = {}};
@@ -207,14 +262,13 @@ MaterialMaster MaterialFileReader::MakeMaster(const core::MaterialShaderRegistry
 std::optional<MaterialMaster> MaterialFileReader::ReadMaster(core::AssetId id, const core::MaterialView& view,
                                                              const core::MaterialShaderRegistry& registry,
                                                              MaterialPrograms& programs,
+                                                             rendercore::GeneratedShaderSource& generated,
                                                              const TextureResources& textures)
 {
     REALITY_ASSERT(!view.IsInstance());
-    const MaterialShaderDesc* const shader = registry.FindShader(view.GetShader());
-    if (shader == nullptr)
+    const std::shared_ptr<const MaterialShaderDesc> shader = FindShader(id, view, registry, generated);
+    if (!shader)
     {
-        REALITY_LOG(LogRenderer, Warning, "Material {:016x}: there is no shader '{}'. The default material is used",
-                    id.m_value, view.GetShader());
         return std::nullopt;
     }
 
@@ -231,7 +285,7 @@ std::optional<MaterialMaster> MaterialFileReader::ReadMaster(core::AssetId id, c
         }
         program.options.Set(name, option.m_value);
     }
-    MaterialMaster master = MakeMaster(registry, programs, *shader, &program);
+    MaterialMaster master = MakeMaster(registry, programs, shader, view.HasProgram(), &program);
 
     const core::MaterialInfo& info = view.GetInfo();
     const core::ShaderBaseDesc& base = *registry.FindShaderBase(shader->m_shaderBase);

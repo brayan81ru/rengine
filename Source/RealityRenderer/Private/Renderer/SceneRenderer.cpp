@@ -426,14 +426,16 @@ SceneRenderer::~SceneRenderer() = default;
 std::unique_ptr<SceneRenderer> SceneRenderer::Create(rhi::Device& device, rendercore::PipelineLibrary& pipelines,
                                                      rhi::BindlessTables& tables, rhi::SamplerCache& samplers,
                                                      const core::MaterialShaderRegistry& registry,
+                                                     rendercore::GeneratedShaderSource& generated,
                                                      nvrhi::Format outputFormat, bool hasTools)
 {
     if (!GBuffer::IsSupported(device) || !IsSupported(registry))
     {
         return nullptr;
     }
-    return CreateFrom(std::make_shared<SharedRenderResources>(device, pipelines, tables, samplers, registry), outputFormat,
-                      hasTools);
+    return CreateFrom(
+        std::make_shared<SharedRenderResources>(device, pipelines, tables, samplers, registry, generated), outputFormat,
+        hasTools);
 }
 
 std::unique_ptr<SceneRenderer> SceneRenderer::CreateView(nvrhi::Format outputFormat)

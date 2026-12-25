@@ -30,7 +30,7 @@ struct RendererFixture : SceneFixture
         , materialShaders(MakeMaterialShaders(registerShaders))
         , target(CreateTarget({outputSize, outputSize}, format))
         , sceneRenderer(reality::renderer::SceneRenderer::Create(usedDevice, pipelines, *tables, samplers,
-                                                                    *materialShaders, format))
+                                                                    *materialShaders, generated, format))
     {
         REQUIRE(target);
         REQUIRE(sceneRenderer);

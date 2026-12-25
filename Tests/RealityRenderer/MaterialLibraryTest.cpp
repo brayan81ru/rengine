@@ -2,6 +2,7 @@
 #include "FakeBuffer.h"
 #include "FakeRendererContext.h"
 #include "MaterialBuilder.h"
+#include "Material/IMaterialPass.h"
 #include "Material/MaterialLibrary.h"
 #include "Material/MaterialPrograms.h"
 #include "Resources/TextureResources.h"
@@ -15,6 +16,8 @@
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialLayout.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityRenderCore/Shaders/GeneratedShaderSource.h>
+#include <RealityRenderCore/Shaders/ShaderDirectory.h>
 #include <RealityRenderer/Scene/MaterialParameterChange.h>
 
 #include <doctest/doctest.h>
@@ -33,8 +36,24 @@ using namespace reality::renderer;
 namespace
 {
 
+// All its pipelines have the status that the test says.
+struct StatusPass final : IMaterialPass
+{
+    using Status = reality::rendercore::PipelineStatus;
+
+    void AddProgram(MaterialProgramId, const MaterialProgram&, reality::rendercore::PipelineUrgency) override {}
+    void RaiseProgram(MaterialProgramId, reality::rendercore::PipelineUrgency) override {}
+    Status GetProgramStatus(MaterialProgramId) const override { return status; }
+    Status GetMeshletStatus(MaterialProgramId) const override { return Status::Ready; }
+
+    Status status = Status::Ready;
+};
+
 struct MaterialFixture
 {
+    StatusPass pass;
+    reality::rendercore::ShaderDirectory noFiles{{}};
+    reality::rendercore::GeneratedShaderSource generated{noFiles, "Generated/"};
     FakeRendererContext context;
     TextureResources textures{context.Get()};
     MaterialShaderRegistry registry;
@@ -52,9 +71,10 @@ struct MaterialFixture
             REQUIRE(registry.AddShader(*extraShader));
         }
         registry.Freeze();
-        programs = MaterialPrograms::Create(registry, {});
+        IMaterialPass* const passes[] = {&pass};
+        programs = MaterialPrograms::Create(registry, passes);
         REQUIRE(programs);
-        library = MaterialLibrary::Create(context.Get(), registry, *programs, context.GetUploader());
+        library = MaterialLibrary::Create(context.Get(), registry, *programs, generated, context.GetUploader());
         REQUIRE(library);
     }
 
@@ -127,6 +147,54 @@ TEST_CASE("MaterialLibrary: blend mode, sides, and nothing to say of a normal ma
     CHECK(f.library->Find(AssetId{1}).block != f.library->Find(AssetId{2}).block);
     CHECK(f.library->Find(AssetId{3}).blendMode == MaterialBlendMode::Blend);
     CHECK(f.library->GetCount() == 3);
+}
+
+TEST_CASE("MaterialLibrary: what is replaced is drawn until the program of the new one is ready, a master and its instances")
+{
+    MaterialShaderDesc shader = TestMaterialShaders::MakeStripes();
+    shader.m_name = "Test_Options";
+    shader.m_options[0].m_valueCount = 4;
+    MaterialFixture f(&shader);
+    const auto replace = [&f](std::uint32_t option, float opacity) {
+        f.library->BeginReplacement(AssetId{2});
+        f.library->BeginReplacement(AssetId{1});
+        const MaterialBuilder file =
+            MaterialBuilder("Test_Options").Option("MATERIAL_STRIPES", option).Parameter("Opacity", {opacity});
+        REQUIRE(f.Load(1, file));
+        REQUIRE(f.Load(2, MaterialBuilder("Test_Options").Parent(AssetId{1})));
+        f.Upload();
+        f.programs->Update();
+        return f.library->FinishReplacements();
+    };
+    const std::uint32_t opacity = MaterialLayout(shader).GetParameterOffset(1);
+    replace(0, 0.25f);
+    const MaterialInstance master = f.library->Find(AssetId{1});
+    const MaterialInstance instance = f.library->Find(AssetId{2});
+
+    f.pass.status = StatusPass::Status::Pending;
+    for (const std::uint32_t option : {2u, 3u}) // The second one arrives while the first one waits.
+    {
+        CHECK_FALSE(replace(option, 0.5f));
+        CHECK(f.library->IsReplacing());
+        CHECK(f.library->Find(AssetId{1}).program == master.program);
+        CHECK(f.library->Find(AssetId{1}).block == master.block);
+        CHECK(f.library->Find(AssetId{2}).block == instance.block);
+        CHECK(f.Read<float>(2, opacity) == 0.25f);
+    }
+    f.Change(1, "Opacity", 0.75f); // The game goes on changing it.
+    f.Upload();
+    CHECK(f.Read<float>(2, opacity) == 0.75f);
+
+    f.pass.status = StatusPass::Status::Ready;
+    f.programs->Update();
+    CHECK(f.library->FinishReplacements());
+    CHECK_FALSE(f.library->IsReplacing());
+    CHECK(f.library->Find(AssetId{1}).program != master.program);
+    CHECK(f.library->Find(AssetId{2}).program == f.library->Find(AssetId{1}).program);
+    CHECK(f.Read<float>(2, opacity) == 0.75f);
+    CHECK_FALSE(replace(3, 0.5f)); // With its program ready there is nothing to wait for.
+    CHECK_FALSE(f.library->IsReplacing());
+    CHECK(f.Read<float>(2, opacity) == 0.5f);
 }
 
 TEST_CASE("MaterialLibrary: another shader is rejected")

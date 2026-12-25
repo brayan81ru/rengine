@@ -9,12 +9,15 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Formats/CorePbrMaterial.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityCore/Material/MaterialProgramRef.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <deque>
+#include <functional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -38,6 +41,7 @@ struct Entry
 {
     MaterialProgram program;
     PipelineStatus status = PipelineStatus::Pending;
+    std::shared_ptr<const core::MaterialShaderDesc> generated{}; // nullptr if it is of the registry.
 };
 
 std::size_t ToPlace(MaterialProgramId id) noexcept
@@ -55,10 +59,11 @@ struct MaterialPrograms::Impl
     {
     }
 
-    MaterialProgramId Add(const MaterialProgram& program, PipelineUrgency urgency)
+    MaterialProgramId Add(const MaterialProgram& program, PipelineUrgency urgency,
+                          std::shared_ptr<const core::MaterialShaderDesc> generated = nullptr)
     {
         const auto id = static_cast<MaterialProgramId>(entries.size());
-        entries.push_back({program, PipelineStatus::Pending});
+        entries.push_back({program, PipelineStatus::Pending, std::move(generated)});
         for (IMaterialPass* const pass : passes)
         {
             pass->AddProgram(id, entries.back().program, urgency);
@@ -69,12 +74,13 @@ struct MaterialPrograms::Impl
     }
 
     // The same, or the one that was already there, at least with that urgency.
-    MaterialProgramId Require(const MaterialProgram& program, PipelineUrgency urgency)
+    MaterialProgramId Require(const MaterialProgram& program, PipelineUrgency urgency,
+                              std::shared_ptr<const core::MaterialShaderDesc> generated = nullptr)
     {
         const auto found = std::ranges::find(entries, program, &Entry::program);
         if (found == entries.end())
         {
-            return Add(program, urgency);
+            return Add(program, urgency, std::move(generated));
         }
         const auto id = static_cast<MaterialProgramId>(found - entries.begin());
         if (found->status == PipelineStatus::Pending)
@@ -87,10 +93,15 @@ struct MaterialPrograms::Impl
         return id;
     }
 
-    // program: of the registry, as MaterialProgramRef names it.
-    core::MaterialProgramRef Describe(const MaterialProgram& program) const
+    // As MaterialProgramRef names it.
+    core::MaterialProgramRef Describe(const MaterialProgram& program, const core::MaterialShaderDesc* generated) const
     {
         core::MaterialProgramRef ref;
+        if (generated != nullptr)
+        {
+            ref.m_shader = generated->m_name;
+            return ref; // It has no options.
+        }
         for (const core::MaterialShaderDesc* const shader : registry.GetShaders())
         {
             if (shader->m_shader == program.shader && registry.FindShaderBase(shader->m_shaderBase) == program.shaderBase)
@@ -170,6 +181,7 @@ struct MaterialPrograms::Impl
     std::vector<IMaterialPass*> passes;
     std::deque<Entry> entries; // By id. They never move.
     std::vector<core::MaterialProgramRef> unforeseen;
+    std::set<std::string, std::less<>> foreseenGenerated; // Names that Prewarm has given.
     bool isExpecting = false; // Prewarm has said what the game is going to use.
     std::size_t readyCount = 0;
     std::uint32_t version = 0;
@@ -272,17 +284,19 @@ MaterialProgram MaterialPrograms::MakeDefaultProgram(const core::MaterialShaderR
     return program;
 }
 
-MaterialProgramId MaterialPrograms::Request(const MaterialProgram& program)
+MaterialProgramId MaterialPrograms::Request(const MaterialProgram& program,
+                                            std::shared_ptr<const core::MaterialShaderDesc> generated)
 {
     REALITY_ASSERT(program.shaderBase != nullptr);
     const std::size_t count = m_impl->entries.size();
-    const MaterialProgramId id = m_impl->Require(program, PipelineUrgency::InUse);
-    if (m_impl->isExpecting && m_impl->entries.size() != count)
+    const MaterialProgramId id = m_impl->Require(program, PipelineUrgency::InUse, generated);
+    const bool isForeseen = generated && m_impl->foreseenGenerated.contains(generated->m_name);
+    if (m_impl->isExpecting && m_impl->entries.size() != count && !isForeseen)
     {
         REALITY_LOG(LogRenderer, Warning,
                     "The material shader {} [{}] is not in the pipeline list of the game: it is compiled now",
-                    program.shader, program.options.ToString());
-        m_impl->unforeseen.push_back(m_impl->Describe(program));
+                    generated ? generated->m_name : program.shader, program.options.ToString());
+        m_impl->unforeseen.push_back(m_impl->Describe(program, generated.get()));
     }
     return id;
 }
@@ -297,6 +311,11 @@ void MaterialPrograms::Prewarm(std::span<const core::MaterialProgramRef> program
     m_impl->isExpecting = true;
     for (const core::MaterialProgramRef& ref : programs)
     {
+        if (core::GeneratedMaterialShader::IsGeneratedName(ref.m_shader))
+        {
+            m_impl->foreseenGenerated.insert(ref.m_shader);
+            continue;
+        }
         const core::MaterialShaderDesc* const shader = m_impl->registry.FindShader(ref.m_shader);
         if (shader == nullptr)
         {
@@ -348,6 +367,12 @@ MaterialProgramId MaterialPrograms::GetUsable(MaterialProgramId id) const noexce
 {
     REALITY_ASSERT(ToPlace(id) < m_impl->entries.size());
     return m_impl->entries[ToPlace(id)].status == PipelineStatus::Ready ? id : MaterialProgramId::Fallback;
+}
+
+bool MaterialPrograms::IsPending(MaterialProgramId id) const noexcept
+{
+    REALITY_ASSERT(ToPlace(id) < m_impl->entries.size());
+    return m_impl->entries[ToPlace(id)].status == PipelineStatus::Pending;
 }
 
 bool MaterialPrograms::IsHidden(MaterialProgramId id) const noexcept

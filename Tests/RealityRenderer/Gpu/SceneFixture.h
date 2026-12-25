@@ -15,6 +15,7 @@
 #include <RealityRenderCore/RDG/RdgCompiler.h>
 #include <RealityRenderCore/RDG/RdgExecutor.h>
 #include <RealityRenderCore/RDG/RenderGraph.h>
+#include <RealityRenderCore/Shaders/GeneratedShaderSource.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/Shaders/ShaderDirectory.h>
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
@@ -75,6 +76,7 @@ struct SceneFixture
     std::unique_ptr<reality::rhi::BindlessTables> tables;
     reality::rhi::SamplerCache samplers;
     reality::rendercore::ShaderDirectory directory;
+    reality::rendercore::GeneratedShaderSource generated;
     reality::rendercore::ShaderLibrary shaders;
     reality::rendercore::PipelineLibrary pipelines;
 

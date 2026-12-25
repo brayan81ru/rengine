@@ -87,3 +87,24 @@ add_custom_command(
 )
 add_custom_target(ClusterTestMeshes DEPENDS "${cluster_meshes}/Assets.rmanifest")
 add_dependencies(RealityRendererGpuTests ClusterTestMeshes)
+
+# Material graphs for the tests of the renderer. One is written once for each blend mode.
+set(graph_data "${PROJECT_SOURCE_DIR}/Tests/RealityRenderer/Data/MaterialGraphs")
+set(graph_sources "${CMAKE_CURRENT_BINARY_DIR}/MaterialGraphs")
+set(cooked_graphs "${PROJECT_BINARY_DIR}/Tests/MaterialGraphs")
+foreach(mode IN ITEMS Opaque Masked Blend)
+    string(TOLOWER ${mode} blend_mode)
+    configure_file("${graph_data}/PbrCopy.rmatgraph.in" "${graph_sources}/Materials/PbrCopy${mode}.rmatgraph" @ONLY)
+endforeach()
+configure_file("${graph_data}/Glow.rmatgraph" "${graph_sources}/Materials/Glow.rmatgraph" COPYONLY)
+file(GLOB_RECURSE graph_includes CONFIGURE_DEPENDS "${REALITY_SHADER_SOURCE_DIR}/*.hlsli")
+add_custom_command(
+    OUTPUT "${cooked_graphs}/Assets.rmanifest"
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_graphs}"
+    COMMAND AssetCookerCli --source "${graph_sources}" --output "${cooked_graphs}"
+    DEPENDS AssetCookerCli ${graph_includes} "${graph_data}/PbrCopy.rmatgraph.in" "${graph_data}/Glow.rmatgraph"
+    COMMENT "Cooking the material graphs of the tests"
+    VERBATIM
+)
+add_custom_target(TestMaterialGraphs DEPENDS "${cooked_graphs}/Assets.rmanifest")
+add_dependencies(RealityRendererGpuTests TestMaterialGraphs)

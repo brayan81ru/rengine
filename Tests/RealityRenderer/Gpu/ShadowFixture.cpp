@@ -85,7 +85,7 @@ ShadowFixture::ShadowFixture(rhi::Device& usedDevice)
     const std::array<renderer::IMaterialPass*, 1> passes{depthPass.get()};
     materials = std::make_unique<CoreMaterials>(passes);
     REQUIRE(materials->programs);
-    resources = renderer::SceneResources::Create(context, materials->registry, *materials->programs);
+    resources = renderer::SceneResources::Create(context, materials->registry, *materials->programs, materials->generated);
     shadows = renderer::CascadedShadows::Create(context, *instanceCulling, *clusterCulling, *depthPass);
     REQUIRE(resources);
     REQUIRE(shadows);
@@ -204,6 +204,7 @@ std::vector<ShadowFixture::Result> ShadowFixture::Evaluate(std::span<const Point
 void ShadowFixture::ApplyAssets()
 {
     REQUIRE(resources->Apply(scene.assets));
+    resources->FinishReplacements();
     if (!scene.assets.loadedMeshes.empty() || !scene.assets.loadedMaterials.empty())
     {
         gpuScene->Invalidate();

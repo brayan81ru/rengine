@@ -297,7 +297,7 @@ TEST_CASE("Material shaders: a base with custom data is not supported yet")
         base.m_hasCustomData = true;
         REQUIRE(registry.AddShaderBase(base));
         registry.Freeze();
-        CHECK(renderer::SceneRenderer::Create(device, f.pipelines, *f.tables, f.samplers, registry,
+        CHECK(renderer::SceneRenderer::Create(device, f.pipelines, *f.tables, f.samplers, registry, f.generated,
                                               nvrhi::Format::SRGBA8_UNORM)
               == nullptr);
     });

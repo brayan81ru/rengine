@@ -70,10 +70,10 @@ TEST_CASE("Geometry passes: every pixel with depth has its G-buffer, and no othe
         const auto depthView = renderer::DebugViewPass::Create(context, nvrhi::Format::R32_FLOAT);
         REQUIRE(passes);
         const std::array<renderer::IMaterialPass*, 1> materialPasses{passes.get()};
-        const CoreMaterials coreMaterials(materialPasses);
+        CoreMaterials coreMaterials(materialPasses);
         REQUIRE(coreMaterials.programs);
         const auto resources =
-            renderer::SceneResources::Create(context, coreMaterials.registry, *coreMaterials.programs);
+            renderer::SceneResources::Create(context, coreMaterials.registry, *coreMaterials.programs, coreMaterials.generated);
         REQUIRE(resources);
         REQUIRE(depthView);
         REQUIRE(depthView->Prepare());

@@ -47,6 +47,7 @@ TextureResources::TextureResources(const RendererContext& context) noexcept
 
 TextureResources::~TextureResources()
 {
+    FreeRetired();
     for (const auto& [id, texture] : m_textures)
     {
         m_context.tables.Release(texture.index);
@@ -131,6 +132,25 @@ void TextureResources::Release(core::AssetId id)
         m_context.tables.Release(found->second.index);
         m_textures.erase(found);
     }
+}
+
+void TextureResources::Retire(core::AssetId id)
+{
+    const auto found = m_textures.find(id.m_value);
+    if (found != m_textures.end())
+    {
+        m_retired.push_back(found->second);
+        m_textures.erase(found);
+    }
+}
+
+void TextureResources::FreeRetired()
+{
+    for (const GpuTexture& texture : m_retired)
+    {
+        m_context.tables.Release(texture.index);
+    }
+    m_retired.clear();
 }
 
 const GpuTexture* TextureResources::Find(core::AssetId id) const noexcept

@@ -1,6 +1,7 @@
 #include "SceneFixture.h"
 
 #include <RealityCore/Formats/AssetType.h>
+#include <RealityCore/Material/GeneratedMaterialShader.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/TextureReadback.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
@@ -35,7 +36,8 @@ SceneFixture::SceneFixture(rhi::Device& usedDevice, std::uint32_t size, core::Th
     , tables(rhi::BindlessTables::Create(usedDevice))
     , samplers(usedDevice)
     , directory(REALITY_SHADER_OUTPUT_DIR)
-    , shaders(usedDevice, directory)
+    , generated(directory, std::string(core::GeneratedMaterialShader::kPathPrefix))
+    , shaders(usedDevice, generated)
     , pipelines(MakePipelines(usedDevice, shaders, pipelineWorkers))
     , pool(usedDevice)
     , executor(usedDevice, pool)

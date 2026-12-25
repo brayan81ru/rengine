@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <vector>
 
 namespace reality::core
 {
@@ -44,6 +45,10 @@ public:
     // Does nothing if it is not there, because its creation failed.
     void Release(core::AssetId id);
 
+    // The same for Find and Load, but what already has its index can use it until FreeRetired.
+    void Retire(core::AssetId id);
+    void FreeRetired();
+
     // nullptr if it is not there. Valid until it is released.
     const GpuTexture* Find(core::AssetId id) const noexcept;
 
@@ -52,6 +57,7 @@ public:
 private:
     const RendererContext& m_context;
     std::unordered_map<std::uint64_t, GpuTexture> m_textures; // By the value of the id.
+    std::vector<GpuTexture> m_retired;
     std::uint64_t m_nextSerial = 1;
 };
 

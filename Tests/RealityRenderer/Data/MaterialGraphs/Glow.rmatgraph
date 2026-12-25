@@ -1,0 +1,16 @@
+{
+    "version": 1,
+    "parameters": [
+        {"name": "Glow", "value": [0.2, 0.9, 0.1]}
+    ],
+    "nextNodeId": 4,
+    "nodes": [
+        {"id": 1, "type": "Output.Core_PBR", "position": [500.0, 0.0]},
+        {"id": 2, "type": "Parameter.Float3", "position": [0.0, 0.0], "properties": {"Name": "Glow"}},
+        {"id": 3, "type": "Math.OneMinus.Float3", "position": [250.0, 0.0]}
+    ],
+    "connections": [
+        {"from": 2, "output": "Value", "to": 3, "input": "A"},
+        {"from": 3, "output": "Result", "to": 1, "input": "baseColor"}
+    ]
+}

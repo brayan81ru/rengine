@@ -4,6 +4,8 @@
 
 #include <RealityCore/Material/CoreMaterialShaders.h>
 #include <RealityCore/Material/MaterialShaderRegistry.h>
+#include <RealityRenderCore/Shaders/GeneratedShaderSource.h>
+#include <RealityRenderCore/Shaders/ShaderDirectory.h>
 
 #include <memory>
 #include <span>
@@ -22,6 +24,8 @@ struct CoreMaterials
         programs = reality::renderer::MaterialPrograms::Create(registry, passes);
     }
 
+    reality::rendercore::ShaderDirectory noFiles{{}};
+    reality::rendercore::GeneratedShaderSource generated{noFiles, "Generated/"};
     reality::core::MaterialShaderRegistry registry;
     std::unique_ptr<reality::renderer::MaterialPrograms> programs;
 };

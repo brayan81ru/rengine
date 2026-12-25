@@ -166,6 +166,29 @@ TEST_CASE("MaterialPrograms: a prepared one is predicted until a material uses i
     CHECK(f.log->m_entries.size() == 3);
 }
 
+TEST_CASE("MaterialPrograms: a generated shader is named by its material, and the list of the game foresees it")
+{
+    ProgramsFixture f;
+    const auto programs = MaterialPrograms::Create(f.registry, f.passes);
+    REQUIRE(programs);
+    programs->Prewarm(std::vector<reality::core::MaterialProgramRef>{{"Materials/Known.rmat", {}}});
+    const auto request = [&](const char* name, const char* path) {
+        reality::core::MaterialShaderDesc desc;
+        desc.m_name = name;
+        desc.m_shaderBase = "Core_PBR";
+        desc.m_shader = path;
+        const auto shared = std::make_shared<const reality::core::MaterialShaderDesc>(desc);
+        return programs->Request(MaterialPrograms::MakeDefaultProgram(f.registry, *shared), shared);
+    };
+    const MaterialProgramId known = request("Materials/Known.rmat", "Generated/1");
+    CHECK(programs->GetUnforeseen().empty());
+    CHECK(f.log->m_entries.empty());
+    CHECK(request("Materials/Copy.rmat", "Generated/1") == known); // The same code.
+    CHECK(request("Materials/New.rmat", "Generated/2") != known);
+    REQUIRE(programs->GetUnforeseen().size() == 1);
+    CHECK(programs->GetUnforeseen()[0] == reality::core::MaterialProgramRef{"Materials/New.rmat", {}});
+}
+
 TEST_CASE("MaterialPrograms: only what is pending can be hidden, and mesh shaders are used when they all are ready")
 {
     ProgramsFixture f;
