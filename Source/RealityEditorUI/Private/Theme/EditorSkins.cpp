@@ -56,6 +56,9 @@ EditorPalette DarkPalette() noexcept
         .axisX = Rgba(220, 78, 78),
         .axisY = Rgba(126, 190, 74),
         .axisZ = Rgba(74, 136, 220),
+        .selectionFirst = Rgba(235, 80, 255),
+        .selectionLast = Rgba(255, 160, 0), // As r.Outline.Color, that of a single entity.
+        .selectionOther = Rgba(40, 200, 255),
     };
 }
 

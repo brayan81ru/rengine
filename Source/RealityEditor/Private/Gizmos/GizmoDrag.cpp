@@ -49,6 +49,11 @@ GizmoDrag::GizmoDrag(const ViewportProjection& projection, const GizmoFrame& fra
     , m_viewAxis(-projection.GetForward())
 {
     REALITY_ASSERT(handle);
+    if (tool == GizmoTool::Scale)
+    {
+        m_delta.m_scaleAxes = frame.m_axes;
+        m_delta.m_isWorldScale = frame.m_isWorld;
+    }
     m_startPoint = FindPoint(projection, frame, handle, tool, m_viewAxis, mouse).value_or(glm::dvec3(kNoPoint));
     m_delta.m_axis = handle.m_kind == GizmoHandle::Kind::Axis ? frame.m_axes[handle.m_axis] : m_viewAxis;
 }
@@ -74,6 +79,16 @@ const GizmoDelta& GizmoDrag::Update(const ViewportProjection& projection, const 
                 factor += static_cast<double>((total.x * x + total.y * y) / (length * length));
             }
         }
+        else if (origin && m_handle.m_kind == Kind::Plane)
+        {
+            // By how much farther from the origin, or nearer.
+            const float start = std::hypot(m_startMouse.x - origin->x, m_startMouse.y - origin->y);
+            const float away = std::hypot(mouse.x - origin->x, mouse.y - origin->y) - start;
+            if (std::abs(away) > kScaleDeadzone)
+            {
+                factor += static_cast<double>(away / std::max(start, kUniformRadius));
+            }
+        }
         else if (origin && std::abs(total.x) > kScaleDeadzone)
         {
             const float radius =
@@ -86,6 +101,10 @@ const GizmoDelta& GizmoDrag::Update(const ViewportProjection& projection, const 
         {
             m_delta.m_scale = glm::dvec3(1.0);
             m_delta.m_scale[m_handle.m_axis] = factor;
+        }
+        else if (m_handle.m_kind == Kind::Plane)
+        {
+            m_delta.m_scale[m_handle.m_axis] = 1.0;
         }
         return m_delta;
     }

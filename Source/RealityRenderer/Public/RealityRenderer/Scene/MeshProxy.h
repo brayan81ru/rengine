@@ -25,6 +25,8 @@ struct MeshProxy
     std::uint64_t objectId = 0;
 
     bool isSelected = false; // Drawn with an outline, see r.Outline.* in SceneRenderer.
+    // Of its outline: RGBA8 in sRGB, red in the low byte. 0: r.Outline.Color.
+    std::uint32_t outlineColor = 0;
 
     bool isCastingShadows = true; // Its submeshes that blend never do.
     // Whether its transform changes often. Otherwise its shadow is cached: moving it is right too, but it costs drawing

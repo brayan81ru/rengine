@@ -231,6 +231,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
             || proxy.localBounds.GetMin() != previous.localBounds.GetMin()
             || proxy.localBounds.GetMax() != previous.localBounds.GetMax();
         const bool isChanged = isReshaped || proxy.isSelected != previous.isSelected
+            || proxy.outlineColor != previous.outlineColor
             || proxy.isCastingShadows != previous.isCastingShadows || proxy.isMovable != previous.isMovable;
         const bool isMoved = isReshaped || proxy.world.m_position != previous.world.m_position;
         const MeshProxy before = previous;
@@ -331,6 +332,7 @@ void GpuScene::Update(const SceneProxy& scene, const RelativeScene& relative, co
         }
 
         data.mesh = mesh->index;
+        data.outlineColor = proxy.outlineColor;
         data.firstDraw = object.firstDraw;
         data.flags = GpuInstanceData::kFlagActive | (proxy.isSelected ? GpuInstanceData::kFlagSelected : 0u)
             | (isUsingClusters && mesh->HasClusters() ? GpuInstanceData::kFlagClusters : 0u)

@@ -97,7 +97,9 @@ void ExtractMeshes(const World& world, RenderAssets& assets, renderer::SceneProx
         result.firstMaterial = static_cast<std::uint32_t>(firstMaterial);
         result.materialCount = static_cast<std::uint32_t>(info->materials.size());
         result.objectId = static_cast<std::uint64_t>(entity);
-        result.isSelected = world.GetRegistry().all_of<SelectedComponent>(entity);
+        const SelectedComponent* const selected = world.GetRegistry().try_get<SelectedComponent>(entity);
+        result.isSelected = selected != nullptr;
+        result.outlineColor = selected != nullptr ? selected->m_color : 0;
         result.isCastingShadows = mesh.m_castShadows;
         result.isMovable = local.GetMobility() == Mobility::Movable;
     }

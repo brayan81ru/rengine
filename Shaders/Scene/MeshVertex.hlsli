@@ -17,6 +17,7 @@ struct MeshVaryings
     float4 color : COLOR0;
     nointerpolation uint material : MATERIAL; // Its address in g_Materials / MATERIAL_BLOCK_ALIGNMENT.
     float3 previousClip : PREVIOUS_CLIP; // x, y and w of the clip position in the previous frame.
+    nointerpolation uint2 identity : IDENTITY; // For Outline/Identity: the instance plus 1, and its outlineColor.
 };
 
 // Strides of docs/formats/rmesh.md.
@@ -120,6 +121,7 @@ MeshVaryings LoadMeshVertex(uint instanceIndex, uint lodIndex, uint material, ui
     output.texCoords = float4(asfloat(attributes.zw), LoadVertexTexCoords1(lod, vertex));
     output.color = LoadVertexColor(lod, vertex);
     output.material = material;
+    output.identity = uint2(instanceIndex + 1, instance.outlineColor);
     return output;
 }
 

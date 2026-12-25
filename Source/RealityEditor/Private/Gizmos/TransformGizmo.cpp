@@ -136,8 +136,8 @@ std::optional<GizmoFrame> TransformGizmo::MakeFrame(const std::vector<Target>& t
             continue;
         }
         frame.m_origin = world.m_position;
-        // Scale always along the axes of the entity.
-        if (m_settings.space == GizmoSpace::Local || m_settings.tool == GizmoTool::Scale)
+        frame.m_isWorld = m_settings.space == GizmoSpace::World;
+        if (!frame.m_isWorld)
         {
             for (glm::dvec3& axis : frame.m_axes)
             {

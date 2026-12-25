@@ -278,6 +278,10 @@ void EditorApplication::CreateEditingTools()
             : m_options.gizmo == "scale"                          ? editor::GizmoTool::Scale
                                                                   : editor::GizmoTool::Translate;
     }
+    if (m_options.gizmoSpace == "local")
+    {
+        m_gizmo->GetSettings().space = editor::GizmoSpace::Local;
+    }
     m_viewport->AddTool(*m_gizmo);
     m_viewport->AddTool(*m_icons);
     m_viewport->AddTool(*m_selectionTool);

@@ -42,7 +42,7 @@ struct GpuInstanceData
     std::uint32_t mesh = 0; // Of GpuMeshData.
     std::uint32_t firstDraw = 0; // Of InstanceDrawData.
     std::uint32_t flags = 0;
-    std::uint32_t reserved0 = 0;
+    std::uint32_t outlineColor = 0; // MeshProxy::outlineColor.
 };
 
 static_assert(sizeof(GpuInstanceData) == 144);

@@ -2,6 +2,7 @@
 
 #include <RealityEditor/Scene/IEditedScene.h>
 #include <RealityEditor/Selection/Selection.h>
+#include <RealityEditorUI/Theme/EditorTheme.h>
 #include <RealityEngine/RenderBridge/SelectedComponent.h>
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Serialization/SceneContext.h>
@@ -13,6 +14,20 @@
 
 namespace reality::editor
 {
+
+std::optional<ImVec4> SelectionMarks::GetColor(const Selection& selection, engine::SceneEntityId entity) noexcept
+{
+    if (selection.GetCount() < 2)
+    {
+        return std::nullopt;
+    }
+    const editorui::EditorPalette& palette = editorui::EditorTheme::Get().GetPalette();
+    if (entity == selection.GetActive())
+    {
+        return palette.selectionLast;
+    }
+    return entity == selection.GetEntities().front() ? palette.selectionFirst : palette.selectionOther;
+}
 
 void SelectionMarks::Apply(IEditedScene& scene, const Selection& selection)
 {
@@ -26,10 +41,9 @@ void SelectionMarks::Apply(IEditedScene& scene, const Selection& selection)
         {
             continue;
         }
-        if (!registry.all_of<engine::SelectedComponent>(entity))
-        {
-            registry.emplace<engine::SelectedComponent>(entity);
-        }
+        const std::optional<ImVec4> color = GetColor(selection, id);
+        registry.get_or_emplace<engine::SelectedComponent>(entity).m_color =
+            color ? ImGui::ColorConvertFloat4ToU32(*color) : 0u;
         ++marked;
     }
     const auto view = registry.view<engine::SelectedComponent>();

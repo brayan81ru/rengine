@@ -109,7 +109,7 @@ GizmoGeometry::GizmoGeometry(const ViewportProjection& projection, const GizmoFr
             }
         }
     }
-    if (tool == GizmoTool::Translate)
+    if (tool != GizmoTool::Rotate)
     {
         for (std::size_t i = 0; i < 3; ++i)
         {

@@ -50,7 +50,7 @@ public:
     // Rotate: X, Y, Z and the one of the view.
     const std::array<std::vector<RingPoint>, 4>& GetRings() const noexcept { return m_rings; }
 
-    // Translate: the four corners of each plane, or nothing if it is seen from its side.
+    // Translate and scale: the four corners of each plane, or nothing if it is seen from its side.
     const std::array<std::vector<ImVec2>, 3>& GetPlanes() const noexcept { return m_planes; }
 
 private:

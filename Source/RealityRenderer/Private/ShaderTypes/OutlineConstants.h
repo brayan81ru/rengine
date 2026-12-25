@@ -16,8 +16,12 @@ struct OutlineConstants
     glm::vec2 outputToImage{1.0f};
     float thickness = 0.0f; // Pixels of the image.
     std::uint32_t isOutputSrgb = 1; // The hardware encodes what the shader writes.
+    std::uint32_t isSeparating = 0; // Lines also between selected objects.
+    std::uint32_t reserved0 = 0;
+    std::uint32_t reserved1 = 0;
+    std::uint32_t reserved2 = 0;
 };
 
-static_assert(sizeof(OutlineConstants) == 48);
+static_assert(sizeof(OutlineConstants) == 64);
 
 } // namespace reality::renderer

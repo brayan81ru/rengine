@@ -166,7 +166,11 @@ TEST_CASE("Outline: around any silhouette, as the exact distance")
                         const int dy = seed.y - y;
                         squared = std::min(squared, dx * dx + dy * dy);
                     }
-                    const double expected = squared == 0 ? 0.0 : GetOpacity(std::sqrt(squared), double{thickness});
+                    if (squared == 0)
+                    {
+                        continue; // Inside: the lines between the objects.
+                    }
+                    const double expected = GetOpacity(std::sqrt(squared), double{thickness});
                     const int code = image.At(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y))[0];
                     wrong += std::abs(code - expected * 255.0) > 1.0 ? 1u : 0u;
                 }
@@ -241,7 +245,7 @@ TEST_CASE("Outline: the holes of a masked material have theirs")
     });
 }
 
-TEST_CASE("Outline: one line around several objects, which do not hide each other")
+TEST_CASE("Outline: each object has its line, of its color, also over another selected one")
 {
     RunValidated([](rhi::Device& device) {
         OutlineFixture f(device);
@@ -267,12 +271,17 @@ TEST_CASE("Outline: one line around several objects, which do not hide each othe
             row += image.At(x, 90)[0] == 255 ? '#' : '.';
         }
         const std::string line(3, '#');
-        CHECK(row == std::string(57, '.') + line + std::string(100, '.') + line + std::string(34, '.') + line
-                  + std::string(20, '.') + line + std::string(33, '.'));
+        // From 120 the line of the first one, over the one behind it.
+        CHECK(row == std::string(57, '.') + line + std::string(60, '.') + line + std::string(37, '.') + line
+                  + std::string(34, '.') + line + std::string(20, '.') + line + std::string(33, '.'));
         for (std::uint32_t y = 190; y < 230; ++y)
         {
             CHECK(image.At(90, y)[0] == 0);
         }
+        f.scene.meshes[2].outlineColor = 0xFF00FF00u; // The one apart: green, opaque.
+        const Image colored = f.Draw();
+        CHECK(colored.At(198, 90) == Image::Pixel{0, 255, 0, 255});
+        CHECK(colored.At(58, 90) == Image::Pixel{255, 255, 255, 255});
     });
 }
 
@@ -285,7 +294,7 @@ TEST_CASE("Outline: nothing is declared without a selection or without thickness
         CHECK(f.CountPasses() == 0);
         proxy.isSelected = true;
         CHECK(f.Draw().CountDifferent(kBlack) > 0);
-        CHECK(f.CountPasses() == 3 + 4); // Of 4, 2, 1 and 1 pixels.
+        CHECK(f.CountPasses() == 4 + 4); // The last ones, of 4, 2, 1 and 1 pixels.
         {
             const ScopedCVar thickness("r.Outline.Thickness", 0.0f);
             CHECK(f.Draw().CountDifferent(kBlack) == 0);

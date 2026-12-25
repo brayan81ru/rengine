@@ -270,6 +270,10 @@ void GizmoDrawing::DrawFeedback(ImDrawList& drawList, const ViewportProjection& 
         {
             factor = delta.m_scale[drag.GetHandle().m_axis];
         }
+        else if (drag.GetHandle().m_kind == GizmoHandle::Kind::Plane)
+        {
+            factor = delta.m_scale[(drag.GetHandle().m_axis + 1) % 3];
+        }
         if (std::abs(factor - 1.0) > 0.005)
         {
             const float radius = std::clamp(64.0f * static_cast<float>(factor), 18.0f, 640.0f) * scale;

@@ -43,6 +43,7 @@ constexpr std::uint32_t kSeedsSlot = 0;
 constexpr std::uint32_t kSceneDepthSlot = 1;
 constexpr std::uint32_t kSelectionDepthSlot = 2;
 constexpr std::uint32_t kPushConstantsSlot = 3;
+constexpr std::uint32_t kIdentitySlot = 4;
 
 constexpr std::uint8_t kSelectedStencil = 1;
 
@@ -97,7 +98,7 @@ bool OutlinePass::IsSupported(const rhi::Device& device)
 {
     using nvrhi::FormatSupport;
     bool isSupported = true;
-    for (const nvrhi::Format format : {kSelectionFormat, kSeedFormat})
+    for (const nvrhi::Format format : {kSelectionFormat, kSeedFormat, kIdentityFormat})
     {
         const FormatSupport needed = FormatSupport::Texture | FormatSupport::ShaderLoad
             | (format == kSelectionFormat ? FormatSupport::DepthStencil : FormatSupport::RenderTarget);
@@ -127,10 +128,13 @@ std::unique_ptr<OutlinePass> OutlinePass::Create(const RendererContext& context,
     compositeLayout.addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSeedsSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSceneDepthSlot))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kSelectionDepthSlot))
-        .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)));
+        .addItem(nvrhi::BindingLayoutItem::PushConstants(kPushConstantsSlot, sizeof(OutlineConstants)))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(kIdentitySlot));
     pass->m_compositeLayout = GpuFactory::CreateLayout(context.device, compositeLayout);
     pass->m_selectionPipelines.instanceLayout = IndirectMeshPass::CreateLayout(context, false);
     pass->m_selectionPipelines.clusterLayout = IndirectMeshPass::CreateLayout(context, true);
+    pass->m_identityPipelines.instanceLayout = pass->m_selectionPipelines.instanceLayout;
+    pass->m_identityPipelines.clusterLayout = pass->m_selectionPipelines.clusterLayout;
     if (!pass->m_jumpFloodLayout || !pass->m_compositeLayout || !pass->m_selectionPipelines.instanceLayout ||
         !pass->m_selectionPipelines.clusterLayout)
     {
@@ -181,6 +185,7 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
 {
     REALITY_ASSERT(static_cast<std::size_t>(id) == m_selectionPipelines.programs.size());
     MeshPipelineSet& pipelines = m_selectionPipelines.programs.emplace_back();
+    MeshPipelineSet& identities = m_identityPipelines.programs.emplace_back();
     for (const bool isMasked : {false, true})
     {
         for (const bool isTwoSided : {false, true})
@@ -197,6 +202,16 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
                 description.framebufferInfo.setDepthFormat(kSelectionFormat);
                 IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_selectionPipelines, description, isBlocking,
                                                    pipelines);
+
+                // The holes of masked materials are already in the depth: one pixel shader for all.
+                description.pixelShader =
+                    rendercore::ShaderKey{"Outline/Identity", "mainPS", nvrhi::ShaderType::Pixel, {}};
+                state.depthFunc = nvrhi::ComparisonFunc::Equal;
+                state.depthWriteEnable = false;
+                state.stencilEnable = false;
+                description.framebufferInfo.addColorFormat(kIdentityFormat);
+                IndirectMeshPass::RequestPipelines(m_context, m_bindings, m_identityPipelines, description, isBlocking,
+                                                   identities);
             }
         }
     }
@@ -204,13 +219,18 @@ void OutlinePass::AddProgram(MaterialProgramId id, const MaterialProgram& progra
 
 rendercore::PipelineStatus OutlinePass::GetProgramStatus(MaterialProgramId id) const
 {
-    return IndirectMeshPass::GetStatus(m_context, m_selectionPipelines.programs[static_cast<std::size_t>(id)]);
+    const rendercore::PipelineStatus status =
+        IndirectMeshPass::GetStatus(m_context, m_selectionPipelines.programs[static_cast<std::size_t>(id)]);
+    return status != rendercore::PipelineStatus::Ready
+        ? status
+        : IndirectMeshPass::GetStatus(m_context, m_identityPipelines.programs[static_cast<std::size_t>(id)]);
 }
 
 void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuffer,
                             const MaterialPrograms& programs, const GpuScene& scene,
                             const MeshTables& meshes, const SceneBufferIds& sceneBuffers, const SceneDrawLists& lists,
-                            const OutlineSettings& settings, rendercore::RdgTextureId output)
+                            const OutlineSettings& settings, bool isSeparating,
+                            rendercore::RdgTextureId output)
 {
     using rendercore::RdgAccess;
     using rendercore::RdgLoad;
@@ -229,6 +249,8 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
     desc.height = image.height;
     desc.format = kSelectionFormat;
     const rendercore::RdgTextureId selection = graph.CreateTexture("Outline.Selection", desc);
+    desc.format = kIdentityFormat;
+    const rendercore::RdgTextureId identity = graph.CreateTexture("Outline.Identity", desc);
     desc.format = kSeedFormat;
     rendercore::RdgTextureId source = graph.CreateTexture("Outline.SeedsA", desc);
     rendercore::RdgTextureId destination = graph.CreateTexture("Outline.SeedsB", desc);
@@ -247,6 +269,23 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
     if (lists.HasClusters())
     {
         addSelectionPass("OutlineSelection.Clusters", lists.GetClusters(), RdgLoad::Keep, lists.GetClusterPassFlags());
+    }
+
+    const auto addIdentityPass = [&](const char* name, const SceneDrawLists& part, RdgLoad load,
+                                     rendercore::RdgPassFlags flags) {
+        rendercore::RdgPassBuilder pass = graph.AddPass(name, RdgPassKind::Raster);
+        pass.Flags(flags);
+        IndirectMeshPass::DeclareReads(pass, sceneBuffers, part);
+        pass.Color({.texture = identity, .load = load, .clearColor = nvrhi::Color(0.0f)});
+        pass.Depth({.texture = selection, .load = RdgLoad::Keep, .isReadOnly = true});
+        pass.Execute([this, &programs, &scene, &meshes, part](const rendercore::RdgPassContext& context) {
+            IndirectMeshPass::Draw(context, m_context, m_bindings, m_identityPipelines, programs, scene, meshes, part);
+        });
+    };
+    addIdentityPass("OutlineIdentity", lists.GetInstances(), RdgLoad::Clear, rendercore::RdgPassFlags::None);
+    if (lists.HasClusters())
+    {
+        addIdentityPass("OutlineIdentity.Clusters", lists.GetClusters(), RdgLoad::Keep, lists.GetClusterPassFlags());
     }
 
     rendercore::RdgPassBuilder seedPass = graph.AddPass("OutlineSeeds", RdgPassKind::Raster);
@@ -286,18 +325,21 @@ void OutlinePass::AddPasses(rendercore::RenderGraph& graph, const GBuffer& gbuff
                                         static_cast<float>(image.height) / static_cast<float>(target.height));
     constants.thickness = settings.thickness;
     constants.isOutputSrgb = nvrhi::getFormatInfo(m_outputFormat).isSRGB ? 1u : 0u;
+    constants.isSeparating = isSeparating ? 1u : 0u;
     const rendercore::RdgTextureId sceneDepth = gbuffer.depth;
     rendercore::RdgPassBuilder composite = graph.AddPass("OutlineComposite", RdgPassKind::Raster);
     composite.Read(source, RdgAccess::PixelShaderRead);
     composite.Read(sceneDepth, RdgAccess::PixelShaderRead);
     composite.Read(selection, RdgAccess::PixelShaderRead);
+    composite.Read(identity, RdgAccess::PixelShaderRead);
     composite.Color({.texture = output, .load = RdgLoad::Keep});
-    composite.Execute([this, source, sceneDepth, selection, constants](const rendercore::RdgPassContext& context) {
+    composite.Execute([this, source, sceneDepth, selection, identity, constants](const rendercore::RdgPassContext& context) {
         nvrhi::BindingSetDesc bindings;
         bindings.addItem(nvrhi::BindingSetItem::Texture_SRV(kSeedsSlot, &context.GetTexture(source)))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kSceneDepthSlot, &context.GetTexture(sceneDepth)))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(kSelectionDepthSlot, &context.GetTexture(selection)))
-            .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)));
+            .addItem(nvrhi::BindingSetItem::PushConstants(kPushConstantsSlot, sizeof(constants)))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(kIdentitySlot, &context.GetTexture(identity)));
         nvrhi::IBindingSet* const set = m_context.bindingSets.Get(bindings, *m_compositeLayout);
         if (set != nullptr)
         {

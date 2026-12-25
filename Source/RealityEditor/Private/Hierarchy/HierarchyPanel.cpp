@@ -5,6 +5,7 @@
 #include <RealityEditor/Scene/EntityTemplates.h>
 #include <RealityEditor/Scene/IEditedScene.h>
 #include <RealityEditor/Scene/SceneOperations.h>
+#include <RealityEditor/Selection/SelectionMarks.h>
 #include <RealityEditorUI/Commands/CommandRegistry.h>
 #include <RealityEditorUI/Icons/IconDrawing.h>
 #include <RealityEditorUI/Theme/EditorTheme.h>
@@ -227,6 +228,17 @@ void HierarchyPanel::Draw(std::string_view sceneName)
                 const bool isRowHovered = ImGui::IsItemHovered();
                 const ImVec2 itemMin = ImGui::GetItemRectMin();
                 const ImVec2 itemMax = ImGui::GetItemRectMax();
+                if (selection.Contains(row.m_id))
+                {
+                    if (const std::optional<ImVec4> color = SelectionMarks::GetColor(selection, row.m_id))
+                    {
+                        // The color of its outline.
+                        ImGui::GetWindowDrawList()->AddRectFilled(
+                            ImVec2(min.x, itemMin.y),
+                            ImVec2(min.x + 3.0f * editorui::EditorTheme::Get().GetScale(), itemMax.y),
+                            ImGui::GetColorU32(*color));
+                    }
+                }
                 if (static_cast<std::size_t>(index) == active && !ImGui::IsItemVisible())
                 {
                     ImGui::SetScrollHereY();

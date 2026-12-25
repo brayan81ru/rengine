@@ -33,10 +33,17 @@ public:
     // The nearest multiple. The same value if step is not positive.
     static double Snap(double value, double step) noexcept;
 
+    // The factors along the local axes that best stand for a scale of factor along those of the world, for an entity
+    // turned by rotation: a transform has no shear. Each one is the diagonal of R^T diag(factor) R, the nearest diagonal
+    // matrix, which is the average of factor weighted by the square of the components of the axis. Exact with turns of
+    // 90 degrees and with a uniform factor.
+    static glm::dvec3 GetLocalScale(const glm::dquat& rotation, const glm::dvec3& factor) noexcept;
+
     // The local transform that start, a local one, has after the drag. parent: the world transform of the parent, or the
     // identity. pivot: around which it turns and grows, in the world; its own position if the pivot is individual.
     //
-    // scaleSnap: of the resulting scale, not of the factor. The sign of each axis never changes. Empty if the parent has a
+    // scaleSnap: of the resulting scale, not of the factor. The sign of each axis never changes. The
+    // offset to the pivot grows along delta.m_scaleAxes, by the factors snapped with the same step. Empty if the parent has a
     // zero in its scale and the position has to change.
     static std::optional<core::WorldTransform> Apply(const core::WorldTransform& start, const core::WorldTransform& parent,
                                                      const glm::dvec3& pivot, const GizmoDelta& delta,

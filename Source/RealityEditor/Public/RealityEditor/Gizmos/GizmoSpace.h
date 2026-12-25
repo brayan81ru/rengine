@@ -9,7 +9,7 @@ namespace reality::editor
 enum class GizmoSpace : std::uint8_t
 {
     World,
-    Local, // Those of the active entity. Scale always uses them: a scale along other axes would need shear.
+    Local, // Those of the active entity.
 };
 
 } // namespace reality::editor

@@ -82,7 +82,8 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         if (name != "--cvar" && name != "--scene" && name != "--project" && name != "--screenshot" && name != "--library"
             && name != "--save-scene"
             && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel"
-            && name != "--select" && name != "--gizmo" && name != "--select-asset" && name != "--asset-layer"
+            && name != "--select" && name != "--gizmo" && name != "--gizmo-space"
+            && name != "--select-asset" && name != "--asset-layer"
             && name != "--import" && name != "--add")
         {
             return "Unknown option: " + arguments[i];
@@ -142,6 +143,14 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
                 return "--gizmo takes translate, rotate or scale";
             }
             result.gizmo = value;
+        }
+        else if (name == "--gizmo-space")
+        {
+            if (value != "world" && value != "local")
+            {
+                return "--gizmo-space takes world or local";
+            }
+            result.gizmoSpace = value;
         }
         else if (name == "--select")
         {

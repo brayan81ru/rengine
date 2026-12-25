@@ -57,6 +57,12 @@ struct EditorPalette
     ImVec4 axisX{};
     ImVec4 axisY{};
     ImVec4 axisZ{};
+
+    // Outlines and rows of a selection of several entities: the first one that was selected, the last one, which is the
+    // active one, and the rest.
+    ImVec4 selectionFirst{};
+    ImVec4 selectionLast{};
+    ImVec4 selectionOther{};
 };
 
 } // namespace reality::editorui

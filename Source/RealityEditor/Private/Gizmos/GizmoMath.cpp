@@ -12,6 +12,7 @@ namespace
 
 constexpr double kParallel = 1e-6;
 constexpr double kMinimumScale = 0.01;
+constexpr double kNoWeight = 1e-12; // Squared component of an axis that is only the rounding of a turn.
 
 } // namespace
 
@@ -61,25 +62,49 @@ double GizmoMath::Snap(double value, double step) noexcept
     return step > 0.0 ? std::round(value / step) * step : value;
 }
 
+glm::dvec3 GizmoMath::GetLocalScale(const glm::dquat& rotation, const glm::dvec3& factor) noexcept
+{
+    glm::dvec3 result(1.0);
+    for (int i = 0; i < 3; ++i)
+    {
+        glm::dvec3 axis(0.0);
+        axis[i] = 1.0;
+        axis = rotation * axis;
+        double change = 0.0;
+        double total = 0.0;
+        for (int k = 0; k < 3; ++k)
+        {
+            const double weight = axis[k] * axis[k];
+            if (weight > kNoWeight)
+            {
+                change += weight * (factor[k] - 1.0);
+                total += weight;
+            }
+        }
+        // Over the total, so that one axis alone gives exactly its factor.
+        result[i] = total > 0.0 ? 1.0 + change / total : 1.0;
+    }
+    return result;
+}
+
 std::optional<core::WorldTransform> GizmoMath::Apply(const core::WorldTransform& start,
                                                      const core::WorldTransform& parent, const glm::dvec3& pivot,
                                                      const GizmoDelta& delta, double scaleSnap) noexcept
 {
     core::WorldTransform result = start;
+    const core::WorldTransform world = core::WorldTransform::Compose(parent, start);
+    const glm::dvec3 factor = delta.m_isWorldScale ? GetLocalScale(world.m_rotation, delta.m_scale) : delta.m_scale;
 
-    glm::dvec3 ratio(1.0); // The one that is applied, after the snapping.
     for (int i = 0; i < 3; ++i)
     {
-        if (delta.m_scale[i] == 1.0 || start.m_scale[i] == 0.0)
+        if (factor[i] == 1.0 || start.m_scale[i] == 0.0)
         {
             continue;
         }
-        const double value = Snap(start.m_scale[i] * delta.m_scale[i], scaleSnap);
+        const double value = Snap(start.m_scale[i] * factor[i], scaleSnap);
         result.m_scale[i] = std::copysign(std::max(std::abs(value), kMinimumScale), start.m_scale[i]);
-        ratio[i] = result.m_scale[i] / start.m_scale[i];
     }
 
-    const core::WorldTransform world = core::WorldTransform::Compose(parent, start);
     const bool isRotated = delta.m_angle != 0.0;
     const glm::dquat turn = isRotated ? glm::angleAxis(glm::radians(delta.m_angle), delta.m_axis)
                                       : glm::dquat::wxyz(1.0, 0.0, 0.0, 0.0);
@@ -91,12 +116,21 @@ std::optional<core::WorldTransform> GizmoMath::Apply(const core::WorldTransform&
 
     glm::dvec3 offset = world.m_position - pivot;
     bool isMoved = delta.m_translation != glm::dvec3(0.0);
-    if (offset != glm::dvec3(0.0) && (isRotated || ratio != glm::dvec3(1.0)))
+    if (offset != glm::dvec3(0.0) && (isRotated || delta.m_scale != glm::dvec3(1.0)))
     {
-        if (ratio != glm::dvec3(1.0))
+        // As the previous editor (TransformGizmoApply.cpp, OffsetForScale), the same for all the entities.
+        glm::dvec3 grown = offset;
+        for (std::size_t i = 0; i < 3; ++i)
         {
-            offset = world.m_rotation * (ratio * (glm::conjugate(world.m_rotation) * offset));
+            const int k = static_cast<int>(i);
+            if (delta.m_scale[k] == 1.0)
+            {
+                continue;
+            }
+            const double spread = std::max(Snap(delta.m_scale[k], scaleSnap), kMinimumScale);
+            grown += delta.m_scaleAxes[i] * (glm::dot(delta.m_scaleAxes[i], offset) * (spread - 1.0));
         }
+        offset = grown;
         offset = turn * offset;
         isMoved = true;
     }

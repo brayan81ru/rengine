@@ -13,7 +13,7 @@ struct GpuInstanceData
     uint mesh;
     uint firstDraw;
     uint flags;
-    uint reserved0;
+    uint outlineColor;
 };
 
 // ShaderTypes/GpuPreviousTransform.h.

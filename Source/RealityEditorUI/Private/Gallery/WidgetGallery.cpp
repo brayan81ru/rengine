@@ -109,6 +109,9 @@ constexpr std::array kColors{
     NamedColor{"axisX", &EditorPalette::axisX},
     NamedColor{"axisY", &EditorPalette::axisY},
     NamedColor{"axisZ", &EditorPalette::axisZ},
+    NamedColor{"selectionFirst", &EditorPalette::selectionFirst},
+    NamedColor{"selectionLast", &EditorPalette::selectionLast},
+    NamedColor{"selectionOther", &EditorPalette::selectionOther},
 };
 static_assert(sizeof(EditorPalette) == kColors.size() * sizeof(ImVec4), "Name the new color here");
 

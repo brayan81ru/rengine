@@ -117,10 +117,10 @@ bool HasChanges(const SceneAssetUpdates& updates) noexcept
 
 // The outline costs several passes over the whole image. Whether the GPU will draw something is not known here, but the
 // selected meshes are few.
-bool IsSelectionInView(const SceneProxy& scene, const RelativeScene& relative)
+std::ptrdiff_t CountSelectionInView(const SceneProxy& scene, const RelativeScene& relative)
 {
     const core::Frustum frustum(relative.GetCamera().viewProjection);
-    return std::ranges::any_of(relative.GetMeshes(), [&](const MeshInstance& instance) {
+    return std::ranges::count_if(relative.GetMeshes(), [&](const MeshInstance& instance) {
         return scene.meshes[instance.proxyIndex].isSelected && frustum.Intersects(instance.bounds);
     });
 }
@@ -661,7 +661,8 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
         impl.tonemap->AddPass(graph, gbuffer.sceneColor, GetEnum<TonemapMode>(CVarTonemapMode), output);
     }
 
-    if (canDraw && impl.outline && IsSelectionInView(scene, impl.relative))
+    const std::ptrdiff_t selectedCount = canDraw && impl.outline ? CountSelectionInView(scene, impl.relative) : 0;
+    if (selectedCount != 0)
     {
         const OutlineSettings outline = OutlineSettings::FromCVars();
         if (outline.GetJumpPassCount() != 0)
@@ -670,7 +671,7 @@ bool SceneRenderer::AddPasses(rendercore::RenderGraph& graph, const SceneProxy& 
                 impl.AddCulling(graph, scene, sceneBuffers, view.ForSelection(), meshlets, settings.isOnCpu,
                                 *impl.selectionCpuCulling, rendercore::RdgBufferId::Invalid);
             impl.outline->AddPasses(graph, gbuffer, *impl.programs, *impl.gpuScene, meshes, sceneBuffers, selection,
-                                    outline, output);
+                                    outline, selectedCount > 1, output);
         }
     }
     impl.gizmoDraws.Build(scene.debugDraw, core::WorldOrigin(impl.relative.GetCamera().origin));
