@@ -1597,18 +1597,20 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: verificado solo en Windows. Ratón y teclado (arrastrar, rectángulo, menús) sin probar a mano. El árbol se reconstruye y ordena en cada frame: sin medir con 10 000 entidades. La pestaña CVars pasa al panel inferior.
 
 ### Ticket E.13 — Documento de escena
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.12 | Spec: §3 (R3.8)
 - Alcance: nueva, abrir, guardar y guardar como, aviso de cambios y copia de recuperación.
 - Archivos principales: `RealityEditor/Documents`
 - Aceptación: editar, guardar y reabrir conserva todo; un fallo al escribir no daña el archivo anterior; tras un cierre brusco se ofrece la copia de recuperación; deshacer hasta lo guardado quita la marca de modificado. **Cierra H2.**
+- Nota: verificado solo en Windows. Diálogos, atajos, cierre de la ventana y oferta de recuperación sin probar a mano. Abrir y guardar como piden la ruta en un texto: no hay diálogo nativo de archivos.
 
 ### Ticket E.14 — Gizmo de transformación
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.12, 6.6 | Spec: §3 (R3.17)
 - Alcance: mover, rotar y escalar, espacio local y mundial, pivotes, snapping y selección múltiple.
 - Archivos principales: `RealityEditor/Gizmos`
 - Aceptación: preciso a 100 km del origen; un arrastre es un paso de undo; Escape restaura; tests de la matemática sin GPU.
+- Nota: verificado solo en Windows; ratón sin probar a mano (test con eventos simulados). Como dice el contrato, los planos son solo de mover (el editor anterior también los tenía al escalar), no hay rotación libre (trackball) y el espacio inicial es el mundial (antes, local). `--gizmo` elige la herramienta al arrancar.
 
 ### Ticket E.15 — Edit y Play
 - Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityEngine

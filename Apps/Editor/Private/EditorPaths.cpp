@@ -47,4 +47,9 @@ std::filesystem::path EditorPaths::GetLayoutFile()
     return UserFile("EditorLayout.txt");
 }
 
+std::filesystem::path EditorPaths::GetRecoveryDirectory()
+{
+    return UserFile("EditorRecovery");
+}
+
 } // namespace reality::editorapp

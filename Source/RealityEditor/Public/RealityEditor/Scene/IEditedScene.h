@@ -34,6 +34,9 @@ public:
     // during the frame.
     virtual const engine::RenderMeshInfo* FindMesh(core::AssetId mesh) const = 0;
 
+    // Whether the current scene has content that is in no file, such as a recovery copy: it starts as modified.
+    virtual bool IsRecovered() const noexcept { return false; }
+
 protected:
     IEditedScene() = default;
 };

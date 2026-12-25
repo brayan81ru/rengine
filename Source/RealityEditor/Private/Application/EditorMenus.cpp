@@ -19,6 +19,7 @@ constexpr Entry kEntries[] = {
     {"File", "scene.new", "New Scene..."},
     {"File", "scene.open", "Open Scene..."},
     {"File", "scene.save", "Save Scene", ImGuiMod_Ctrl | ImGuiKey_S},
+    {"File", "scene.saveAs", "Save Scene As...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S},
     {"File", "project.save", "Save Project"},
     {"File", "scene.reload", "Reload Scene"},
     {"File", "", ""},

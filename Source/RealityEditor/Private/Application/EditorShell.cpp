@@ -51,6 +51,19 @@ EditorShell::EditorShell()
 
 EditorShell::~EditorShell() = default;
 
+void EditorShell::RequestQuit()
+{
+    if (!m_quitGuard)
+    {
+        m_isQuitRequested = true;
+    }
+    // With a dialog open, such as the one of a previous request, it is asked nothing else.
+    else if (m_dialogs.GetPendingCount() == 0)
+    {
+        m_quitGuard([this] { m_isQuitRequested = true; });
+    }
+}
+
 void EditorShell::AddBasicCommands()
 {
     m_commands.Add({.id = "app.quit",

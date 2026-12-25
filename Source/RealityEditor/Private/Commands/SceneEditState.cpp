@@ -46,6 +46,10 @@ void SceneEditState::BeginFrame()
         m_session.Finish();
         m_history.Clear();
         m_selection.Clear();
+        if (m_scene.IsRecovered())
+        {
+            m_history.MarkUnsaved();
+        }
     }
 }
 

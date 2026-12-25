@@ -32,6 +32,9 @@ public:
     GizmoHandle GetHandle() const noexcept { return m_handle; }
     GizmoTool GetTool() const noexcept { return m_tool; }
 
+    // Where the drag started, in the axis or plane of the handle; not finite if the ray gave no answer. To draw the trail.
+    const glm::dvec3& GetStartPoint() const noexcept { return m_startPoint; }
+
 private:
     GizmoFrame m_frame;
     GizmoHandle m_handle;

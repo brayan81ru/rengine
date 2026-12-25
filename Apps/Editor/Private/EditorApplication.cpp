@@ -12,6 +12,7 @@
 #include <RealityCore/CVar/CVar.h>
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEditor/Application/EditorLayoutFile.h>
@@ -19,6 +20,11 @@
 #include <RealityEditor/Application/EditorShell.h>
 #include <RealityEditor/Application/SceneEditCommands.h>
 #include <RealityEditor/Commands/SceneEditState.h>
+#include <RealityEditor/Documents/SceneDocument.h>
+#include <RealityEditor/Documents/SceneDocumentCommands.h>
+#include <RealityEditor/Documents/SceneRecovery.h>
+#include <RealityEditor/Gizmos/GizmoToolbar.h>
+#include <RealityEditor/Gizmos/TransformGizmo.h>
 #include <RealityEditor/Hierarchy/HierarchyPanel.h>
 #include <RealityEditor/Inspector/InspectorPanel.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
@@ -157,6 +163,7 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     m_splash = std::make_unique<SplashScreen>(m_options.screenshot.empty(), m_options.isSplashScreenshot);
     // Before the menus, which keep the commands that already exist.
     CreateEditingTools();
+    CreateDocument();
     AddCommands();
     AddBranding();
     AddPanels();
@@ -169,7 +176,10 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
         m_shell->GetPanels().Focus(m_options.panel);
     }
     m_shell->GetGallery().SetOpen(m_options.isGalleryOpen);
-    OpenStartScene(paths);
+    if (m_documentCommands)
+    {
+        m_documentCommands->OfferRecovery([this, root = paths] { OpenStartScene(root); });
+    }
     return true;
 }
 
@@ -209,10 +219,45 @@ void EditorApplication::CreateEditingTools()
     m_icons = std::make_unique<editor::SceneIconTool>(*m_editState);
     m_selectionTool =
         std::make_unique<editor::SelectionTool>(*m_editState, &m_scene->GetPickMeshes(), m_icons.get());
+    // In order of right to the mouse: the gizmo first.
+    m_gizmo = std::make_unique<editor::TransformGizmo>(*m_editState);
+    if (!m_options.gizmo.empty())
+    {
+        m_gizmo->GetSettings().tool = m_options.gizmo == "rotate" ? editor::GizmoTool::Rotate
+            : m_options.gizmo == "scale"                          ? editor::GizmoTool::Scale
+                                                                  : editor::GizmoTool::Translate;
+    }
+    m_viewport->AddTool(*m_gizmo);
     m_viewport->AddTool(*m_icons);
     m_viewport->AddTool(*m_selectionTool);
+    m_gizmoToolbar = std::make_unique<editor::GizmoToolbar>(*m_gizmo, m_shell->GetCommands(), m_registry);
+    m_gizmoToolbar->AddCommands();
+    m_viewport->GetToolbar().AddTool([this] { m_gizmoToolbar->Draw(); });
     editor::SceneEditCommands::Add(m_shell->GetCommands(), *m_editState, m_viewport->GetCamera(),
                                    m_shell->GetDialogs(), m_shell->GetToasts());
+}
+
+void EditorApplication::CreateDocument()
+{
+    if (!m_scene)
+    {
+        return;
+    }
+    // Unattended runs neither offer nor write copies.
+    std::filesystem::path recovery =
+        m_options.screenshot.empty() ? EditorPaths::GetRecoveryDirectory() : std::filesystem::path();
+    if (!recovery.empty() && !core::FileSystem::CreateDirectories(recovery))
+    {
+        recovery.clear();
+    }
+    m_document = std::make_unique<editor::SceneDocument>(*m_scene, *m_editState);
+    m_recovery = std::make_unique<editor::SceneRecovery>(*m_document, *m_workers, std::move(recovery));
+    m_documentCommands = std::make_unique<editor::SceneDocumentCommands>(*m_document, *m_recovery,
+                                                                         m_shell->GetDialogs(), m_shell->GetToasts());
+    m_documentCommands->Add(m_shell->GetCommands());
+    m_shell->SetQuitGuard([this](std::function<void()> quit) {
+        m_documentCommands->ConfirmChanges(std::move(quit));
+    });
 }
 
 void EditorApplication::SelectFromOptions()
@@ -241,44 +286,12 @@ void EditorApplication::AddCommands()
 {
     editorui::CommandRegistry& commands = m_shell->GetCommands();
     const auto hasScene = [this] { return m_scene != nullptr; };
-    commands.Add({.id = "scene.new",
-                  .label = "New Scene...",
-                  .icon = editorui::Icon::File,
-                  .shortcut = ImGuiMod_Ctrl | ImGuiKey_N,
-                  .execute = [this] { m_scene->New(); },
-                  .isEnabled = hasScene});
-    commands.Add({.id = "scene.open",
-                  .label = "Open Scene...",
-                  .icon = editorui::Icon::Folder,
-                  .shortcut = ImGuiMod_Ctrl | ImGuiKey_O,
-                  .execute =
-                      [this] {
-                          m_shell->GetDialogs().ShowPrompt(
-                              {.title = "Open Scene", .label = "File (.rscene)", .confirmLabel = "Open"},
-                              [this](const std::string& value) {
-                                  if (const auto file = core::Paths::FromUtf8(value))
-                                  {
-                                      m_isOpenFailureShown = false;
-                                      m_scene->Open(*file);
-                                  }
-                              });
-                      },
-                  .isEnabled = hasScene});
     commands.Add({.id = "view.reset",
                   .label = "Reset Camera",
                   .icon = editorui::Icon::Focus,
                   .shortcut = ImGuiKey_Home,
                   .execute = [this] { static_cast<void>(m_scene->GetStartPose(m_viewport->GetCamera())); },
                   .isEnabled = hasScene});
-    commands.Add({.id = "scene.reload",
-                  .label = "Reload Scene",
-                  .icon = editorui::Icon::Refresh,
-                  .execute =
-                      [this] {
-                          m_isOpenFailureShown = false;
-                          m_scene->Open(std::filesystem::path(m_scene->GetFile()));
-                      },
-                  .isEnabled = [this] { return m_scene != nullptr && !m_scene->GetFile().empty(); }});
     editor::EditorMenus::Add(*m_shell);
 }
 
@@ -356,8 +369,7 @@ void EditorApplication::AddStatusItems()
                             m_scene ? m_scene->GetEntityCount() : 0, static_cast<double>(m_frameSeconds * 1000.0f));
     });
     status.AddRight([this] {
-        // Saving is of Ticket E.13.
-        const bool isModified = m_editState && m_editState->GetHistory().IsModified();
+        const bool isModified = m_document && m_document->IsModified();
         ImGui::TextDisabled(isModified ? "Unsaved changes" : "All saved");
     });
 }
@@ -519,7 +531,7 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     std::snprintf(title, sizeof(title), "Scene - %s", m_scene ? m_scene->GetName().c_str() : "No Scene");
     m_viewport->Draw(m_shell->GetPanels(),
                      {.title = title,
-                      .isModified = m_editState && m_editState->GetHistory().IsModified(),
+                      .isModified = m_document && m_document->IsModified(),
                       .message = !m_scene ? std::string_view("No cooked assets: there is no scene to show")
                           : isOpening     ? std::string_view("Loading...")
                                           : std::string_view(),
@@ -540,6 +552,10 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     m_shell->EndFrame({.toastOrigin = m_viewport->GetContentPosition(),
                        .isNavigating = m_splash->IsActive() || m_viewport->IsNavigating() || isToolDragging,
                        .isViewportFocused = m_viewport->IsFocused()});
+    if (m_recovery)
+    {
+        m_recovery->Update(static_cast<double>(elapsed));
+    }
     if (m_editState)
     {
         // What the shell changed, such as with a dialog or a shortcut, is in this frame.
@@ -573,9 +589,8 @@ void EditorApplication::UpdateScene()
     {
         return;
     }
-    if (m_scene->GetStatus() == editor::SceneSessionStatus::Failed && !m_isOpenFailureShown)
+    if (m_scene->GetStatus() == editor::SceneSessionStatus::Failed)
     {
-        m_isOpenFailureShown = true;
         if (m_options.screenshot.empty())
         {
             m_shell->GetDialogs().ShowMessage("Open Scene", m_scene->GetError(), editorui::MessageSeverity::Error);
@@ -584,6 +599,7 @@ void EditorApplication::UpdateScene()
         {
             m_exitCode = EditorExitCode::Failure;
         }
+        m_scene->ClearError();
     }
     if (m_scene->GetGeneration() != m_sceneGeneration)
     {

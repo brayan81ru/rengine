@@ -30,6 +30,8 @@ public:
         std::string message{};
         std::string confirmLabel = "OK";
         bool isDestructive = false; // The button has the style of ButtonStyle::Danger.
+        // A third button between Cancel and the confirm one, such as "Don't Save". Empty: there is none.
+        std::string alternativeLabel{};
     };
 
     struct PromptDesc
@@ -50,7 +52,8 @@ public:
     DialogManager& operator=(const DialogManager&) = delete;
 
     void ShowMessage(std::string title, std::string message, MessageSeverity severity = MessageSeverity::Info);
-    void ShowConfirm(ConfirmDesc desc, std::function<void()> onConfirm, std::function<void()> onCancel = {});
+    void ShowConfirm(ConfirmDesc desc, std::function<void()> onConfirm, std::function<void()> onCancel = {},
+                     std::function<void()> onAlternative = {});
 
     // onAccept only receives valid text.
     void ShowPrompt(PromptDesc desc, std::function<void(const std::string& value)> onAccept,

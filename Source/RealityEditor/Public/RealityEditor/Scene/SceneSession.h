@@ -42,7 +42,7 @@ class PickMeshes;
 // Opening is all or nothing: the new scene is made in a new World, which replaces the previous one only when it is
 // complete. So a World and its entities are only valid until the next Update: keep SceneEntityId, not Entity.
 //
-// Saving is of Ticket E.13.
+// Saving: see SceneDocument.
 //
 // Ownership: the application. The ThreadPool must outlive it, and it must outlive the proxies that it fills.
 // Threads: the Game Thread. It waits for the file of the scene, but never for the assets.
@@ -61,6 +61,17 @@ public:
 
     // Starts to open a .rscene; a relative path is of the current directory. A failure is seen here at once, or in a later Update.
     void Open(const std::filesystem::path& file);
+
+    // As Open of copy, but the scene is then the one of original (empty: without file), and IsRecovered.
+    void OpenRecovery(const std::filesystem::path& copy, const std::filesystem::path& original);
+
+    // The file of the scene from now on, after saving it there. Changes the name, not the generation.
+    void SetFile(const std::filesystem::path& file);
+
+    // Once the failure has been shown to the user: from Failed to Ready.
+    void ClearError() noexcept;
+
+    bool IsRecovered() const noexcept override;
 
     SceneSessionStatus GetStatus() const noexcept;
     const std::string& GetError() const noexcept; // For the user. Empty unless Failed.

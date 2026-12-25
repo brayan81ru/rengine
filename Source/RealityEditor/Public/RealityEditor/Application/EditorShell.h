@@ -10,6 +10,9 @@
 
 #include <imgui.h>
 
+#include <functional>
+#include <utility>
+
 namespace reality::editor
 {
 
@@ -65,9 +68,10 @@ public:
     // The gallery, the toasts and the dialogs; and last the shortcuts, which act on what has been drawn.
     void EndFrame(const FrameEnd& frame);
 
-    // "app.quit", or the button of the window: the application asks for it with RequestQuit. Ticket E.13 will ask about
-    // the changes that are not saved before it becomes true.
-    void RequestQuit() noexcept { m_isQuitRequested = true; }
+    // "app.quit", or the button of the window: the application asks for it with RequestQuit. With a guard, such as
+    // SceneDocumentCommands::ConfirmChanges, it is only true once the guard calls what it receives.
+    void RequestQuit();
+    void SetQuitGuard(std::function<void(std::function<void()>)> guard) { m_quitGuard = std::move(guard); }
     bool IsQuitRequested() const noexcept { return m_isQuitRequested; }
 
 private:
@@ -81,6 +85,7 @@ private:
     editorui::ToastManager m_toasts;
     editorui::WidgetGallery m_gallery;
     editorui::DialogManager m_dialogs;
+    std::function<void(std::function<void()>)> m_quitGuard{};
     bool m_isQuitRequested = false;
     bool m_hasQuitEntry = false; // In File, added by the first BeginFrame.
 };

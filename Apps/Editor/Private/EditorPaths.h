@@ -23,6 +23,7 @@ public:
     static std::filesystem::path GetUserConfig();
     static std::filesystem::path GetPipelineCache();
     static std::filesystem::path GetLayoutFile();
+    static std::filesystem::path GetRecoveryDirectory(); // Of the scene, see SceneRecovery.
 
 private:
     explicit EditorPaths(std::filesystem::path root);

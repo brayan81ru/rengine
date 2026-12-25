@@ -59,6 +59,16 @@ add_library(RealityEditor STATIC
     Private/Viewport/SelectionTool.cpp
     Private/Viewport/ViewportProjection.cpp
     Private/UI/EditorImGuiCustomization.cpp
+    Private/Documents/SceneDocument.cpp
+    Private/Documents/SceneDocumentCommands.cpp
+    Private/Documents/SceneRecovery.cpp
+    Private/Gizmos/GizmoDrag.cpp
+    Private/Gizmos/GizmoDrawing.cpp
+    Private/Gizmos/GizmoGeometry.cpp
+    Private/Gizmos/GizmoMath.cpp
+    Private/Gizmos/GizmoSettings.cpp
+    Private/Gizmos/GizmoToolbar.cpp
+    Private/Gizmos/TransformGizmo.cpp
 )
 
 # As a header set so that CMake can check that each header compiles on its own. Not part of the default build:

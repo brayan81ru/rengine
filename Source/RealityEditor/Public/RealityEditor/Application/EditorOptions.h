@@ -35,6 +35,8 @@ struct EditorOptions
     bool isGalleryOpen = false; // --gallery
     // --select <name,name>: selects the first entity of each name once the scene is open, the last one active.
     std::string select{};
+    // --gizmo <translate|rotate|scale>: the tool at the start. Empty: none.
+    std::string gizmo{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

@@ -96,10 +96,17 @@ struct SceneSession::Impl
 
     void Fail(std::string reason, const std::filesystem::path& path)
     {
+        pendingRecovery.reset();
         status = SceneSessionStatus::Failed;
         error = "Cannot open " + core::Paths::ToUtf8(path).value_or("?") + ": " + reason;
         pending.reset();
         REALITY_LOG(LogEditor, Error, "{}", error);
+    }
+
+    void SetFile(const std::filesystem::path& path)
+    {
+        file = path;
+        name = file.empty() ? std::string(kUntitled) : core::Paths::ToUtf8(file.stem()).value_or("?");
     }
 
     // Loads the pending scene once its prefabs are not being loaded any more.
@@ -122,8 +129,9 @@ struct SceneSession::Impl
         }
         next->world.GetTransforms().Update();
         scene = std::move(next);
-        file = pendingFile;
-        name = core::Paths::ToUtf8(file.stem()).value_or("?");
+        isRecovered = pendingRecovery.has_value();
+        SetFile(pendingRecovery ? *pendingRecovery : pendingFile);
+        pendingRecovery.reset();
         status = SceneSessionStatus::Ready;
         pending.reset();
         ++generation;
@@ -140,6 +148,8 @@ struct SceneSession::Impl
     std::unique_ptr<Scene> scene;
     std::optional<engine::SceneData> pending;
     std::filesystem::path pendingFile;
+    std::optional<std::filesystem::path> pendingRecovery; // The file of the recovered scene.
+    bool isRecovered = false;
     std::filesystem::path file;
     std::string name = kUntitled;
     std::string error;
@@ -177,8 +187,9 @@ void SceneSession::New()
     DefaultScene::Populate(impl.scene->world);
     impl.scene->world.GetTransforms().Update();
     impl.pending.reset();
-    impl.file.clear();
-    impl.name = kUntitled;
+    impl.pendingRecovery.reset();
+    impl.isRecovered = false;
+    impl.SetFile({});
     impl.error.clear();
     impl.status = SceneSessionStatus::Ready;
     ++impl.generation;
@@ -189,6 +200,7 @@ void SceneSession::Open(const std::filesystem::path& file)
     Impl& impl = *m_impl;
     impl.error.clear();
     impl.pending.reset();
+    impl.pendingRecovery.reset();
     // Absolute, so that it can be opened again whatever the current directory is then.
     std::error_code pathError;
     std::filesystem::path path = std::filesystem::absolute(file, pathError);
@@ -225,6 +237,44 @@ void SceneSession::Open(const std::filesystem::path& file)
     impl.pendingFile = path;
     impl.status = SceneSessionStatus::Opening;
     impl.FinishOpen();
+}
+
+void SceneSession::OpenRecovery(const std::filesystem::path& copy, const std::filesystem::path& original)
+{
+    Open(copy);
+    Impl& impl = *m_impl;
+    if (impl.status == SceneSessionStatus::Opening)
+    {
+        impl.pendingRecovery = original;
+    }
+    else if (impl.status == SceneSessionStatus::Ready)
+    {
+        // Open finished at once.
+        impl.isRecovered = true;
+        impl.SetFile(original);
+    }
+}
+
+void SceneSession::SetFile(const std::filesystem::path& file)
+{
+    std::error_code error;
+    std::filesystem::path path = file.empty() ? file : std::filesystem::absolute(file, error);
+    m_impl->SetFile(error ? file : path);
+    m_impl->isRecovered = false;
+}
+
+void SceneSession::ClearError() noexcept
+{
+    if (m_impl->status == SceneSessionStatus::Failed)
+    {
+        m_impl->status = SceneSessionStatus::Ready;
+        m_impl->error.clear();
+    }
+}
+
+bool SceneSession::IsRecovered() const noexcept
+{
+    return m_impl->isRecovered;
 }
 
 SceneSessionStatus SceneSession::GetStatus() const noexcept

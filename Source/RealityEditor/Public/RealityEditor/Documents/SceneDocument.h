@@ -31,6 +31,7 @@ public:
     SceneDocument& operator=(const SceneDocument&) = delete;
 
     SceneSession& GetSession() noexcept { return m_session; }
+    SceneEditState& GetState() noexcept { return m_state; }
 
     // Also with an edit in progress.
     bool IsModified() const noexcept;

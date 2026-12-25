@@ -72,7 +72,7 @@ void ViewportToolbar::Draw()
     m_viewWidth = ImGui::GetItemRectSize().x;
 }
 
-// The tools of the previous editor, in their places until Ticket E.14 adds the real ones.
+// The tools of the previous editor, in their places while there is no scene to use them (see GizmoToolbar).
 void ViewportToolbar::DrawPlaceholderTools()
 {
     using editorui::Icon;
@@ -166,9 +166,8 @@ void ViewportToolbar::DrawShow()
     };
     toggle("Statistics", "sys.Editor.Viewport.ShowStatistics");
     toggle("Profiler", "sys.Editor.Viewport.ShowProfiler");
-    bool isOff = false;
-    editorui::ToggleMenuItem("Scene Icons", isOff, nullptr, false); // Ticket E.14.
-    editorui::ToggleMenuItem("Gizmos", isOff, nullptr, false);
+    toggle("Scene Icons", "sys.Editor.Viewport.ShowIcons");
+    toggle("Gizmos", "sys.Editor.Viewport.ShowGizmos");
     ImGui::EndPopup();
 }
 

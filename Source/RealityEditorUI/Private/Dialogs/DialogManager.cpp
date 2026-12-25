@@ -38,11 +38,13 @@ struct Request
     std::string message; // The label of a prompt.
     std::string confirmLabel = "OK";
     std::string value;
+    std::string alternativeLabel;
     std::function<std::string(const std::string&)> validate;
     std::function<void(const std::string&)> onAccept;
     std::function<void()> onConfirm;
     std::function<void()> onCancel;
     std::function<void()> draw;
+    std::function<void()> onAlternative;
 };
 
 enum class Choice : std::uint8_t
@@ -50,6 +52,7 @@ enum class Choice : std::uint8_t
     None = 0,
     Confirm,
     Cancel,
+    Alternative,
 };
 
 void WrappedText(const std::string& text)
@@ -196,7 +199,11 @@ void DialogManager::Impl::Draw()
     const char* const confirmLabel = dialog->confirmLabel.c_str();
     const float confirmWidth = ButtonWidth(confirmLabel);
     const float cancelWidth = hasCancel ? ButtonWidth("Cancel") : 0.0f;
-    const float total = confirmWidth + (hasCancel ? cancelWidth + ImGui::GetStyle().ItemSpacing.x : 0.0f);
+    const char* const alternativeLabel = dialog->alternativeLabel.c_str();
+    const bool hasAlternative = !dialog->alternativeLabel.empty();
+    const float alternativeWidth = hasAlternative ? ButtonWidth(alternativeLabel) : 0.0f;
+    const float total = confirmWidth + (hasCancel ? cancelWidth + ImGui::GetStyle().ItemSpacing.x : 0.0f)
+        + (hasAlternative ? alternativeWidth + ImGui::GetStyle().ItemSpacing.x : 0.0f);
     const float room = std::max(ImGui::GetContentRegionAvail().x - total, 0.0f);
     // A dialog without a title, such as "About", centers its button.
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (dialog->title.empty() ? room * 0.5f : room));
@@ -205,6 +212,14 @@ void DialogManager::Impl::Draw()
         if (Button("Cancel", ButtonStyle::Normal, ImVec2(cancelWidth, 0.0f)))
         {
             choice = Choice::Cancel;
+        }
+        ImGui::SameLine();
+    }
+    if (hasAlternative)
+    {
+        if (Button(alternativeLabel, ButtonStyle::Normal, ImVec2(alternativeWidth, 0.0f)))
+        {
+            choice = Choice::Alternative;
         }
         ImGui::SameLine();
     }
@@ -244,6 +259,13 @@ void DialogManager::Impl::Draw()
             close();
         }
     }
+    else if (choice == Choice::Alternative)
+    {
+        if (const std::function<void()> callback = std::move(dialog->onAlternative))
+        {
+            callback();
+        }
+    }
     else if (isPrompt)
     {
         if (const std::function<void(const std::string&)> callback = std::move(dialog->onAccept))
@@ -273,7 +295,8 @@ void DialogManager::ShowMessage(std::string title, std::string message, MessageS
     m_impl->Queue(std::move(request));
 }
 
-void DialogManager::ShowConfirm(ConfirmDesc desc, std::function<void()> onConfirm, std::function<void()> onCancel)
+void DialogManager::ShowConfirm(ConfirmDesc desc, std::function<void()> onConfirm, std::function<void()> onCancel,
+                                std::function<void()> onAlternative)
 {
     Request request;
     request.kind = DialogKind::Confirm;
@@ -283,6 +306,8 @@ void DialogManager::ShowConfirm(ConfirmDesc desc, std::function<void()> onConfir
     request.confirmLabel = std::move(desc.confirmLabel);
     request.onConfirm = std::move(onConfirm);
     request.onCancel = std::move(onCancel);
+    request.alternativeLabel = std::move(desc.alternativeLabel);
+    request.onAlternative = std::move(onAlternative);
     m_impl->Queue(std::move(request));
 }
 

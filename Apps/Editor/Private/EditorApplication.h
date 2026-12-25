@@ -22,6 +22,11 @@ class ThreadPool;
 namespace reality::editor
 {
 class ConsolePanel;
+class GizmoToolbar;
+class SceneDocument;
+class SceneDocumentCommands;
+class SceneRecovery;
+class TransformGizmo;
 class CVarPanel;
 class EditorImGuiCustomization;
 class EditorLayoutFile;
@@ -110,6 +115,7 @@ private:
     bool InitializeInterface(const EditorPaths& paths);
     void OpenStartScene(const EditorPaths& paths);
     void CreateEditingTools(); // With a scene: selection, undo, inspector and tools of the viewport.
+    void CreateDocument(); // With a scene: the file commands and the recovery copy.
     void SelectFromOptions(); // --select
     void AddCommands();
     void AddPanels();
@@ -149,6 +155,11 @@ private:
     std::unique_ptr<editor::HierarchyPanel> m_hierarchy;
     std::unique_ptr<editor::SceneIconTool> m_icons;
     std::unique_ptr<editor::SelectionTool> m_selectionTool;
+    std::unique_ptr<editor::TransformGizmo> m_gizmo;
+    std::unique_ptr<editor::GizmoToolbar> m_gizmoToolbar;
+    std::unique_ptr<editor::SceneDocument> m_document;
+    std::unique_ptr<editor::SceneRecovery> m_recovery;
+    std::unique_ptr<editor::SceneDocumentCommands> m_documentCommands;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;
     std::unique_ptr<editor::EditorShell> m_shell;
@@ -159,7 +170,6 @@ private:
     Clock::time_point m_previousFrame;
     engine::FrameStats m_stats; // The last ones of the Render Thread.
     float m_frameSeconds = 0.0f; // Smoothed, for the status bar.
-    bool m_isOpenFailureShown = false;
     bool m_isWindowShown = false;
     std::string m_project; // sys.Editor.ProjectName.
     std::uint64_t m_sceneGeneration = 0; // Of the scene whose camera was taken.
