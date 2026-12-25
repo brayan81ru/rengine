@@ -16,6 +16,9 @@ struct Entry
 };
 
 constexpr Entry kEntries[] = {
+    {"File", "project.new", "New Project..."},
+    {"File", "project.open", "Open Project..."},
+    {"File", "", ""},
     {"File", "scene.new", "New Scene..."},
     {"File", "scene.open", "Open Scene..."},
     {"File", "scene.save", "Save Scene", ImGuiMod_Ctrl | ImGuiKey_S},

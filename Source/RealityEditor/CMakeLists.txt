@@ -37,6 +37,12 @@ add_library(RealityEditor STATIC
     Private/Commands/PropertyOverrideCommand.cpp
     Private/Commands/SceneEditState.cpp
     Private/Commands/UndoHistory.cpp
+    Private/Project/EditorProject.cpp
+    Private/Project/ProjectCreator.cpp
+    Private/Project/ProjectHub.cpp
+    Private/Project/ProjectTemplates.cpp
+    Private/Project/ProjectUserStateFile.cpp
+    Private/Project/RecentProjects.cpp
     Private/Properties/ComponentPropertySource.cpp
     Private/Properties/CVarPropertySource.cpp
     Private/Properties/EulerAngles.cpp
@@ -194,6 +200,18 @@ target_sources(RealityEditor
         Public/RealityEditor/Picking/PickHit.h
         Public/RealityEditor/Picking/PickMeshes.h
         Public/RealityEditor/Picking/ScenePicker.h
+        Public/RealityEditor/Project/EditorProject.h
+        Public/RealityEditor/Project/ProjectAccess.h
+        Public/RealityEditor/Project/ProjectCreateDesc.h
+        Public/RealityEditor/Project/ProjectCreator.h
+        Public/RealityEditor/Project/ProjectHub.h
+        Public/RealityEditor/Project/ProjectHubDesc.h
+        Public/RealityEditor/Project/ProjectTemplate.h
+        Public/RealityEditor/Project/ProjectTemplates.h
+        Public/RealityEditor/Project/ProjectUserState.h
+        Public/RealityEditor/Project/ProjectUserStateFile.h
+        Public/RealityEditor/Project/RecentProject.h
+        Public/RealityEditor/Project/RecentProjects.h
         Public/RealityEditor/Properties/CVarPropertySource.h
         Public/RealityEditor/Properties/IPropertyOverrides.h
         Public/RealityEditor/Properties/ComponentPropertySource.h

@@ -21,11 +21,12 @@ struct EditorOptions
     };
 
     std::filesystem::path scene{}; // --scene <file.rscene>. Empty: DefaultScene.
-    std::filesystem::path assets{}; // --assets <directory of cooked assets>. Empty: those next to the executable.
-
-    // --sources <directory>: the sources that the content browser shows. Empty: those of AssetSources.txt, next to the
-    // executable, unless --assets was given.
-    std::filesystem::path sources{};
+    // --project <folder or Project.rproject>. Empty: the Project Hub.
+    std::filesystem::path project{};
+    std::filesystem::path library{}; // --library <folder>. Empty: Library/ in the project.
+    bool isNewProject = false; // --new-project: the Hub starts in the form of a new project.
+    // --save-scene <file.rscene>: saves the scene once it is open, such as to make a template.
+    std::filesystem::path saveScene{};
 
     // --screenshot <file.png>: saves the window and quits. The exit code says whether it could.
     std::filesystem::path screenshot{};

@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -46,7 +47,7 @@ bool ReadSome(int descriptor, std::string& output, bool& isClosed)
 } // namespace
 
 std::vector<char*> PosixChildProcess::MakeArgv(const std::filesystem::path& executable,
-                                               std::span<const std::string> arguments)
+                                               std::span<const std::string> arguments, char** environment)
 {
     std::vector<char*> argv;
     argv.reserve(arguments.size() + 2);
@@ -148,6 +149,20 @@ ProcessResult PosixChildProcess::Collect(pid_t process, int readEnd, std::chrono
         result.status = ProcessStatus::Crashed;
     }
     return result;
+}
+
+std::string PosixChildProcess::StartDetached(const std::filesystem::path& executable,
+                                             std::span<const std::string> arguments)
+{
+    const std::vector<char*> argv = MakeArgv(executable, arguments);
+    if (argv.empty())
+    {
+        return "an argument has a NUL character";
+    }
+    // Not waited for: this process ends right after, and the system then reaps it.
+    pid_t process = -1;
+    const int error = ::posix_spawn(&process, executable.c_str(), nullptr, nullptr, argv.data(), environment);
+    return error == 0 ? std::string() : std::generic_category().message(error);
 }
 
 ProcessResult PosixChildProcess::NotStarted(const std::string& what, int errorNumber)

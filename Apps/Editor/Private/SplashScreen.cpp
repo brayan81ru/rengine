@@ -51,7 +51,7 @@ float SplashScreen::GetProgress() const noexcept
     return kOpeningShare + (1.0f - kOpeningShare) * std::min(warmup, 1.0f);
 }
 
-void SplashScreen::Draw(const BrandingAssets* branding, const char* project) const
+void SplashScreen::Draw(const BrandingAssets* branding, const char* project, const char* step) const
 {
     const editorui::EditorPalette& palette = editorui::EditorTheme::Get().GetPalette();
     const ImGuiViewport& viewport = *ImGui::GetMainViewport();
@@ -84,7 +84,9 @@ void SplashScreen::Draw(const BrandingAssets* branding, const char* project) con
     const float progress = GetProgress();
     char status[64];
     std::snprintf(status, sizeof(status), "%.0f%% - %s", static_cast<double>(progress * 100.0f),
-                  m_isSceneReady ? "Preparing the view" : "Opening the scene");
+                  step != nullptr   ? step
+                  : m_isSceneReady ? "Preparing the view"
+                                   : "Opening the scene");
     text(16.0f, 475.0f, 21.0f, ImVec4(1.0f, 1.0f, 1.0f, 1.0f), project);
     text(16.0f, 505.0f, 16.0f, palette.textMuted, "Reality Engine " REALITY_EDITOR_VERSION);
     text(16.0f, 530.0f, 16.0f, palette.accent, status);

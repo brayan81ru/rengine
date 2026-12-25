@@ -7,6 +7,8 @@ add_executable(Editor
     Private/EditorApplication.cpp
     Private/EditorImport.cpp
     Private/EditorFrameRenderer.cpp
+    Private/EditorHub.cpp
+    Private/EditorProjectAssets.cpp
     Private/EditorGraphics.cpp
     Private/EditorPaths.cpp
     Private/EditorRenderer.cpp
@@ -61,43 +63,31 @@ add_custom_target(EditorData
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
         "${REALITY_SHADER_OUTPUT_DIR}/Tonemap" "$<TARGET_FILE_DIR:Editor>/Shaders/Tonemap"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${PROJECT_SOURCE_DIR}/Projects/Sandbox/ProjectSettings/Engine.ini"
         "${PROJECT_SOURCE_DIR}/Config/Scalability.ini"
         "$<TARGET_FILE_DIR:Editor>/Config"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
-        "${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets/Scenes" "$<TARGET_FILE_DIR:Editor>/Scenes"
+        "${PROJECT_SOURCE_DIR}/Templates" "$<TARGET_FILE_DIR:Editor>/Templates"
     VERBATIM
 )
 add_dependencies(EditorData RealityShaders)
 
-# The editor works, for now, on the sample project: its cooked assets go into Assets/ next to the executable. Without
-# the cooker (REALITY_BUILD_COOKER=OFF) the editor runs without a scene and says so.
-if(TARGET SandboxCook)
-    # The editor imports and cooks with the cooker next to it, for its own platform, as the build does.
+# The editor imports and cooks with the cooker next to it, for its own platform, as the build does. Without it
+# (REALITY_BUILD_COOKER=OFF) the editor only reads what is already cooked.
+if(TARGET AssetCookerCli)
     add_custom_target(EditorCooker
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:AssetCookerCli>" "$<TARGET_FILE_DIR:Editor>"
         VERBATIM
     )
     add_dependencies(EditorCooker AssetCookerCli)
     add_dependencies(EditorData EditorCooker)
+endif()
 
-    get_property(cooked_dir GLOBAL PROPERTY REALITY_PROJECT_Sandbox_COOKED)
-    get_property(index GLOBAL PROPERTY REALITY_PROJECT_Sandbox_INDEX) # Which source gave each asset.
-    add_custom_target(EditorAssets
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cooked_dir}" "$<TARGET_FILE_DIR:Editor>/Assets"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${index}" "$<TARGET_FILE_DIR:Editor>/AssetIndex.json"
-        # Always, which keeps its time: the editor cooks again the sources that are newer than this file.
-        COMMAND "${CMAKE_COMMAND}" -E copy "${cooked_dir}/Assets.rmanifest"
-            "$<TARGET_FILE_DIR:Editor>/Assets/Assets.rmanifest"
-        VERBATIM
-    )
-    add_dependencies(EditorAssets SandboxCook)
-    add_dependencies(EditorData EditorAssets)
-
-    # The content browser shows and edits the sources where they are. The paths of this machine stay in the build
-    # directory.
-    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:Editor>/AssetSources.txt"
-        CONTENT "|${PROJECT_SOURCE_DIR}/Projects/Sandbox/Assets\n")
+# The sample of the Project Hub: the project of the source tree, with the Library/ that the build cooked, so that it
+# opens at once. The paths of this machine stay in the build directory.
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:Editor>/SampleProjects.ini"
+    CONTENT "[Project.0]\nRoot = ${PROJECT_SOURCE_DIR}/Projects/Sandbox\nLibrary = ${PROJECT_BINARY_DIR}/Projects/Sandbox/Library\nName = Sandbox\n")
+if(TARGET SandboxCook)
+    add_dependencies(EditorData SandboxCook)
 endif()
 add_dependencies(Editor EditorData)
 

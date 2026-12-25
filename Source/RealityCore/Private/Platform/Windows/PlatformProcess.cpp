@@ -414,4 +414,35 @@ ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
     return result;
 }
 
+std::string PlatformProcess::StartDetached(const std::filesystem::path& executable,
+                                           std::span<const std::string> arguments)
+{
+    if (IsBatchFile(executable))
+    {
+        return "batch files need a shell, which would interpret the arguments";
+    }
+    std::wstring commandLine;
+    AppendArgument(commandLine, executable.wstring());
+    for (const std::string& argument : arguments)
+    {
+        const std::optional<std::wstring> wide = ToWide(argument);
+        if (!wide)
+        {
+            return "an argument is not valid UTF-8 or has a NUL character";
+        }
+        AppendArgument(commandLine, *wide);
+    }
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION information{};
+    if (!CreateProcessW(executable.c_str(), commandLine.data(), nullptr, nullptr, FALSE, CREATE_NEW_PROCESS_GROUP,
+                        nullptr, nullptr, &startup, &information))
+    {
+        return SystemMessage(GetLastError());
+    }
+    CloseHandle(information.hThread);
+    CloseHandle(information.hProcess);
+    return {};
+}
+
 } // namespace reality::core

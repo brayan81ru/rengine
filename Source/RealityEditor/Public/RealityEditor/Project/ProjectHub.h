@@ -39,6 +39,9 @@ public:
     // With what the user removed; the application writes it when it changes.
     const RecentProjects& GetRecent() const noexcept;
 
+    // The button "Quit" was pressed.
+    bool IsQuitRequested() const noexcept;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;

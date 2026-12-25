@@ -35,6 +35,9 @@ public:
     // What "scene.open" shows instead of asking for a path.
     void SetOpenPicker(std::function<void()> picker) { m_openPicker = std::move(picker); }
 
+    // Where "Save Scene As" starts for a scene without file: the assets of the project.
+    void SetSaveFolder(std::filesystem::path folder) { m_saveFolder = std::move(folder); }
+
     // Once, before EditorMenus::Add.
     void Add(editorui::CommandRegistry& commands);
 
@@ -57,6 +60,7 @@ private:
     editorui::DialogManager& m_dialogs;
     editorui::ToastManager& m_toasts;
     std::function<void()> m_openPicker{};
+    std::filesystem::path m_saveFolder{};
 };
 
 } // namespace reality::editor

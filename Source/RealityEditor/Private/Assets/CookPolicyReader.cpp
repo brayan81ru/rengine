@@ -13,11 +13,22 @@ std::optional<assetmeta::CookPolicy> CookPolicyReader::Read(const AssetCatalogDe
                                                             const core::TypeRegistry& types,
                                                             std::vector<std::string>& errors)
 {
+    std::vector<std::filesystem::path> files;
+    if (!desc.m_policyFile.empty())
+    {
+        files.push_back(desc.m_policyFile);
+    }
     for (const AssetSourceRoot& root : desc.m_roots)
     {
-        const std::filesystem::path file = root.m_directory / std::string(assetmeta::CookPolicyFile::kFileName);
+        if (desc.m_policyFile.empty() && root.m_prefix.empty())
+        {
+            files.push_back(root.m_directory / std::string(assetmeta::CookPolicyFile::kFileName));
+        }
+    }
+    for (const std::filesystem::path& file : files)
+    {
         std::error_code error;
-        if (!root.m_prefix.empty() || !std::filesystem::exists(file, error))
+        if (!std::filesystem::exists(file, error))
         {
             continue;
         }

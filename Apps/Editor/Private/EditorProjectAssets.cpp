@@ -1,0 +1,209 @@
+// EditorApplication with a project: where its cooked assets are, its start scene and what it remembers.
+#include "EditorApplication.h"
+
+#include "EditorLog.h"
+#include "EditorPaths.h"
+
+#include <RealityCore/CVar/CVar.h>
+#include <RealityCore/Formats/ManifestFormat.h>
+#include <RealityCore/Log/Log.h>
+#include <RealityCore/Platform/Paths.h>
+#include <RealityEditor/Assets/AssetCatalog.h>
+#include <RealityEditor/Documents/SceneDocument.h>
+#include <RealityEditor/Import/CookQueue.h>
+#include <RealityEditor/Import/CookWorkspace.h>
+#include <RealityEditor/Scene/SceneSession.h>
+#include <RealityEngine/Project/ProjectSettings.h>
+
+#include <algorithm>
+#include <span>
+#include <system_error>
+
+namespace reality::editorapp
+{
+namespace
+{
+
+namespace fs = std::filesystem;
+
+core::CVar<std::int32_t> CVarCookTimeout("sys.Editor.Cook.TimeoutSeconds", 1800,
+                                         "Longest run of the cooker before it is stopped.");
+core::CVar<std::int32_t> CVarImportMaxSize("sys.Editor.Import.MaxFileSizeMB", 1024,
+                                           "Largest file that can be imported.");
+
+bool IsCooked(const fs::path& directory)
+{
+    std::error_code error;
+    return fs::exists(directory / std::string(core::ManifestFormat::kFileName), error);
+}
+
+} // namespace
+
+void EditorApplication::PrepareAssets(const EditorPaths& paths)
+{
+    const core::ProjectLayout& layout = m_project->GetLayout();
+    const std::string profile = m_project->GetUserState().m_cookProfile;
+    const std::vector<fs::path> roots{layout.GetAssetDirectory()};
+
+    editor::CookQueueDesc queue;
+    queue.m_cooker = paths.GetRoot() / REALITY_EDITOR_COOKER;
+    queue.m_workDirectory = layout.GetEditorCookDirectory();
+    queue.m_roots = {{layout.GetAssetDirectory(), {}}};
+    queue.m_platform = REALITY_EDITOR_PLATFORM;
+    queue.m_policyFile = layout.GetCookPolicyFile();
+    queue.m_timeout = std::chrono::seconds(std::max(CVarCookTimeout.Get(), 1));
+    queue.m_maxImportBytes = static_cast<std::uintmax_t>(std::max(CVarImportMaxSize.Get(), 1)) * 1024u * 1024u;
+
+    // What the editor cooked last and what the build or the cooker cooked: the first one that is up to date.
+    const auto current = editor::CookWorkspace::FindCurrent(queue.m_workDirectory, roots);
+    const std::string target = profile.empty() ? core::ProjectLayout::GetPlatformTarget(REALITY_EDITOR_PLATFORM)
+                                               : core::ProjectLayout::GetProfileTarget(profile);
+    const fs::path built = layout.GetCookedDirectory(target);
+    const bool isCurrentUsable = current && current->m_profile == profile;
+    bool isUpToDate = false;
+    if (isCurrentUsable && !editor::CookWorkspace::IsOutdated(current->m_directory, roots))
+    {
+        m_cookedDirectory = current->m_directory;
+        m_cookIndex = current->m_indexFile;
+        isUpToDate = true;
+    }
+    else if (IsCooked(built) && !editor::CookWorkspace::IsOutdated(built, roots))
+    {
+        m_cookedDirectory = built;
+        m_cookIndex = layout.GetCookIndexFile(target);
+        isUpToDate = true;
+    }
+    else if (current)
+    {
+        m_cookedDirectory = current->m_directory;
+        m_cookIndex = current->m_indexFile;
+    }
+    else if (IsCooked(built))
+    {
+        m_cookedDirectory = built;
+        m_cookIndex = layout.GetCookIndexFile(target);
+    }
+
+    // A read only run writes nothing, unless there is nothing at all to show.
+    std::error_code error;
+    const bool mayCook = !m_project->IsReadOnly() || m_cookedDirectory.empty();
+    if (mayCook && fs::is_regular_file(queue.m_cooker, error))
+    {
+        m_cook = std::make_unique<editor::CookQueue>(std::move(queue), profile);
+        if (!isUpToDate)
+        {
+            m_cook->Cook();
+        }
+    }
+    m_isPreparing = m_cook && m_cookedDirectory.empty();
+}
+
+void EditorApplication::UpdatePreparing()
+{
+    std::optional<editor::CookResult> result = m_cook->Update();
+    if (!result)
+    {
+        return;
+    }
+    for (const std::string& error : result->m_errors)
+    {
+        REALITY_LOG(LogEditorApp, Error, "Cooking failed: {}", error);
+        m_prepareError += error + "\n";
+    }
+    if (result->m_errors.empty())
+    {
+        REALITY_LOG(LogEditorApp, Info, "Cooking finished, {}", result->m_summary);
+        m_cookedDirectory = result->m_cooked.m_directory;
+        m_cookIndex = result->m_cooked.m_indexFile;
+    }
+    m_isPreparing = false;
+    m_isEditorPending = true; // Built between two frames.
+}
+
+void EditorApplication::OpenStartScene()
+{
+    if (!m_scene)
+    {
+        return;
+    }
+    if (!m_options.scene.empty())
+    {
+        m_scene->Open(m_options.scene);
+        return;
+    }
+    const fs::path assets = m_project->GetLayout().GetAssetDirectory();
+    const auto find = [&assets](const std::string& path) {
+        const auto relative = core::Paths::FromUtf8(path);
+        std::error_code error;
+        return relative && !relative->empty() && fs::is_regular_file(assets / *relative, error) ? assets / *relative
+                                                                                               : fs::path();
+    };
+    // Unattended runs do not depend on what the user did last.
+    fs::path file = m_project->IsReadOnly() ? fs::path() : find(m_project->GetUserState().m_lastScene);
+    const std::string startup = engine::ProjectSettings::GetStartupScene();
+    if (file.empty())
+    {
+        file = find(startup);
+    }
+    if (!file.empty())
+    {
+        m_scene->Open(file);
+    }
+    else
+    {
+        m_pendingScene = startup; // Its source moved: the catalog knows where it is.
+    }
+}
+
+void EditorApplication::UpdateProjectScene()
+{
+    if (!m_pendingScene.empty() && m_assetCatalog->GetGeneration() != 0)
+    {
+        for (const editor::AssetCatalogEntry& entry : m_assetCatalog->GetData().m_entries)
+        {
+            if (entry.m_cookedPath == m_pendingScene && !entry.m_file.empty())
+            {
+                m_scene->Open(entry.m_file);
+                m_pendingScene.clear();
+                return;
+            }
+        }
+        REALITY_LOG(LogEditorApp, Warning, "The startup scene {} is not in the project", m_pendingScene);
+        m_pendingScene.clear();
+    }
+    if (m_scene->GetStatus() != editor::SceneSessionStatus::Ready || m_scene->GetFile() == m_trackedScene)
+    {
+        return;
+    }
+    m_trackedScene = m_scene->GetFile();
+    if (m_trackedScene.empty())
+    {
+        return;
+    }
+    std::error_code error;
+    const fs::path relative = fs::absolute(m_trackedScene, error)
+                                  .lexically_normal()
+                                  .lexically_relative(m_project->GetLayout().GetAssetDirectory());
+    if (!m_project->IsReadOnly() && !relative.empty() && *relative.begin() != "..")
+    {
+        m_project->GetUserState().m_lastScene = core::Paths::ToUtf8(relative).value_or(std::string());
+        static_cast<void>(m_project->SaveUserState());
+    }
+}
+
+void EditorApplication::SaveSceneFromOptions()
+{
+    if (m_options.saveScene.empty() || m_hasSavedScene || !m_document
+        || m_scene->GetStatus() != editor::SceneSessionStatus::Ready || m_assetCatalog->GetGeneration() == 0)
+    {
+        return;
+    }
+    m_hasSavedScene = true;
+    if (const std::string error = m_document->Save(m_options.saveScene); !error.empty())
+    {
+        REALITY_LOG(LogEditorApp, Error, "--save-scene: {}", error);
+        m_exitCode = EditorExitCode::Failure;
+    }
+}
+
+} // namespace reality::editorapp

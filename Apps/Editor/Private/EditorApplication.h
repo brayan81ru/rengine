@@ -6,6 +6,7 @@
 #include <RealityCore/Formats/AssetId.h>
 #include <RealityCore/Math/Glm.h>
 #include <RealityEditor/Application/EditorOptions.h>
+#include <RealityEditor/Project/EditorProject.h>
 #include <RealityEngine/Stats/FrameStats.h>
 #include <RealityRenderCore/RenderThread/ProxyBuffer.h>
 
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -41,6 +43,7 @@ class SceneDocumentCommands;
 class SceneRecovery;
 class TransformGizmo;
 class CVarPanel;
+class ProjectHub;
 class EditorImGuiCustomization;
 class EditorLayoutFile;
 class EditorShell;
@@ -62,7 +65,6 @@ class EditorTheme;
 namespace reality::engine
 {
 class ImGuiSession;
-class TagNames;
 }
 
 namespace reality::rendercore
@@ -95,24 +97,23 @@ class WindowScreenshot;
 //   EditorShell::BeginFrame, SceneViewport::Draw, EditorShell::EndFrame,
 //   SceneSession::Update and Extract, ImGuiSession::EndFrame.
 //
-// Without cooked assets there is no SceneSession: the editor opens, and the viewport says why it is empty. A --scene that
+// Without a project it is the Project Hub, which ends with what GetLaunch says. With one, its assets are cooked first if
+// there are none, behind the splash. Without them there is no SceneSession: the viewport says why it is empty. A --scene that
 // cannot be opened is a dialog, or with --screenshot, a failure.
 //
 // It needs Dear ImGui: with sys.ImGui.Enabled off, Run fails and says so.
 //
 // CVars, besides those of its parts:
 // - sys.Editor.ExitAfterFrames: quits after that many frames, for unattended runs. 0: never.
-// - sys.Editor.StartupScene: .rscene opened without --scene, relative to the folder of the executable. Empty, the
-//   default: DefaultScene.
-// - sys.Editor.ProjectName: shown in the status bar and the splash. Defaults to "Sandbox".
 // - sys.Editor.IdleSleep: milliseconds of pause of a frame that cannot be presented. Defaults to 10.
 //
 // Threads: main thread.
 class EditorApplication
 {
 public:
-    EditorApplication(core::CVarRegistry& registry, rhi::DeviceMessageCounters& counters,
-                      editor::EditorOptions options) noexcept;
+    // project: null for the Hub, which then shows hubError. It must outlive the application.
+    EditorApplication(core::CVarRegistry& registry, rhi::DeviceMessageCounters& counters, editor::EditorOptions options,
+                      editor::EditorProject* project, std::string hubError) noexcept;
     ~EditorApplication();
 
     EditorApplication(const EditorApplication&) = delete;
@@ -121,19 +122,35 @@ public:
     // Runs until the user quits.
     EditorExitCode Run(const EditorPaths& paths);
 
+    // After Run: the arguments of the editor that must take over, if any.
+    const std::optional<std::vector<std::string>>& GetLaunch() const noexcept { return m_launch; }
+
 private:
     using Clock = std::chrono::steady_clock;
 
     EditorExitCode Initialize(const EditorPaths& paths);
     bool InitializeInterface(const EditorPaths& paths);
-    void OpenStartScene(const EditorPaths& paths);
+    void CreateEditor(); // Everything of a project, once its assets are there.
+    // EditorHub.cpp
+    void CreateHub(const EditorPaths& paths);
+    void UpdateHub();
+    void RememberProject(); // In the recent ones of the Hub.
+    void AddProjectCommands();
+    void OpenOtherProject();
+    void LeaveFor(std::vector<std::string> arguments); // Asks about the changes first.
+    // EditorProjectAssets.cpp
+    void PrepareAssets(const EditorPaths& paths);
+    void UpdatePreparing();
+    void OpenStartScene();
+    void UpdateProjectScene();
+    void SaveSceneFromOptions(); // --save-scene
     void CreateEditingTools(); // With a scene: selection, undo, inspector and tools of the viewport.
     void CreateDocument(); // With a scene: the file commands and the recovery copy.
-    void CreateAssetTools(const EditorPaths& paths); // With a scene: catalog, browser, fields and drops.
+    void CreateAssetTools(); // With a scene: catalog, browser, fields and drops.
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
     void DropOnViewport(); // A mesh dragged from the browser.
     // EditorImport.cpp: the queue of the cooker and what happens with its results.
-    void CreateImportTools(const EditorPaths& paths, const editor::AssetCatalogDesc& desc);
+    void CreateImportTools(const editor::AssetCatalogDesc& desc);
     void ImportWithDialog(bool isFolder);
     void Import(std::vector<std::filesystem::path> files);
     void UpdateImport();
@@ -159,6 +176,18 @@ private:
     core::CVarRegistry& m_registry;
     rhi::DeviceMessageCounters& m_counters;
     editor::EditorOptions m_options;
+    editor::EditorProject* m_project; // Null for the Hub.
+    std::string m_hubError;
+    std::optional<std::vector<std::string>> m_launch;
+    std::size_t m_recentCount = 0; // Of the Hub, to save what is removed.
+    std::filesystem::path m_cookedDirectory; // Where the assets are at the start.
+    std::filesystem::path m_cookIndex;
+    std::string m_prepareError;
+    std::string m_pendingScene; // Startup scene that the catalog has to find.
+    std::filesystem::path m_trackedScene; // The last one remembered.
+    bool m_isPreparing = false; // The first cook, before there is a scene.
+    bool m_isEditorPending = false;
+    bool m_hasSavedScene = false;
     // Declaration order matters: they are destroyed in reverse order.
     std::unique_ptr<EditorGraphics> m_graphics;
     std::unique_ptr<core::ThreadPool> m_workers;
@@ -176,7 +205,6 @@ private:
     std::unique_ptr<editor::CVarPanel> m_cvarPanel;
     // Without a scene, none of these.
     std::unique_ptr<editor::SceneEditState> m_editState;
-    std::unique_ptr<engine::TagNames> m_tagNames;
     std::unique_ptr<editor::InspectorRegistry> m_inspectors;
     std::unique_ptr<editor::InspectorPanel> m_inspector;
     std::unique_ptr<editor::HierarchyPanel> m_hierarchy;
@@ -192,7 +220,8 @@ private:
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
     std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
-    std::unique_ptr<editor::CookQueue> m_cook; // Null without source folders.
+    std::unique_ptr<editor::CookQueue> m_cook; // Null without cooker, and in a read only run with cooked assets.
+    std::unique_ptr<editor::ProjectHub> m_hub; // Only without a project.
     std::unordered_set<std::uint64_t> m_requestedCooks; // Ids that CookUncooked has asked for.
     std::function<void()> m_pendingDialog{}; // Of the system, opened between two frames.
     std::vector<std::string> m_profiles; // Of Assets.rcook.
@@ -211,7 +240,7 @@ private:
     float m_frameSeconds = 0.0f; // Smoothed, for the status bar.
     bool m_isWindowShown = false;
     bool m_hasSelectedAssets = false; // Of --select-asset.
-    std::string m_project; // sys.Editor.ProjectName.
+    std::string m_projectName;
     std::uint64_t m_sceneGeneration = 0; // Of the scene whose camera was taken.
     std::uint32_t m_readyFrames = 0; // For --screenshot-frames.
     // The last one: it is destroyed first, and its thread uses the members above.

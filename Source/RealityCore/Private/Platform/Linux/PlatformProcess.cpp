@@ -75,4 +75,10 @@ ProcessResult PlatformProcess::Run(const std::filesystem::path& executable,
     return result;
 }
 
+std::string PlatformProcess::StartDetached(const std::filesystem::path& executable,
+                                           std::span<const std::string> arguments)
+{
+    return PosixChildProcess::StartDetached(executable, arguments, environ);
+}
+
 } // namespace reality::core

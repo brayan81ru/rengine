@@ -131,7 +131,9 @@ void SceneDocumentCommands::SaveAs(std::function<void()> onSaved)
     if (initial.empty())
     {
         std::error_code error;
-        initial = std::filesystem::absolute(m_document.GetSession().GetName() + kExtension, error);
+        initial = m_saveFolder.empty()
+            ? std::filesystem::absolute(m_document.GetSession().GetName() + kExtension, error)
+            : m_saveFolder / (m_document.GetSession().GetName() + kExtension);
     }
     m_dialogs.ShowPrompt(
         {.title = "Save Scene As",

@@ -18,6 +18,8 @@ struct ProjectHubDesc
     std::vector<ProjectTemplate> m_templates{};
     std::filesystem::path m_newProjectParent{}; // Where a new project goes by default.
     std::string m_engineVersion{};
+    std::string m_error{}; // Why the project that was asked for could not be opened.
+    bool m_isCreating = false; // Starts in the form of a new project.
 };
 
 } // namespace reality::editor

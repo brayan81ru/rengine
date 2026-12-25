@@ -85,6 +85,20 @@ if(TARGET SandboxCook)
     )
 endif()
 
+# Each template of the Project Hub cooks cleanly and has its startup scene. Needs no GPU.
+if(TARGET AssetCookerCli)
+    foreach(template IN ITEMS Empty Scene3D)
+        add_test(NAME Projects.Template.${template}
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCOOKER=$<TARGET_FILE:AssetCookerCli>"
+                "-DTEMPLATE=${PROJECT_SOURCE_DIR}/Templates/${template}"
+                "-DLIBRARY=${CMAKE_CURRENT_BINARY_DIR}/Templates/${template}/Library"
+                "-DPLATFORM=${REALITY_HOST_PLATFORM}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/Projects/CheckTemplate.cmake"
+        )
+    endforeach()
+endif()
+
 # Unit tests (doctest) are development only.
 if(REALITY_BUILD_TESTS AND NOT REALITY_SHIPPING)
     find_package(doctest CONFIG REQUIRED)

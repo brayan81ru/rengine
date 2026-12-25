@@ -316,9 +316,13 @@ target_sources(RealityCore
 )
 set_target_properties(RealityCore PROPERTIES VERIFY_INTERFACE_HEADER_SETS ON)
 
-# What Linux and macOS share of running processes.
+# What Linux and macOS share of processes and file locks.
+if(WIN32)
+    target_sources(RealityCore PRIVATE Private/Platform/Windows/PlatformFileLock.cpp)
+endif()
 if(NOT WIN32)
-    target_sources(RealityCore PRIVATE Private/Platform/Posix/PosixChildProcess.cpp)
+    target_sources(RealityCore PRIVATE Private/Platform/Posix/PosixChildProcess.cpp
+        Private/Platform/Posix/PosixFileLock.cpp)
 endif()
 
 target_include_directories(RealityCore

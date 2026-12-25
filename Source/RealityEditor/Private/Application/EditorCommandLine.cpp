@@ -74,7 +74,13 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
             result.isDefaultLayout = true;
             continue;
         }
-        if (name != "--cvar" && name != "--scene" && name != "--assets" && name != "--screenshot" && name != "--sources"
+        if (name == "--new-project")
+        {
+            result.isNewProject = true;
+            continue;
+        }
+        if (name != "--cvar" && name != "--scene" && name != "--project" && name != "--screenshot" && name != "--library"
+            && name != "--save-scene"
             && name != "--screenshot-frames" && name != "--splash-screenshot" && name != "--camera" && name != "--panel"
             && name != "--select" && name != "--gizmo" && name != "--select-asset" && name != "--asset-layer"
             && name != "--import" && name != "--add")
@@ -91,13 +97,17 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         {
             isValid = ParsePath(value, result.scene);
         }
-        else if (name == "--assets")
+        else if (name == "--project")
         {
-            isValid = ParsePath(value, result.assets);
+            isValid = ParsePath(value, result.project);
         }
-        else if (name == "--sources")
+        else if (name == "--library")
         {
-            isValid = ParsePath(value, result.sources);
+            isValid = ParsePath(value, result.library);
+        }
+        else if (name == "--save-scene")
+        {
+            isValid = ParsePath(value, result.saveScene);
         }
         else if (name == "--screenshot")
         {
@@ -157,6 +167,10 @@ std::string EditorCommandLine::Parse(std::span<const std::string> arguments, Edi
         {
             return "Invalid value of " + std::string(name) + ": " + std::string(value);
         }
+    }
+    if (!result.library.empty() && result.project.empty())
+    {
+        return "--library needs --project";
     }
     options = std::move(result);
     return {};

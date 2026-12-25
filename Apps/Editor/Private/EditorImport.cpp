@@ -32,12 +32,6 @@ namespace reality::editorapp
 namespace
 {
 
-core::CVar<std::string> CVarCookProfile("sys.Editor.Cook.Profile", "",
-                                        "Deployment profile that the editor cooks for. Empty: its own platform.");
-core::CVar<std::int32_t> CVarCookTimeout("sys.Editor.Cook.TimeoutSeconds", 1800,
-                                         "Longest run of the cooker before it is stopped.");
-core::CVar<std::int32_t> CVarImportMaxSize("sys.Editor.Import.MaxFileSizeMB", 1024,
-                                           "Largest file that can be imported.");
 core::CVar<float> CVarAddDistance("sys.Editor.Assets.AddDistance", 5.0f,
                                   "Meters in front of the camera where --add puts a mesh.");
 
@@ -45,20 +39,12 @@ constexpr std::size_t kShownErrors = 8;
 
 } // namespace
 
-void EditorApplication::CreateImportTools(const EditorPaths& paths, const editor::AssetCatalogDesc& desc)
+void EditorApplication::CreateImportTools(const editor::AssetCatalogDesc& desc)
 {
-    if (editor::CookWorkspace::CookedRoots(desc.m_roots).empty())
+    if (!m_cook)
     {
         return;
     }
-    editor::CookQueueDesc queue;
-    queue.m_cooker = paths.GetRoot() / REALITY_EDITOR_COOKER;
-    queue.m_workDirectory = paths.GetRoot() / "EditorCook";
-    queue.m_roots = desc.m_roots;
-    queue.m_platform = REALITY_EDITOR_PLATFORM;
-    queue.m_timeout = std::chrono::seconds(std::max(CVarCookTimeout.Get(), 1));
-    queue.m_maxImportBytes = static_cast<std::uintmax_t>(std::max(CVarImportMaxSize.Get(), 1)) * 1024u * 1024u;
-    m_cook = std::make_unique<editor::CookQueue>(std::move(queue), CVarCookProfile.Get());
 
     core::TypeRegistry types;
     assetmeta::AssetMetaTypes::Register(types);
@@ -111,7 +97,7 @@ void EditorApplication::Import(std::vector<std::filesystem::path> files)
     if (!m_cook)
     {
         m_shell->GetToasts().Show(editorui::MessageSeverity::Error, "Import",
-                                  "This project has no source folders, or the editor only reads cooked assets.");
+                                  "There is no AssetCooker next to the editor, or it runs read only.");
         return;
     }
     // Into the folder that the browser shows, if it is of the folder that receives the new assets.
@@ -140,7 +126,7 @@ void EditorApplication::UpdateImport()
     }
     RunImportOptions();
     CookUncooked();
-    m_cook->SetProfile(CVarCookProfile.Get());
+    m_cook->SetProfile(m_project->GetUserState().m_cookProfile);
     std::optional<editor::CookResult> result = m_cook->Update(!m_assetCatalog->IsScanning());
     if (!result)
     {
@@ -254,19 +240,23 @@ void EditorApplication::DrawDeploy()
         return;
     }
     ImGui::TextWrapped("The viewport shows the assets cooked for this target.");
-    const std::string current = CVarCookProfile.Get();
+    const std::string current = m_project->GetUserState().m_cookProfile;
+    const auto choose = [this](const std::string& profile) {
+        m_project->GetUserState().m_cookProfile = profile;
+        static_cast<void>(m_project->SaveUserState());
+    };
     const std::string editorTarget = std::string("Editor platform (") + REALITY_EDITOR_PLATFORM + ")";
     if (ImGui::BeginCombo("Target", current.empty() ? editorTarget.c_str() : current.c_str()))
     {
         if (ImGui::Selectable(editorTarget.c_str(), current.empty()))
         {
-            CVarCookProfile.Set(std::string());
+            choose(std::string());
         }
         for (const std::string& profile : m_profiles)
         {
             if (ImGui::Selectable(profile.c_str(), current == profile))
             {
-                CVarCookProfile.Set(profile);
+                choose(profile);
             }
         }
         ImGui::EndCombo();

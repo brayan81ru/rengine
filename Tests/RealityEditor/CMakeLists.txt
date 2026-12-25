@@ -6,6 +6,7 @@ reality_add_test(RealityEditor
     EditorImGuiCustomizationTest.cpp
     EditorViewportTest.cpp
     GizmoTest.cpp
+    ProjectTest.cpp
     PropertyModelTest.cpp
     SceneDocumentTest.cpp
     SceneEditingTest.cpp
@@ -31,6 +32,7 @@ target_link_libraries(RealityEditorTests PRIVATE imgui::imgui)
 
 # The editor itself, with a GPU and a display: opens the sample scene and saves a screenshot. 77: neither of them.
 add_test(NAME Editor.Smoke
-    COMMAND Editor --screenshot "${CMAKE_CURRENT_BINARY_DIR}/Smoke.png" --screenshot-frames 10
+    COMMAND Editor --project "${PROJECT_SOURCE_DIR}/Projects/Sandbox"
+        --library "${PROJECT_BINARY_DIR}/Projects/Sandbox/Library" --screenshot "${CMAKE_CURRENT_BINARY_DIR}/Smoke.png" --screenshot-frames 10
 )
 set_tests_properties(Editor.Smoke PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)

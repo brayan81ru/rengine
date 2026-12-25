@@ -13,7 +13,6 @@
 #include <RealityCore/Input/InputSystem.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityCore/Platform/FileSystem.h>
-#include <RealityCore/Platform/Paths.h>
 #include <RealityCore/Threading/ThreadPool.h>
 #include <RealityEditor/Application/EditorLayoutFile.h>
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
@@ -46,7 +45,7 @@
 #include <RealityEngine/Scene/World.h>
 #include <RealityEngine/Serialization/SceneContext.h>
 #include <RealityEngine/Serialization/SceneEntityIds.h>
-#include <RealityEngine/Transform/TagNames.h>
+#include <RealityEditor/Project/ProjectHub.h>
 #include <RealityEditor/Console/CVarPanel.h>
 #include <RealityEditor/Console/ConsolePanel.h>
 #include <RealityEditor/Panels/PlaceholderPanel.h>
@@ -86,11 +85,6 @@ core::CVar<std::int32_t> CVarExitAfterFrames("sys.Editor.ExitAfterFrames", 0,
                                              "Quits after this many frames. 0: never.");
 core::CVar<std::int32_t> CVarIdleSleep("sys.Editor.IdleSleep", 10,
                                        "Milliseconds of pause when nothing can be presented.");
-core::CVar<std::string> CVarProjectName("sys.Editor.ProjectName", "Sandbox",
-                                        "Name of the project, shown to the user.");
-core::CVar<std::string> CVarStartupScene("sys.Editor.StartupScene", "",
-                                         "Scene opened without --scene, relative to the executable.");
-
 core::CVar<float> CVarDropDistance("sys.Editor.Assets.DropDistance", 5.0f,
                                    "Meters in front of the camera where an asset is added without ground under it.");
 
@@ -100,10 +94,13 @@ constexpr float kSmoothing = 0.05f; // Weight of each frame in the time that the
 } // namespace
 
 EditorApplication::EditorApplication(core::CVarRegistry& registry, rhi::DeviceMessageCounters& counters,
-                                     editor::EditorOptions options) noexcept
+                                     editor::EditorOptions options, editor::EditorProject* project,
+                                     std::string hubError) noexcept
     : m_registry(registry)
     , m_counters(counters)
     , m_options(std::move(options))
+    , m_project(project)
+    , m_hubError(std::move(hubError))
 {
 }
 
@@ -168,17 +165,37 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     // First, so that the console has what the scene says.
     m_console = std::make_unique<editor::ConsolePanel>(m_registry);
     m_cvarPanel = std::make_unique<editor::CVarPanel>(m_registry);
-    m_scene = editor::SceneSession::Create(
-        m_options.assets.empty() ? paths.GetAssetDirectory() : m_options.assets, *m_workers);
     m_shell = std::make_unique<editor::EditorShell>();
-    m_viewport = std::make_unique<editor::SceneViewport>(m_imgui->GetImages(), *m_input, m_registry);
-    m_project = CVarProjectName.Get();
     m_branding = BrandingAssets::Create(paths.GetRoot() / "Branding", *m_workers, m_imgui->GetImages());
+    if (m_project == nullptr)
+    {
+        CreateHub(paths);
+        return true;
+    }
+    m_projectName = m_project->GetDescriptor().m_name;
+    m_viewport = std::make_unique<editor::SceneViewport>(m_imgui->GetImages(), *m_input, m_registry);
     m_splash = std::make_unique<SplashScreen>(m_options.screenshot.empty(), m_options.isSplashScreenshot);
+    RememberProject();
+    PrepareAssets(paths);
+    if (!m_isPreparing)
+    {
+        CreateEditor();
+    }
+    return true;
+}
+
+void EditorApplication::CreateEditor()
+{
+    m_isEditorPending = false;
+    if (!m_cookedDirectory.empty())
+    {
+        m_scene = editor::SceneSession::Create(m_cookedDirectory, *m_workers);
+    }
     // Before the menus, which keep the commands that already exist.
     CreateEditingTools();
     CreateDocument();
-    CreateAssetTools(paths);
+    CreateAssetTools();
+    AddProjectCommands();
     AddCommands();
     AddBranding();
     AddPanels();
@@ -193,28 +210,22 @@ bool EditorApplication::InitializeInterface(const EditorPaths& paths)
     m_shell->GetGallery().SetOpen(m_options.isGalleryOpen);
     if (m_documentCommands)
     {
-        m_documentCommands->OfferRecovery([this, root = paths] { OpenStartScene(root); });
+        m_documentCommands->OfferRecovery([this] { OpenStartScene(); });
     }
-    return true;
-}
-
-void EditorApplication::OpenStartScene(const EditorPaths& paths)
-{
-    if (!m_scene)
+    if (m_options.screenshot.empty())
     {
-        return;
-    }
-    std::filesystem::path file = m_options.scene;
-    if (const std::string startup = CVarStartupScene.Get(); file.empty() && !startup.empty())
-    {
-        if (const auto relative = core::Paths::FromUtf8(startup))
+        if (const std::string warning = m_project->GetVersionWarning(REALITY_EDITOR_VERSION); !warning.empty())
         {
-            file = paths.GetRoot() / *relative;
+            m_shell->GetDialogs().ShowMessage("Newer Project", warning, editorui::MessageSeverity::Warning);
+        }
+        if (!m_prepareError.empty())
+        {
+            m_shell->GetDialogs().ShowMessage("Cooking failed", m_prepareError, editorui::MessageSeverity::Error);
         }
     }
-    if (!file.empty())
+    else if (!m_prepareError.empty())
     {
-        m_scene->Open(file);
+        m_exitCode = EditorExitCode::Failure;
     }
 }
 
@@ -225,11 +236,10 @@ void EditorApplication::CreateEditingTools()
         return;
     }
     m_editState = std::make_unique<editor::SceneEditState>(*m_scene);
-    m_tagNames = std::make_unique<engine::TagNames>();
     m_inspectors = std::make_unique<editor::InspectorRegistry>();
     editor::StandardInspectors::Register(*m_inspectors);
-    m_inspector = std::make_unique<editor::InspectorPanel>(*m_editState, *m_inspectors, m_shell->GetDialogs(), nullptr,
-                                                           m_tagNames.get());
+    m_inspector = std::make_unique<editor::InspectorPanel>(*m_editState, *m_inspectors, m_shell->GetDialogs(),
+                                                           &m_project->GetLayers(), &m_project->GetTags());
     m_hierarchy = std::make_unique<editor::HierarchyPanel>(*m_editState, m_shell->GetCommands());
     m_icons = std::make_unique<editor::SceneIconTool>(*m_editState);
     m_selectionTool =
@@ -259,8 +269,9 @@ void EditorApplication::CreateDocument()
         return;
     }
     // Unattended runs neither offer nor write copies.
-    std::filesystem::path recovery =
-        m_options.screenshot.empty() ? EditorPaths::GetRecoveryDirectory() : std::filesystem::path();
+    std::filesystem::path recovery = m_options.screenshot.empty() && !m_project->IsReadOnly()
+        ? m_project->GetLayout().GetRecoveryDirectory()
+        : std::filesystem::path();
     if (!recovery.empty() && !core::FileSystem::CreateDirectories(recovery))
     {
         recovery.clear();
@@ -269,51 +280,25 @@ void EditorApplication::CreateDocument()
     m_recovery = std::make_unique<editor::SceneRecovery>(*m_document, *m_workers, std::move(recovery));
     m_documentCommands = std::make_unique<editor::SceneDocumentCommands>(*m_document, *m_recovery,
                                                                          m_shell->GetDialogs(), m_shell->GetToasts());
+    m_documentCommands->SetSaveFolder(m_project->GetLayout().GetAssetDirectory() / "Scenes");
     m_documentCommands->Add(m_shell->GetCommands());
     m_shell->SetQuitGuard([this](std::function<void()> quit) {
         m_documentCommands->ConfirmChanges(std::move(quit));
     });
 }
 
-void EditorApplication::CreateAssetTools(const EditorPaths& paths)
+void EditorApplication::CreateAssetTools()
 {
     if (!m_scene)
     {
         return;
     }
     editor::AssetCatalogDesc desc;
-    desc.m_cookedDirectory = m_options.assets.empty() ? paths.GetAssetDirectory() : m_options.assets;
-    if (!m_options.sources.empty())
-    {
-        desc.m_roots.push_back({m_options.sources, {}});
-    }
-    else if (m_options.assets.empty())
-    {
-        desc.m_roots = paths.FindSourceRoots();
-    }
-    if (m_options.assets.empty())
-    {
-        desc.m_indexFile = paths.GetRoot() / "AssetIndex.json";
-        CreateImportTools(paths, desc);
-    }
-    if (m_cook)
-    {
-        // What the last cook of the editor gave, if it is not older than the build.
-        const auto roots = editor::CookWorkspace::CookedRoots(desc.m_roots);
-        const auto current = editor::CookWorkspace::FindCurrent(m_cook->GetDesc().m_workDirectory, roots);
-        if (current && !editor::CookWorkspace::IsOutdated(current->m_directory, {&desc.m_cookedDirectory, 1})
-            && m_scene->ReloadAssets(current->m_directory))
-        {
-            desc.m_cookedDirectory = current->m_directory;
-            desc.m_indexFile = current->m_indexFile;
-        }
-        const bool isCurrent = current && desc.m_cookedDirectory == current->m_directory;
-        const std::string cookedProfile = isCurrent ? current->m_profile : std::string();
-        if (cookedProfile != m_cook->GetProfile() || editor::CookWorkspace::IsOutdated(desc.m_cookedDirectory, roots))
-        {
-            m_cook->Cook();
-        }
-    }
+    desc.m_cookedDirectory = m_cookedDirectory;
+    desc.m_indexFile = m_cookIndex;
+    desc.m_roots.push_back({m_project->GetLayout().GetAssetDirectory(), {}});
+    desc.m_policyFile = m_project->GetLayout().GetCookPolicyFile();
+    CreateImportTools(desc);
     m_assetCatalog = std::make_unique<editor::AssetCatalog>(std::move(desc), *m_workers);
     m_assetPicker = std::make_unique<editor::AssetPicker>(*m_assetCatalog);
     m_inspector->SetAssetPicker(m_assetPicker.get());
@@ -526,7 +511,7 @@ void EditorApplication::AddStatusItems()
                            : m_scene->GetStatus() == editor::SceneSessionStatus::Opening ? "Loading"
                                                                                          : "Editing");
         ImGui::SameLine();
-        ImGui::TextDisabled("%s / %s", m_project.c_str(), m_scene ? m_scene->GetName().c_str() : "No Scene");
+        ImGui::TextDisabled("%s / %s", m_projectName.c_str(), m_scene ? m_scene->GetName().c_str() : "No Scene");
     });
     status.AddRight([this] {
         ImGui::TextDisabled("%.0f FPS  |  %zu entities  |  %.2f ms",
@@ -598,7 +583,10 @@ EditorExitCode EditorApplication::RunLoop()
         const rendercore::RenderFrame frame = m_renderThread->BeginFrame();
         UpdateFrame(m_proxies.Write(frame));
         m_renderThread->EndFrame([this, frame] { m_frameRenderer->Render(m_proxies.Read(frame)); });
-        m_layoutFile->Update();
+        if (m_layoutFile)
+        {
+            m_layoutFile->Update();
+        }
         // Once there is something to see in it.
         if (!m_isWindowShown && m_frameRenderer->GetPresentedFrames() > 1)
         {
@@ -622,6 +610,11 @@ EditorExitCode EditorApplication::RunLoop()
     m_graphics->GetDevice().WaitIdle();
     // The Render Thread is idle and runs nothing else.
     m_screenshot->Poll();
+    if (m_project != nullptr)
+    {
+        static_cast<void>(m_project->SaveTagsAndLayers());
+        static_cast<void>(m_project->SaveUserState());
+    }
     if (!m_options.screenshot.empty() && m_screenshot->GetStatus() != WindowScreenshot::Status::Written)
     {
         REALITY_LOG(LogEditorApp, Error, "The screenshot was not saved");
@@ -670,6 +663,14 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     {
         dialog();
     }
+    if (m_hub)
+    {
+        m_hub->ShowPendingDialog();
+    }
+    if (m_isEditorPending)
+    {
+        CreateEditor();
+    }
     for (const rhi::WindowEvent& event : m_graphics->GetWindowSystem().PollEvents())
     {
         if (event.window == window.GetId() && event.type == rhi::WindowEventType::CloseRequested)
@@ -678,7 +679,11 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
         }
         else if (event.window == window.GetId() && event.type == rhi::WindowEventType::FilesDropped)
         {
-            Import(window.TakeDroppedFiles());
+            std::vector<std::filesystem::path> files = window.TakeDroppedFiles();
+            if (m_assetBrowser)
+            {
+                Import(std::move(files));
+            }
         }
     }
     m_input->Update();
@@ -693,6 +698,33 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     m_imgui->BeginFrame({window.GetSize(), window.GetFramebufferSize(), elapsed, window.GetContentScale()});
     m_registry.DispatchChanges();
     m_console->Update();
+    if (m_hub || m_isPreparing || m_isEditorPending)
+    {
+        // Only Dear ImGui: there is no scene yet.
+        if (m_hub)
+        {
+            UpdateHub();
+        }
+        else
+        {
+            m_splash->Draw(m_branding.get(), m_projectName.c_str(), "Cooking the assets");
+            if (m_isPreparing)
+            {
+                UpdatePreparing();
+            }
+        }
+        proxy.framebufferSize = window.GetFramebufferSize();
+        proxy.viewportExtent = {};
+        proxy.viewportImage = renderer::ImGuiTextureId::Invalid;
+        proxy.isCaptured = IsScreenshotFrame();
+        proxy.scene.Clear();
+        if (m_branding)
+        {
+            m_branding->Update(proxy.scene.assets);
+        }
+        m_imgui->EndFrame(proxy.imgui);
+        return;
+    }
     if (m_editState)
     {
         m_editState->BeginFrame();
@@ -703,6 +735,8 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     {
         m_assetCatalog->Update();
         UpdateImport();
+        UpdateProjectScene();
+        SaveSceneFromOptions();
     }
     if (m_assetInspector)
     {
@@ -725,10 +759,10 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
                       .selectionCount = m_editState ? m_editState->GetSelection().GetCount() : 0,
                       .stats = &m_stats,
                       .isInputBlocked = m_splash->IsActive() || m_shell->GetDialogs().GetPendingCount() > 0});
-    m_splash->Update(elapsed, !isOpening);
+    m_splash->Update(elapsed, !isOpening && m_pendingScene.empty());
     if (m_splash->IsActive())
     {
-        m_splash->Draw(m_branding.get(), m_project.c_str());
+        m_splash->Draw(m_branding.get(), m_projectName.c_str());
     }
     // While the splash covers the editor, no shortcut acts.
     // A tool that is in use has the keys, such as Escape; merely hovering an icon does not.
@@ -818,7 +852,7 @@ void EditorApplication::UpdateScene()
 bool EditorApplication::IsScreenshotFrame()
 {
     if (m_options.screenshot.empty() || m_screenshot->GetStatus() != WindowScreenshot::Status::None
-        || (m_assetCatalog && m_assetCatalog->IsScanning()) || IsImporting()
+        || m_isPreparing || m_isEditorPending || !m_pendingScene.empty() || (m_assetCatalog && m_assetCatalog->IsScanning()) || IsImporting()
         || (!m_options.isSplashScreenshot && m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening))
     {
         return false;

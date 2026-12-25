@@ -30,6 +30,11 @@ public:
     [[nodiscard]] static ProcessResult Run(const std::filesystem::path& executable,
                                            std::span<const std::string> arguments,
                                            std::chrono::milliseconds timeout);
+
+    // Starts the program and returns at once: it goes on by itself when this process ends. It inherits no handles of this
+    // one but the console. Same arguments as Run. Empty, or why it could not be started. Does not log.
+    [[nodiscard]] static std::string StartDetached(const std::filesystem::path& executable,
+                                                   std::span<const std::string> arguments);
 };
 
 } // namespace reality::core

@@ -18,6 +18,7 @@ struct CookQueueDesc
     std::filesystem::path m_workDirectory{}; // See CookWorkspace.
     std::vector<AssetSourceRoot> m_roots{}; // At least one without prefix.
     std::string m_platform{}; // Of the editor, as --platform takes it.
+    std::filesystem::path m_policyFile{}; // The Assets.rcook of a project, outside of the roots. May not exist.
     std::chrono::seconds m_timeout{1800}; // Of each run of the cooker.
     std::uintmax_t m_maxImportBytes = 1024ull * 1024ull * 1024ull; // Of each imported file.
 };

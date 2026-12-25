@@ -1693,18 +1693,20 @@ El Ticket E.25 (proyecto y Hub) se dividió en E.25a a E.25f y se adelantó aqu�
 - Nota: verificado solo en Windows: los assets cocinados son idénticos a los de antes más la escena y las primitivas que no tenía Sandbox; capturas iguales salvo ruido; `Sandbox.Smoke`, `Editor.Smoke`, `Projects.Ids`, Shipping y `REALITY_BUILD_COOKER=OFF`. Sin ejecutar: la CI de Linux y macOS y la medida completa de `Benchmark`. El editor aún abre una copia de `Assets/Scenes` junto al ejecutable (E.25c).
 
 ### Ticket E.25c — Abrir un proyecto en el editor
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
 - Depende de: E.25b, E.13 | Spec: §3 (R3.19)
 - Alcance: `--project` y `--library`; `EditorProject` con bloqueo, estado del usuario, capas y tags; `Engine.ini` del proyecto, escena inicial y última escena, espacio de cocinado en `Library/Editor` y recuperación en `UserSettings/`. Sustituye a `AssetSources.txt`, `--assets`, `--sources`, `sys.Editor.ProjectName`, `sys.Editor.StartupScene` y `sys.Editor.Cook.Profile`. Los nombres de capas y tags llegan al inspector.
 - Archivos principales: `RealityEditor/Project, RealityCore/Platform, Apps/Editor`
 - Aceptación: abre `Projects/Sandbox` y un proyecto de otra carpeta sin recompilar; borrar `Library/` y abrir lo cocina de nuevo; un segundo editor sobre el mismo proyecto se rechaza con su motivo, y tras un cierre brusco se puede abrir; `Editor.Smoke` usa `--project`, no escribe en él y funciona con el proyecto abierto; la escena inicial se abre aunque su fuente se haya movido con su `.rmeta`; el perfil y la última escena se recuerdan por proyecto.
+- Nota: verificado solo en Windows (Release): tests de proyecto, `Editor.Smoke`, apertura de `Projects/Sandbox` y de un proyecto creado en otra carpeta, recocinado tras borrar `Library/`, capturas y cero errores de validación. El bloqueo y el estado del usuario, probados con `EditorProject`; sin probar a mano un cierre brusco, una escena inicial movida ni cambiar de perfil. Sin compilar con GCC ni Apple Clang: lo hace la CI. Ampliados: `AssetCatalogDesc::m_policyFile`, `CookQueueDesc::m_policyFile`, `SceneDocumentCommands::SetSaveFolder` y las opciones `--project`, `--library` y `--save-scene`.
 
 ### Ticket E.25d — Project Hub y plantillas
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore, Apps
 - Depende de: E.25c | Spec: §3 (R3.19)
 - Alcance: sin `--project`, el editor abre el Hub con el aspecto del editor antiguo: recientes con búsqueda, ejemplos, abrir y crear. Plantillas `Templates/Empty` y `Templates/Scene3D` (cámara, Sol, cielo, suelo y primitivas). New Project y Open Project en File. Elegir un proyecto inicia otro proceso del editor (`PlatformProcess::StartDetached`).
 - Archivos principales: `RealityEditor/Project, Apps/Editor, Templates`
 - Aceptación: crear un proyecto, cerrarlo y reabrirlo desde recientes; un nombre o una carpeta no válidos se explican antes de crear; un fallo a medias no deja nada; un proyecto que ya no está se muestra y se puede quitar; `Projects.Template.<nombre>` (sin GPU) cocina cada plantilla sin avisos y encuentra su escena inicial; cambiar de proyecto pregunta por los cambios sin guardar y aplica las CVars de solo arranque del nuevo.
+- Nota: verificado solo en Windows (Release): capturas del Hub y del formulario, `Projects.Template.Empty` y `.Scene3D`, creación desde la plantilla (`ProjectCreator`) y `StartDetached` lanzando otro editor. Sin probar a mano los clics del Hub (abrir, buscar, quitar, crear), los diálogos nativos ni "New/Open Project" con cambios sin guardar. El Hub no tiene "Show in Explorer" del editor anterior (usaba el shell) y las fechas se muestran en UTC. Ampliados: `ProjectHubDesc::m_error` y `m_isCreating`, `ProjectHub::IsQuitRequested` y `--new-project`.
 
 ### Ticket E.25e — Ajustes de proyecto y perfiles de despliegue
 - Estado: Pendiente | Agente: `reality-architect` (headers), `engine-ecs-anim-eng` | Módulo: RealityEditor, RealityCore

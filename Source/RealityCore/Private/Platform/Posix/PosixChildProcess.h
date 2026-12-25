@@ -33,6 +33,10 @@ public:
     static ProcessResult Collect(pid_t process, int readEnd, std::chrono::milliseconds timeout);
 
     static ProcessResult NotStarted(const std::string& what, int errorNumber);
+
+    // PlatformProcess::StartDetached. environment: that of this process, which each system gives in its way.
+    static std::string StartDetached(const std::filesystem::path& executable, std::span<const std::string> arguments,
+                                     char** environment);
 };
 
 } // namespace reality::core

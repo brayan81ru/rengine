@@ -175,6 +175,14 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
         }
         result.m_assets = std::move(plan.m_assets);
     }
+    // The cooker takes the policy from the root of the sources: that of a project is copied there for the cook.
+    const fs::path policy = staging / "Assets.rcook";
+    std::error_code missing;
+    const bool hasPolicy = !desc.m_policyFile.empty() && fs::exists(desc.m_policyFile, missing);
+    if (hasPolicy && !fs::copy_file(desc.m_policyFile, policy, fs::copy_options::overwrite_existing, missing))
+    {
+        return fail("Cannot copy Assets.rcook: " + missing.message());
+    }
     const CookedState next = CookWorkspace::Next(desc.m_workDirectory, profile);
     if (!RunCooker(desc,
                    {"--source", Utf8(staging), "--output", Utf8(next.m_directory), "--cache",
@@ -183,6 +191,10 @@ CookResult CookQueue::Run(const CookQueueDesc& desc, const std::string& profile,
                    result))
     {
         return result;
+    }
+    if (hasPolicy)
+    {
+        fs::remove(policy, missing); // Not a file of an import.
     }
     if (result.m_isImport)
     {

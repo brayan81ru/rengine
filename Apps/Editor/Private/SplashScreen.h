@@ -29,7 +29,8 @@ public:
     bool IsActive() const noexcept { return m_isActive; }
 
     // Between the frames of Dear ImGui, after everything else. branding may be null.
-    void Draw(const BrandingAssets* branding, const char* project) const;
+    // step: what is being done, instead of the progress of opening the scene. May be null.
+    void Draw(const BrandingAssets* branding, const char* project, const char* step = nullptr) const;
 
 private:
     float GetProgress() const noexcept;
