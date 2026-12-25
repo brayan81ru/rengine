@@ -3,6 +3,7 @@
 #include "RenderCoreLogCategories.h"
 #include "Shaders/SpirvReflector.h"
 
+#include <RealityCore/Hash/Fnv1a64.h>
 #include <RealityCore/Log/Log.h>
 #include <RealityRHI/Device/Device.h>
 #include <RealityRenderCore/Shaders/IShaderSource.h>
@@ -13,6 +14,7 @@
 #include <cstddef>
 #include <exception>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -54,7 +56,8 @@ std::shared_ptr<const Shader> Load(nvrhi::IDevice& device, const IShaderSource& 
         error = "the device could not create it";
         return nullptr;
     }
-    return std::make_shared<const Shader>(Shader{handle, std::move(*reflection)});
+    return std::make_shared<const Shader>(
+        Shader{handle, std::move(*reflection), core::Fnv1a64::Hash(std::span<const std::byte>(spirv))});
 }
 
 // The stage is not in the text of the key, but a request with a wrong one must not hide the right one.

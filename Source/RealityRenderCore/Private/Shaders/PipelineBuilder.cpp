@@ -1,5 +1,6 @@
 #include "Shaders/PipelineBuilder.h"
 
+#include "Shaders/PipelineKeyBuilder.h"
 #include "Shaders/ShaderLayoutCheck.h"
 
 #include <RealityRHI/Device/Device.h>
@@ -11,6 +12,7 @@
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -177,6 +179,8 @@ std::string PipelineBuilder::Create(const GraphicsPipelineRequest& request,
     desc.primType = request.primitiveType;
     desc.renderState = request.renderState;
     desc.bindingLayouts = request.bindingLayouts;
+    const std::array<std::uint64_t, 2> hashes{vertex->contentHash, pixel ? pixel->contentHash : 0};
+    result.key = PipelineKeyBuilder::Build(request, hashes);
     result.handle = Timed(result.milliseconds,
                           [&] { return m_device.GetNvrhi().createGraphicsPipeline(desc, request.framebufferInfo); });
     return result.handle ? std::string() : "NVRHI or the driver could not create it";
@@ -204,6 +208,8 @@ std::string PipelineBuilder::Create(const ComputePipelineRequest& request,
     nvrhi::ComputePipelineDesc desc;
     desc.CS = shader->handle;
     desc.bindingLayouts = request.bindingLayouts;
+    const std::array<std::uint64_t, 1> hashes{shader->contentHash};
+    result.key = PipelineKeyBuilder::Build(request, hashes);
     result.handle =
         Timed(result.milliseconds, [&] { return m_device.GetNvrhi().createComputePipeline(desc); });
     return result.handle ? std::string() : "NVRHI or the driver could not create it";
@@ -276,6 +282,9 @@ std::string PipelineBuilder::Create(const MeshletPipelineRequest& request,
     desc.primType = request.primitiveType;
     desc.renderState = request.renderState;
     desc.bindingLayouts = request.bindingLayouts;
+    const std::array<std::uint64_t, 3> hashes{amplification ? amplification->contentHash : 0, mesh->contentHash,
+                                              pixel ? pixel->contentHash : 0};
+    result.key = PipelineKeyBuilder::Build(request, hashes);
     result.handle = Timed(result.milliseconds,
                           [&] { return m_device.GetNvrhi().createMeshletPipeline(desc, request.framebufferInfo); });
     return result.handle ? std::string() : "NVRHI or the driver could not create it";

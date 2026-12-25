@@ -21,7 +21,7 @@ public:
 
     // In the data folder of the user, apart from that of Sandbox. Empty if the system has none.
     static std::filesystem::path GetUserConfig();
-    static std::filesystem::path GetPipelineCache();
+    static std::filesystem::path GetPipelineCacheDirectory();
     static std::filesystem::path GetLayoutFile();
     static std::filesystem::path GetRecentProjectsFile();
     static std::filesystem::path GetDefaultProjectsDirectory(); // Where the first new project goes.

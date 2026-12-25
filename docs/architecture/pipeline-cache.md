@@ -2,7 +2,7 @@
 
 Cómo se cumple la política de compilación de shaders de la spec (§5, R5.12 y R5.13) en el juego desplegado, sin tirones. Tickets E.29a a E.29e de `MASTER_PLAN.md`.
 
-Estado: diseñado, con los headers nuevos escritos. Nada implementado aún.
+Estado: E.29a y E.29b implementados. El resto, diseñado.
 
 Hay tres pasos distintos, y solo el tercero puede causar tirones en un juego desplegado:
 
@@ -93,7 +93,7 @@ Borrar la caché en cada versión del motor sería más simple, pero obligaría 
 | 72 | 8 × `m_keyCount` | Claves, estrictamente crecientes |
 | después | `m_dataSize` | Datos de `vkGetPipelineCacheData` |
 
-`m_dataHash` cubre claves y datos. `m_dataSize` cuenta solo los datos. `static_assert(sizeof == 72)`. Antes de usar `m_keyCount` se comprueba contra el tamaño del archivo, sin desbordar. Claves y datos van juntos para que nunca digan cosas distintas. RealityRHI las trata como números opacos: `Save(std::span<const std::uint64_t> keys, std::uint32_t keyVersion)` y `GetKeys()`; la capa RHI no conoce `PipelineKey`.
+`m_dataHash` cubre claves y datos. `m_dataSize` cuenta solo los datos. `static_assert(sizeof == 72)`. Antes de usar `m_keyCount` se comprueba contra el tamaño del archivo, sin desbordar. Claves y datos van juntos para que nunca digan cosas distintas. RealityRHI las trata como números opacos: `Save(std::span<const std::uint64_t> keys, std::uint32_t keyVersion)` y `GetKeys(keyVersion)`; la capa RHI no conoce `PipelineKey`.
 
 ## Modos
 
@@ -127,7 +127,7 @@ La pantalla se dibuja desde el hilo principal antes de que exista el Render Thre
 
 - **Orden:** `Required`, `InUse`, `Predicted`. Un programa sube a `InUse` cuando lo usa un material cargado.
 - **Límite de workers:** `r.Pipelines.LoadingWorkers` durante el arranque (0: todos menos uno) y `r.Pipelines.PlayingWorkers` durante la partida (0: la cuarta parte, al menos uno). Compilar no se puede interrumpir, así que lo que protege el ritmo de los frames es cuántos lo hacen a la vez.
-- **Turnos:** cada tarea hace un pipeline y pide otra, para no retener la carga de assets.
+- **Turnos:** cada tarea hace un pipeline y pide otra con `ThreadPool::SubmitBehind`, para no retener la carga de assets (`Submit` desde un worker la pondría delante).
 - `PipelineLibrary::Update` solo recorre lo terminado, no todos los pipelines. `Request` busca por hash, no en lista.
 
 ## Qué se ve mientras falta un pipeline

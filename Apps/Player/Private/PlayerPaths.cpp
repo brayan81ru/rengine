@@ -57,10 +57,9 @@ std::filesystem::path PlayerPaths::GetUserConfig(std::string_view gameName)
     return directory.empty() ? directory : directory / "Player.ini";
 }
 
-std::filesystem::path PlayerPaths::GetPipelineCache(std::string_view gameName)
+std::filesystem::path PlayerPaths::GetPipelineCacheDirectory(std::string_view gameName)
 {
-    const std::filesystem::path directory = GetUserDirectory(gameName);
-    return directory.empty() ? directory : directory / "Player.pipelinecache";
+    return GetUserDirectory(gameName);
 }
 
 } // namespace reality::player

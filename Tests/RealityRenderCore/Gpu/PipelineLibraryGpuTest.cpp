@@ -10,6 +10,7 @@
 #include <RealityRHI/Bindless/BindlessTables.h>
 #include <RealityRHI/Device/DeviceCaps.h>
 #include <RealityRHI/Device/PipelineCacheFile.h>
+#include <RealityRHI/Device/PipelineCreationMonitor.h>
 #include <RealityRenderCore/Shaders/ComputePipelineRequest.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
@@ -18,7 +19,6 @@
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
 
 #include <doctest/doctest.h>
-#include <vulkan/vulkan.hpp>
 
 #include <array>
 #include <memory>
@@ -110,51 +110,13 @@ struct ScopedSink
     std::shared_ptr<ErrorSink> sink = std::make_shared<ErrorSink>();
 };
 
-// Asks the driver, through VkPipelineCreationFeedback, whether the compute pipelines created while it lives
-// were found in the cache. NVRHI does not expose it, so the function of the shared table is replaced.
-class FeedbackRecorder
-{
-public:
-    FeedbackRecorder()
-    {
-        s_original = VULKAN_HPP_DEFAULT_DISPATCHER.vkCreateComputePipelines;
-        s_feedback = {};
-        VULKAN_HPP_DEFAULT_DISPATCHER.vkCreateComputePipelines = &Create;
-    }
-    ~FeedbackRecorder() { VULKAN_HPP_DEFAULT_DISPATCHER.vkCreateComputePipelines = s_original; }
-
-    static VkPipelineCreationFeedbackFlags GetFlags() { return s_feedback.flags; }
-
-private:
-    static VKAPI_ATTR VkResult VKAPI_CALL Create(VkDevice device, VkPipelineCache cache, std::uint32_t count,
-                                                 const VkComputePipelineCreateInfo* infos,
-                                                 const VkAllocationCallbacks* allocator, VkPipeline* pipelines)
-    {
-        VkComputePipelineCreateInfo info = infos[0];
-        VkPipelineCreationFeedbackCreateInfo feedback{};
-        feedback.sType = VK_STRUCTURE_TYPE_PIPELINE_CREATION_FEEDBACK_CREATE_INFO;
-        feedback.pNext = info.pNext;
-        feedback.pPipelineCreationFeedback = &s_feedback;
-        info.pNext = &feedback;
-        CHECK(count == 1);
-        return s_original(device, cache, count, &info, allocator, pipelines);
-    }
-
-    static inline PFN_vkCreateComputePipelines s_original = nullptr;
-    static inline VkPipelineCreationFeedback s_feedback{};
-};
-
+// What the driver said about the pipelines of one device, see VkPipelineCreationFeedback. Only reported: drivers also
+// have a cache of their own, and need not report the hit.
 void ReportFeedback(const std::string& run)
 {
-    const VkPipelineCreationFeedbackFlags flags = FeedbackRecorder::GetFlags();
-    std::string report = run + ": the driver gives no creation feedback";
-    if ((flags & VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT) != 0)
-    {
-        // Only recorded: drivers also have a cache of their own, and need not report the hit.
-        const bool isHit = (flags & VK_PIPELINE_CREATION_FEEDBACK_APPLICATION_PIPELINE_CACHE_HIT_BIT) != 0;
-        report = run + ": found in the pipeline cache of the application: " + (isHit ? "yes" : "no");
-    }
-    MESSAGE(report);
+    const rhi::PipelineCreationStats stats = rhi::PipelineCreationMonitor::GetStats();
+    MESSAGE(run << ": " << stats.created << " created, " << stats.cacheHits
+            << " found in the cache of the application, " << stats.unknown << " unknown");
 }
 
 } // namespace
@@ -163,19 +125,20 @@ TEST_CASE("The second run loads the pipeline cache of the first one")
 {
     const ScopedTempDirectory temp;
     // A folder that does not exist yet.
-    const std::filesystem::path file = temp.GetPath() / "cache" / "Test.pipelinecache";
+    const std::filesystem::path folder = temp.GetPath() / "cache";
+    std::filesystem::path file;
 
     for (const bool isFirst : {true, false})
     {
         CAPTURE(isFirst);
         RunValidated([&](rhi::Device& device) {
-            rhi::PipelineCacheFile cache(device, file);
+            rhi::PipelineCacheFile cache(device, folder);
+            file = cache.GetPath();
             CHECK(cache.Load() == (isFirst ? rhi::PipelineCacheLoadStatus::Missing
                                            : rhi::PipelineCacheLoadStatus::Loaded));
             const nvrhi::BindingLayoutHandle layout =
                 CreateLayout(device, nvrhi::ShaderType::Compute, {Item::Texture_UAV(0)});
             Libraries libraries(device);
-            const FeedbackRecorder feedback;
             const ComputePipelineId id = libraries.pipelines.Request(WriteRequest(layout));
             REQUIRE(libraries.pipelines.Get(id) != nullptr);
             ReportFeedback(isFirst ? "First run" : "Second run");
@@ -197,7 +160,7 @@ TEST_CASE("The second run loads the pipeline cache of the first one")
     // A damaged file is ignored and replaced.
     REQUIRE(core::FileSystem::WriteText(file, "not a cache"));
     RunValidated([&](rhi::Device& device) {
-        rhi::PipelineCacheFile cache(device, file);
+        rhi::PipelineCacheFile cache(device, folder);
         CHECK(cache.Load() == rhi::PipelineCacheLoadStatus::Corrupt);
         CHECK(cache.Save() == rhi::PipelineCacheSaveStatus::Written);
     });
@@ -206,13 +169,12 @@ TEST_CASE("The second run loads the pipeline cache of the first one")
 TEST_CASE("A disabled pipeline cache neither reads nor writes")
 {
     const ScopedTempDirectory temp;
-    const std::filesystem::path file = temp.GetPath() / "Test.pipelinecache";
     const ScopedCVar enabled("r.PipelineCache.Enabled", false);
     RunValidated([&](rhi::Device& device) {
-        rhi::PipelineCacheFile cache(device, file);
+        rhi::PipelineCacheFile cache(device, temp.GetPath());
         CHECK(cache.Load() == rhi::PipelineCacheLoadStatus::Disabled);
         CHECK(cache.Save() == rhi::PipelineCacheSaveStatus::Disabled);
-        CHECK_FALSE(std::filesystem::exists(file));
+        CHECK_FALSE(std::filesystem::exists(cache.GetPath()));
     });
 }
 

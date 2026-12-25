@@ -28,10 +28,10 @@ std::filesystem::path SandboxPaths::GetUserConfig()
     return data ? *data / "RealityEngine" / "Sandbox.ini" : std::filesystem::path();
 }
 
-std::filesystem::path SandboxPaths::GetPipelineCache()
+std::filesystem::path SandboxPaths::GetPipelineCacheDirectory()
 {
     const std::optional<std::filesystem::path> data = core::PlatformPaths::UserDataDirectory();
-    return data ? *data / "RealityEngine" / "Sandbox.pipelinecache" : std::filesystem::path();
+    return data ? *data / "RealityEngine" / "Sandbox" : std::filesystem::path();
 }
 
 std::filesystem::path SandboxPaths::GetSceneDirectory()

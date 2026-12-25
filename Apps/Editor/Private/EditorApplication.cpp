@@ -134,7 +134,7 @@ EditorExitCode EditorApplication::Initialize(const EditorPaths& paths)
     desc.m_window.visible = false; // Shown with its first frames.
     desc.m_window.size = {side(CVarWidth.Get()), side(CVarHeight.Get())};
     desc.m_shaderDirectory = paths.GetShaderDirectory();
-    desc.m_pipelineCache = EditorPaths::GetPipelineCache();
+    desc.m_pipelineCacheDirectory = EditorPaths::GetPipelineCacheDirectory();
     desc.m_idleMilliseconds = static_cast<std::uint32_t>(std::max(CVarIdleSleep.Get(), 0));
     desc.m_frameLimit = static_cast<std::uint64_t>(std::max(CVarExitAfterFrames.Get(), 0));
     engine::ApplicationStatus failure = engine::ApplicationStatus::Failure;

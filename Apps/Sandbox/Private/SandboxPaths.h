@@ -28,8 +28,8 @@ public:
 
     // In the data folder of the user. Empty if the system has none.
     static std::filesystem::path GetUserConfig();
-    // For rhi::PipelineCacheFile, in the same folder. Empty if the system has none.
-    static std::filesystem::path GetPipelineCache();
+    // For rhi::PipelineCacheFile, a folder below the same one. Empty if the system has none.
+    static std::filesystem::path GetPipelineCacheDirectory();
     // Where the scenes of the console are saved. Empty if the system has no data folder.
     static std::filesystem::path GetSceneDirectory();
 

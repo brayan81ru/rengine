@@ -8,8 +8,10 @@ namespace reality::rendercore
 // Values of the CVar r.Pipelines.CreationMode, see PipelineLibrary.
 enum class PipelineCreationMode : std::uint8_t
 {
-    Immediate = 0, // Request returns with the pipeline created: everything is ready after the start.
-    Background = 1 // In workers. Meanwhile a fallback is drawn, or nothing.
+    // The game does not start until everything that it is known to use is ready. What was not foreseen is as in
+    // Background.
+    Precompile = 0,
+    Background = 1 // The game starts with what it cannot do without. Meanwhile a fallback is drawn, or nothing.
 };
 
 } // namespace reality::rendercore

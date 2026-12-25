@@ -80,10 +80,10 @@ struct ThreadPool::Impl
 
     bool IsWorkerThread() const noexcept { return t_pool == this; }
 
-    void Enqueue(TaskSlot& slot) noexcept
+    void Enqueue(TaskSlot& slot, bool isBehind = false) noexcept
     {
         const TaskPriority priority = slot.m_priority; // The slot may be gone once pushed.
-        (IsWorkerThread() ? m_queues[t_workerIndex] : GetInjectionQueue()).Push(slot);
+        (IsWorkerThread() && !isBehind ? m_queues[t_workerIndex] : GetInjectionQueue()).Push(slot);
         m_signal.NotifyWork(priority);
     }
 
@@ -288,6 +288,25 @@ TaskHandle ThreadPool::Submit(TaskFunction function, TaskPriority priority,
     {
         m_impl->Enqueue(*submission.m_ready);
     }
+    return submission.m_handle;
+}
+
+TaskHandle ThreadPool::SubmitBehind(TaskFunction function, TaskPriority priority)
+{
+    REALITY_ASSERT_MSG(static_cast<bool>(function), "submitted an empty task");
+
+    m_impl->m_pendingTasks.fetch_add(1);
+    TaskSubmission submission;
+    try
+    {
+        submission = m_impl->m_graph.Add(std::move(function), priority, {}, t_currentTask);
+    }
+    catch (...)
+    {
+        m_impl->m_pendingTasks.fetch_sub(1);
+        throw;
+    }
+    m_impl->Enqueue(*submission.m_ready, true);
     return submission.m_handle;
 }
 

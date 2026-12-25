@@ -18,6 +18,9 @@ struct PipelineLibraryStats
     // Creations that workers have not finished, or that Update has not adopted yet. It includes the new
     // versions of pipelines that are Ready or Failed.
     std::uint32_t pendingCount = 0;
+
+    // Keys of GetKeys that SetKnownKeys did not give: what the file of the cache lacks.
+    std::uint32_t newKeyCount = 0;
 };
 
 } // namespace reality::rendercore

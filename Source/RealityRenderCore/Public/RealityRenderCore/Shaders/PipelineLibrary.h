@@ -4,10 +4,14 @@
 #include <RealityRenderCore/Shaders/GraphicsPipelineId.h>
 #include <RealityRenderCore/Shaders/MeshletPipelineId.h>
 #include <RealityRenderCore/Shaders/PipelineLibraryStats.h>
+#include <RealityRenderCore/Shaders/PipelineProgress.h>
 #include <RealityRenderCore/Shaders/PipelineStatus.h>
+#include <RealityRenderCore/Shaders/PipelineUrgency.h>
 
+#include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace nvrhi
 {
@@ -39,7 +43,7 @@ struct ShaderKey;
 //
 // Requesting and using are separate steps, because workers may create the pipeline in between:
 // - Request when something is set up, such as a pass, a material, or after a change of formats; not for every
-//   draw, because it compares the whole request.
+//   draw, because it hashes and compares the request.
 // - Update once per frame, before recording. A status only changes there, in WaitAll and in the calls to
 //   Request and RequestNow, so a frame never sees two versions of the same pipeline.
 // - Get for every draw, which is only an array access. Whoever draws must handle that there is no pipeline,
@@ -48,10 +52,15 @@ struct ShaderKey;
 // What the driver compiles is kept between runs by rhi::PipelineCacheFile, which must be loaded before the
 // first request.
 //
-// CVar r.Pipelines.CreationMode, read by every Request: a PipelineCreationMode as an integer, clamped to the
-// valid range. Defaults to Background. Without a ThreadPool it is always Immediate.
+// With workers, Request never creates a pipeline in the calling thread: it queues it by its PipelineUrgency, see
+// PipelineCompileQueue. Workers load the shaders and create the pipelines in tasks of TaskPriority::Background.
+// Without a ThreadPool, everything is created before Request returns.
 //
-// Workers load the shaders and create the pipelines in tasks of TaskPriority::Background, one for each.
+// CVars:
+// - r.Pipelines.CreationMode: a PipelineCreationMode. Defaults to Precompile. It does not change how the library works:
+//   whoever starts the game reads it to decide what to wait for.
+// - r.Pipelines.LoadingWorkers and r.Pipelines.PlayingWorkers: how many workers create pipelines at once while loading
+//   and while the game runs, read by the constructor and SetPlaying. 0: all but one, and a quarter; at least one.
 //
 // Ownership: whoever renders; one is enough. It owns the pipelines, and nothing is removed until it is
 // destroyed. Command lists keep the ones they use alive until the GPU finishes.
@@ -81,26 +90,45 @@ public:
     //   or not a multiple of 4, on any platform. See PortabilityCaps::minVertexStrideAlignment.
     // - The device lacks something: triangle fans, or turning depth clip off.
     // - NVRHI or the driver failed.
-    GraphicsPipelineId Request(const GraphicsPipelineRequest& request);
-    ComputePipelineId Request(const ComputePipelineRequest& request);
+    // Asking again with a more urgent one raises it.
+    GraphicsPipelineId Request(const GraphicsPipelineRequest& request,
+                               PipelineUrgency urgency = PipelineUrgency::InUse);
+    ComputePipelineId Request(const ComputePipelineRequest& request, PipelineUrgency urgency = PipelineUrgency::InUse);
 
-    // The same, but never Pending on return, whatever the CVar: for fallbacks, and for what the first frame
-    // cannot do without. It blocks, also if another Request left it in the hands of a worker.
+    // The same as Required, but never Pending on return: for the startup screen, tools and tests. It blocks, also if
+    // another Request left it in the hands of a worker.
     GraphicsPipelineId RequestNow(const GraphicsPipelineRequest& request);
     ComputePipelineId RequestNow(const ComputePipelineRequest& request);
 
     // The same for pipelines with a mesh shader, which also fail if the device does not have them, see
     // rhi::DeviceFeature::MeshShader. Update, WaitAll, Recreate and GetStats include them.
-    MeshletPipelineId Request(const MeshletPipelineRequest& request);
+    MeshletPipelineId Request(const MeshletPipelineRequest& request, PipelineUrgency urgency = PipelineUrgency::InUse);
     MeshletPipelineId RequestNow(const MeshletPipelineRequest& request);
     PipelineStatus GetStatus(MeshletPipelineId id) const noexcept;
     nvrhi::IMeshletPipeline* Get(MeshletPipelineId id) const noexcept;
 
+    // Makes a pipeline that is waiting go before. Nothing to do if it is that urgent already.
+    void Raise(GraphicsPipelineId id, PipelineUrgency urgency);
+    void Raise(ComputePipelineId id, PipelineUrgency urgency);
+    void Raise(MeshletPipelineId id, PipelineUrgency urgency);
+
+    // Switches between the limits of workers of loading and of playing. It starts loading.
+    void SetPlaying(bool isPlaying);
+
+    // The PipelineKey values that rhi::PipelineCacheFile already has. Before the first request: it tells apart what
+    // GetProgress counts as known or compiled.
+    void SetKnownKeys(std::span<const std::uint64_t> keys);
+
+    // The known ones and those of every pipeline created since, strictly increasing: what the driver cache now has.
+    std::vector<std::uint64_t> GetKeys() const;
+
+    PipelineProgress GetProgress() const noexcept;
+
     // Adopts what the workers have finished. Once per frame, before the first Get. Never blocks.
     void Update();
 
-    // Blocks until nothing is pending, and adopts it. For loading screens and tests, not for every frame: the
-    // calling thread helps, by running tasks of the pool, see ThreadPool::Wait.
+    // Blocks until nothing is pending, and adopts it. For tools and tests, not for every frame: the calling thread helps,
+    // by creating pipelines that no worker has started.
     void WaitAll();
 
     // Creates again, always in workers if there are any, every pipeline that uses one of the shaders, which

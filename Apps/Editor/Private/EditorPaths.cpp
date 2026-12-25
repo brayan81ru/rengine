@@ -37,9 +37,9 @@ std::filesystem::path EditorPaths::GetUserConfig()
     return UserFile("Editor.ini");
 }
 
-std::filesystem::path EditorPaths::GetPipelineCache()
+std::filesystem::path EditorPaths::GetPipelineCacheDirectory()
 {
-    return UserFile("Editor.pipelinecache");
+    return UserFile("Editor");
 }
 
 std::filesystem::path EditorPaths::GetLayoutFile()

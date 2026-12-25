@@ -9,6 +9,7 @@
 #include <RealityRHI/Device/Device.h>
 #include <RealityRHI/Resources/SamplerCache.h>
 #include <RealityRHI/Swapchain/FramesInFlight.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/RDG/RdgCompileOptions.h>
 #include <RealityRenderCore/RDG/RdgCompiler.h>
 #include <RealityRenderCore/RDG/RdgExecutor.h>
@@ -65,7 +66,8 @@ FrameRenderer::~FrameRenderer() = default;
 
 std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi::Format colorFormat,
                                                      const std::filesystem::path& shaderDirectory,
-                                                     core::ThreadPool& workers, bool hasImGui)
+                                                     core::ThreadPool& workers, bool hasImGui,
+                                                     std::span<const std::uint64_t> knownPipelines)
 {
     std::unique_ptr<FrameRenderer> renderer(new FrameRenderer(device));
     renderer->m_samplers = std::make_unique<rhi::SamplerCache>(device);
@@ -75,6 +77,8 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
         return nullptr;
     }
     renderer->m_shaders = std::make_unique<ApplicationShaders>(device, shaderDirectory, workers);
+    // Before anything asks for a pipeline.
+    renderer->m_shaders->GetPipelines().SetKnownKeys(knownPipelines);
     renderer->m_materialShaders = std::make_unique<core::MaterialShaderRegistry>();
     core::CoreMaterialShaders::Register(*renderer->m_materialShaders);
     renderer->m_materialShaders->Freeze();
@@ -102,6 +106,11 @@ std::unique_ptr<FrameRenderer> FrameRenderer::Create(rhi::Device& device, nvrhi:
         return nullptr;
     }
     return renderer;
+}
+
+rendercore::PipelineLibrary& FrameRenderer::GetPipelines() noexcept
+{
+    return m_shaders->GetPipelines();
 }
 
 void FrameRenderer::BeginFrame(const rhi::FramesInFlight& frames)

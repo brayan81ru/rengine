@@ -21,7 +21,7 @@ public:
     // In the data folder of the user, in one for each game by the name of its project, so that two games do not share their
     // settings. Empty if the system has none.
     static std::filesystem::path GetUserConfig(std::string_view gameName);
-    static std::filesystem::path GetPipelineCache(std::string_view gameName);
+    static std::filesystem::path GetPipelineCacheDirectory(std::string_view gameName);
 
 private:
     explicit PlayerPaths(std::filesystem::path root);

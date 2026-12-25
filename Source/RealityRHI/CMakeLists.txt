@@ -17,6 +17,9 @@ add_library(RealityRHI STATIC
     Private/Device/PipelineCacheCapture.cpp
     Private/Device/PipelineCacheFile.cpp
     Private/Device/PipelineCacheFileFormat.cpp
+    Private/Device/PipelineCreationBan.cpp
+    Private/Device/PipelineCreationHooks.cpp
+    Private/Device/PipelineCreationMonitor.cpp
     Private/Device/QueueFamilySelection.cpp
     Private/Device/VulkanFeatures.cpp
     Private/Device/VulkanInstance.cpp

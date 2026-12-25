@@ -11,6 +11,9 @@ add_library(RealityRenderCore STATIC
     Private/RenderCoreLogCategories.cpp
     Private/RenderThread/RenderThread.cpp
     Private/Shaders/PipelineBuilder.cpp
+    Private/Shaders/PipelineCacheSaver.cpp
+    Private/Shaders/PipelineCompileQueue.cpp
+    Private/Shaders/PipelineKeyBuilder.cpp
     Private/Shaders/PipelineLibrary.cpp
     Private/Shaders/PipelineRequestEquality.cpp
     Private/Shaders/ShaderDirectory.cpp
@@ -78,6 +81,10 @@ target_sources(RealityRenderCore
         Public/RealityRenderCore/Shaders/IShaderSource.h
         Public/RealityRenderCore/Shaders/MeshletPipelineId.h
         Public/RealityRenderCore/Shaders/MeshletPipelineRequest.h
+        Public/RealityRenderCore/Shaders/PipelineCacheSaver.h
+        Public/RealityRenderCore/Shaders/PipelineKey.h
+        Public/RealityRenderCore/Shaders/PipelineProgress.h
+        Public/RealityRenderCore/Shaders/PipelineUrgency.h
         Public/RealityRenderCore/Shaders/PipelineCreationMode.h
         Public/RealityRenderCore/Shaders/PipelineLibrary.h
         Public/RealityRenderCore/Shaders/PipelineLibraryStats.h

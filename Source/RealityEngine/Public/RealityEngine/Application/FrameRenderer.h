@@ -28,6 +28,7 @@ class RdgExecutor;
 class RdgGpuTimer;
 class RenderGraph;
 class TransientResourcePool;
+class PipelineLibrary;
 }
 
 namespace reality::renderer
@@ -72,16 +73,20 @@ class FrameRenderer
 public:
     // nullptr, with the reason logged, if something could not be created. It blocks until the pipelines are ready.
     // colorFormat: of the targets of Draw. hasImGui: false in a program without Dear ImGui, which then needs none of its
-    // shaders; FrameProxy::m_imgui must stay empty and m_sceneImage, Invalid.
+    // shaders; FrameProxy::m_imgui must stay empty and m_sceneImage, Invalid. knownPipelines: the keys of the pipeline
+    // cache, see rendercore::PipelineLibrary::SetKnownKeys.
     static std::unique_ptr<FrameRenderer> Create(rhi::Device& device, nvrhi::Format colorFormat,
                                                  const std::filesystem::path& shaderDirectory, core::ThreadPool& workers,
-                                                 bool hasImGui);
+                                                 bool hasImGui,
+                                                 std::span<const std::uint64_t> knownPipelines = {});
     ~FrameRenderer();
 
     FrameRenderer(const FrameRenderer&) = delete;
     FrameRenderer& operator=(const FrameRenderer&) = delete;
 
     void AddCapture(IFrameCapture& capture) { m_captures.push_back(&capture); }
+
+    rendercore::PipelineLibrary& GetPipelines() noexcept;
 
     // After every successful FramesInFlight::Begin.
     void BeginFrame(const rhi::FramesInFlight& frames);

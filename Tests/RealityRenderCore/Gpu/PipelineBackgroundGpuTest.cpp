@@ -7,11 +7,16 @@
 #include <RealityCore/Log/Logger.h>
 #include <RealityCore/Platform/FileSystem.h>
 #include <RealityCore/Threading/ThreadPool.h>
+#include <RealityRHI/Device/PipelineCacheFile.h>
+#include <RealityRHI/Device/PipelineCreationBan.h>
+#include <RealityRHI/Device/PipelineCreationMonitor.h>
 #include <RealityRHI/Resources/TextureReadback.h>
 #include <RealityRenderCore/Development/HlslCompiler.h>
 #include <RealityRenderCore/Development/HlslShaderSource.h>
 #include <RealityRenderCore/Development/ShaderReloader.h>
 #include <RealityRenderCore/Shaders/GraphicsPipelineRequest.h>
+#include <RealityRenderCore/Shaders/PipelineCacheSaver.h>
+#include <RealityRenderCore/Shaders/PipelineKey.h>
 #include <RealityRenderCore/Shaders/PipelineLibrary.h>
 #include <RealityRenderCore/Shaders/ShaderDirectory.h>
 #include <RealityRenderCore/Shaders/ShaderLibrary.h>
@@ -344,18 +349,76 @@ TEST_CASE("RequestNow of a pending pipeline does not return until it is ready")
     });
 }
 
-TEST_CASE("In immediate mode Request returns with the pipeline created")
+TEST_CASE("In both modes Request creates nothing in the calling thread")
 {
-    const ScopedCVar mode("r.Pipelines.CreationMode", std::int32_t{0});
-    RunValidated([](rhi::Device& device) {
-        core::ThreadPool workers(1);
-        Canvas canvas(device);
-        Libraries libraries(device, workers);
-        const WorkerBlocker blocker(workers);
+    for (const std::int32_t mode : {0, 1})
+    {
+        const ScopedCVar creation("r.Pipelines.CreationMode", mode);
+        RunValidated([](rhi::Device& device) {
+            core::ThreadPool workers(2);
+            Canvas canvas(device);
+            Libraries libraries(device, workers);
+            GraphicsPipelineId id{};
+            {
+                const rhi::PipelineCreationBan ban;
+                id = libraries.pipelines.Request(SolidRequest(canvas));
+            }
+            libraries.pipelines.WaitAll();
+            CHECK(libraries.pipelines.GetStatus(id) == PipelineStatus::Ready);
+            CHECK(rhi::PipelineCreationMonitor::GetStats().banned == 0);
+            CHECK(rhi::PipelineCreationMonitor::GetStats().created == 1);
+        });
+    }
+}
 
-        const GraphicsPipelineId id = libraries.pipelines.Request(SolidRequest(canvas));
-        CHECK(libraries.pipelines.GetStatus(id) == PipelineStatus::Ready);
-        CHECK(libraries.pipelines.GetStats().pendingCount == 0);
+// The second run of the same requests knows their keys, and the driver is asked for the same number of pipelines.
+TEST_CASE("The keys of a run are known by the next one")
+{
+    const ScopedTempDirectory temp;
+    for (const bool isFirst : {true, false})
+    {
+        CAPTURE(isFirst);
+        RunValidated([&](rhi::Device& device) {
+            core::ThreadPool workers(2);
+            Canvas canvas(device);
+            rhi::PipelineCacheFile file(device, temp.GetPath());
+            CHECK(file.Load() == (isFirst ? rhi::PipelineCacheLoadStatus::Missing
+                                          : rhi::PipelineCacheLoadStatus::Loaded));
+            Libraries libraries(device, workers);
+            libraries.pipelines.SetKnownKeys(file.GetKeys(PipelineKey::kVersion));
+            PipelineCacheSaver saver(file, libraries.pipelines, workers);
+            static_cast<void>(libraries.pipelines.Request(VariantRequest(canvas, 0)));
+            static_cast<void>(libraries.pipelines.Request(VariantRequest(canvas, 1), PipelineUrgency::Predicted));
+            libraries.pipelines.WaitAll();
+            const PipelineProgress progress = libraries.pipelines.GetProgress();
+            CHECK(progress.Get(PipelineUrgency::InUse).finished == 1);
+            CHECK(progress.Get(PipelineUrgency::Predicted).finished == 1);
+            CHECK(progress.known == (isFirst ? 0u : 2u));
+            CHECK(progress.compiled == (isFirst ? 2u : 0u));
+            saver.SaveNow();
+            file.ConfirmLoad();
+        });
+    }
+}
+
+// A cache that was loaded twice without getting to a frame is thrown away.
+TEST_CASE("A pipeline cache that two runs did not survive is discarded")
+{
+    const ScopedTempDirectory temp;
+    RunValidated([&](rhi::Device& device) {
+        rhi::PipelineCacheFile file(device, temp.GetPath());
+        CHECK(file.Save() == rhi::PipelineCacheSaveStatus::Written);
+        CHECK(file.Load() == rhi::PipelineCacheLoadStatus::Loaded);
+        CHECK(file.Load() == rhi::PipelineCacheLoadStatus::Loaded);
+        CHECK(file.Load() == rhi::PipelineCacheLoadStatus::Discarded);
+        CHECK_FALSE(std::filesystem::exists(file.GetPath()));
+    });
+    // An update of the driver.
+    RunValidated([&](rhi::Device& device) {
+        rhi::PipelineCacheFile file(device, temp.GetPath());
+        CHECK(file.Save() == rhi::PipelineCacheSaveStatus::Written);
+        const ScopedCVar driver("r.PipelineCache.SimulatedDriverVersion", std::int32_t{1});
+        CHECK(file.Load() == rhi::PipelineCacheLoadStatus::Incompatible);
     });
 }
 
@@ -570,7 +633,7 @@ TEST_CASE("Cost of Request and Update with many new pipelines")
             }
             const double elapsed = Milliseconds(start);
             CHECK(libraries.pipelines.GetStats().readyCount == kCount + 1);
-            MESSAGE(std::string(mode == 0 ? "Immediate" : "Background")
+            MESSAGE(std::string(mode == 0 ? "Precompile" : "Background")
                     << ", " << kCount << " pipelines, " << workers.GetWorkerCount() << " workers: requests "
                     << requests << " ms (worst " << worstRequest << " ms), worst Update " << worstUpdate
                     << " ms, all ready after " << elapsed << " ms and " << frames << " updates, driver "

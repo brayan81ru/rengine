@@ -5,6 +5,7 @@
 #include "Device/GpuProfile.h"
 #include "Device/GpuSelector.h"
 #include "Device/PipelineCacheCapture.h"
+#include "Device/PipelineCreationHooks.h"
 #include "Platform/Glfw/GlfwVulkan.h"
 #include "Platform/Glfw/WindowSystemImpl.h"
 #include "RhiLogCategories.h"
@@ -315,6 +316,7 @@ bool Device::Impl::CreateDevice(DeviceConfig& config)
         return false;
     }
     api.init(vk::Device(device));
+    PipelineCreationHooks::Install();
 
     for (const char* extension : config.extensions)
     {

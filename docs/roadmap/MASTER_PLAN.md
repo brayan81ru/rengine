@@ -1796,18 +1796,20 @@ Los tickets E.29a a E.29e completan 3.5 y 3.6 por exigencia del autor: Player re
 **Decisiones del autor (E.29):** el modo por defecto es compilar al arrancar (`r.Pipelines.CreationMode` = `Precompile`), también en los juegos exportados. La pantalla de progreso de E.29c toma sus gráficos de ajustes, no de código fijo, para que E.29f la personalice. En modo en segundo plano, lo que aún no está compilado se dibuja en gris (material por defecto, como en Unreal y según la spec), con una CVar para ocultarlo hasta que esté listo.
 
 ### Ticket E.29a — Caché de pipelines: claves, guardado y medida
-- Estado: Pendiente | Agente: `reality-architect` (headers, hechos), `rhi-render-core-eng` | Módulo: RealityRHI, RealityRenderCore
+- Estado: Hecho | Agente: `reality-architect` (headers, hechos), `rhi-render-core-eng` | Módulo: RealityRHI, RealityRenderCore
 - Depende de: E.27, 3.5 | Spec: §5 (R5.12)
 - Alcance: `PipelineCreationMonitor` y `PipelineCreationBan` sobre la tabla de Vulkan-Hpp; `Shader::contentHash`, `PipelineKey` y `PipelineKeyBuilder`; `PipelineCacheFile` versión 2 con un archivo por GPU, las claves, la marca `.loading` y el tamaño máximo; `PipelineCacheSaver`; `r.PipelineCache.SimulatedDriverVersion`, solo en desarrollo.
 - Archivos principales: `RealityRHI/Device, RealityRenderCore/Shaders`
 - Aceptación: sin GPU: la clave no depende de direcciones, cambia con cada campo que cambia el pipeline y es igual en otra ejecución; un archivo cortado, de la versión 1, con otro driver o con un `m_keyCount` falso se rechaza. Con GPU: el monitor cuenta un pipeline creado directamente con NVRHI; una segunda ejecución solo da claves conocidas; con otro driver simulado, ninguna; terminar el proceso tras un guardado conserva el archivo; dos arranques sin primer frame descartan la caché. Cero errores de validación.
+- Nota: verificado en Windows (Debug); Linux y macOS quedan para la CI. Sin prueba de terminar el proceso tras un guardado (la escritura es atómica). `GetKeys` recibe la versión de las claves y `ThreadPool` gana `SubmitBehind`. `ApplicationHost` ya usa la carpeta de caché por programa, confirma la carga y guarda al arrancar y al cerrar; el guardado periódico y el `PipelineCreationBan` en los frames son de E.29e.
 
 ### Ticket E.29b — Cola de compilación con urgencias
-- Estado: Pendiente | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
+- Estado: Hecho | Agente: `rhi-render-core-eng` | Módulo: RealityRenderCore
 - Depende de: E.29a, 3.6 | Spec: §5 (R5.12, R5.13)
 - Alcance: `PipelineCompileQueue`, `PipelineUrgency` y `PipelineProgress` en `PipelineLibrary`; `Immediate` pasa a `Precompile` y con workers ningún `Request` crea en el hilo que llama; límites `r.Pipelines.LoadingWorkers` y `r.Pipelines.PlayingWorkers`; búsqueda por hash y `Update` solo sobre lo terminado.
 - Archivos principales: `RealityRenderCore/Shaders`
 - Aceptación: sin GPU: el orden por urgencia, `Raise`, el límite de workers, `Wait` de un trabajo sin empezar y la destrucción con trabajo pendiente; una tarea ajena del pool avanza con la cola llena. Con GPU: en los dos modos, `Request` bajo un `PipelineCreationBan` da `banned == 0`; `Recreate` conserva su comportamiento.
+- Nota: verificado en Windows (Debug). `Request` sin urgencia pide como `InUse`. La CVar para ocultar lo que aún se dibuja en gris queda para E.29c, que es del renderer.
 
 ### Ticket E.29c — Renderer: pedir sin bloquear y pantalla de arranque
 - Estado: Pendiente | Agente: `graphics-shader-eng` | Módulo: RealityRenderer

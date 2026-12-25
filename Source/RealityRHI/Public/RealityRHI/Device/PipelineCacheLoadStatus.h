@@ -14,7 +14,8 @@ enum class PipelineCacheLoadStatus : std::uint8_t
     Missing,      // No readable file: the usual first run.
     Incompatible, // Written by another GPU, driver or version of the format.
     Corrupt,      // Truncated, or the hash does not match.
-    Failed        // Vulkan rejected it.
+    Failed,       // Vulkan rejected it.
+    Discarded     // Deleted: too large, or two runs in a row loaded it and did not get to present a frame.
 };
 
 } // namespace reality::rhi

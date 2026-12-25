@@ -1,5 +1,7 @@
 #pragma once
 
+#include <RealityRenderCore/Shaders/PipelineKey.h>
+
 #include <nvrhi/nvrhi.h>
 
 #include <string>
@@ -21,8 +23,9 @@ struct MeshletPipelineRequest;
 template <typename Handle>
 struct PipelineBuildResult
 {
-    Handle handle; // Null if it failed.
-    std::string reason; // Why it failed.
+    Handle handle{}; // Null if it failed.
+    std::string reason{}; // Why it failed.
+    PipelineKey key{}; // Only if it did not fail.
     double milliseconds = 0.0; // In the driver.
 };
 

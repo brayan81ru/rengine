@@ -15,6 +15,9 @@
 #include <RealityRHI/Platform/WindowSystem.h>
 #include <RealityRHI/Swapchain/Swapchain.h>
 #include <RealityRenderCore/RenderThread/RenderThread.h>
+#include <RealityRenderCore/Shaders/PipelineCacheSaver.h>
+#include <RealityRenderCore/Shaders/PipelineKey.h>
+#include <RealityRenderCore/Shaders/PipelineLibrary.h>
 
 #include <chrono>
 #include <thread>
@@ -42,15 +45,18 @@ std::unique_ptr<ApplicationHost> ApplicationHost::Create(ApplicationHostDesc des
     }
     rhi::Device& device = host->m_graphics->GetDevice();
     // Before any pipeline is created.
-    if (!host->m_desc.m_pipelineCache.empty())
+    if (!host->m_desc.m_pipelineCacheDirectory.empty())
     {
-        host->m_pipelineCache = std::make_unique<rhi::PipelineCacheFile>(device, host->m_desc.m_pipelineCache);
+        host->m_pipelineCache =
+            std::make_unique<rhi::PipelineCacheFile>(device, host->m_desc.m_pipelineCacheDirectory);
         host->m_pipelineCache->Load();
     }
     host->m_workers = std::make_unique<core::ThreadPool>(core::ThreadPool::GetDefaultWorkerCount());
     host->m_renderer =
         FrameRenderer::Create(device, host->m_graphics->GetSwapchain().GetFormat(), host->m_desc.m_shaderDirectory,
-                              *host->m_workers, host->m_desc.m_hasImGui);
+                              *host->m_workers, host->m_desc.m_hasImGui,
+                              host->m_pipelineCache ? host->m_pipelineCache->GetKeys(rendercore::PipelineKey::kVersion)
+                                                    : std::span<const std::uint64_t>());
     if (!host->m_renderer)
     {
         failure = ApplicationStatus::Failure;
@@ -59,7 +65,9 @@ std::unique_ptr<ApplicationHost> ApplicationHost::Create(ApplicationHostDesc des
     // Already now, so that a crash does not lose what was compiled. A failure is logged and changes nothing.
     if (host->m_pipelineCache)
     {
-        host->m_pipelineCache->Save();
+        host->m_pipelineSaver = std::make_unique<rendercore::PipelineCacheSaver>(
+            *host->m_pipelineCache, host->m_renderer->GetPipelines(), *host->m_workers);
+        host->m_pipelineSaver->SaveNow();
     }
     return host;
 }
@@ -107,6 +115,7 @@ bool ApplicationHost::HandleRenderStatus()
 ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
 {
     m_presenter = std::make_unique<FramePresenter>(*m_graphics, *m_renderer, m_observer);
+    m_renderer->GetPipelines().SetPlaying(true);
     // From here on, what submits to the device belongs to its thread.
     m_renderThread = std::make_unique<rendercore::RenderThread>();
 
@@ -159,6 +168,11 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
         {
             window.Show();
             m_isWindowShown = true;
+            // It drew with what was loaded.
+            if (m_pipelineCache)
+            {
+                m_pipelineCache->ConfirmLoad();
+            }
         }
         ++count;
         isRunning = isRunning && (m_desc.m_frameLimit == 0 || count < m_desc.m_frameLimit);
@@ -180,9 +194,11 @@ ApplicationStatus ApplicationHost::Run(IApplicationClient& client)
         m_renderThread->EndFrame([] {});
     }
     m_renderThread->Flush();
-    if (m_pipelineCache)
+    if (m_pipelineSaver)
     {
-        m_pipelineCache->Save();
+        m_pipelineSaver->SaveNow();
+        // Closing properly is not a crash, even before the first frame.
+        m_pipelineCache->ConfirmLoad();
     }
     REALITY_LOG(LogScene, Info, "Closing after {} frames, {} presented", count, GetPresentedFrames());
     return result;

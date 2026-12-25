@@ -2,6 +2,8 @@
 reality_add_test(RealityRenderCore
     HlslCompilerTest.cpp
     HlslFileScannerTest.cpp
+    PipelineCompileQueueTest.cpp
+    PipelineKeyTest.cpp
     RdgAccelStructTest.cpp
     RdgAccessRulesTest.cpp
     RdgAllocationTest.cpp

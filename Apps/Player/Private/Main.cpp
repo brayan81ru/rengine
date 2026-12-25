@@ -93,7 +93,7 @@ reality::engine::ApplicationStatus RunPlayer()
         desc.m_window.resizable = window.m_isResizable;
         desc.m_window.visible = false; // Shown with its first frames.
         desc.m_shaderDirectory = paths->GetShaderDirectory();
-        desc.m_pipelineCache = player::PlayerPaths::GetPipelineCache(name);
+        desc.m_pipelineCacheDirectory = player::PlayerPaths::GetPipelineCacheDirectory(name);
         desc.m_hasImGui = false;
         desc.m_frameLimit = static_cast<std::uint64_t>(std::max(CVarExitAfterFrames.Get(), 0));
         const auto host = engine::ApplicationHost::Create(std::move(desc), counters, result);

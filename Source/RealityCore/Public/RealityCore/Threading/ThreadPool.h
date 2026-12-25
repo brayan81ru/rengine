@@ -52,6 +52,11 @@ public:
     TaskHandle Submit(TaskFunction function, TaskPriority priority = TaskPriority::Normal,
                       std::span<const TaskHandle> dependencies = {});
 
+    // The same without dependencies, but it goes behind the tasks already queued also when a task calls it. Submit puts
+    // what a worker submits in front of its own queue, so a task that submits its own continuation would otherwise run it
+    // before what others queued.
+    TaskHandle SubmitBehind(TaskFunction function, TaskPriority priority);
+
     bool IsComplete(TaskHandle task) const noexcept;
 
     // Returns once the task has completed. Meanwhile, the calling thread runs other queued tasks at
