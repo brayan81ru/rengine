@@ -67,20 +67,25 @@ add_custom_target(EditorData
 )
 add_dependencies(EditorData RealityShaders)
 
-# The assets of the editor are, for now, those of Sandbox, cooked into Assets/ next to the executable. Without the
+# The assets of the editor are, for now, those of Sandbox and the meshes of the menu "Create" (Assets/, see
+# Scripts/generate_primitives.py), cooked together into Assets/ next to the executable: there is one manifest. Without the
 # cooker (REALITY_BUILD_COOKER=OFF) the editor runs without a scene and says so.
 if(TARGET AssetCookerCli)
-    set(source_dir "${PROJECT_SOURCE_DIR}/Apps/Sandbox/Assets")
+    set(sandbox_dir "${PROJECT_SOURCE_DIR}/Apps/Sandbox/Assets")
+    set(editor_dir "${CMAKE_CURRENT_SOURCE_DIR}/Assets")
+    set(source_dir "${CMAKE_CURRENT_BINARY_DIR}/SourceAssets") # Both, merged.
     set(cooked_dir "${CMAKE_CURRENT_BINARY_DIR}/CookedAssets")
     set(manifest "${cooked_dir}/Assets.rmanifest")
-    file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${source_dir}/*")
+    file(GLOB_RECURSE assets CONFIGURE_DEPENDS "${sandbox_dir}/*" "${editor_dir}/*")
     # Only rewritten when the list changes, so that removing a source cooks again too.
     set(asset_list "${CMAKE_CURRENT_BINARY_DIR}/EditorAssets.txt")
     file(CONFIGURE OUTPUT "${asset_list}" CONTENT "${assets}\n")
     add_custom_command(
         OUTPUT "${manifest}"
         # The cooker leaves the files of previous runs.
-        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}"
+        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${cooked_dir}" "${source_dir}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${sandbox_dir}" "${source_dir}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${editor_dir}" "${source_dir}"
         COMMAND AssetCookerCli --source "${source_dir}" --output "${cooked_dir}"
         DEPENDS ${assets} "${asset_list}" AssetCookerCli
         COMMENT "Cooking the assets of the editor"
