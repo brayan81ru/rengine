@@ -55,6 +55,9 @@ public:
     // A whole edit at once, such as a button that resets.
     PropertyWriteResult SetOnce(const PropertyHandle& property, const PropertyValue& value, std::string label = {});
 
+    // Where the steps go, for the commands that are not the edit of a value, such as PropertyOverrideCommand.
+    UndoHistory& GetHistory() noexcept { return m_history; }
+
     bool IsEditing() const noexcept { return m_property.has_value(); }
     bool IsEditing(const PropertyHandle& property) const { return m_property && *m_property == property; }
 

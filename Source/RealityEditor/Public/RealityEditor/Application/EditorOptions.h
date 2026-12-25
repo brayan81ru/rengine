@@ -41,6 +41,10 @@ struct EditorOptions
     std::string select{};
     // --gizmo <translate|rotate|scale>: the tool at the start. Empty: none.
     std::string gizmo{};
+    // --select-asset <path,path>: selects them in the content browser, so that the inspector shows their settings.
+    std::string selectAsset{};
+    // --asset-layer <Cook|Platform/macos|Profile/Demo>: the tab of the cooking settings. Empty: the first one.
+    std::string assetLayer{};
     bool isDefaultLayout = false; // --default-layout: neither reads nor writes the one of the user. Implied by --screenshot.
 };
 

@@ -21,7 +21,8 @@ namespace reality::editor
 // m_path is the one of the setting: "Clusters.GroupSize".
 //
 // In the cooking layers, Read gives the value that would be cooked up to that layer (CookSettingsResolver), also if it is
-// inherited, and ReadDefault the one of the importer. A write that leaves settings that SettingsValidator does not accept is
+// inherited, and ReadDefault the one of the importer. A value that is overridden in that layer is read as the layer says it,
+// even if the size limit of a profile caps what is cooked, so that undo loses nothing; GetLimit says it. A write that leaves settings that SettingsValidator does not accept is
 // Rejected.
 //
 // Ownership: AssetMetaDocument, which outlives it. Threads: the Game Thread.
@@ -43,6 +44,8 @@ public:
     bool CanOverride(PropertyObject object, const PropertyAddress& address) const override;
     bool IsOverridden(PropertyObject object, const PropertyAddress& address) const override;
     void SetOverridden(PropertyObject object, const PropertyAddress& address, bool isOverridden) override;
+    std::string GetOrigin(PropertyObject object, const PropertyAddress& address) const override;
+    std::string GetLimit(PropertyObject object, const PropertyAddress& address) const override;
 
 private:
     const core::TypeRegistry& m_types;

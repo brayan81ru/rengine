@@ -1657,11 +1657,12 @@ Avanza en paralelo a la Fase 7 y siguientes. El análisis, el layout que se repr
 - Nota: verificado solo en Windows con capturas y tests filtrados; sin probar a mano el ratón (arrastrar, menús, doble clic, "Open Scene"). Iconos por tipo, sin miniaturas de textura. Un asset creado en el navegador se cocina en la siguiente compilación (E.17). El catálogo lee las fuentes de `AssetSources.txt`, que genera la compilación, o de `--sources`. Mover, renombrar y borrar son de E.26f.
 
 ### Ticket E.26e — Ajustes de assets en el inspector
-- Estado: Pendiente | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
+- Estado: Hecho | Agente: `engine-ecs-anim-eng` | Módulo: RealityEditor
 - Depende de: E.16 | Spec: §3 (R3.20, R3.21)
 - Alcance: al seleccionar assets en el navegador, el inspector común muestra sus ajustes: importación, cocinado y una pestaña por plataforma y por perfil. `AssetMetaPropertySource` sobre el modelo de propiedades existente; casilla de sustituir en cada fila (`IPropertyOverrides`, que reutilizará E.18) y capa de la que sale cada valor; selección múltiple; undo propio; aplicar y revertir.
 - Archivos principales: `RealityEditor/Assets, RealityEditor/Properties, RealityEditor/Commands, RealityEditor/Inspector`
 - Aceptación: editar, deshacer y rehacer restauran el valor y también si estaba sustituido o heredado; el valor heredado que se muestra es el que cocina el cooker; diez texturas se editan a la vez; nada se escribe hasta aplicar; un `.rmeta` no válido o cambiado en disco no se sobrescribe; un ajuste nuevo aparece sin código de interfaz; el editor no enlaza el cooker.
+- Nota: verificado solo en Windows con capturas y tests filtrados; sin probar a mano el ratón ni los atajos. Se seleccionan juntos assets del mismo importador y de la misma carpeta de fuentes. Un valor sustituido se muestra como lo dice su capa, y el límite del perfil se indica debajo. Los ajustes sin aplicar se conservan al cambiar de selección, pero se pierden sin preguntar al cerrar el editor. Los huecos de material (`Materials`) no se pueden editar por fila: es un límite del árbol de propiedades con arrays de structs.
 
 ### Ticket E.17 — Importar con AssetCooker
 - Estado: Pendiente | Agente: `asset-cooker-qa-eng` | Módulo: RealityEditor, AssetCooker

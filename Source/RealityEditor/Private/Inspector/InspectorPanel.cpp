@@ -2,6 +2,7 @@
 
 #include "MetadataReader.h"
 
+#include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityCore/Reflection/TypeInfo.h>
 #include <RealityEditor/Commands/ComponentCommand.h>
@@ -78,6 +79,11 @@ InspectorPanel::InspectorPanel(SceneEditState& state, const InspectorRegistry& r
 
 void InspectorPanel::Draw()
 {
+    if (m_assetInspector != nullptr && m_assetInspector->IsActive())
+    {
+        m_assetInspector->Draw();
+        return;
+    }
     const Selection& selection = m_state.GetSelection();
     const engine::SceneContext context = m_state.GetScene().GetContext();
     if (selection.IsEmpty() || context.ids.Find(selection.GetActive()) == engine::kNullEntity)

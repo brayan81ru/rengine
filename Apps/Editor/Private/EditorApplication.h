@@ -25,6 +25,7 @@ namespace reality::editor
 {
 class AssetBrowserPanel;
 class AssetCatalog;
+class AssetInspector;
 class AssetPicker;
 class SceneOpenDialog;
 class ConsolePanel;
@@ -126,6 +127,7 @@ private:
     void AddToScene(core::AssetId mesh, const glm::dvec3& position);
     void DropOnViewport(); // A mesh dragged from the browser.
     void SelectFromOptions(); // --select
+    void SelectAssetsFromOptions(); // --select-asset, once the catalog has them.
     void AddCommands();
     void AddPanels();
     void AddStatusItems();
@@ -172,6 +174,7 @@ private:
     std::unique_ptr<editor::AssetCatalog> m_assetCatalog; // Its scan runs in m_workers.
     std::unique_ptr<editor::AssetPicker> m_assetPicker;
     std::unique_ptr<editor::AssetBrowserPanel> m_assetBrowser;
+    std::unique_ptr<editor::AssetInspector> m_assetInspector; // With m_assetBrowser.
     std::unique_ptr<editor::SceneOpenDialog> m_openDialog;
     std::unique_ptr<BrandingAssets> m_branding; // Null without cooked branding.
     std::unique_ptr<SplashScreen> m_splash;
@@ -184,6 +187,7 @@ private:
     engine::FrameStats m_stats; // The last ones of the Render Thread.
     float m_frameSeconds = 0.0f; // Smoothed, for the status bar.
     bool m_isWindowShown = false;
+    bool m_hasSelectedAssets = false; // Of --select-asset.
     std::string m_project; // sys.Editor.ProjectName.
     std::uint64_t m_sceneGeneration = 0; // Of the scene whose camera was taken.
     std::uint32_t m_readyFrames = 0; // For --screenshot-frames.

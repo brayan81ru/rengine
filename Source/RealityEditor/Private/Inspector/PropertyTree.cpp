@@ -8,11 +8,17 @@
 #include <RealityCore/Reflection/PropertyMetadata.h>
 #include <RealityCore/Reflection/TypeInfo.h>
 #include <RealityEditor/Commands/PropertyEditSession.h>
+#include <RealityEditor/Commands/PropertyOverrideCommand.h>
+#include <RealityEditor/Commands/UndoHistory.h>
 #include <RealityEditor/Inspector/IPropertyDrawer.h>
 #include <RealityEditor/Inspector/InspectorContext.h>
 #include <RealityEditor/Inspector/InspectorRegistry.h>
+#include <RealityEditor/Properties/IPropertyOverrides.h>
 #include <RealityEditor/Properties/IPropertySource.h>
 #include <RealityEditor/Properties/PropertyHandle.h>
+#include <RealityEditorUI/Theme/EditorTheme.h>
+#include <RealityEditorUI/Theme/FontScope.h>
+#include <RealityEditorUI/Widgets/CheckboxField.h>
 #include <RealityEditorUI/Widgets/HelpText.h>
 #include <RealityEditorUI/Widgets/IconButton.h>
 #include <RealityEditorUI/Widgets/PropertyRow.h>
@@ -22,6 +28,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -66,6 +73,63 @@ void Reset(const InspectorContext& context, const PropertyHandle& property, cons
     if (standard)
     {
         static_cast<void>(context.session.SetOnce(property, standard, "Reset " + label));
+    }
+}
+
+// The check box of a value that may be inherited: in every object or in none.
+void DrawOverride(const InspectorContext& context, const PropertyHandle& property, const std::string& label)
+{
+    const std::vector<PropertyObject> objects(property.GetObjects().begin(), property.GetObjects().end());
+    const auto count = static_cast<std::size_t>(std::ranges::count_if(objects, [&](PropertyObject object) {
+        return context.overrides->IsOverridden(object, property.GetAddress());
+    }));
+    bool isOverridden = count == objects.size();
+    const bool isMixed = count != 0 && !isOverridden;
+    const editorui::EditResult result = editorui::CheckboxField("##Override", isOverridden, isMixed);
+    ImGui::SetItemTooltip("Override this value in this layer");
+    if (result.changed)
+    {
+        context.session.Finish();
+        context.session.GetHistory().Push(
+            (isOverridden ? "Override " : "Inherit ") + label,
+            std::make_unique<PropertyOverrideCommand>(property.GetSource(), *context.overrides, property.GetAddress(),
+                                                      objects, isOverridden));
+    }
+}
+
+// Under the field: where the value comes from, and what limits it.
+void DrawOrigin(const InspectorContext& context, const PropertyHandle& property)
+{
+    std::string origin;
+    std::string limit;
+    bool isFirst = true;
+    for (const PropertyObject object : property.GetObjects())
+    {
+        std::string next = context.overrides->GetOrigin(object, property.GetAddress());
+        if (isFirst)
+        {
+            origin = std::move(next);
+            isFirst = false;
+        }
+        else if (next != origin)
+        {
+            origin = "Different sources";
+        }
+        if (limit.empty())
+        {
+            limit = context.overrides->GetLimit(object, property.GetAddress());
+        }
+    }
+    const editorui::FontScope font(editorui::FontRole::Small);
+    if (!limit.empty())
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, editorui::EditorTheme::Get().GetPalette().warning);
+        ImGui::TextWrapped("%s", limit.c_str());
+        ImGui::PopStyleColor();
+    }
+    else if (!origin.empty())
+    {
+        editorui::MutedText(origin.c_str());
     }
 }
 
@@ -265,11 +329,22 @@ int PropertyTree::DrawProperty(const InspectorContext& context, const PropertyHa
     else
     {
         const bool isEnabled = !property.IsReadOnly() && Passes(property, description, PropertyMetadata::kEnabledIf);
+        const bool canOverride = context.overrides != nullptr
+            && context.overrides->CanOverride(property.GetObjects().front(), property.GetAddress());
+        // The check box stays enabled when the field is not.
         editorui::PropertyRow row({.label = label.c_str(),
                                    .tooltip = tooltip,
                                    .depth = s_depth,
-                                   .isModified = property.IsModified(),
-                                   .isEnabled = isEnabled});
+                                   .isModified = property.IsModified() && (isEnabled || !canOverride),
+                                   .isEnabled = isEnabled || canOverride});
+        if (canOverride)
+        {
+            DrawOverride(context, property, label);
+            ImGui::SameLine();
+            ImGui::PushItemWidth(
+                std::max(ImGui::CalcItemWidth() - ImGui::GetFrameHeight() - ImGui::GetStyle().ItemSpacing.x, 1.0f));
+            ImGui::BeginDisabled(!isEnabled);
+        }
         if (drawer != nullptr)
         {
             drawer->Draw(context, property, description, reading);
@@ -279,6 +354,12 @@ int PropertyTree::DrawProperty(const InspectorContext& context, const PropertyHa
             const editorui::EditResult result = ValueField::Draw(
                 context, type, *description.m_metadata, reading.m_value.m_value, reading.m_mixedComponents);
             static_cast<void>(context.session.Apply(property, result, reading.m_value));
+        }
+        if (canOverride)
+        {
+            ImGui::EndDisabled();
+            ImGui::PopItemWidth();
+            DrawOrigin(context, property);
         }
         if (row.End())
         {

@@ -19,6 +19,7 @@
 #include <RealityEditor/Assets/AssetBrowserPanel.h>
 #include <RealityEditor/Assets/AssetCatalog.h>
 #include <RealityEditor/Assets/AssetDragPayload.h>
+#include <RealityEditor/Assets/AssetInspector.h>
 #include <RealityEditor/Assets/AssetPicker.h>
 #include <RealityEditor/Assets/SceneOpenDialog.h>
 #include <RealityEditor/Scene/SceneOperations.h>
@@ -312,6 +313,48 @@ void EditorApplication::CreateAssetTools(const EditorPaths& paths)
                     m_documentCommands->ConfirmChanges([open, file = entry.m_file] { open(file); });
                 }});
     m_viewport->SetDropHandler([this] { DropOnViewport(); });
+
+    m_assetInspector = std::make_unique<editor::AssetInspector>(*m_assetCatalog, *m_assetBrowser, *m_inspectors,
+                                                                m_shell->GetToasts());
+    m_assetInspector->SetLayer(m_options.assetLayer);
+    m_inspector->SetAssetInspector(m_assetInspector.get());
+    // While the inspector shows assets, undo in it and in the browser is theirs, not the one of the scene.
+    for (const char* const panel : {"inspector", "assets"})
+    {
+        const auto isActive = [this] { return m_assetInspector->IsActive(); };
+        m_shell->GetCommands().Add({.id = std::string("assets.undo.") + panel,
+                                    .label = "Undo Asset Setting",
+                                    .shortcut = ImGuiMod_Ctrl | ImGuiKey_Z,
+                                    .isRepeated = true,
+                                    .panel = panel,
+                                    .execute = [this] { m_assetInspector->Undo(); },
+                                    .isEnabled = isActive});
+        m_shell->GetCommands().Add({.id = std::string("assets.redo.") + panel,
+                                    .label = "Redo Asset Setting",
+                                    .shortcut = ImGuiMod_Ctrl | ImGuiKey_Y,
+                                    .isRepeated = true,
+                                    .panel = panel,
+                                    .execute = [this] { m_assetInspector->Redo(); },
+                                    .isEnabled = isActive});
+    }
+}
+
+void EditorApplication::SelectAssetsFromOptions()
+{
+    if (m_hasSelectedAssets || m_options.selectAsset.empty() || m_assetCatalog->GetGeneration() == 0)
+    {
+        return;
+    }
+    m_hasSelectedAssets = true;
+    std::vector<std::string> paths;
+    std::string_view rest = m_options.selectAsset;
+    while (!rest.empty())
+    {
+        const std::size_t comma = rest.find(',');
+        paths.emplace_back(rest.substr(0, comma));
+        rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);
+    }
+    m_assetBrowser->Select(std::move(paths));
 }
 
 void EditorApplication::AddToScene(core::AssetId mesh, const glm::dvec3& position)
@@ -619,6 +662,11 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     {
         m_assetCatalog->Update();
     }
+    if (m_assetInspector)
+    {
+        SelectAssetsFromOptions();
+        m_assetInspector->Update(m_editState->GetSelection());
+    }
     UpdateScene();
     const bool isOpening = m_scene && m_scene->GetStatus() == editor::SceneSessionStatus::Opening;
     char title[128];
@@ -654,6 +702,10 @@ void EditorApplication::UpdateFrame(EditorProxy& proxy)
     {
         // What the shell changed, such as with a dialog or a shortcut, is in this frame.
         m_editState->EndFrame();
+    }
+    if (m_assetInspector)
+    {
+        m_assetInspector->EndFrame();
     }
 
     proxy.framebufferSize = window.GetFramebufferSize();

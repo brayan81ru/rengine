@@ -2,6 +2,8 @@
 
 #include <RealityEditor/Properties/PropertyObject.h>
 
+#include <string>
+
 namespace reality::editor
 {
 
@@ -29,6 +31,12 @@ public:
     // true: with the inherited value, so nothing changes yet. false: forgets the value and inherits again.
     // It does not record the undo: PropertyOverrideCommand does.
     virtual void SetOverridden(PropertyObject object, const PropertyAddress& address, bool isOverridden) = 0;
+
+    // Where the value comes from, to tell the user. Empty: nothing to say.
+    virtual std::string GetOrigin(PropertyObject, const PropertyAddress&) const { return {}; }
+
+    // Why what is used differs from what the layers say, such as a limit of a profile. Empty: it does not.
+    virtual std::string GetLimit(PropertyObject, const PropertyAddress&) const { return {}; }
 
 protected:
     IPropertyOverrides() = default;

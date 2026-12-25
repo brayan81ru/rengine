@@ -5,6 +5,9 @@ add_library(RealityEditor STATIC
     Private/Assets/AssetCardDrawing.cpp
     Private/Assets/AssetCatalog.cpp
     Private/Assets/AssetCatalogScanner.cpp
+    Private/Assets/AssetInspector.cpp
+    Private/Assets/AssetMetaDocument.cpp
+    Private/Assets/AssetMetaPropertySource.cpp
     Private/Assets/AssetListing.cpp
     Private/Assets/AssetPicker.cpp
     Private/Assets/AssetPresentation.cpp
@@ -26,6 +29,7 @@ add_library(RealityEditor STATIC
     Private/Commands/MoveEntitiesCommand.cpp
     Private/Commands/PropertyCommand.cpp
     Private/Commands/PropertyEditSession.cpp
+    Private/Commands/PropertyOverrideCommand.cpp
     Private/Commands/SceneEditState.cpp
     Private/Commands/UndoHistory.cpp
     Private/Properties/ComponentPropertySource.cpp
@@ -96,6 +100,10 @@ target_sources(RealityEditor
         Public/RealityEditor/Assets/AssetCatalogEntry.h
         Public/RealityEditor/Assets/AssetCatalogScanner.h
         Public/RealityEditor/Assets/AssetDragPayload.h
+        Public/RealityEditor/Assets/AssetInspector.h
+        Public/RealityEditor/Assets/AssetMetaDocument.h
+        Public/RealityEditor/Assets/AssetMetaPropertySource.h
+        Public/RealityEditor/Assets/EditedAssetMeta.h
         Public/RealityEditor/Assets/AssetListItem.h
         Public/RealityEditor/Assets/AssetListing.h
         Public/RealityEditor/Assets/AssetPicker.h
@@ -135,6 +143,7 @@ target_sources(RealityEditor
         Public/RealityEditor/Commands/MoveEntitiesCommand.h
         Public/RealityEditor/Commands/PropertyCommand.h
         Public/RealityEditor/Commands/PropertyEditSession.h
+        Public/RealityEditor/Commands/PropertyOverrideCommand.h
         Public/RealityEditor/Commands/SceneEditState.h
         Public/RealityEditor/Commands/UndoHistory.h
         Public/RealityEditor/Documents/SceneDocument.h
@@ -170,6 +179,7 @@ target_sources(RealityEditor
         Public/RealityEditor/Picking/PickMeshes.h
         Public/RealityEditor/Picking/ScenePicker.h
         Public/RealityEditor/Properties/CVarPropertySource.h
+        Public/RealityEditor/Properties/IPropertyOverrides.h
         Public/RealityEditor/Properties/ComponentPropertySource.h
         Public/RealityEditor/Properties/EulerAngles.h
         Public/RealityEditor/Properties/IPropertySource.h

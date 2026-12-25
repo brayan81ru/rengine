@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -43,6 +44,11 @@ public:
     // The content of its window.
     void Draw();
 
+    // The paths of the selected assets and folders, in order of bytes. Ctrl adds or removes one, Shift takes a range.
+    std::span<const std::string> GetSelection() const noexcept { return m_selection; }
+    std::uint64_t GetSelectionRevision() const noexcept { return m_selectionRevision; } // Also with a click on the same.
+    void Select(std::vector<std::string> paths); // And shows the folder of the first one.
+
 private:
     void DrawToolbar();
     void DrawCreateMenu();
@@ -52,7 +58,10 @@ private:
     void DrawGrid(const std::vector<AssetListItem>& items);
     void DrawList(const std::vector<AssetListItem>& items);
     // After the button or row of an item: selection, double click, drag, menu and tooltip.
-    void HandleItem(const AssetListItem& item, bool isPressed);
+    void HandleItem(const std::vector<AssetListItem>& items, std::size_t index, bool isPressed);
+    const std::string& PathOf(const AssetListItem& item) const;
+    void Click(const std::vector<AssetListItem>& items, std::size_t index);
+    bool IsSelected(const std::string& path) const;
     void Enter(std::string_view folder);
     void Activate(const AssetCatalogEntry& entry);
     void Ask(const char* title, const char* initial, std::string parent);
@@ -64,7 +73,9 @@ private:
     AssetBrowserActions m_actions;
     AssetListing m_listing;
     AssetQuery m_query;
-    std::string m_selected; // Path of an asset or a folder.
+    std::string m_selected; // Path of an asset or a folder, the last one clicked.
+    std::vector<std::string> m_selection; // In order of bytes.
+    std::uint64_t m_selectionRevision = 0;
     std::vector<std::vector<std::size_t>> m_children; // By folder; the last one, those of the root.
     std::vector<std::pair<std::string, std::string>> m_crumbs; // Label and folder.
     std::vector<std::string> m_history{std::string()};

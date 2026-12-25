@@ -111,6 +111,70 @@ void AssetBrowserPanel::Enter(std::string_view folder)
     }
 }
 
+void AssetBrowserPanel::Select(std::vector<std::string> paths)
+{
+    if (!paths.empty())
+    {
+        m_selected = paths.front();
+        Enter(ParentOf(m_selected));
+    }
+    m_selection = std::move(paths);
+    std::ranges::sort(m_selection);
+    ++m_selectionRevision;
+}
+
+const std::string& AssetBrowserPanel::PathOf(const AssetListItem& item) const
+{
+    const AssetCatalogData& data = m_catalog.GetData();
+    return item.m_isFolder ? data.m_folders[item.m_index] : data.m_entries[item.m_index].m_path;
+}
+
+bool AssetBrowserPanel::IsSelected(const std::string& path) const
+{
+    return std::ranges::binary_search(m_selection, path);
+}
+
+void AssetBrowserPanel::Click(const std::vector<AssetListItem>& items, std::size_t index)
+{
+    const std::string& path = PathOf(items[index]);
+    const ImGuiIO& io = ImGui::GetIO();
+    std::size_t anchor = items.size();
+    if (io.KeyShift)
+    {
+        for (std::size_t i = 0; i < items.size() && anchor == items.size(); ++i)
+        {
+            anchor = PathOf(items[i]) == m_selected ? i : anchor;
+        }
+    }
+    ++m_selectionRevision;
+    if (anchor != items.size())
+    {
+        // The anchor stays, so that another Shift changes the other end.
+        m_selection.clear();
+        for (std::size_t i = std::min(anchor, index); i <= std::max(anchor, index); ++i)
+        {
+            m_selection.push_back(PathOf(items[i]));
+        }
+        std::ranges::sort(m_selection);
+        return;
+    }
+    m_selected = path;
+    const auto at = std::ranges::lower_bound(m_selection, path);
+    const bool isThere = at != m_selection.end() && *at == path;
+    if (!io.KeyCtrl)
+    {
+        m_selection.assign(1, path);
+    }
+    else if (isThere)
+    {
+        m_selection.erase(at);
+    }
+    else
+    {
+        m_selection.insert(at, path);
+    }
+}
+
 void AssetBrowserPanel::Sync()
 {
     const AssetCatalogData& data = m_catalog.GetData();
@@ -454,11 +518,11 @@ void AssetBrowserPanel::DrawGrid(const std::vector<AssetListItem>& items)
                     description.icon = AssetPresentation::GetIcon(entry.m_type);
                     description.color = AssetPresentation::GetColor(entry.m_type);
                 }
-                description.isSelected = m_selected == *path;
+                description.isSelected = IsSelected(*path);
                 ImGui::PushID(path->c_str());
                 const bool isPressed = ImGui::InvisibleButton("##AssetTile", card);
                 AssetCardDrawing::Draw(description, tile);
-                HandleItem(item, isPressed);
+                HandleItem(items, i, isPressed);
                 ImGui::PopID();
             }
         }
@@ -504,9 +568,9 @@ void AssetBrowserPanel::DrawList(const std::vector<AssetListItem>& items)
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             const bool isPressed =
-                ImGui::Selectable("##AssetRow", m_selected == path,
+                ImGui::Selectable("##AssetRow", IsSelected(path),
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
-            HandleItem(item, isPressed);
+            HandleItem(items, static_cast<std::size_t>(row), isPressed);
             ImGui::SameLine(0.0f, 0.0f);
             editorui::IconItem(entry != nullptr ? AssetPresentation::GetIcon(type) : editorui::Icon::Folder,
                                ImGui::GetTextLineHeight(),
@@ -522,16 +586,17 @@ void AssetBrowserPanel::DrawList(const std::vector<AssetListItem>& items)
     ImGui::EndTable();
 }
 
-void AssetBrowserPanel::HandleItem(const AssetListItem& item, bool isPressed)
+void AssetBrowserPanel::HandleItem(const std::vector<AssetListItem>& items, std::size_t index, bool isPressed)
 {
     using editorui::Icon;
+    const AssetListItem& item = items[index];
     const AssetCatalogData& data = m_catalog.GetData();
     const AssetCatalogEntry* const entry = item.m_isFolder ? nullptr : &data.m_entries[item.m_index];
     const std::string& path = entry != nullptr ? entry->m_path : data.m_folders[item.m_index];
     const bool isHovered = ImGui::IsItemHovered();
     if (isPressed)
     {
-        m_selected = path;
+        Click(items, index);
     }
     const bool isDoubleClicked = isHovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
     if (entry != nullptr && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip))
@@ -546,7 +611,12 @@ void AssetBrowserPanel::HandleItem(const AssetListItem& item, bool isPressed)
     }
     if (const editorui::ContextMenu menu("##AssetContext"); menu.IsOpen())
     {
-        m_selected = path;
+        if (ImGui::IsWindowAppearing() && !IsSelected(path))
+        {
+            m_selected = path;
+            m_selection.assign(1, path);
+            ++m_selectionRevision;
+        }
         if (entry == nullptr)
         {
             if (editorui::MenuItem("Open", Icon::Folder))
